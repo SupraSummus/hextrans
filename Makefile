@@ -1,4 +1,5 @@
 #
+#
 # This file is part of the Simutrans project under the Artistic License.
 # (see LICENSE.txt)
 #
@@ -102,8 +103,8 @@ else ifeq ($(OSTYPE),mingw)
     LDFLAGS   += -Wl,--large-address-aware
   endif
   LDFLAGS   += -pthread
-  CFLAGS    += -Wno-deprecated-copy -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DWINVER=0x0600 -D_WIN32_IE=0x0500
-  LIBS      += -lmingw32 -lgdi32 -lwinmm -lws2_32 -limm32
+  CFLAGS    += -Wno-deprecated-copy -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DWINVER=0x0602 -D_WIN32_IE=0x0500
+  LIBS      += -lmingw32 -lgdi32 -lwinmm -lws2_32 -limm32 -lole32 -lmfplat
 
   # Disable the console on Windows unless WIN32_CONSOLE is set or graphics are disabled
   ifdef WIN32_CONSOLE
@@ -836,10 +837,11 @@ CFLAGS += -DCOLOUR_DEPTH=$(COLOUR_DEPTH)
 
 ifeq ($(OSTYPE),mingw)
   SOURCES += src/Windows/simres.rc
+  WINDRES ?= windres
   ifneq ($(REV),)
-    WINDRES ?= windres -DREVISION=$(REV)
+    WINDRES_PRE ?=  -DREVISION=$(REV)
   else
-    WINDRES ?= windres -DREVISION
+    WINDRES_PRE ?=  -DREVISION 
   endif
 endif
 

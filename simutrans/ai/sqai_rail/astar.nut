@@ -140,7 +140,9 @@ class astar
       process_node(current_node)
 
       current_node = null
+
     }
+    //gui.add_message_at(our_player, "##119## search() calls_pop = " + calls_pop, world.get_time())
 
     route = []
     if (current_node) {
@@ -154,6 +156,7 @@ class astar
     }
 
     print("Calls: pop = " + calls_pop + ", open = " + calls_open + ", close = " + calls_closed)
+    //gui.add_message_at(our_player, "Calls: pop = " + calls_pop + ", open = " + calls_open + ", close = " + calls_closed, world.get_time())
   }
 
   /**
@@ -463,7 +466,9 @@ class astar_builder extends astar
       add_to_open(ab_node(s, null, 1, dist+1, 0, 0), dist+1)
     }
 
+    //gui.add_message_at(our_player, "##445## search_route() -> search()", world.get_time())
     search()
+    //gui.add_message_at(our_player, "##445## search() ready: route.len() = " + route.len(), world.get_time())
 
     local bridge_tiles = 0
     local count_tree = 0
@@ -477,7 +482,7 @@ class astar_builder extends astar
 
       local last_treeway_tile = null
 
-      for (local i = 1; i<route.len(); i++) {
+      for (local i = 1; i < route.len(); i++) {
         // remove any fields on our routes (only start & end currently)
         remove_field( route[i] )
 
@@ -488,6 +493,8 @@ class astar_builder extends astar
         if (is_tunnel_0 && is_tunnel_1) {
           continue
         }
+
+        //gui.add_message_at(our_player, (i-1) + "  ##497## route[i-1].flag = " + route[i-1].flag + "  " + coord3d_to_string(route[i-1]), world.get_time())
 
         local err
         // build
@@ -1234,9 +1241,22 @@ function set_marker(pos) {
 function remove_field(pos)
 {
   local tile = square_x(pos.x, pos.y).get_ground_tile()
+
+  // min fields from factory not removable
+  local fac_field = tile.find_object(mo_field)
+  if ( fac_field != null) {
+    local fac = fac_field.get_factory()
+    if ( fac.get_field_count() == fac.get_min_field_count() ) {
+      fac_field = null
+    }
+    //gui.add_message_at(our_player, "#147# _tile_empty_or_field(tile) fac_field "  + fac_field, world.get_time())
+  }
+
   local tool = command_x(tool_remover)
-  while(tile.find_object(mo_field)) {
-    tool.work(our_player, pos)
+  if ( fac_field != null ) {
+    while(tile.find_object(mo_field)) {
+      tool.work(our_player, tile)
+    }
   }
 }
 
@@ -2356,9 +2376,15 @@ function find_signal(sig_type, wt) {
   foreach(o in list) {
     if (o.is_signal() && sig_type == "is_signal") {
       obj_sign = o
+      break
     }
     if ( o.is_traffic_light() && sig_type == "traffic_light" ) {
       obj_sign = o
+      break
+    }
+    if ( o.is_private_way() && sig_type == "private" ) {
+      obj_sign = o
+      break
     }
   }
 
@@ -3451,7 +3477,7 @@ function build_double_track(start_field, wt, station_len) {
                 } else if ( (sig_tile_new == "tl10" && j == 0) || (sig_tile_new == "tr5" && j == 0) ) {
                   signal_build_tile = tiles_build[0]
                 } else if ( (sig_tile_new == "tr10t" && j == 1) || (sig_tile_new == "tr5t" && j == 1) ) {
-                  signal_build_tile = tiles[0]
+                  signal_build_tile = tiles[way_len - 1]
                 }
               }
 
@@ -3459,12 +3485,14 @@ function build_double_track(start_field, wt, station_len) {
               test = signal_build_tile.get_way_dirs(wt)
               if ( test == 3 && s_ribi == 4 ) { s_ribi = 2 }
 
-
+              local signal_build_tile_text = coord3d_to_string(signal_build_tile)
               while(true){
                 local err = command_x.build_sign_at(b_player, signal_build_tile, obj_sign)
-                local ribi = signal_build_tile.get_way_dirs_masked(wt)
-                if (ribi == s_ribi)
-                  break
+                if ( err == null ) {
+                  local ribi = signal_build_tile.get_way_dirs_masked(wt)
+                  if (ribi == s_ribi)
+                    break
+                }
               }
 
             }
@@ -3576,8 +3604,7 @@ function check_way_line(start, end, wt, l, c, r_line) {
     if ("err" in result) {
       //gui.add_message_at(our_player, " ### no route found: " + result.err, start)
       return nexttile
-    }
-    else {
+    } else {
       //gui.add_message_at(our_player, " ### route found: length =  " +  result.routes.len(), start)
       // route found, mark tiles
       local marked = {}
@@ -4317,16 +4344,23 @@ function optimize_way_line(route, wt, int_run, o_line) {
   // 2 = tunnel
   // 3 = crossing
   // 4 = terraform
-  local print_message_box = 2
+  local print_message_box = 0
+
+  local entries = o_line.get_schedule().entries
+  if ( entries[0].x != route[0].x && entries[0].y != route[0].y ) {
+    route.reverse()
+    //gui.add_message_at(our_player, " optimize_way_line(route, wt) | route reverse ", tile_x(route[0].x, route[0].y, route[0].z))
+  }
 
   if ( print_message_box > 5 ) { //wt == wt_road && wt == wt_rail &&
     gui.add_message_at(our_player, " optimize_way_line(route, wt) ", tile_x(route[0].x, route[0].y, route[0].z))
   }
   //::debug.pause()
 
+
   local speed = tile_x(route[0].x, route[0].y, route[0].z).find_object(mo_way).get_desc().get_topspeed()
   local bridge_obj = find_object("bridge", wt, speed)
-  local tunnel_obj = find_object("tunnel", wt, speed)
+  //local tunnel_obj = find_object("tunnel", wt, speed)
 
   local count_build = 0
 
@@ -4367,18 +4401,25 @@ function optimize_way_line(route, wt, int_run, o_line) {
 
     //local tile_1 = tile_x(route[i-1].x, route[i-1].y, route[i-1].z)
     //local tile_2 = tile_x(route[i].x, route[i].y, route[i].z)
-    local tile_3 = tile_x(route[i+1].x, route[i+1].y, route[i+1].z)
-    local tile_4 = null
+    //local tile_3 = tile_x(route[i+1].x, route[i+1].y, route[i+1].z)
+    //local tile_4 = null
     local tile_1_d = check_way_tile[0].get_way_dirs(wt)
     local tile_2_d = check_way_tile[1].get_way_dirs(wt)
-    local tile_3_d = tile_3.get_way_dirs(wt)
+    local tile_3_d = check_way_tile[2].get_way_dirs(wt)
     local tile_4_d = 0
 
-    // check is way our player
-    if ( check_way_tile[0].is_bridge() || check_way_tile[0].is_tunnel() ) {
-      // tile is bridge or tunnel then continue
-      continue
+    // check is tile bridge or tunnel
+    local bridge_tunnel = false
+    for ( local j = 0; j < check_way_tile.len(); j++ ) {
+      if ( check_way_tile[j].is_bridge() || check_way_tile[j].is_tunnel() ) {
+        // tile is bridge or tunnel then continue
+        bridge_tunnel = true
+        break
+      }
     }
+    if ( bridge_tunnel ) { continue }
+
+    // check is way our player
     local tile_1_pl = check_way_tile[0].find_object(mo_way).get_owner().nr //.get_desc()
     local tile_2_coord = coord3d_to_string(check_way_tile[1]) // not use for debug
     local tile_2_pl = check_way_tile[1].find_object(mo_way).get_owner().nr //.get_desc()
@@ -4398,44 +4439,44 @@ function optimize_way_line(route, wt, int_run, o_line) {
       local remove_tile = null
       switch(tile_2_d) {
         case 3:
-          tile_4 = tile_x(check_way_tile[1].x+1, check_way_tile[1].y-1, check_way_tile[1].z)
-          if ( tile_4.find_object(mo_way) != null ) {
-            tile_4_d = tile_4.get_way_dirs(wt)
-            if ( tile_2_speed >= tile_4.find_object(mo_way).get_desc().get_topspeed() && tile_4_d == 12 ) {
-              remove_tile = tile_4
+          check_way_tile[3] = tile_x(check_way_tile[1].x+1, check_way_tile[1].y-1, check_way_tile[1].z)
+          if ( check_way_tile[3].find_object(mo_way) != null ) {
+            tile_4_d = check_way_tile[3].get_way_dirs(wt)
+            if ( tile_2_speed >= check_way_tile[3].find_object(mo_way).get_desc().get_topspeed() && tile_4_d == 12 ) {
+              remove_tile = check_way_tile[3]
             } else if ( tile_4_d == 12 ) {
               remove_tile = check_way_tile[1]
             }
           }
           break
         case 6:
-          tile_4 = tile_x(check_way_tile[1].x+1, check_way_tile[1].y+1, check_way_tile[1].z)
-          if ( tile_4.find_object(mo_way) != null ) {
-            tile_4_d = tile_4.get_way_dirs(wt)
-            if ( tile_2_speed >= tile_4.find_object(mo_way).get_desc().get_topspeed() && tile_4_d == 9 ) {
-              remove_tile = tile_4
+          check_way_tile[3] = tile_x(check_way_tile[1].x+1, check_way_tile[1].y+1, check_way_tile[1].z)
+          if ( check_way_tile[3].find_object(mo_way) != null ) {
+            tile_4_d = check_way_tile[3].get_way_dirs(wt)
+            if ( tile_2_speed >= check_way_tile[3].find_object(mo_way).get_desc().get_topspeed() && tile_4_d == 9 ) {
+              remove_tile = check_way_tile[3]
             } else if ( tile_4_d == 9 ) {
               remove_tile = check_way_tile[1]
             }
           }
           break
         case 9:
-          tile_4 = tile_x(check_way_tile[1].x-1, check_way_tile[1].y-1, check_way_tile[1].z)
-          if ( tile_4.find_object(mo_way) != null ) {
-            tile_4_d = tile_4.get_way_dirs(wt)
-            if ( tile_2_speed >= tile_4.find_object(mo_way).get_desc().get_topspeed() && tile_4_d == 6 ) {
-              remove_tile = tile_4
+          check_way_tile[3] = tile_x(check_way_tile[1].x-1, check_way_tile[1].y-1, check_way_tile[1].z)
+          if ( check_way_tile[3].find_object(mo_way) != null ) {
+            tile_4_d = check_way_tile[3].get_way_dirs(wt)
+            if ( tile_2_speed >= check_way_tile[3].find_object(mo_way).get_desc().get_topspeed() && tile_4_d == 6 ) {
+              remove_tile = check_way_tile[3]
             } else if ( tile_4_d == 6 ) {
               remove_tile = check_way_tile[1]
             }
           }
           break
         case 12:
-          tile_4 = tile_x(check_way_tile[1].x-1, check_way_tile[1].y+1, check_way_tile[1].z)
-          if ( tile_4.find_object(mo_way) != null ) {
-            tile_4_d = tile_4.get_way_dirs(wt)
-            if ( tile_2_speed >= tile_4.find_object(mo_way).get_desc().get_topspeed() && tile_4_d == 3 ) {
-              remove_tile = tile_4
+          check_way_tile[3] = tile_x(check_way_tile[1].x-1, check_way_tile[1].y+1, check_way_tile[1].z)
+          if ( check_way_tile[3].find_object(mo_way) != null ) {
+            tile_4_d = check_way_tile[3].get_way_dirs(wt)
+            if ( tile_2_speed >= check_way_tile[3].find_object(mo_way).get_desc().get_topspeed() && tile_4_d == 3 ) {
+              remove_tile = check_way_tile[3]
             } else if ( tile_4_d == 3 ) {
               remove_tile = check_way_tile[1]
             }
@@ -4499,49 +4540,124 @@ function optimize_way_line(route, wt, int_run, o_line) {
     }
     // END :: check station in line
 
-    // START :: build bridges and tunnel - 2 to 4 tiles
+    // START :: build bridges and tunnel - 2 to 7 tiles
     local build_bridge = 0
     local build_tunnel = 0
     local build_tile = null
+    local tile_list = [] // tunnel tile list
+    local new_route = [] // new route tile list
+    local sig_tile = []  // tile has signal; [0] = tile, [1] = ribi, [2] = signal object
 
-    tile_4 = tile_x(route[i+2].x, route[i+2].y, route[i+2].z)
-    tile_4_d = tile_4.get_way_dirs(wt)
+    check_way_tile[3] = tile_x(route[i+2].x, route[i+2].y, route[i+2].z)
+    tile_4_d = check_way_tile[3].get_way_dirs(wt)
 
+    // test 6 tiles : tunnel / reroute
+    if ( check_way_tile[2].z > check_way_tile[1].z && check_way_tile[1].z == check_way_tile[0].z
+            && check_way_tile[0].get_slope() == 0 && (i + 10) < route.len() && !check_way_tile[1].is_tunnel() ) {
+      //gui.add_message_at(our_player, "check tunnel: " + coord3d_to_string(route[i]), route[i])
+
+      local test_route = route.slice(i-1, i+10)
+
+      local create_tunnel = check_build_tunnel(test_route, wt)
+      if ( create_tunnel ) {
+        build_tile = route[i+10]
+        count_build++
+        reroute = true
+        //gui.add_message_at(our_player, "check tunnel: check_build_tunnel() true", world.get_time())
+      } else {
+        //gui.add_message_at(our_player, "check tunnel: check_build_tunnel() false", world.get_time())
+        continue
+      }
+
+    }
+
+    // found signal and treeway -> double way
+    if ( check_way_tile[1].find_object(mo_signal) && (dir.is_threeway(check_way_tile[1].get_way_dirs(wt))
+          || dir.is_threeway(check_way_tile[2].get_way_dirs(wt)) || dir.is_threeway(check_way_tile[3].get_way_dirs(wt)) ) ) {
+
+      local slope_count = 0
+      local route = []
+      local asf = astar_route_finder(wt)
+      local result = asf.search_route([check_way_tile[2]], [check_way_tile[0]])
+      //local way = check_way_tile[0].find_object(mo_way).get_desc()
+      //local result = test_route(our_player, [check_way_tile[2]], [check_way_tile[0]], way)
+      if ("err" in result) {
+        gui.add_message_at(our_player, "double way route tunnel not found: " + coord3d_to_string(check_way_tile[0]), check_way_tile[0])
+      } else {
+        local set = 0
+        foreach(node in result.routes) {
+          local tile = tile_x(node.x, node.y, node.z)
+          if ( dir.is_threeway(tile.get_way_dirs(wt)) ) {
+            set++
+          }
+
+          if ( set == 1 ) {
+            route.append(tile)
+            //gui.add_message_at(our_player, "double way route tunnel: " + coord3d_to_string(tile), tile)
+            local c = route.len() - 1
+            if ( c > 2 && route[c-2].z > route[c-1].z && route[c-1].z == route[c].z ) {
+                 // && route[0].get_slope() == 0 && (i + 10) < route.len() && !check_way_tile[1].is_tunnel()
+              break
+            }
+            if ( tile.get_slope() == 0 ) {
+              slope_count++
+            }
+          }
+        }
+        route.reverse()
+      }
+      if ( slope_count != route.len() ) {
+
+        if ( route.len() < 10 ) {
+          route.resize(10, route[route.len()-1])
+        }
+
+        local create_tunnel = check_build_tunnel(route, wt)
+        if ( create_tunnel ) {
+          //gui.add_message_at(our_player, "check tunnel double way: check_build_tunnel() true", world.get_time())
+        } else {
+          //gui.add_message_at(our_player, "check tunnel double way: check_build_tunnel() false", world.get_time())
+        }
+      }
+    }
 
     // tile 1 - 3 direction 5 or 10 -> way_d = 1
     // tile 1 - 4 direction 5 or 10 -> way_d = 2
     local way_d = 0
-    if ( tile_1_d == 5 || tile_1_d == 10 ) {
-      if ( tile_1_d == tile_2_d && tile_2_d == tile_3_d && tile_3_d == tile_4_d && check_way_tile[0].z == tile_4.z && check_way_tile[0].get_slope() > 0 && tile_4.get_slope() > 0 ) {
-        gui.add_message_at(our_player, " 4461 4 tiles ", check_way_tile[0])
+    if ( ( tile_1_d == 5 || tile_1_d == 10 ) && !reroute ) {
+      if ( tile_1_d == tile_2_d && tile_2_d == tile_3_d && tile_3_d == tile_4_d && check_way_tile[0].z == check_way_tile[3].z && check_way_tile[0].get_slope() > 0 && check_way_tile[3].get_slope() > 0 ) {
+        //gui.add_message_at(our_player, " 4461 4 tiles ", check_way_tile[0])
         if ( our_player.get_current_cash() > 500000 ) {
-          if ( check_way_tile[0].z == check_way_tile[1].z && check_way_tile[1].z == tile_3.z ) {
+          if ( check_way_tile[0].z == check_way_tile[1].z && check_way_tile[1].z == check_way_tile[2].z ) {
             build_bridge = 2
-            build_tile = tile_4
-          } else if ( check_way_tile[0].z < check_way_tile[1].z && check_way_tile[1].z == tile_3.z ) {
+            build_tile = check_way_tile[3]
+          /*} else if ( check_way_tile[0].z < check_way_tile[1].z && check_way_tile[1].z == check_way_tile[2].z ) {
             build_tunnel = 2
-            build_tile = tile_4
+            build_tile = check_way_tile[3]*/
           }
         } else {
           continue
         }
-        gui.add_message_at(our_player, " build_tunnel " + build_tunnel, check_way_tile[0])
-      } else if ( tile_1_d == tile_2_d &&  tile_2_d == tile_3_d && check_way_tile[0].z == tile_3.z && check_way_tile[0].get_slope() > 0 && tile_3.get_slope() > 0 ) {
-        gui.add_message_at(our_player, " 4472 3 tiles ", check_way_tile[0])
+        //gui.add_message_at(our_player, " build_tunnel " + build_tunnel, check_way_tile[0])
+      } else if ( tile_1_d == tile_2_d &&  tile_2_d == tile_3_d && check_way_tile[0].z == check_way_tile[2].z && check_way_tile[0].get_slope() > 0 && check_way_tile[2].get_slope() > 0 ) {
+        //gui.add_message_at(our_player, " 4472 3 tiles ", check_way_tile[0])
         if ( our_player.get_current_cash() > 500000 ) {
-          if ( check_way_tile[0].z == check_way_tile[1].z && check_way_tile[1].z == tile_3.z ) {
+          if ( check_way_tile[0].z == check_way_tile[1].z && check_way_tile[1].z == check_way_tile[2].z ) {
             build_bridge = 2
-            build_tile = tile_3
-          } else if ( check_way_tile[0].z < check_way_tile[1].z ) {
+            build_tile = check_way_tile[2]
+          /*} else if ( check_way_tile[0].z < check_way_tile[1].z ) {
             build_tunnel = 2
-            build_tile = tile_3
+            build_tile = check_way_tile[2]*/
           }
         } else {
           continue
         }
-        gui.add_message_at(our_player, " build_tunnel " + build_tunnel, check_way_tile[0])
+        //gui.add_message_at(our_player, " build_tunnel " + build_tunnel, check_way_tile[0])
+      //} else if ( check_way_tile[0].z == check_way_tile[2].z && check_way_tile[1].z > check_way_tile[0].z ) {
+        //build_tunnel = 3
+        //build_tile = check_way_tile[2]
       } else if ( tile_1_d == tile_2_d && check_way_tile[0].z == check_way_tile[1].z && check_way_tile[0].get_slope() > 0 && check_way_tile[1].get_slope() > 0 ) {
-        gui.add_message_at(our_player, " 4483 ", check_way_tile[0])
+        //gui.add_message_at(our_player, " 4483 ", check_way_tile[0])
         // slope down - slope up -> bridge
         // slope up - slope down -> terraform down ( build_tunnel = 1 )
         if ( (check_way_tile[0].get_slope() == 4 && check_way_tile[1].get_slope() == 36 && check_way_tile[0].y < check_way_tile[1].y) || (check_way_tile[0].get_slope() == 36 && check_way_tile[1].get_slope() == 4 && check_way_tile[0].y > check_way_tile[1].y)  ) {
@@ -4561,14 +4677,16 @@ function optimize_way_line(route, wt, int_run, o_line) {
         //gui.add_message_at(our_player, " optimize way way_d " + way_d, tile_1)
         //gui.add_message_at(our_player, " optimize way build_bridge " + build_bridge, check_way_tile[0])
       }
+
+
     }
 
 
     if ( print_message_box > 0 && ( build_bridge > 0 || build_tunnel > 0 ) ) {
       gui.add_message_at(our_player, " tile_1/check_way_tile[0] " + coord3d_to_string(check_way_tile[0]) + " dir " + tile_1_d, check_way_tile[0])
       gui.add_message_at(our_player, " tile_2/check_way_tile[1] " + coord3d_to_string(check_way_tile[1]) + " dir " + tile_2_d, check_way_tile[1])
-      gui.add_message_at(our_player, " tile_3 " + coord3d_to_string(tile_3) + " dir " + tile_3_d, tile_3)
-      gui.add_message_at(our_player, " tile_4 " + coord3d_to_string(tile_4) + " dir " + tile_4_d, tile_4)
+      gui.add_message_at(our_player, " tile_3/check_way_tile[2] " + coord3d_to_string(check_way_tile[2]) + " dir " + tile_3_d, check_way_tile[2])
+      gui.add_message_at(our_player, " tile_4/check_way_tile[3] " + coord3d_to_string(check_way_tile[3]) + " dir " + tile_4_d, check_way_tile[3])
       //::debug.pause()
       if ( build_bridge > 0 ) {
         gui.add_message_at(our_player, " optimize way build_bridge " + build_bridge, check_way_tile[0])
@@ -4594,13 +4712,29 @@ function optimize_way_line(route, wt, int_run, o_line) {
       }
     }
 
+    if ( new_route.len() > 0 ) {
+      gui.add_message_at(our_player, "---------------- new route ", new_route[0])
+      for ( local i = 1; i < new_route.len(); i++ ) {
+        err = command_x.build_way(our_player, new_route[i-1], new_route[i], way_obj, true)
+
+      }
+
+      local tool = command_x(tool_remove_way)
+      err = tool.work(our_player, tile_list[0], tile_list[2], "" + wt)
+
+      if ( dir.is_threeway(tile_list[tile_list.len()-1].get_way_dirs(wt)) ) {
+        err = tool.work(our_player, tile_list[2], tile_list[tile_list.len()-1], "" + wt)
+      }
+
+    }
+
     local err = null
       // slope up - slope down -> tunnel
       if ( build_tunnel == 1 ) {
         local step_ok = true
         // not build tunnel -> set slope down
-        local tile_4 = tile_x(route[i-2].x, route[i-2].y, route[i-2].z)
-        tile_4_d = tile_4.get_way_dirs(wt)
+        check_way_tile[3] = tile_x(route[i-2].x, route[i-2].y, route[i-2].z)
+        tile_4_d = check_way_tile[3].get_way_dirs(wt)
         /*if ( tile_4.find_object(mo_building) != null || tile_4.find_object(mo_bridge) != null ) { //dir.is_single(tile_4_d)
           local tool = command_x(tool_remover)
           err = tool.work(our_player, tile_3)
@@ -4609,22 +4743,22 @@ function optimize_way_line(route, wt, int_run, o_line) {
           local tool = command_x(tool_remove_way)
           local err = tool.work(our_player, tile_3, tile_4, "" + wt)
         }*/
-        if ( tile_3.find_object(mo_bridge) == null && tile_4.find_object(mo_bridge) == null && tile_4.find_object(mo_building) == null && tile_3.find_object(mo_building) == null ) {
+        if ( check_way_tile[2].find_object(mo_bridge) == null && check_way_tile[3].find_object(mo_bridge) == null && check_way_tile[3].find_object(mo_building) == null && check_way_tile[2].find_object(mo_building) == null ) {
           local tool = command_x(tool_remove_way)
-          err = tool.work(our_player, tile_4, tile_3, "" + wt)
+          err = tool.work(our_player, check_way_tile[3], check_way_tile[2], "" + wt)
         } else {
           remove_tile_to_empty(check_way_tile[0], wt, 0)
           remove_tile_to_empty(check_way_tile[1], wt, 0)
         }
 
-        local way_obj = tile_4.find_object(mo_way).get_desc()
+        local way_obj = check_way_tile[3].find_object(mo_way).get_desc()
         if ( !way_obj.is_available(world.get_time()) ) {
           way_obj = find_object("way", wt, speed)
         }
 
         if ( err != null ) {
           // tile not remove -> restore way
-          err = command_x.build_way(our_player, tile_4, tile_3, way_obj, true)
+          err = command_x.build_way(our_player, check_way_tile[3], check_way_tile[2], way_obj, true)
           step_ok = false
         }
 
@@ -4688,68 +4822,120 @@ function optimize_way_line(route, wt, int_run, o_line) {
           }
 
           err = null
-          err = command_x.build_way(our_player, tile_4, tile_3, way_obj, true)
-          if (err != null ) {
-            gui.add_message_at(our_player, " build tunnel " + coord3d_to_string(tile_4) + " - " + coord3d_to_string(tile_3) + ": " + err, world.get_time())
-          } else {
+          err = command_x.build_way(our_player, check_way_tile[3], check_way_tile[2], way_obj, true)
+          if ( err == null || err == "" ) {
             count_build++
             reroute = true
+          } else {
+            gui.add_message_at(our_player, " build tunnel " + coord3d_to_string(check_way_tile[3]) + " - " + coord3d_to_string(check_way_tile[2]) + ": " + err, world.get_time())
           }
 
         }
 
         // restor exist catenary
         if ( catenary_obj != null ) {
-          command_x.build_wayobj(our_player, tile_4, tile_3, catenary_obj)
+          command_x.build_wayobj(our_player, check_way_tile[3], check_way_tile[2], catenary_obj)
         }
-      } else if ( build_tunnel == 2 ) {
-        err = null
-        // build tunnel - not work tunnel tool script ai
-        //local tile_4 = tile_x(route[i-2].x, route[i-2].y, route[i-2].z)
-        local txt = coord3d_to_string(check_way_tile[0])
+
+      } /*else if ( build_tunnel == 3 ) {
+        // build selectiv tunnel
+        // check_way_tile[0].z == check_way_tile[2].z
+
+        build_tile = tile_list[tile_list.len()-2]
+
+        local way_tile0_txt = coord3d_to_string(tile_list[0]) // for debug
         local tool = command_x(tool_remove_way)
-        err = tool.work(our_player, check_way_tile[0], build_tile, "" + wt)
 
-        // One coordinate, not two: from the surface the tunnel tool has no
-        // two-click mode at all, it digs to the far side of the hill by
-        // itself. Asking for two coordinates makes the script api refuse
-        // the call with "First click has side effects", because the first
-        // click would already have built the tunnel.
-        tool = command_x(tool_build_tunnel)
-        err = tool.work(our_player, check_way_tile[0], tunnel_obj.get_name())
+        local trial = 0
+        do {
+          err = tool.work(our_player, tile_list[1], build_tile, "" + wt)
+          trial++
+        } while (err != null && trial < 4)
 
-        //err = command_x.build_tunnel_at(our_player, tile_1, tunnel_obj)
+        local t = null
+        if ( err == null ) {
+          t = command_x(tool_build_tunnel)
+          t.set_flags(2)
+          // portal
+          err = t.work(our_player, tile_list[1], tunnel_obj.get_name())
+        }
+        if ( err == null ) {
+          // portal
+          err = t.work(our_player, build_tile, tunnel_obj.get_name())
+        }
+        if ( err == null ) {
+          // tunnel way
+          local d = tile_list[1].get_way_dirs(wt)
+          local b_tile = null
+          switch (d) {
+            case 1:
+              b_tile = tile_x(tile_list[1].x, tile_list[1].y+1, tile_list[1].z)
+              break
+            case 2:
+              b_tile = tile_x(tile_list[1].x-1, tile_list[1].y, tile_list[1].z)
+              break
+            case 4:
+              b_tile = tile_x(tile_list[1].x, tile_list[1].y-1, tile_list[1].z)
+              break
+            case 8:
+              b_tile = tile_x(tile_list[1].x+1, tile_list[1].y, tile_list[1].z)
+              break
+          }
+          local b_tile_text = coord3d_to_string(b_tile) // for debug
+          t.set_flags(0)
+          err = t.work(our_player, tile_list[1], b_tile, tunnel_obj.get_name())
+          err = t.work(our_player, b_tile, build_tile, tunnel_obj.get_name())
+        }
+
         if (err != null ) {
           gui.add_message_at(our_player, " build tunnel: " + err, world.get_time())
+          reroute = false
+          // to do restore way
         } else {
           count_build++
+          check_way_tile[0] = tile_list[1]
           reroute = true
-        }
-
-        if ( !check_way_tile[0].is_tunnel() && build_tile.is_tunnel() ) {
-          // no tunnel built -> restor way
-          err = command_x.build_way(our_player, check_way_tile[0], build_tile, way_obj, true)
+          gui.add_message_at(our_player, " build tunnel: " + coord3d_to_string(tile_list[1]), tile_list[1])
         }
 
         // restor exist catenary
         if ( catenary_obj != null ) {
-          command_x.build_wayobj(our_player, check_way_tile[0], build_tile, catenary_obj)
+          command_x.build_wayobj(our_player, tile_list[1], build_tile, catenary_obj)
         }
 
-        //::debug.pause()
+        // restor signal
+        if ( sig_tile.len() == 2 ) {
+          local obj_sign = find_signal("is_signal", wt)
+          local try_catch = 0
+          while(true){
+            local err = command_x.build_sign_at(our_player, sig_tile[0], obj_sign)
+            if ( err == null ) {
+              local ribi = sig_tile[0].get_way_dirs_masked(wt)
+              if (ribi == sig_tile[1])
+                break
+            } else if (try_catch == 5) {
+                break
+            }
+            try_catch++
+          }
+          if ( try_catch == 5 ) {
+            gui.add_message_at(our_player, " restor signal fail: " + coord3d_to_string(sig_tile[0]), sig_tile[0])
+          }
 
-      }
+        }
+
+      }*/
 
       // slope down - slope up -> bridge
       if ( build_bridge == 1 ) {
         local err = null
-        local tile_4 = tile_x(route[i-2].x, route[i-2].y, route[i-2].z)
+        check_way_tile[3] = tile_x(route[i-2].x, route[i-2].y, route[i-2].z)
         //local err = remove_tile_to_empty(tile_2, wt, 0)
 
 
-        if ( tile_3.find_object(mo_bridge) == null && tile_4.find_object(mo_bridge) == null && tile_4.find_object(mo_building) == null && tile_3.find_object(mo_building) == null ) {
+        if ( check_way_tile[2].find_object(mo_bridge) == null && check_way_tile[3].find_object(mo_bridge) == null && check_way_tile[3].find_object(mo_building) == null && check_way_tile[2].find_object(mo_building) == null ) {
           local tool = command_x(tool_remove_way)
-          err = tool.work(our_player, tile_4, tile_3, "" + wt)
+          err = tool.work(our_player, check_way_tile[3], check_way_tile[2], "" + wt)
         } else {
           err = remove_tile_to_empty(check_way_tile[0], wt, 0)
           if ( err ) {
@@ -4810,9 +4996,9 @@ function optimize_way_line(route, wt, int_run, o_line) {
 
 
               if ( err == null ) {
-                err = command_x.build_way(our_player, tile_4, tile_3, way_obj, true)
+                err = command_x.build_way(our_player, check_way_tile[3], check_way_tile[2], way_obj, true)
                 if (err != null ) {
-                  gui.add_message_at(our_player, "#4350# build way " + coord3d_to_string(tile_4) + " - " + coord3d_to_string(tile_3) + ": " + err, world.get_time())
+                  gui.add_message_at(our_player, "#4350# build way " + coord3d_to_string(check_way_tile[3]) + " - " + coord3d_to_string(check_way_tile[2]) + ": " + err, world.get_time())
                 } else {
                   count_build++
                   reroute = true
@@ -4862,12 +5048,17 @@ function optimize_way_line(route, wt, int_run, o_line) {
         local asf = astar_route_finder(wt)
         local result = asf.search_route([build_tile], [check_way_tile[0]])
         local ii = i - 1
-        foreach(node in result.routes) {
-          local tile = tile_x(node.x, node.y, node.z)
-          route[ii] = tile
-          ii++
+        if ("err" in result) {
+          //gui.add_message_at(our_player, "double way route tunnel not found: " + coord3d_to_string(check_way_tile[0]), check_way_tile[0])
+        } else {
+          foreach(node in result.routes) {
+            local tile = tile_x(node.x, node.y, node.z)
+            route[ii] = tile
+            ii++
+          }
+          reroute = false
         }
-        reroute = false
+
       }
     // END :: build bridges and tunnel - 2 to 4 tiles
 
@@ -4906,7 +5097,7 @@ function optimize_way_line(route, wt, int_run, o_line) {
 
         }
       } else if ( tile_2_d == 10 && pl_check == our_player_nr ) {
-        local t_tile = tile_2
+        local t_tile = check_way_tile[1]
         if ( check_way_tile[1].x > check_way_tile[0].x ) {
           local check_gr = tile_x(t_tile.x+1, t_tile.y, t_tile.z)
           for ( local x = 1; route[i].is_bridge(); x++ ) {
@@ -4935,7 +5126,7 @@ function optimize_way_line(route, wt, int_run, o_line) {
       }
       if ( bridge_len == 4 && print_message_box == 1 ) {
         gui.add_message_at(our_player, " test bridge : bridge_len = " + bridge_len + " : remove_bridge = " + remove_bridge, check_way_tile[0])
-        gui.add_message_at(our_player, " tile_4 " + coord3d_to_string(tile_4), world.get_time())
+        gui.add_message_at(our_player, " tile_4/check_way_tile[3] " + coord3d_to_string(check_way_tile[3]), world.get_time())
         gui.add_message_at(our_player, " build_tile " + coord3d_to_string(tile_x(route[i-1].x, route[i-1].y, route[i-1].z)), world.get_time())
         ::debug.pause()
         //sleep()
@@ -4980,12 +5171,12 @@ function optimize_way_line(route, wt, int_run, o_line) {
     // replace crossing to road bridge
     local check_crossing = check_way_tile[1].find_object(mo_crossing)
     if ( check_crossing != null ) {
-      local tile_way = [check_way_tile[0].find_object(mo_way), tile_3.find_object(mo_way)]
+      local tile_way = [check_way_tile[0].find_object(mo_way), check_way_tile[2].find_object(mo_way)]
       local pl_check = [tile_way[0].get_owner().nr, tile_way[1].get_owner().nr]
       local build_check = 0
       if ( (pl_check[0] == our_player_nr || pl_check[0] == 1) && (pl_check[1] == our_player_nr || pl_check[1] == 1) ) {
         // no bridge by bridge and tunnel
-        if ( !check_way_tile[0].is_bridge() && !tile_3.is_bridge() && !check_way_tile[0].is_tunnel() && !tile_3.is_tunnel() ) {
+        if ( !check_way_tile[0].is_bridge() && !check_way_tile[2].is_bridge() && !check_way_tile[0].is_tunnel() && !check_way_tile[2].is_tunnel() ) {
           build_check = 1
         }
       }
@@ -5003,10 +5194,10 @@ function optimize_way_line(route, wt, int_run, o_line) {
           local cnv_count = check_way_tile[1].find_object(mo_way).get_convoys_passed()[1]
           if ( cnv_count > 100 ) {
             local tool = command_x(tool_remove_way)
-            local err = tool.work(our_player, check_way_tile[0], tile_3, "" + wt)
+            local err = tool.work(our_player, check_way_tile[0], check_way_tile[2], "" + wt)
             //gui.add_message_at(our_player, " remove way: " + err, tile_1)
             if (err == null) {
-              err = command_x.build_bridge(our_player, check_way_tile[0], tile_3, bridge_obj)
+              err = command_x.build_bridge(our_player, check_way_tile[0], check_way_tile[2], bridge_obj)
               if (err != null ) {
                 gui.add_message_at(our_player, " build bridge: " + err, check_way_tile[0])
               } else {
@@ -5040,6 +5231,296 @@ function optimize_way_line(route, wt, int_run, o_line) {
     return false
   }
 
+}
+
+/**
+ *  search route and build tunnel
+ *
+ *  @param start tile_x
+ *  @param end tile_x
+ *
+ */
+function check_build_tunnel(route, wt) {
+
+/*  local route = []
+
+  local asf = astar_route_finder(wt)
+  local result = asf.search_route([end], [start])
+  // result is contains routes-array or error message
+  // route is backward from end to start
+
+  if ("err" in result) {
+    return false
+  }
+  else {
+    // route found
+    foreach(node in result.routes) {
+      local tile = tile_x(node.x, node.y, node.z)
+      route.append(tile)
+    }
+  }*/
+
+  local speed = tile_x(route[0].x, route[0].y, route[0].z).find_object(mo_way).get_desc().get_topspeed()
+  // tunnel
+  local tunnel_obj = find_object("tunnel", wt, speed)
+  local build_tile = null
+  // way
+  local way_obj = route[0].find_object(mo_way).get_desc()
+  if ( !way_obj.is_available(world.get_time()) ) {
+    way_obj = find_object("way", wt, way_obj.get_topspeed())
+  }
+
+  local err = null
+  // index 0 = tile 1
+  local check_way_tile = []
+  local set_tiles = 4 // 4 tiles for check way
+  check_way_tile.resize(set_tiles, null)
+  local check_way_tile_d = []
+  check_way_tile_d.resize(set_tiles, null)
+
+  local reroute = false
+
+  for ( local i = 1; i < (route.len() - 4); i++ ) {
+
+    for ( local j = 0; j < check_way_tile.len(); j++ ) {
+      local x = j - 1
+      check_way_tile[j] = tile_x(route[i+x].x, route[i+x].y, route[i+x].z)
+      check_way_tile_d[j] = check_way_tile[j].get_way_dirs(wt)
+    }
+
+    local tile_list = [] // tunnel tile list
+    local new_route = [] // new route tile list
+    local sig_tile = []  // tile has signal; [0] = tile, [1] = ribi, [2] = signal object
+
+    check_way_tile[3] = tile_x(route[i+2].x, route[i+2].y, route[i+2].z)
+    //local tile_4_d = check_way_tile[3].get_way_dirs(wt)
+
+    // test 6 tiles : tunnel / reroute
+    if ( check_way_tile[2].z > check_way_tile[1].z && check_way_tile[1].z == check_way_tile[0].z && check_way_tile[0].get_slope() == 0 ) {
+      local j = 6
+      if ( (i + j) < route.len() ) {
+        for ( j; j > 2; j-- ) {
+          if ( route[i+j].z == check_way_tile[1].z && route[i+j].get_slope() == 0 ) {
+
+          } else if ( (route[i+j].z + 1 ) == check_way_tile[1].z && j > 5 ) {
+
+          } else {
+            break
+          }
+        }
+
+        if ( route[i+j].z == check_way_tile[1].z ) {
+          j++
+          for ( local k = -1; k <= j; k++ ) {
+            if ( dir.is_twoway(route[i+k].get_way_dirs(wt)) ) {
+              tile_list.append(route[i+k])
+              local sig = route[i+k].find_object(mo_signal)
+              if ( sig != null ) {
+                sig_tile.append(route[i+k])
+                sig_tile.append(route[i+k].get_way_dirs_masked(wt))
+              }
+            } else if ( k > 2 && k < 6 && dir.is_threeway(route[i+k].get_way_dirs(wt)) && route[i+k].z < tile_list[2].z ) {
+              tile_list.append(route[i+k])
+              //gui.add_message_at(our_player, "tile_list threeway: " + coord3d_to_string(tile_list[k]), world.get_time())
+              break
+            } else {
+              //gui.add_message_at(our_player, "tile_list clear ", world.get_time())
+              tile_list.clear()
+              break
+            }
+            //gui.add_message_at(our_player, "tile_list route tunnel: " + coord3d_to_string(tile_list[k+1]), tile_list[k+1])
+          }
+
+          // new way search
+          /*if ( tile_list.len() > 0 ) {
+
+            /*local way_obj = route[0].find_object(mo_way).get_desc() //way_list[0]
+            if ( !way_obj.is_available(world.get_time()) ) {
+              way_obj = find_object("way", wt, way_obj.get_topspeed())
+            }* /
+            local result = test_route(our_player, [tile_list[tile_list.len()-1]], [tile_list[0]], way_obj)
+            //asf.search_route([tile_list[0]], [tile_list[tile_list.len()-1]])
+
+            if ( "routes" in result ) {
+              foreach(node in result.routes) {
+                local t = tile_x(node.x, node.y, node.z)
+                if ( t.z == tile_list[0].z ) {
+                  new_route.append(t)
+                  reroute = true
+                  //gui.add_message_at(our_player, "---------------- new_route ", t)
+                } else {
+                  new_route.clear()
+                  reroute = false
+                  break
+                }
+              }
+            }
+          }
+
+          if ( new_route.len() > 0 ) {
+            //gui.add_message_at(our_player, "---------------- new_route ", new_route[0])&& new_route.len() == 0
+          }*/
+
+          // Build tunnels if the profit of the last 2 months is positive.
+          local player_profit = our_player.get_profit()
+          if ( player_profit[1] > 0 && player_profit[2] > 0 && tile_list.len() > 0 ) {
+            //build_tunnel = 3
+
+            build_tile = tile_list[tile_list.len()-2]
+
+            local way_tile0_txt = coord3d_to_string(tile_list[0]) // for debug
+            local tool = command_x(tool_remove_way)
+
+            local trial = 0
+            do {
+              err = tool.work(our_player, tile_list[1], build_tile, "" + wt)
+              trial++
+            } while (err != null && trial < 4)
+
+            local t = null
+            if ( err == null ) {
+              t = command_x(tool_build_tunnel)
+              t.set_flags(2)
+              // portal
+              err = t.work(our_player, tile_list[1], tunnel_obj.get_name())
+            }
+            if ( err == null ) {
+              // portal
+              err = t.work(our_player, build_tile, tunnel_obj.get_name())
+            }
+            if ( err == null ) {
+              // tunnel way
+              /*local b_tile = null
+              local d = tile_list[1].get_way_dirs(wt)
+              switch (d) {
+                case 1:
+                  b_tile = tile_x(tile_list[1].x, tile_list[1].y+1, tile_list[1].z)
+                  break
+                case 2:
+                  b_tile = tile_x(tile_list[1].x-1, tile_list[1].y, tile_list[1].z)
+                  break
+                case 4:
+                  b_tile = tile_x(tile_list[1].x, tile_list[1].y-1, tile_list[1].z)
+                  break
+                case 8:
+                  b_tile = tile_x(tile_list[1].x+1, tile_list[1].y, tile_list[1].z)
+                  break
+              }
+              local b_tile_text = coord3d_to_string(b_tile) // for debug
+              */
+
+              t.set_flags(0)
+              local trial = 0
+              //gui.add_message_at(our_player, " while( dir.is_single(build_tile.get_way_dirs(wt)) ) " + trial, world.get_time())
+              while( dir.is_single(build_tile.get_way_dirs(wt)) ){
+                trial++
+
+                local t1 = tile_x( tile_list[trial].x, tile_list[trial].y, tile_list[1].z )
+                local t2 = tile_x( tile_list[trial+1].x, tile_list[trial+1].y, tile_list[1].z )
+
+                err = t.work(our_player, t1, t2, tunnel_obj.get_name())
+
+                if ( trial == tile_list.len() -2 ) {
+                  break
+                }
+              }
+              //gui.add_message_at(our_player, " while( dir.is_single(build_tile.get_way_dirs(wt)) ) " + trial, world.get_time())
+
+
+              /*err = t.work(our_player, tile_list[1], b_tile, tunnel_obj.get_name())
+              gui.add_message_at(our_player, " build tunnel tile_list[1], b_tile err: " + err, world.get_time())
+
+              if ( err == null ) {
+                err = t.work(our_player, b_tile, build_tile, tunnel_obj.get_name())
+                gui.add_message_at(our_player, " build tunnel b_tile, build_tile err: " + err, world.get_time())
+              }*/
+            }
+
+            if ( dir.is_single(build_tile.get_way_dirs(wt)) ) {
+              //gui.add_message_at(our_player, " build tunnel err: " + err, world.get_time())
+              // to do restore way
+              local tool = command_x(tool_remover)
+              tool.work(our_player, tile_list[1])
+              tool.work(our_player, build_tile)
+
+
+              local as = astar_builder()
+              as.builder = way_planner_x(our_player)
+              as.way = way_obj
+              as.builder.set_build_types(way_obj)
+              as.bridger = pontifex(our_player, way_obj)
+              if (as.bridger.bridge == null) {
+                as.bridger = null
+              }
+              local res = as.search_route([tile_list[0]], [tile_list[tile_list.len()-1]], 1)
+
+              if ("err" in res) {
+                reroute = false
+                // todo build tile_list tiles
+              } else {
+                reroute = true
+
+              }
+
+            } else {
+
+              check_way_tile[0] = tile_list[1]
+              reroute = true
+              //gui.add_message_at(our_player, " build tunnel: " + coord3d_to_string(tile_list[1]), tile_list[1])
+            }
+
+            //reroute = true
+          }
+        }
+        //build_tile = tile_x(route[i+j].x, route[i+j].y, route[i+j].z)
+      }
+    }
+
+    // catenary
+    local catenary_obj = null
+    if ( route[0].find_object(mo_wayobj) != null ) {
+      catenary_obj = route[0].find_object(mo_wayobj).get_desc()
+      if ( catenary_obj != null && !catenary_obj.is_available(world.get_time()) ) {
+        catenary_obj = find_object("catenary", wt, catenary_obj.get_topspeed())
+      }
+    }
+
+    // restor exist catenary
+    if ( catenary_obj != null && tile_list.len() > 3) {
+      command_x.build_wayobj(our_player, tile_list[1], build_tile, catenary_obj)
+    }
+
+    // restor signal
+    if ( sig_tile.len() == 2 ) {
+      local obj_sign = find_signal("is_signal", wt)
+      local trial = 0
+      if ( !sig_tile[0].has_way(wt) ) {
+        sig_tile[0].z = build_tile.z
+      }
+
+      while(true){
+        local err = command_x.build_sign_at(our_player, sig_tile[0], obj_sign)
+        if ( err == null ) {
+          local ribi = sig_tile[0].get_way_dirs_masked(wt)
+          if (ribi == sig_tile[1])
+            break
+        } else if (try_catch == 5) {
+          break
+        }
+        trial++
+      }
+      if ( trial == 5 ) {
+        gui.add_message_at(our_player, " restor signal fail: " + coord3d_to_string(sig_tile[0]), sig_tile[0])
+      }
+
+    }
+
+    if ( reroute ) {
+      return true
+    }
+  }
+
+  return false
 }
 
 /**
@@ -6536,15 +7017,24 @@ function terraform_way(tiles, tiles_build, tr, tl, way_len, d) {
                   gui.add_message_at(b_player, " build_side " + build_side, tiles_build[i])
                 }
 
+                local grid_tile = null
+
                 if ( tile_build_slope.find(build_hight.get_slope()) != null && tile_a_slope.find(tile_a.get_slope()) != null && test_tile_is_empty(tile_a1) && test_tile_is_empty(tile_b1) ) {
                   //gui.add_message_at(b_player, " #6414# --", world.get_time())
                   if ( straight_slope == true && build_side == 0 ) {
-                    err = command_x.grid_raise(our_player, coord3d(tile_a.x, tile_a.y, tile_a.z))
+                    grid_tile = tile_a
                   } else if ( straight_slope == true && build_side == 1 ) {
-                    err = command_x.grid_raise(our_player, coord3d(tile_a1.x, tile_a1.y, tile_a1.z))
+                    grid_tile = tile_a1
                   } else {
-                    err = command_x.grid_lower(our_player, coord3d(tile_b1.x, tile_b1.y, tile_b1.z))
+                    if ( build_side == 0 ) {
+                      grid_tile = tile_a
+                    } else {
+                      grid_tile = tile_b1
+                    }
+
                   }
+
+                  err = command_x.grid_lower(our_player, coord3d(grid_tile.x, grid_tile.y, grid_tile.z))
                   if ( err != null ) {
                     gui.add_message_at(b_player, " #3047# err " + err, world.get_time())
                   } else {
@@ -6552,17 +7042,19 @@ function terraform_way(tiles, tiles_build, tr, tl, way_len, d) {
                   }
 
                 } else if ( tile_build_slope.find(build_hight.get_slope()) != null && tile_a_slope_NS.find(tile_a.get_slope()) != null ) {
-                  gui.add_message_at(b_player, " #6429#  ", world.get_time())
+                  //gui.add_message_at(b_player, " #6429#  ", world.get_time())
                   if ( test_tile_is_empty(tile_a1) && test_tile_is_empty(tile_b1) ) {
                     //gui.add_message_at(b_player, " #3065#  straight_slope " + straight_slope + " -- build_side " + build_side, world.get_time())
                     if ( straight_slope == false && build_side == 0 ) {
-                      err = command_x.grid_lower(our_player, coord3d(tile_a.x, tile_a.y, tile_a.z))
+                      grid_tile = tile_a
                     } else if ( straight_slope == true && build_side == 1 ) {
-                      gui.add_message_at(b_player, " #3069#  " + coord3d_to_string(tile_b1), world.get_time())
-                      err = command_x.grid_lower(our_player, coord3d(tile_b1.x, tile_b1.y, tile_b1.z))
+                      //gui.add_message_at(b_player, " #3069#  " + coord3d_to_string(tile_b1), world.get_time())
+                      grid_tile = tile_b1
                     } else {
-                      err = command_x.grid_lower(our_player, coord3d(build_hight.x, build_hight.y, build_hight.z))
+                      grid_tile = build_hight
                     }
+
+                    err = command_x.grid_lower(our_player, coord3d(grid_tile.x, grid_tile.y, grid_tile.z))
                     if ( err != null ) {
                       gui.add_message_at(b_player, " #3076# err " + err, world.get_time())
                     } else {
@@ -6574,12 +7066,14 @@ function terraform_way(tiles, tiles_build, tr, tl, way_len, d) {
                   //gui.add_message_at(b_player, " #6447#  ", world.get_time())
                   if ( test_tile_is_empty(tile_a1) && test_tile_is_empty(tile_b1) ) {
                     if ( straight_slope == true || build_side == 0 ) {
-                      err = command_x.grid_lower(our_player, coord3d(tile_a.x, tile_a.y, tile_a.z))
+                      grid_tile = tile_a
                     } else if ( straight_slope == true || build_side == 1 ) {
-                      err = command_x.grid_raise(our_player, coord3d(tile_b1.x, tile_b1.y, tile_b1.z))
+                      grid_tile = tile_b1
                     } else {
-                      err = command_x.grid_lower(our_player, coord3d(tile_b1.x, tile_b1.y, tile_b1.z))
+                      grid_tile = tile_b1
                     }
+
+                    err = command_x.grid_lower(our_player, coord3d(grid_tile.x, grid_tile.y, grid_tile.z))
                     if ( err != null ) {
                       gui.add_message_at(b_player, " #3070# err " + err, world.get_time())
                     } else {

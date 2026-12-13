@@ -90,16 +90,15 @@ static uint16 pixrgb_to_pixval(uint32 rgb)
 	// first: find about alpha
 	assert(  rgb < ALPHA_THRESHOLD  );
 
-	int alpha = 30 - (rgb >> 24)/8; // transparency in 32 steps, but simutrans uses internally the reverse format
-	if(  rgb > 0x00FFFFFF  ) {
-		// alpha is now between 0 ... 30
+	if(  rgb > 0x07FFFFFF  ) { // transparencies smaller than this are considered opaque
+		sint16 alpha = (((255 - (rgb >> 24)) * 33) / 255) - 1; // alpha = 31 would be transparent -1 opaque
 
 		// first see if this is a transparent special color (like player color)
 		for (int i = 0; i < SPECIAL; i++) {
 			if (image_t::rgbtab[i] == (uint32)(rgb & 0x00FFFFFFu)) {
 				// player or light color
 				pix = 0x8020 +  i*31 + alpha;
-				return endian(pix);
+				return pix;
 			}
 		}
 		// else store color as 3 red, 4, green, 3 red
@@ -108,8 +107,8 @@ static uint16 pixrgb_to_pixval(uint32 rgb)
 		return pix;
 	}
 
-
-	// non-transparent pixel
+	// force non-transparent pixel
+	rgb &= 0x00FFFFFF;
 	for (int i = 0; i < SPECIAL; i++) {
 		if (image_t::rgbtab[i] == (uint32)rgb) {
 			pix = 0x8000 + i;
@@ -478,7 +477,7 @@ void image_writer_t::write_obj(FILE* outfp, obj_node_t& parent, std::string an_i
 
 	if (image.len) {
 		// only called if there is something to store
-		node.write_bytes(outfp, image.len * sizeof(PIXVAL), pixdata);
+		node.write_bytes(outfp, image.len * sizeof(STORED_PIXVAL), pixdata);
 		delete [] pixdata;
 	}
 #elif IMG_VERSION == 1 || IMG_VERSION == 2
@@ -496,7 +495,7 @@ void image_writer_t::write_obj(FILE* outfp, obj_node_t& parent, std::string an_i
 
 	if (image.len) {
 		// only called if there is something to store
-		node.write_bytes(outfp, image.len * sizeof(PIXVAL), pixdata);
+		node.write_bytes(outfp, image.len * sizeof(STORED_PIXVAL), pixdata);
 		delete [] pixdata;
 	}
 #elif IMG_VERSION == 3

@@ -23,10 +23,12 @@
 
 typedef uint8 palette_index_t;
 
-// pixels stored in system type (uint16)
-typedef unsigned short PIXVAL;
+//######## pixels stored in system type (uint16) ################
+//######## That definition does not belog here!  ################
+typedef uint16 PIXVAL;
+
 // PIXVAL with above flags (eg. transparent) (uint32)
-typedef unsigned int FLAGGED_PIXVAL;
+typedef uint32 FLAGGED_PIXVAL;
 
 /**
  * Bits of a FLAGGED_PIXVAL that carry the screen colour rather than a draw flag.
@@ -239,6 +241,18 @@ struct rgb888_t
 {
 	uint8 r, g, b;
 };
+
+
+/// RGB565 as used by NETWORK_PIXVAL and SAVED_PIXVAL, whatever the screen format is
+inline uint16 rgb888_to_rgb565(rgb888_t c)
+{
+	return (uint16)( ((c.r & 0xF8) << 8) | ((c.g & 0xFC) << 3) | (c.b >> 3) );
+}
+
+inline rgb888_t rgb565_to_rgb888(uint16 c)
+{
+	return { uint8( ((c >> 11) & 0x1F) * 0xFF / 0x1F ), uint8( ((c >> 5) & 0x3F) * 0xFF / 0x3F ), uint8( (c & 0x1F) * 0xFF / 0x1F ) };
+}
 
 
 #endif

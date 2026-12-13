@@ -631,6 +631,8 @@ public:
 	 */
 	void get_fields_list( vector_tpl<grund_t*> &fields_list ) const;
 
+	sint32 get_removable_fields_count() const;
+
 	// hier die methoden zum parametrisieren der Fabrik
 
 	/// Builds buildings (gebaeude_t) for the factory.

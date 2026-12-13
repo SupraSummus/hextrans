@@ -12,6 +12,7 @@ class my_line_t extends line_x
   double_ways_count   = 0 // count of double way build
   double_ways_build   = 0 // double way build: 0 = no ; 1 = yes
   optimize_way_line   = 0 // is way line optimize: 0 = no ; 1 = run 1 ; 2 = run 2 ....
+  optimize_way_time   = world.get_time().ticks // last time way line optimize
   destroy_line_month  = world.get_time().month // test month save
   line_way_speed      = 0 // save way speed for line
   build_line          = world.get_time() // create line
@@ -562,6 +563,11 @@ class industry_manager_t extends manager_t
       line.build_line = world.get_time()
     }*/
 
+    dbgprint("Check line " + line.get_name())
+    if ( our_player.nr == 6 && print_message_box == 6 ) {
+      gui.add_message_at(our_player, "Check line " + line.get_name(), world.get_time())
+    }
+
     // set next check
     line.next_check = world.get_time().ticks + world.get_time().ticks_per_month
 
@@ -593,16 +599,38 @@ class industry_manager_t extends manager_t
       local result = asf.search_route([start], [end])
       // result is contains routes-array or error message
       // route is backward from end to start
+      local result_r = asf.search_route([end], [start])
 
-      if ("err" in result) {
-        gui.add_message_at(our_player, " ### no route found: " + result.err, start)
-        gui.add_message_at(our_player, " ### line: " + line.get_name(), world.get_time())
-        gui.add_message_at(our_player, " ### start: " + coord3d_to_string(start) + " ### end: " + coord_to_string(end), start)
+      if ( "err" in result || "err" in result_r ) {
+        //gui.add_message_at(our_player, " ### no route found: " + result.err, start)
+        //gui.add_message_at(our_player, " ### line: " + line.get_name(), world.get_time())
+        //gui.add_message_at(our_player, " ### start: " + coord3d_to_string(start) + " ### end: " + coord_to_string(end), start)
+
+        // repairs interrupted routes
+        local way_obj = start.find_object(mo_way).get_desc()
+        if ( !way_obj.is_available(world.get_time()) ) {
+          way_obj = find_object("way", wt, way_obj.get_topspeed())
+        }
+        local as = astar_builder()
+        as.builder = way_planner_x(our_player)
+        as.way = way_obj
+        as.builder.set_build_types(way_obj)
+        as.bridger = pontifex(our_player, way_obj)
+        if (as.bridger.bridge == null) {
+          as.bridger = null
+        }
+
+        if ( "err" in result ) {
+          local res = as.search_route([start], [end], 1)
+        }
+        if ( "err" in result_r ) {
+          local res = as.search_route([end], [start], 1)
+        }
+
         return //nexttile
-      }
-      else {
+      } else {
         //gui.add_message_at(our_player, " ### route found: length =  " +  result.routes.len(), start)
-        // route found, mark tiles
+        // route found
         foreach(node in result.routes) {
           local tile = tile_x(node.x, node.y, node.z)
           nexttile.append(tile)
@@ -616,11 +644,6 @@ class industry_manager_t extends manager_t
         }
         sleep()
       }
-    }
-
-    dbgprint("Check line " + line.get_name())
-    if ( our_player.nr == 6 && print_message_box == 6 ) {
-      gui.add_message_at(our_player, "Check line " + line.get_name(), world.get_time())
     }
 
     local line_new = 0
@@ -688,6 +711,8 @@ class industry_manager_t extends manager_t
               end_l = tile_x(entries[entries.len()-1].x, entries[entries.len()-1].y, entries[entries.len()-1].z)
             }
           }
+
+
           if ( test_halt_waytypes(end_l) == 1 && end_l.get_halt().get_factory_list().len() == 0 ) {
             //::debug.pause()
             local erreg = destroy_line(line, link.freight, link)
@@ -722,6 +747,7 @@ class industry_manager_t extends manager_t
     local cnv_retired = []
     local new_cnv_add_line = false
     local stucked_cnv = []
+    local no
     local cnv_depot = []
     {
       local list = []
@@ -762,7 +788,14 @@ class industry_manager_t extends manager_t
       if ( cnv_count > 10 ) {
         cnv_remove_count = abs(cnv_count / 2)
         //gui.add_message_at(our_player, "(738) ####  cnv_remove_count " + cnv_remove_count, world.get_time())
+      } else if ( cnv_count < 10 ) {
+        // do not remove cnv if it was removed in the previous month
+        local cnv_count = line.get_convoy_count()
+        if ( cnv_count[1] > cnv_count[0] || cnv_count[2] > cnv_count[1] ) {
+          cnv_remove_count = 0
+        }
       }
+
       local loading_cnv_stucked = 0
 
       for ( local i = 0; i < cnv_count; i++ ) {
@@ -1070,7 +1103,7 @@ class industry_manager_t extends manager_t
         local d = t.get_way_dirs(wt)
         if ( dir.is_threeway(d) ) {
           line.stuck_check = 1
-          gui.add_message_at(our_player, "**** line 1009 - set line.stuck_check = 1 ", t)
+          //gui.add_message_at(our_player, "**** line 1009 - set line.stuck_check = 1 ", t)
           break
         }
       }
@@ -1101,7 +1134,7 @@ class industry_manager_t extends manager_t
       }
     }
 
-    if (our_player.get_current_cash() > 50000 && wt != wt_water && wt != wt_air) {
+    if ( our_player.get_current_cash() > 50000 && wt != wt_water && wt != wt_air && line.optimize_way_time < world.get_time().ticks ) {
       if ( line.optimize_way_line == 0 ) {
         // optimize way line befor build double ways
         local err = optimize_way_line(nexttile, wt, line.optimize_way_line, line)
@@ -1118,11 +1151,16 @@ class industry_manager_t extends manager_t
         if ( err ) {
           line.optimize_way_line = 3
         }
-      } else if ( line.optimize_way_line == 3 && our_player.get_current_cash() > 1000000 && world.get_time().year >= 1950 ) {
+      } else if ( line.optimize_way_line >= 3 && our_player.get_current_cash() > 1000000 && world.get_time().year >= 1950 ) {
         local err = optimize_way_line(nexttile, wt, line.optimize_way_line, line)
         if ( err ) {
-          line.optimize_way_line = 4
+          line.optimize_way_line++
         }
+      }
+      if ( line.optimize_way_line > 3 ) {
+        line.optimize_way_time = world.get_time().ticks + (world.get_time().ticks_per_month * 12)
+      } else {
+        line.optimize_way_time = world.get_time().ticks + world.get_time().ticks_per_month
       }
     }
 
@@ -1803,13 +1841,20 @@ class industry_manager_t extends manager_t
         local entries = line.get_schedule().entries
         local start_h = entries[0].get_halt(our_player)
         local d = start_h.get_waiting()
-        sleep()
+        //sleep()
 
-        if ( (check_fsrc_input(link.f_src) || d[0] > 0) && int_li < cnv_count ) {
-          append_child(c)
+        local check_input = true
+        if ( wt == wt_road ) {
+          check_input = check_dest_input(link.f_dest, freight)
+        }
+
+        if ( (check_fsrc_input(link.f_src) || d[0] > 0) && check_input && int_li < cnv_count ) {
+
           if ( cnv_retired.len() == 1 && cnv_retired.len() == cnv_count ) {
             cnv_retired[0].toggle_withdraw(our_player)
           }
+
+          append_child(c)
 
           dbgprint("==> build additional convoy")
           if ( print_message_box == 1 ) {
@@ -1858,7 +1903,7 @@ class industry_manager_t extends manager_t
           } else {
             line.next_vehicle_check = world.get_time().ticks + (world.get_time().ticks_per_month * 2)
           }
-
+          //sleep()
           return true
 
         } else {

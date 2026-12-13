@@ -69,11 +69,9 @@ void message_node_t::rdwr(loadsave_t *file)
 		color = c & 0x8000 ? PLAYER_FLAG + (c&(~0x8000)) : gfx->palette_lookup(c);
 	}
 	else {
-		// the saved word is 32 bit because the savegame says so, not because a
-		// screen colour happens to fit in one
-		SAVED_PIXVAL saved = (SAVED_PIXVAL)color;
-		file->rdwr_long( saved );
-		color = (FLAGGED_PIXVAL)saved;
+		// Now 32 bit to a
+		// to fit a FLAGGED_PIXVAL
+		file->rdwr_long( color );
 	}
 	file->rdwr_long( time );
 	if(  file->is_loading()  ) {
@@ -268,16 +266,19 @@ koord3d message_t::get_coord_from_text(const char* text)
 		str += 1;
 		int x=-1, y=-1, z=0;
 		int read_coords = sscanf(str, "%d,%d,%d", &x, &y, &z);
-		if (read_coords >= 2  &&  welt->is_within_limits(x,y)) {
-			if (read_coords == 3) {
-				pos.x = x;
-				pos.y = y;
-				pos.z = z;
+		if (read_coords >= 2) {
+			// is is on the map?
+			if (welt->lookup_kartenboden(x, y)) {
+				if (read_coords == 3) {
+					pos.x = x;
+					pos.y = y;
+					pos.z = z;
+				}
+				// wrong height? => we return ground level
+				if (!welt->lookup(pos)) {
+					pos = welt->lookup_kartenboden(x, y)->get_pos();
+				}
 			}
-			else {
-				pos = welt->lookup_kartenboden(x,y)->get_pos();
-			}
-			break; // success
 		}
 	}
 	return pos;

@@ -44,9 +44,9 @@ static image_t* create_textured_tile(const image_t* image_lightmap, const image_
 
 	image_t *image_dest = image_lightmap->copy_rotate(0);
 #if COLOUR_DEPTH != 0
-	PIXVAL* dest = image_dest->get_data();
+	STORED_PIXVAL* dest = image_dest->get_data();
 
-	PIXVAL const* const texture = image_texture->get_data();
+	STORED_PIXVAL const* const texture = image_texture->get_data();
 	sint16        const x_y     = image_texture->get_pic()->w;
 	// now mix the images
 	for (int j = 0; j < image_dest->get_pic()->h; j++) {
@@ -58,28 +58,25 @@ static image_t* create_textured_tile(const image_t* image_lightmap, const image_
 			sint16 runlen = *dest++;
 			assert(runlen >= 0);
 			for(int i=0; i<runlen; i++) {
-				assert(offset+x>0);
-				uint16 mix = texture[offset+x];
-
 				if (!binary) {
-					uint16 grey = *dest;
-					uint16 rc = (red_comp(grey)*red_comp(mix))/16;
-					if(rc>=32) {
-						rc = 31;
-					}
-					uint16 gc = (green_comp(grey)*green_comp(mix))/16;
-					if(gc>=32) {
-						gc = 31;
-					}
-					uint16 bc = (blue_comp(grey)*blue_comp(mix))/16;
-					if(bc>=32) {
-						bc = 31;
-					}
-					*dest++ = (rc<<10) | (gc<<5) | bc;
+					assert(offset+x>0);
+					image_t::RGBA mix_rgba = image_texture->get_rgba(texture[offset+x]);
+					image_t::RGBA rgba = image_dest->get_rgba(*dest);
+
+					uint16 rc = (rgba.r * (uint16)mix_rgba.r) / 128u;
+					rgba.r = (rc > 255) ? 255 : rc;
+					uint16 gc = (rgba.g * (uint16)mix_rgba.g) / 128u;
+					rgba.g = (gc > 255) ? 255 : gc;
+					uint16 bc = (rgba.b * (uint16)mix_rgba.b) / 128u;
+					rgba.b = (bc > 255) ? 255 : bc;
+					rgba.a = 0;	// ignore alpha for light blending
+
+					// always an ordinary RGB555 colour: a mixed colour that happens to equal
+					// a player or light colour must not become one
+					*dest++ = ((rgba.r & 0xF8) << 7) | ((rgba.g & 0xF8) << 2) | (rgba.b >> 3);
 				}
 				else {
-					if (*dest) { *dest = mix;}
-					dest++;
+					*dest++ = texture[offset + x];
 				}
 				x ++;
 			}
@@ -107,7 +104,7 @@ static image_t* create_texture_from_tile(const image_t* image, const image_t* re
 #if COLOUR_DEPTH != 0
 	// assumes ref is texture image with no clear runs, full rows.
 	image_t *image_dest = image_t::copy_image(*ref);
-	PIXVAL *const sp2 = image_dest->get_data();
+	STORED_PIXVAL *const sp2 = image_dest->get_data();
 
 	assert(ref->w == ref->y + ref->h  &&  ref->x == 0);
 
@@ -115,7 +112,7 @@ static image_t* create_texture_from_tile(const image_t* image, const image_t* re
 	const sint32 height= image->get_pic()->h;
 
 	// decode image and put it into dest
-	const PIXVAL* sp = image->get_data();
+	const STORED_PIXVAL* sp = image->get_data();
 
 	for(int y = 0;  y < height;  y++  ) {
 
@@ -130,7 +127,7 @@ static image_t* create_texture_from_tile(const image_t* image, const image_t* re
 			runlen = (*sp++);
 
 			for(uint16 i=0; i<runlen; i++) {
-				PIXVAL p = *sp++;
+				STORED_PIXVAL p = *sp++;
 
 				// macro to copy pixels into rle-encoded image, with range check
 #				define copypixel(xx, yy) \

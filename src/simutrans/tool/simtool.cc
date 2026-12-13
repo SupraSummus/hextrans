@@ -2812,7 +2812,6 @@ bool tool_build_way_t::init( player_t *player )
 	if (n[i] == ',') {
 		max_length = atol(n+i+1);
 		n = strchr(n + i + 1, ',');
-		i = i;
 		if (n) {
 			// bridge name
 			char temp[1024];
@@ -3059,11 +3058,7 @@ const char* tool_build_way_t::do_work(player_t* player, const koord3d& start, co
 			}
 		}
 
-		win_set_static_tooltip(NULL);
-		if (gui_frame_t* win = win_get_magic(magic_way_builder)) {
-			((way_builder_frame_t*)win)->costs.set_text(NULL);
-		}
-
+		win_clear_tool_estimate();
 		return NULL;
 	}
 	return err ? err : "";
@@ -3221,10 +3216,6 @@ void tool_build_way_t::mark_tiles(player_t* player, const koord3d& start, const 
 			marked.insert(way);
 			way->mark_image_dirty(way->get_image(), 0);
 		}
-	}
-	if (gui_frame_t* win = win_get_magic(magic_way_builder)) {
-		((way_builder_frame_t*)win)->costs.set_text(tool_str);
-		((way_builder_frame_t*)win)->costs.set_color(SYSCOL_TEXT);
 	}
 }
 
@@ -3631,23 +3622,25 @@ void tool_build_tunnel_t::calc_route( way_builder_t &bauigel, const koord3d &sta
 
 	koord3d local_end = end;
 	if (grund_t::underground_mode == grund_t::ugm_all) {
-		// The clicked height means nothing here: the tunnel leaves start at
-		// the height of its exit edge (flat, or a way slope's low/high edge).
-		// First step as in way_builder_t::intern_calc_straight_route.
-		local_end.z = start.z;
 		if (grund_t* gr = welt->lookup(start)) {
-			const koord d = end.get_2d() - start.get_2d();
-			if (d.x != 0  ||  d.y != 0) {
-				ribi_t::ribi dir = ribi_type(d);
-				if (dir == ribi_t::none) {
-					if (abs(d.x) >= abs(d.y)) {
-						dir = d.x < 0 ? ribi_t::northwest : ribi_t::southeast;
+			if (!welt->lookup(end)) {
+				// No tile at the clicked height: the tunnel leaves start at
+				// the height of its exit edge (flat, or a way slope's low/high edge).
+				// First step as in way_builder_t::intern_calc_straight_route.
+				local_end.z = start.z;
+				const koord d = end.get_2d() - start.get_2d();
+				if (d.x != 0  ||  d.y != 0) {
+					ribi_t::ribi dir = ribi_type(d);
+					if (dir == ribi_t::none) {
+						if (abs(d.x) >= abs(d.y)) {
+							dir = d.x < 0 ? ribi_t::northwest : ribi_t::southeast;
+						}
+						else {
+							dir = d.y < 0 ? ribi_t::north : ribi_t::south;
+						}
 					}
-					else {
-						dir = d.y < 0 ? ribi_t::north : ribi_t::south;
-					}
+					local_end.z = gr->get_vmove(dir);
 				}
-				local_end.z = gr->get_vmove(dir);
 			}
 		}
 	}
@@ -4000,8 +3993,12 @@ bool tool_wayremover_t::calc_route( route_t &verbindung, player_t *player, const
 					if (obj_wt != invalid_wt) {
 						// check this thing if it has the same waytype or if we want to remove the whole bridge/tunnel tile
 						// special case: stations - take care not to produce station without any way
-						const bool lonely_station = type==obj_t::gebaeude  &&  !gr->has_two_ways();
-						if (check_all ||  obj_wt == wt  ||  lonely_station) {
+						bool force_remove = type==obj_t::gebaeude  &&  !gr->has_two_ways();
+						if (obj_wt == tram_wt  &&  wt == track_wt) {
+							// remove tram things from tracks and vice versa
+							force_remove = true;
+						}
+						if (check_all ||  obj_wt == wt  || force_remove) {
 							can_delete = (calc_route_error = obj->get_removal_error(player)) == NULL;
 						}
 					}
@@ -7914,13 +7911,13 @@ char const* tool_pause_t::get_tooltip(player_t const*) const
 
 }
 
-bool tool_pause_t::init(player_t*)
+bool tool_pause_t::init(player_t* pl)
 {
 	if (!env_t::networkmode) {
 		welt->set_fast_forward(0);
 		welt->set_pause(welt->is_paused() ^ 1);
 	}
-	else {
+	else if(env_t::server  &&  pl->is_public_service()) {
 		env_t::pause_server_no_clients = !env_t::pause_server_no_clients;
 		if (socket_list_t::get_playing_clients() == 0) {
 			welt->set_pause(env_t::pause_server_no_clients);
@@ -8833,14 +8830,13 @@ bool tool_change_depot_t::init( player_t *player )
 						nr++;
 						if (info->get_trailer_count() == 1) {
 							vehicle_desc_t const* const veh = info->get_trailer(0);
-							// the leading is any, we should keep it.
-							if (veh != vehicle_desc_t::any_vehicle) {
-								break;
+							if (veh == cnv->get_vehicle(nr)->get_desc()) {
+								// matching trailer here
+								continue;
 							}
 						}
-						else {
-							break;
-						}
+						// non matchinf vehicle
+						break;
 					}
 					// now remove the vehicles
 					if(  cnv->get_vehicle_count()==nr-start_nr  ||  (tool=='R'  &&  start_nr==0)  ) {

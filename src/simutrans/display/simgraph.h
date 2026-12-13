@@ -134,6 +134,9 @@ struct simgraph_t
 	/// Get 24bit RGB888 colour from a PIVAL
 	rgb888_t(*get_pixval_rgb)(PIXVAL c);
 
+	/// Get the system colour (PIXVAL) of a 24bit RGB888 colour
+	PIXVAL (*rgb_to_pixval)(rgb888_t rgb);
+
 	/// Environment colours from RGB888 to system format
 	void (*env_t_rgb_to_system_colors)();
 
@@ -199,6 +202,8 @@ struct simgraph_t
 	/// Returns the size of the drawable area.
 	/// @note The size of the underlying render target texture may be larger for alignment reasons.
 	scr_size (*get_screen_size)();
+
+	void (*set_texture_ptr)(void *);
 
 	void (*set_screen_height)      (scr_coord_val new_height);
 	void (*set_screen_actual_width)(scr_coord_val new_actual_width);

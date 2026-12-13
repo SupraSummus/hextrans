@@ -1608,10 +1608,11 @@ function test_halt_make_public_merges_hex_neighbours_only()
 
 		ASSERT_EQUAL(command_x.build_way(public_pl, coord3d(4, 4, 0), coord3d(4, 3, 0), road_desc, true), null)
 		ASSERT_EQUAL(command_x.build_way(pl, k, coord3d(k.x, k.y - 1, 0), road_desc, true), null)
-		ASSERT_EQUAL(command_x.build_station(public_pl, coord3d(4, 4, 0), pax_halt), null)
 		ASSERT_EQUAL(command_x.build_station(pl, k, pax_halt), null)
+		ASSERT_EQUAL(command_x.build_station(public_pl, coord3d(4, 4, 0), pax_halt), null)
 
-		// pl cannot use the public player's halt, so they start out apart
+		// the public player cannot use pl's halt, so they start out apart
+		// (pl could use a public halt, so pl's stop goes first)
 		ASSERT_TRUE(halt_x.get_halt(k, pl).get_name() != halt_x.get_halt(coord3d(4, 4, 0), public_pl).get_name())
 
 		// the public player takes pl's stop over, next to its own halt

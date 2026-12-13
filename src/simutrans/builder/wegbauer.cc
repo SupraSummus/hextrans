@@ -8,6 +8,7 @@
 #include "../simdebug.h"
 #include "../world/simworld.h"
 #include "../tool/simtool.h"
+#include "../simfab.h"
 #include "../simhalt.h"
 #include "../simmesg.h"
 #include "../simintr.h"
@@ -605,6 +606,11 @@ bool way_builder_t::check_building( const grund_t *to, const koord dir ) const
 
 	// check, if we may enter
 	if(building) {
+		if (!to->hat_weg(desc->get_waytype())) {
+			// we cannot go through buildings that has no ways
+			return false;
+		}
+
 		// now check for directions
 		const building_desc_t *desc = building->get_tile()->get_desc();
 		ribi_t::ribi r = ribi_type(dir);
@@ -841,7 +847,7 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 
 	// the following checks make only sense if we actually connect two tiles
 	bool to_way = false;
-	if (weg_t* w = to->get_weg(desc->get_waytype())) {
+	if (to->get_weg(desc->get_waytype())) {
 		if (roadsign_t* rs = to->find<roadsign_t>(1)) {
 			if (rs->get_desc()->is_private_way()) {
 				if (!player_builder || (rs->get_player_mask() & (1 << player_builder->get_player_nr())) == 0) {
@@ -894,7 +900,7 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 	}
 
 	// universal check for depots/stops/...
-	if(  !check_building( from, zv )  ||  !check_building( to, -zv )  ) {
+	if (!check_building(from, zv)  ||  !check_building(to, -zv)) {
 		warn_fail = "A building blocks the construction";
 		return STEP_OBSTACLE;
 	}
@@ -995,6 +1001,29 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 	// where it has always been: it clears stale state, it is not a decision.
 	warn_fail = NULL;
 
+	// we checked already for wrong buildings => so it could be only a field
+	if (to->get_typ() == grund_t::fundament) {
+		if (field_t* field = to->find<field_t>()) {
+			// Here we have a problem. We may be able to remove fields.
+			// But we have no idea how many field we can remove.
+			// So we allow removal, if there is at least one removable fields
+			// (In principle, we could add a field counter of the field removed on this path from the route node per reference)
+			// However, for now we just fail/allow.
+			fabrik_t* fac = field->get_factory();
+			if (fac->get_removable_fields_count() == 0) {
+				// cannot remove any field
+				warn_fail = "Not enough fields would remain.";
+				return STEP_GENERAL;
+			}
+		}
+		else {
+			// no way on buildings
+			warn_fail = "No suitable ground!";
+			return STEP_GENERAL;
+		}
+	}
+
+
 	// now check way specific stuff
 	switch(bautyp&bautyp_mask) {
 
@@ -1046,6 +1075,12 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 				warn_fail = "No suitable ground!";
 				return STEP_GENERAL;
 			}
+			if (to->get_typ() == grund_t::fundament) {
+				if (gebaeude_t *gb = to->find<gebaeude_t>()) {
+					warn_fail = "No suitable ground!";
+					return STEP_GENERAL;
+				}
+			}
 			if(to->get_weg_nr(0)!=NULL) {
 				// only 90 deg crossings, only a single way
 				ribi_t::ribi w_ribi= to->get_weg_nr(0)->get_ribi_unmasked();
@@ -1071,16 +1106,9 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 			}
 
 			if(to->get_typ()!=grund_t::tunnelboden) {
-				// only fields are allowed
-				if(to->get_typ()==grund_t::fundament) {
-					if (!to->find<field_t>()) {
-						warn_fail = "No suitable ground!";
-						return STEP_GENERAL;
-					}
-				}
 				// no bridges and monorails here in the air apart from another powerline bridge
 				if (grund_t* to2 = welt->lookup(to->get_pos() + koord3d(0,0,1))) {
-					if (!to2->find<leitung_t>() || to2->get_typ() != grund_t::brueckenboden) {
+					if (!to2->find<leitung_t>()) {
 						// no power bridge
 						warn_fail = "Not enough clearance.";
 						return STEP_CLEARANCE;
@@ -1126,9 +1154,6 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 				*costs = 1;
 			}
 			else {
-				// only downstream
-				bool ok = from->get_pos().z>=to->get_pos().z  &&  (to->hat_weg(water_wt)  ||  !to->hat_wege());
-				// calculate costs
 				if (from->get_pos().z < to->get_pos().z) {
 					// no uphill ...
 					warn_fail = "No suitable ground!";
@@ -2037,6 +2062,7 @@ void way_builder_t::intern_calc_straight_route(const koord3d start, const koord3
 
 		bool do_terraform = false;
 		const ribi_t::ribi diff = straight_route_dir(pos.get_2d(), ziel.get_2d());
+		const koord zv = diff;
 		if(bautyp&tunnel_flag) {
 			// create fake tunnel grounds if needed
 			bool bd_von_new = false, bd_nach_new = false;
@@ -2049,36 +2075,60 @@ void way_builder_t::intern_calc_straight_route(const koord3d start, const koord3
 			pos.z = bd_von->get_vmove(diff);
 
 			// check next tile
-			grund_t *bd_nach = welt->lookup(pos + diff);
+			grund_t *bd_nach = welt->lookup(pos + zv);
 			if(  !bd_nach  ) {
-				// check for slope down ...
-				bd_nach = welt->lookup(pos + diff + koord3d(0,0,-1));
-				bool is_two_levels_deep = false;
-				if(  !bd_nach  ) {
-					bd_nach = welt->lookup(pos + diff + koord3d(0,0,-2));
-					is_two_levels_deep = true;
-				}
-				if(  bd_nach  &&  (bd_nach->get_weg_hang() == slope_t::flat || (is_two_levels_deep && slope_t::max_diff(bd_nach->get_weg_hang()) <= 1))  ) {
-					// Don't care about _flat_ tunnels below.
-					// Also don't care about sloped tunnels, if they do not reach our height.
-					bd_nach = NULL;
+				// check for maximum height
+				planquadrat_t *pl = welt->access(pos.get_2d() + zv);
+				const sint8 clearance = welt->get_settings().get_way_height_clearance();
+				for (uint8 i = 1; i < pl->get_boden_count();  i++) {
+					grund_t* gr = pl->get_boden_bei(i);
+					if (gr->get_vmove(ribi_t::backward(diff)) == pos.z) {
+						// slope leads to us
+						bd_nach = gr;
+						break;
+					}
+					// check clearance
+					else {
+						sint8 h_diff = gr->get_pos().z - pos.z;
+						if (h_diff > 0 && h_diff < clearance) {
+							// ground to close above
+							ok = false;
+							warn_fail = "Not enough clearance.";
+							break;
+						}
+						if (h_diff < 0 && gr->get_pos().z + slope_t::max_diff(gr->get_grund_hang()) + clearance > pos.z) {
+							// ground to close below
+							ok = false;
+							warn_fail = "Not enough clearance.";
+							break;
+						}
+					}
 				}
 			}
-			if(  bd_nach == NULL  ){
+			if(  ok  &&  bd_nach == NULL  ){
 				bd_nach = new tunnelboden_t(pos + diff, slope_t::flat);
 				bd_nach_new = true;
 			}
-			// check for tunnel and right slope
-			ok = ok && bd_nach->ist_tunnel() && bd_nach->get_vmove(ribi_t::backward(diff))==pos.z;
+			else {
+				// check for tunnel or portal and right slope
+				ok = ok && (bd_nach->ist_tunnel() || bd_nach->find<tunnel_t>()) && bd_nach->get_vmove(ribi_t::backward(diff)) == pos.z;
+			}
 			// all other checks are done here (crossings, stations etc)
 			ok = ok && is_allowed_step(bd_von, bd_nach, &dummy_cost, 0) == STEP_OK;
+
+			if (!ok) {
+				// no tunnel here
+				break;
+			}
 
 			// advance position
 			pos = bd_nach->get_pos();
 
-			// check new tile: ground must be above tunnel and below sea
-			grund_t *gr = welt->lookup_kartenboden(pos.get_2d());
-			ok = ok  &&  (gr->get_hoehe() > pos.z)  &&  (!gr->is_water()  ||  (welt->max_hgt(pos.get_2d()) > pos.z) );
+			if (!bd_nach->ist_karten_boden()) {
+				// if inside tunnel: ground must be above tunnel and below sea
+				grund_t* gr = welt->lookup_kartenboden(pos.get_2d());
+				ok = ok && (gr->get_hoehe() > pos.z) && (!gr->is_water() || (welt->max_hgt(pos.get_2d()) > pos.z));
+			}
 
 			if (bd_von_new) {
 				delete bd_von;
@@ -2924,7 +2974,6 @@ sint64 way_builder_t::calc_costs()
 			koord d = (route[i + 1] - route[i]).get_2d();
 			// ok, here is a gap ... => either bridge or tunnel
 			if(d.x > 1 || d.y > 1 || d.x < -1 || d.y < -1) {
-				koord zv = koord (sgn(d.x), sgn(d.y));
 				const grund_t* start = welt->lookup(route[i]);
 				const grund_t* end   = welt->lookup(route[i + 1]);
 				if(start->get_weg_hang()!=start->get_grund_hang()) {
@@ -3541,32 +3590,53 @@ void way_builder_t::build_river()
 
 void way_builder_t::build()
 {
-	if(get_count()<2  ||  get_count() > (uint32)maximum) {
-DBG_MESSAGE("way_builder_t::build()","called, but no valid route.");
+	if (get_count() < 2 || get_count() > (uint32)maximum) {
+		DBG_MESSAGE("way_builder_t::build()", "called, but no valid route.");
 		// no valid route here ...
 		return;
 	}
 	DBG_MESSAGE("way_builder_t::build()", "type=%d max_n=%d start=%d,%d end=%d,%d", bautyp, get_count() - 1, route.front().x, route.front().y, route.back().x, route.back().y);
 
 #ifdef DEBUG_ROUTES
-uint32 ms = dr_time();
+	uint32 ms = dr_time();
 #endif
 
-	if ( (bautyp&terraform_flag)!=0  &&  (bautyp&(tunnel_flag|elevated_flag))==0  &&  bautyp!=river) {
+	if ((bautyp & terraform_flag) != 0 && (bautyp & (tunnel_flag | elevated_flag)) == 0 && bautyp != river) {
 		// do the terraforming
 		do_terraforming();
 	}
 	// first add all new underground tiles ... (and finished if successful)
-	if(bautyp&tunnel_flag) {
+	if (bautyp & tunnel_flag) {
 		build_tunnel_tile();
 		return;
 	}
 
 	// add elevated ground for elevated tracks
-	if(bautyp&elevated_flag) {
+	if (bautyp & elevated_flag) {
 		build_elevated();
 	}
 
+	if ((bautyp & (elevated_flag|tunnel_flag)) == 0) {
+		for (koord3d pos : route) {
+			if (grund_t* gr = welt->lookup(pos)) {
+				if (gr->get_typ() == grund_t::fundament) {
+					if (field_t* f = gr->find<field_t>()) {
+						// remove fundation under fields: ALl other buildigns were checked ...
+						if (const char* msg = f->get_removal_error(player_builder)) {
+							dbg->error("way_builder_t::build()", "Cannot remove fundation at (%s) because %s", pos.get_str(), msg);
+							return;
+						}
+						f->cleanup(player_builder);
+						delete f;
+						// change foundation to boden_t
+						planquadrat_t* pl = welt->access_nocheck(pos.get_2d());
+						boden_t* new_gr = new boden_t(pos, gr->get_grund_hang());
+						pl->boden_ersetzen(gr, new_gr);
+					}
+				}
+			}
+		}
+	}
 
 INT_CHECK("simbau 1072");
 	switch(bautyp&bautyp_mask) {
