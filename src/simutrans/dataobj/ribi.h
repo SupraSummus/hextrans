@@ -226,6 +226,22 @@ public:
 			max(corner_nw(x) - by, 0), max(corner_ne(x) - by, 0));
 	}
 
+	/// Slope of ground whose 6 corners, in hex_corner_t order, stand at
+	/// @p h, and in @p base the height of its lowest corner.  A corner
+	/// more than 3 above it is clamped to 3, the most the encoding holds.
+	static type from_corners(const sint8 h[hex_corner_t::count], sint8 &base) {
+		base = h[0];
+		for (uint8 c = 1; c < hex_corner_t::count; c++) {
+			base = min(base, h[c]);
+		}
+		sint8 d[hex_corner_t::count];
+		for (uint8 c = 0; c < hex_corner_t::count; c++) {
+			d[c] = min((sint8)(h[c] - base), (sint8)3);
+		}
+		return (type)encode_corners_hex(d[hex_corner_t::E], d[hex_corner_t::SE], d[hex_corner_t::SW],
+		                                d[hex_corner_t::W], d[hex_corner_t::NW], d[hex_corner_t::NE]);
+	}
+
 	/// Single-height axis-aligned ramps: 6 narrow (2 adjacent corners
 	/// raised) and 6 wide (4 corners — same low edge plus the 2
 	/// perpendicular side corners).  For the union over both heights
