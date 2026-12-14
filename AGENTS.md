@@ -429,6 +429,7 @@ In `documentation/`:
   - `map-shape.md` — the W×H×D hexagon world (#280).
   - `world-mutation-deferral.md` — why GUI handlers defer `welt->init()` / `load()` / `destroy()`.
   - `city-anisotropy.md` — measured shape of hex city growth.
+  - `perf-testing.md` — measuring what an upstream patch costs in speed.
   - `agent-sessions.md` — how a session runs parallel agents.
   - `fuzz-corpora.md` — what goes in `src/fuzz/corpus/` and what stays out.
   - `claude-code-web-dev.md`, `codex-local-dev.md` — agent dev setups, incl. the ASAN build.
@@ -471,6 +472,7 @@ These run by hand:
   - `tools/city_anisotropy.py` — shape of grown cities.
   - `tools/mapgen_metrics.py` — climate shares of generated maps.
   - `tools/bench_pak.py` — pakset load time.
+  - `tools/bench_upstream/run.py` — speed of an upstream patch on a heavy pak64 world.
 
 The engine-side hooks they drive
 (`-flatmap`, `-heightfield`, `-mapstats`, `-ai_soak`)

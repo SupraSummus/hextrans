@@ -1,0 +1,112 @@
+diff --git a/src/simutrans/dataobj/settings.h b/src/simutrans/dataobj/settings.h
+index a78dd3e..9c5656f 100644
+--- a/src/simutrans/dataobj/settings.h
++++ b/src/simutrans/dataobj/settings.h
+@@ -440,6 +440,7 @@ public:
+ 	sint8 get_groundwater() const {return (sint8)groundwater;}
+ 
+ 	double get_max_mountain_height() const {return max_mountain_height;}
++	void set_max_mountain_height(double h) { max_mountain_height = h; } // BENCH HACK
+ 
+ 	double get_map_roughness() const {return map_roughness;}
+ 
+diff --git a/src/simutrans/simmain.cc b/src/simutrans/simmain.cc
+index 03ecb74..cb93274 100644
+--- a/src/simutrans/simmain.cc
++++ b/src/simutrans/simmain.cc
+@@ -28,6 +28,7 @@
+ #include "gui/gui_theme.h"
+ #include "gui/messagebox.h"
+ #include "simhalt.h"
++#include "builder/goods_manager.h"
+ #include "display/simimg.h"
+ #include "simcolor.h"
+ #include "simskin.h"
+@@ -1564,7 +1565,22 @@ int simu_main(int argc, char** argv)
+ 		sets.set_tourist_attractions(1);
+ 		sets.set_traffic_level(7);
+ 		sets.set_river_number(1);
++		// BENCH HACK: a large flat empty map, saved and quit
++		if(  const char *bs = getenv("BENCH_SIZE")  ) {
++			sets.set_size(atoi(bs), atoi(bs));
++			sets.set_city_count(0);
++			sets.set_factory_count(0);
++			sets.set_tourist_attractions(0);
++			sets.set_river_number(0);
++			sets.set_max_mountain_height(0.0);
++			sets.set_use_timeline(0);
++		}
+ 		welt->init(&sets,0);
++		if(  const char *es = getenv("BENCH_EMPTY_SAVE")  ) {
++			welt->save(es, false, SAVEGAME_VER_NR, false);
++			fprintf(stderr, "BENCH saved empty map %s\n", es);
++			exit(0);
++		}
+ 
+ 		//  start in June ...
+ 		intr_set_view(view);
+@@ -1641,6 +1657,53 @@ int simu_main(int argc, char** argv)
+ 		welt->set_fast_forward(true);
+ 	}
+ 
++	// BENCH HACK: route search alone, on the loaded world, fixed queries
++	if(  const char *rs = getenv("BENCH_ROUTE")  ) {
++		const int n = atoi(rs);
++		haltestelle_t::reset_routing();
++		for(  int i = 0;  i < 200000;  i++  ) {
++			haltestelle_t::step_all();
++		}
++		const vector_tpl<halthandle_t> &all = haltestelle_t::get_alle_haltestellen();
++		const uint32 cnt = all.get_count();
++		uint64 sum = 0;
++		int routed = 0;
++		const uint32 ms = dr_time();
++		const clock_t c0 = clock();
++		for(  int i = 0;  i < n;  i++  ) {
++			halthandle_t start = all[ (uint32)(i * 7919u) % cnt ];
++			halthandle_t target = all[ (uint32)(i * 104729u + 17u) % cnt ];
++			ware_t w( goods_manager_t::passengers );
++			w.amount = 1;
++			w.set_target_pos( target->get_basis_pos() );
++			const int r = haltestelle_t::search_route( &start, 1, false, w );
++			routed += w.get_target_halt().is_bound();
++			sum = sum * 1000003u + (uint64)r * 65536u + w.get_target_halt().get_id() * 7u + w.get_via_halt().get_id();
++		}
++		fprintf(stderr, "BENCH route n=%d halts=%u routed=%d wall_ms=%u cpu_ms=%ld sum=%016llx\n", n, cnt, routed,
++			(unsigned)(dr_time() - ms), (long)((clock() - c0) * 1000 / CLOCKS_PER_SEC), (unsigned long long)sum);
++		fflush(stderr);
++		_exit(0);
++	}
++
++	// BENCH HACK: a fixed number of simulation steps, no pacing, then quit
++	if(  const char *bs = getenv("BENCH_STEPS")  ) {
++		const int n = atoi(bs);
++		const uint32 ms = dr_time();
++		const clock_t c0 = clock();
++		for(  int i = 0;  i < n;  i++  ) {
++			for(  int j = 0;  j < 10;  j++  ) {
++				welt->sync_step(100);
++			}
++			welt->step();
++		}
++		fprintf(stderr, "BENCH steps=%d wall_ms=%u cpu_ms=%ld seed=%08x month=%d convoys=%u\n", n,
++			(unsigned)(dr_time() - ms), (long)((clock() - c0) * 1000 / CLOCKS_PER_SEC),
++			(unsigned)get_random_seed(), (int)welt->get_current_month(), (unsigned)welt->convoys().get_count());
++		fflush(stderr);
++		_exit(0);
++	}
++
+ 	welt->reset_timer();
+ 	if(  !env_t::networkmode  &&  !env_t::server  ) {
+ #ifdef display_in_main
+@@ -1718,6 +1781,10 @@ int simu_main(int argc, char** argv)
+ 
+ 		// run the loop
+ 		welt->interactive(quit_month);
++		if(  const char *bs = getenv("BENCH_SAVE")  ) {
++			welt->save(bs, false, SAVEGAME_VER_NR, false);
++			fprintf(stderr, "BENCH saved %s\n", bs);
++		}
+ 
+ 		new_world = true;
+ 		welt->get_message()->get_message_flags(&env_t::message_flags[0], &env_t::message_flags[1], &env_t::message_flags[2], &env_t::message_flags[3]);
