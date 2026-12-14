@@ -33,6 +33,7 @@
 #include "../../dataobj/environment.h"
 #include "../../dataobj/scenario.h"
 #include "../../descriptor/building_desc.h"
+#include "../../ground/grund.h"
 #include "../../player/ai.h"
 #include "../../player/ai_scripted.h"
 #include "../../player/simplay.h"
@@ -352,6 +353,54 @@ static SQInteger aitest_set_water_hgt(HSQUIRRELVM vm)
 }
 
 
+/**
+ * surface_t::flatten_tile(), as the AIs, towns and the way builder call it:
+ * the tile at @p pos flat at height @p hgt, lowered or raised by as many
+ * levels as it takes.  @return whether it succeeded.
+ */
+static SQInteger aitest_flatten_tile(HSQUIRRELVM vm)
+{
+	const koord k = param<koord>::get(vm, 2);
+	const sint8 hgt = param<sint8>::get(vm, 3);
+	return param<bool>::push(vm, welt->flatten_tile(NULL, k, hgt));
+}
+
+
+/**
+ * The faults of the ground on the tiles between @p a and @p b, "" if there are
+ * none: two corners of a tile more than one level apart, which the terraformer
+ * never leaves, and a water tile with its floor above the water.
+ */
+static SQInteger aitest_terrain_faults(HSQUIRRELVM vm)
+{
+	const koord a = param<koord>::get(vm, 2);
+	const koord b = param<koord>::get(vm, 3);
+	cbuffer_t out;
+	for (sint16 y = min(a.y, b.y); y <= max(a.y, b.y); y++) {
+		for (sint16 x = min(a.x, b.x); x <= max(a.x, b.x); x++) {
+			const koord k(x, y);
+			const grund_t *gr = welt->lookup_kartenboden(k);
+			if (!gr) {
+				continue;
+			}
+			koord sq = k;
+			coordinate_transform_t::koord_w2sq(sq);
+			for (uint8 c = 0; c < hex_corner_t::count; c++) {
+				const sint8 h = welt->lookup_hgt_nocheck(k, (hex_corner_t::type)c);
+				const sint8 h_next = welt->lookup_hgt_nocheck(k, (hex_corner_t::type)((c + 1) % hex_corner_t::count));
+				if (abs(h - h_next) > 1) {
+					out.printf(" (%d,%d): corners %d and %d;", sq.x, sq.y, h, h_next);
+				}
+				if (gr->is_water() && h > welt->get_water_hgt(k)) {
+					out.printf(" (%d,%d): floor %d above water %d;", sq.x, sq.y, h, welt->get_water_hgt(k));
+				}
+			}
+		}
+	}
+	return param<plainstring>::push(vm, plainstring(out.get_str()));
+}
+
+
 /// the name of the dock the goods AI draws, "" if there is none; see hausbauer_t::get_random_station
 static SQInteger aitest_random_dock(HSQUIRRELVM vm)
 {
@@ -384,4 +433,6 @@ void export_ai_test(HSQUIRRELVM vm, bool scenario)
 	register_function(vm, aitest_random_dock,       "aitest_random_dock",       2, ".i");
 	register_function(vm, aitest_get_water_hgt,     "aitest_get_water_hgt",     3, ".ii");
 	register_function(vm, aitest_set_water_hgt,     "aitest_set_water_hgt",     4, ".iii");
+	register_function(vm, aitest_flatten_tile,      "aitest_flatten_tile",      3, "..i");
+	register_function(vm, aitest_terrain_faults,    "aitest_terrain_faults",    3, "...");
 }
