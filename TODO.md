@@ -1073,21 +1073,6 @@ so the dedup is no longer hypothetical;
 do it when a propagation gap actually bites
 or when touching this CMake file for another reason.
 
-## Quickstone handle ids at the next upstream merge
-
-`main` makes an id past the handle table harmless in `get_rep()`
-(`entry < size`), a check on every dereference
-that costs `search_route` about 2.4% (`documentation/perf-testing.md`).
-Upstream grows the table in `set_id()` instead (r12428–r12430),
-and SupraSummus/hextrans#358 finishes that
-with one `enlarge_to()` shared by `set_id()` and the id constructor.
-When `origin/simutrans` is next merged into `main`,
-resolve `quickstone_tpl.h` to the #358 version,
-or to upstream's once it takes the patch,
-and drop the `get_rep()` bound.
-`fuzz_savegame` replaying `handle_id_past_table.sve`
-and the #358 `nwc_protocol_test` case check the switch.
-
 ## Freelists hide use-after-free from ASAN
 
 `freelist_t` and `freelist_tpl` keep freed nodes for reuse,

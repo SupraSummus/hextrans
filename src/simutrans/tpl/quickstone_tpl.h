@@ -97,6 +97,14 @@ private:
 		return next-1;
 	}
 
+	/// Enlarges the table until id indexes it.
+	static void enlarge_to(uint16 id)
+	{
+		while(  id >= size  ) {
+			enlarge();
+		}
+	}
+
 public:
 	/**
 	 * Initializes the tombstone table. Calling init() makes all existing
@@ -168,9 +176,7 @@ public:
 			if(  id == 0  ) {
 				dbg->fatal("quickstone<T>::quickstone_tpl(T*,uint16)","wants to assign non-null pointer to null index");
 			}
-			while(  id >= size  ) {
-				enlarge();
-			}
+			enlarge_to(id);
 			if(  data[id]!=NULL  &&  data[id]!=p  ) {
 				dbg->fatal("quickstone<T>::quickstone_tpl(T*,uint16)","slot (%d) already taken", id);
 			}
@@ -207,7 +213,7 @@ public:
 
 	inline bool is_bound() const
 	{
-		return get_rep() != 0;
+		return data[entry] != 0;
 	}
 
 	/**
@@ -216,10 +222,8 @@ public:
 	 */
 	T* detach()
 	{
-		T* p = get_rep();
-		if(  p  ) {
-			data[entry] = 0;
-		}
+		T* p = data[entry];
+		data[entry] = 0;
 		return p;
 	}
 
@@ -230,11 +234,7 @@ public:
 	 * are never ever deleted or that by some means detach() is called
 	 * upon deletion, i.e. from the ~T() destructor!!!
 	 */
-	T* get_rep() const
-	{
-		// an id from a save or a network command can lie past the table
-		return entry < size ? data[entry] : 0;
-	}
+	T* get_rep() const { return data[entry]; }
 
 	/**
 	 * @return the index into the tombstone table. May be used as
@@ -252,9 +252,7 @@ public:
 			entry = 0;
 			return;
 		}
-		while (e > size) {
-			enlarge();
-		}
+		enlarge_to(e);
 		entry=e;
 	}
 
@@ -262,9 +260,9 @@ public:
 	 * Overloaded dereference operator. With this, quickstones can
 	 * be used as if they were pointers.
 	 */
-	T* operator->() const { return get_rep(); }
+	T* operator->() const { return data[entry]; }
 
-	T& operator *() const { return *get_rep(); }
+	T& operator *() const { return *data[entry]; }
 
 	bool operator== (const quickstone_tpl<T> &other) const { return entry == other.entry; }
 
