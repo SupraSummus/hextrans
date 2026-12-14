@@ -280,26 +280,20 @@ bool route_t::find_route(karte_t *welt, const koord3d start, test_driver_t *tdri
 
 
 
-// A* heuristic ordering: return the 6 hex neighbour directions with
-// the target-ward ones first, so A* expands them before the tie-break
-// layer kicks in.  Score each neighbour by the dot product of its
-// displacement with the target vector; insertion-sort to descending
-// score.
-//
-// Old square version returned 4 directions ordered
-// "dominant-axis-toward-target, cross-axis, cross-axis-back,
-// dominant-back".  The hex version drops the 4-direction cap — A*
-// now gets all 6 neighbours per step, at the cost of ~1.5x expansion
-// per tile.  Callers must iterate 0..5, not 0..3.
+// A* heuristic ordering: the 6 hex neighbour directions, the ones
+// pointing closest to the target first, so A* expands them before the
+// tie-break layer kicks in.  The score is the physical dot product of
+// the step with the target vector; the axial one would rank by the
+// wrong angle (for a target at (-3, 1), SW 41 degrees off before NW
+// 19 degrees off).
 ribi_t::ribi *get_next_dirs(const koord3d& gr_pos, const koord3d& ziel)
 {
 	static ribi_t::ribi next_ribi[6];
-	const sint32 dx = ziel.x - gr_pos.x;
-	const sint32 dy = ziel.y - gr_pos.y;
+	const koord d = ziel.get_2d() - gr_pos.get_2d();
 	sint32 score[6];
 	for (int i = 0; i < 6; i++) {
 		next_ribi[i] = (ribi_t::ribi)(1 << i);
-		score[i] = (sint32)koord::neighbours[i].x * dx + (sint32)koord::neighbours[i].y * dy;
+		score[i] = physical_dot_x2(koord::neighbours[i], d);
 	}
 	for (int i = 1; i < 6; i++) {
 		sint32 s = score[i];

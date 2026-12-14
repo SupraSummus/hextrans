@@ -1089,18 +1089,6 @@ A read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/`, `obj/`,
 found the sites below still reasoning in four directions or axial squares.
 Each paragraph is one PR-sized fix group.
 
-Route heuristics.
-`get_next_dirs` in `route.cc` orders the six successors of an A* node
-by their dot product with the target vector in axial coordinates,
-which is not the angle on the map:
-for a target at `(-3, 1)` it ranks SW before NW,
-though NW points 19° off it and SW 41°.
-Route costs stay correct,
-because only ties between equal-cost nodes break the wrong way.
-Next move: score with `physical_dot_x2(koord::neighbours[i], d)`
-(AGENTS.md → "Axial coords vs physical hex symmetry"),
-and soak a map for changed convoy routes.
-
 Stop name zones.
 `haltestelle_t::create_name` decides `inside` and `suburb`
 from the axial bounding rectangle of the town grown by 2 and then 6 tiles.
