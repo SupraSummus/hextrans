@@ -84,7 +84,7 @@ private:
 		else if(newsize) {
 			// increase size to larger than newsize
 			uint16 current_size = size;
-			while (newsize > current_size) {
+			while (newsize >= current_size) {
 				current_size *= 2;
 			}
 			newsize = current_size;
@@ -247,8 +247,8 @@ public:
 			entry = 0;
 			return;
 		}
-		while (e > size) {
-			enlarge(0);
+		while (e >= size) {
+			enlarge(e);
 		}
 		entry=e;
 	}
