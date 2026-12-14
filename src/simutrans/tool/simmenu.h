@@ -341,6 +341,11 @@ public:
 	// when true, local execution would do no harm
 	virtual bool is_init_keeps_game_state() const { return false; }
 
+	// when true, the tool acts on this machine rather than on the game
+	// (quit, new/load/save world, start scenario): it runs where it is
+	// selected, needs no password or scenario check, and is never sent
+	virtual bool is_local_only() const { return false; }
+
 	// if is_work_keeps_game_state()==false
 	// and is_work_here_keeps_game_state(...)==false
 	// then work-command is sent over network or must execute outside a sync_step

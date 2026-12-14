@@ -1164,9 +1164,8 @@ network_broadcast_world_command_t* nwc_tool_t::clone(karte_t *welt)
 		return NULL;
 	}
 
-	// do not open dialog windows across network
-	if (  init  ?  tool->is_init_keeps_game_state() :  tool->is_work_keeps_game_state() ){
-		// no reason to send request over network
+	// a client runs these itself and never sends them (karte_t::set_tool_api)
+	if (  tool->is_local_only()  ||  (init  ?  tool->is_init_keeps_game_state() :  tool->is_work_keeps_game_state())  ) {
 		return NULL;
 	}
 
