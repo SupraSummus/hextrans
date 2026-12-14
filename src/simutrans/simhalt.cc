@@ -800,14 +800,10 @@ char* haltestelle_t::create_name(koord const k, char const* const typ)
 
 	// now we have a city
 	const char *city_name = stadt->get_name();
-	sint16 li_gr = stadt->get_linksoben().x - 2;
-	sint16 re_gr = stadt->get_rechtsunten().x + 2;
-	sint16 ob_gr = stadt->get_linksoben().y - 2;
-	sint16 un_gr = stadt->get_rechtsunten().y + 2;
-
 	// strings for intown / outside of town
-	const bool inside = (li_gr < k.x  &&  re_gr > k.x  &&  ob_gr < k.y  &&  un_gr > k.y);
-	const bool suburb = !inside  &&  (li_gr - 6 < k.x  &&  re_gr + 6 > k.x  &&  ob_gr - 6 < k.y  &&  un_gr + 6 > k.y);
+	const uint32 town_distance = stadt->get_area().distance(k);
+	const bool inside = town_distance <= 1;
+	const bool suburb = !inside  &&  town_distance <= 7;
 
 	if (!welt->get_settings().get_numbered_stations()) {
 		// all tiles within two steps, closest first

@@ -161,7 +161,8 @@ private:
 
 	koord pos;             // Gruendungsplanquadrat der City
 	koord townhall_road;   // road in front of townhall
-	koord lo, ur;          // max size of housing area
+	koord lo, ur;          // axial box around the housing area, as saved
+	hex_hull_t area;       // hexagon around the housing area, grown like lo and ur
 	koord last_center;
 	bool  has_high_density; // in this case extend borders by two
 
@@ -348,6 +349,8 @@ private:
 	 * @warning Do not call this during multithreaded loading!
 	 */
 	void recalc_city_size();
+
+	void recalc_area();
 
 	// calculates the growth rate for next growth_interval using all the different indicators
 	void calc_growth();
@@ -622,6 +625,9 @@ public:
 	inline koord get_rechtsunten() const { return ur;}
 
 	koord get_center() const { return lo/2 + ur/2; }
+
+	/// The housing area, for "how far from the town" and "inside the town".
+	const hex_hull_t &get_area() const { return area; }
 
 	/**
 	 * Generates an array of random coordinates suitable for creating cities.

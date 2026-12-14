@@ -990,9 +990,8 @@ and `find_airport_pos` / `find_harbour_pos` measure "out of town"
 against it too.
 The hub test has to use whatever the search uses,
 or the AI stops finding the hubs it builds.
-Next move: one hex-distance predicate on `stadt_t` for "tile is in the city",
-used by all four together with the city growth geometry group below,
-which decides what shape the city has.
+Next move: measure all four with `stadt_t::get_area()`,
+the hexagon that `find_nearest_city` and stop names already use.
 
 Reusing a harbour or airport the AI already built reads the wrong tile.
 `create_water_transport_vehicle` takes `get_basis_pos()` of a halt
@@ -1089,18 +1088,26 @@ A read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/`, `obj/`,
 found the sites below still reasoning in four directions or axial squares.
 Each paragraph is one PR-sized fix group.
 
-Stop name zones.
-`haltestelle_t::create_name` decides `inside` and `suburb`
-from the axial bounding rectangle of the town grown by 2 and then 6 tiles.
-That is a parallelogram on the map
-whose (+q, +r) and (-q, -r) corners lie twice as far out as its sides
-(AGENTS.md → "Axial coords vs physical hex symmetry"),
-so a stop there gets a centre or suburb name
-up to a town radius past the town's edge.
-Next move: measure with `koord_distance_to_rect`
-from the town's rectangle grown by 1
-(inside is 0, suburb is at most 6),
-and test it with a stop on the (+q, +r) corner.
+Town area.
+`stadt_t::get_area()` is the hexagon around a town's buildings,
+and `find_nearest_city` and stop names read it,
+but the other readers still take the axial box `lo`/`ur`,
+a parallelogram that reaches twice as far towards two corners.
+`get_center()` is the middle of that box,
+read by `find_nearest_city`, the compass word of stop names
+and the passenger destination weights.
+`stadt_t::build` samples the box
+and rejects samples outside the disc inscribed in it,
+the attraction search radius is `koord_distance(ur, lo) / 2`,
+which is the long diagonal,
+and the factory builder's radius, the city window's border label
+and the minimap outline read the box too.
+Next move: give `hex_hull_t` a centre,
+move these readers to `get_area()`,
+and measure the growth shape with `tools/city_anisotropy.py`
+before and after the sampling change;
+then `lo`/`ur` serve only the save and the script API.
+The passenger AI's hubs are in "AI players".
 
 Back-wall redraw sets.
 `grund_t::recalc_back_wall_dependants` redraws the SE, S and SW tiles

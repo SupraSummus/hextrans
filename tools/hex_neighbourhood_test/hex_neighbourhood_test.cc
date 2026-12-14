@@ -11,11 +11,16 @@
 // of the placefinder: the hex disc, once each, closest first in the map plane,
 // and for a footprint every place that covers a tile, once each.
 //
+// hex_hull_t, the hexagon around a set of tiles that stands in for its axial
+// bounding rectangle: its distance against a search over the tiles inside,
+// and the hull of a hex disc, which is the disc again.
+//
 // And hex_turn_steps, the turn of a route at a tile, which way_builder_t::
 // build_river and tool_build_roadsign_t::mark_tiles use to find a route's
 // bends.  They used to test whether the delta between the tiles before and
 // after is on a hex axis, which a 120 degree turn is.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -496,6 +501,68 @@ static void test_footprint_turns()
 }
 
 
+// distance() is the hex distance to the nearest tile inside.
+static void test_hull_distance_matches_brute_force()
+{
+	const koord sets[][3] = {
+		{ koord(0, 0), koord(0, 0), koord(0, 0) },
+		{ koord(0, 0), koord(3, 0), koord(0, 0) },
+		{ koord(0, 0), koord(2, 2), koord(0, 0) },
+		{ koord(1, -3), koord(-2, 1), koord(3, 2) },
+		{ koord(-1, -1), koord(2, -4), koord(-3, 3) },
+	};
+	for (const auto &set : sets) {
+		for (sint16 margin = 0; margin <= 2; margin++) {
+			hex_hull_t hull(set[0]);
+			hull.include(set[1]);
+			hull.include(set[2]);
+			hull.grow(margin);
+			for (const koord &t : set) {
+				CHECK(hull.distance(t) == 0);
+			}
+			for (sint16 y = -12; y <= 12; y++) {
+				for (sint16 x = -12; x <= 12; x++) {
+					uint32 best = 0xFFFFFFFFu;
+					for (sint16 ty = -20; ty <= 20; ty++) {
+						for (sint16 tx = -20; tx <= 20; tx++) {
+							if (hull.distance(koord(tx, ty)) == 0) {
+								best = std::min(best, koord_distance(koord(x, y), koord(tx, ty)));
+							}
+						}
+					}
+					CHECK(hull.distance(koord(x, y)) == best);
+				}
+			}
+		}
+	}
+}
+
+
+// The hull of a hex disc is the disc: unlike the axial rectangle around
+// it, it reaches no further along one diagonal than along the other.
+static void test_hull_of_disc_is_disc()
+{
+	const koord c(2, -1);
+	for (sint16 r = 0; r <= 4; r++) {
+		hex_hull_t hull(c);
+		for (koord d : hex_disc(r)) {
+			hull.include(c + d);
+		}
+		hex_hull_t grown(c);
+		grown.grow(r);
+		for (sint16 y = -10; y <= 10; y++) {
+			for (sint16 x = -10; x <= 10; x++) {
+				const koord p(x, y);
+				const uint32 d = koord_distance(p, c);
+				const uint32 expected = d > (uint32)r ? d - r : 0;
+				CHECK(hull.distance(p) == expected);
+				CHECK(grown.distance(p) == expected);
+			}
+		}
+	}
+}
+
+
 int main()
 {
 	test_pos_list_is_sorted_disc();
@@ -504,6 +571,8 @@ int main()
 	test_matches_brute_force();
 	test_is_minkowski_sum_with_hex_disc();
 	test_adjacent_ring();
+	test_hull_distance_matches_brute_force();
+	test_hull_of_disc_is_disc();
 	test_turn_steps();
 	test_turn_steps_vs_legacy_bend();
 	test_turn_steps_chord_weight();
