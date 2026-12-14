@@ -47,41 +47,6 @@ namespace {
 		}
 	}
 
-	// Merge a node's per-corner targets against the tile's current
-	// corner heights into the bound `hn[]` the rest of the raise /
-	// lower path consumes.  Raise takes the elementwise max (only
-	// pushes corners up); lower takes the min.  Returns whether any
-	// corner actually changed — the apply path uses this to skip
-	// no-op nodes (a node can sit in the list with all targets
-	// already satisfied if propagation reached the tile but its
-	// existing heights covered the constraint), and the can_*_tile_to
-	// predicates use the same bool to skip the plan-changeable /
-	// bridge-clearance gates so a way two vertex-steps from the
-	// cursor doesn't veto the operation.
-	bool merge_raise_targets(const sint8 h0[HEX_N], const sint8 nh[HEX_N], sint8 hn[HEX_N])
-	{
-		bool any_up = false;
-		for (uint8 c = 0; c < HEX_N; c++) {
-			hn[c] = max(nh[c], h0[c]);
-			if (h0[c] < nh[c]) {
-				any_up = true;
-			}
-		}
-		return any_up;
-	}
-
-	bool merge_lower_targets(const sint8 h0[HEX_N], const sint8 nh[HEX_N], sint8 hn[HEX_N])
-	{
-		bool any_down = false;
-		for (uint8 c = 0; c < HEX_N; c++) {
-			hn[c] = min(nh[c], h0[c]);
-			if (h0[c] > nh[c]) {
-				any_down = true;
-			}
-		}
-		return any_down;
-	}
-
 	// Slope and displayed base of a tile whose 6 corner heights are
 	// hn[], with the corners below water_hgt shown at the water level.
 	slope_t::type slope_from_corners(const sint8 hn[HEX_N], sint8 water_hgt, sint8 &disp_hneu)
@@ -270,33 +235,51 @@ int terraformer_t::apply()
 }
 
 
+// A node can sit in the list with every target already met: propagation
+// reaches all three tiles of a vertex, and some of them already have it
+// where the target lies.  Such a node changes nothing, so it neither
+// propagates, nor is vetoed by what stands on its tile, nor is applied.
+bool terraformer_t::node_corners(const node_t &node, sint8 h0[HEX_N], sint8 hn[HEX_N]) const
+{
+	read_corners(welt, node.x, node.y, h0);
+
+	const sint8 factor = (op == terraformer_t::raise) ? +1 : -1;
+	bool moves = false;
+	for (uint8 c = 0; c < HEX_N; c++) {
+		hn[c] = h0[c];
+		if (factor * node.h[c] > factor * h0[c]) {
+			hn[c] = node.h[c];
+			moves = true;
+		}
+	}
+	return moves;
+}
+
+
 // Propagate along the hex vertex graph, not whole tiles.  Raising a
 // vertex to H requires its 3 adjacent vertices to be at least H-1;
 // lowering to H requires them to be at most H+1.  Direction `factor`
-// (+1 raise, -1 lower) flips the per-corner skip condition and the
-// neighbour-step sign — same convention as `add_node_internal`.
+// (+1 raise, -1 lower) flips the neighbour-step sign — same convention
+// as `add_node_internal`.
 void terraformer_t::prepare_node(const node_t node)
 {
 	assert(welt->is_within_limits(node.x, node.y));
 
-	sint8 h0[HEX_N];
-	read_corners(welt, node.x, node.y, h0);
+	sint8 h0[HEX_N], hn[HEX_N];
+	node_corners(node, h0, hn);
 
 	const sint8 factor = (op == terraformer_t::raise) ? +1 : -1;
 
 	for (uint8 c = 0; c < HEX_N; c++) {
-		// Skip when this corner's target doesn't move "up" in the
-		// op direction: factor*h0 >= factor*node.h means h0 >= node.h
-		// for raise, h0 <= node.h for lower.
-		if (factor * h0[c] >= factor * node.h[c]) {
+		if (hn[c] == h0[c]) {
 			continue;
 		}
-		add_vertex_node(koord(node.x, node.y), (hex_corner_t::type)c, node.h[c]);
+		add_vertex_node(koord(node.x, node.y), (hex_corner_t::type)c, hn[c]);
 
 		const hex_vertex_t cv = canonical_vertex({ koord(node.x, node.y), (hex_corner_t::type)c });
 		hex_vertex_t nb[3];
 		vertex_neighbours(cv, nb);
-		const sint8 h1 = (sint8)(node.h[c] - factor);
+		const sint8 h1 = (sint8)(hn[c] - factor);
 		for (int i = 0; i < 3; i++) {
 			add_vertex_node(nb[i].tile, nb[i].corner, h1);
 		}
@@ -311,12 +294,8 @@ const char *terraformer_t::can_raise_tile_to(const node_t &node, const player_t 
 	const grund_t *gr = welt->lookup_kartenboden_nocheck(node.x,node.y);
 	const sint8 water_hgt = welt->get_water_hgt_nocheck(node.x,node.y);
 
-	sint8 h0[HEX_N];
-	read_corners(welt, node.x, node.y, h0);
-
-	sint8 hn[HEX_N];
-	const bool any_up = merge_raise_targets(h0, node.h, hn);
-	if (!gr->is_water() && !any_up) {
+	sint8 h0[HEX_N], hn[HEX_N];
+	if (!node_corners(node, h0, hn)) {
 		return NULL;
 	}
 
@@ -335,22 +314,8 @@ const char* terraformer_t::can_lower_tile_to(const node_t &node, const player_t 
 {
 	assert(welt->is_within_limits(node.x,node.y));
 
-	const grund_t *gr = welt->lookup_kartenboden_nocheck(node.x,node.y);
-
-	sint8 h0[HEX_N];
-	read_corners(welt, node.x, node.y, h0);
-
-	sint8 hn[HEX_N];
-	const bool any_down = merge_lower_targets(h0, node.h, hn);
-
-	// Water tiles only react to a NW drop (water-table recalc); land
-	// tiles bail when no corner falls.  Same gate as lower_to.
-	if (gr->is_water()) {
-		if (h0[hex_corner_t::NW] <= node.h[hex_corner_t::NW]) {
-			return NULL;
-		}
-	}
-	else if (!any_down) {
+	sint8 h0[HEX_N], hn[HEX_N];
+	if (!node_corners(node, h0, hn)) {
 		return NULL;
 	}
 
@@ -384,19 +349,8 @@ int terraformer_t::raise_to(const node_t &node)
 	const sint8 water_hgt = welt->get_water_hgt_nocheck(node.x,node.y);
 	const koord k(node.x, node.y);
 
-	sint8 h0[HEX_N];
-	read_corners(welt, node.x, node.y, h0);
-
-	sint8 hn[HEX_N];
-	const bool any_up = merge_raise_targets(h0, node.h, hn);
-	// Hex vertex propagation can pull neighbour tiles into the list
-	// with no real height change (existing heights already cover the
-	// targets — see `merge_raise_targets` comment).  Skip those: the
-	// originally-clicked tile gets any_up=true via grid_raise's
-	// targeted-corner lift, and the legacy "flat-at-water-level →
-	// land" reconciliation below would otherwise fire on every cascade
-	// water neighbour under 3-tile vertex sharing.
-	if (!any_up) {
+	sint8 h0[HEX_N], hn[HEX_N];
+	if (!node_corners(node, h0, hn)) {
 		return 0;
 	}
 
@@ -446,20 +400,8 @@ int terraformer_t::lower_to(const node_t &node)
 	sint8 water_hgt = welt->get_water_hgt_nocheck(node.x,node.y);
 	const koord k(node.x, node.y);
 
-	sint8 h0[HEX_N];
-	read_corners(welt, node.x, node.y, h0);
-
-	sint8 hn[HEX_N];
-	const bool any_down = merge_lower_targets(h0, node.h, hn);
-
-	// nothing to do?  For water tiles fall through on NW-only change so
-	// the water table gets rechecked; for land tiles bail if unchanged.
-	if (gr->is_water()) {
-		if (h0[hex_corner_t::NW] <= node.h[hex_corner_t::NW]) {
-			return 0;
-		}
-	}
-	else if (!any_down) {
+	sint8 h0[HEX_N], hn[HEX_N];
+	if (!node_corners(node, h0, hn)) {
 		return 0;
 	}
 
