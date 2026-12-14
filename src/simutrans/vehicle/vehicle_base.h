@@ -36,6 +36,11 @@ protected:
 	 */
 	ribi_t::ribi direction;
 
+	/// Edge of its tile a road vehicle entered by, set when it hops;
+	/// none where it was put on the tile.
+	/// Not saved: vehicle_t::initialise_journey restores it from the route.
+	ribi_t::ribi entry_edge;
+
 	// true on slope (make calc_height much faster)
 	uint8 use_calc_height:1;
 
@@ -102,8 +107,9 @@ protected:
 
 	void calc_image() OVERRIDE = 0;
 
-	// check for road vehicle, if next tile is free
-	vehicle_base_t *no_cars_blocking( const grund_t *gr, const convoi_t *cnv, const uint8 current_direction, const uint8 next_direction, const uint8 next_90direction );
+	/// A road vehicle on @p gr that blocks one entering it by the edge
+	/// @p entry and leaving by @p exit (none if not known), or NULL.
+	vehicle_base_t *no_cars_blocking( const grund_t *gr, const convoi_t *cnv, ribi_t::ribi entry, ribi_t::ribi exit );
 
 	// only needed for old way of moving vehicles to determine position at loading time
 	bool is_about_to_hop( const sint8 neu_xoff, const sint8 neu_yoff ) const;

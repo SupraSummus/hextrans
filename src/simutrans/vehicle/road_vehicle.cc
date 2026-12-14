@@ -379,23 +379,15 @@ bool road_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, ui
 
 		// way should be clear for overtaking: we checked previously
 		if(  !cnv->is_overtaking()  ) {
-			// calculate new direction
+			// the tile we enter, the one before and the one after it
 			route_t const& r = *cnv->get_route();
-			koord3d next = route_index < r.get_count() - 1u ? r.at(route_index + 1u) : pos_next;
-			ribi_t::ribi curr_direction   = get_direction();
-			ribi_t::ribi curr_90direction = calc_direction(get_pos(), pos_next);
-			ribi_t::ribi next_direction   = calc_direction(get_pos(), next);
-			ribi_t::ribi next_90direction = calc_direction(pos_next, next);
-			obj = no_cars_blocking( gr, cnv, curr_direction, next_direction, next_90direction );
+			koord3d prev = get_pos();
+			koord3d here = pos_next;
+			koord3d next = route_index + 1u < r.get_count() ? r.at(route_index + 1u) : pos_next;
+			obj = no_cars_blocking( gr, cnv, ribi_type(here, prev), ribi_type(here, next) );
 
-			// do not block intersections.  HEX-PORT: "perpendicular"
-			// rotate90 → 120° (two rotate60 steps), the closest hex
-			// symmetry.
-			const bool drives_on_left = welt->get_settings().is_drive_left();
-			const ribi_t::ribi perp_curr = drives_on_left
-				? ribi_t::rotate_perpendicular_l(curr_90direction)
-				: ribi_t::rotate60 (ribi_t::rotate60 (curr_90direction));
-			bool int_block = ribi_t::is_threeway(str->get_ribi_unmasked())  &&  ((perp_curr & str->get_ribi_unmasked())  ||  curr_90direction != next_90direction  ||  (rs  &&  rs->get_desc()->is_traffic_light()));
+			// do not stop on a junction (documentation/hex-junctions.md)
+			bool int_block = ribi_t::is_threeway(str->get_ribi_unmasked());
 
 			// check exit from crossings and intersections, allow to proceed after 4 consecutive
 			while(  !obj   &&  (int_block  ||  gr->get_crossing())  &&  test_index < r.get_count()  &&  test_index < route_index + 4u  ) {
@@ -407,7 +399,7 @@ bool road_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, ui
 				}
 
 				// test next position
-				gr = welt->lookup(r.at(test_index));
+				gr = welt->lookup(next);
 				if(  !gr  ) {
 					// way (weg) not existent (likely destroyed)
 					if(  !second_check_count  ) {
@@ -426,22 +418,15 @@ bool road_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, ui
 				}
 
 				// check cars
-				curr_direction   = next_direction;
-				curr_90direction = next_90direction;
-				if(  test_index + 1u < r.get_count()  ) {
-					next                 = r.at(test_index + 1u);
-					next_direction   = calc_direction(r.at(test_index - 1u), next);
-					next_90direction = calc_direction(r.at(test_index),      next);
-					obj = no_cars_blocking( gr, cnv, curr_direction, next_direction, next_90direction );
-				}
-				else {
-					next                 = r.at(test_index);
-					next_90direction = calc_direction(r.at(test_index - 1u), next);
-					if(  curr_direction == next_90direction  ||  !gr->is_halt()  ) {
-						// check cars but allow to enter intersection if we are turning even when a car is blocking the halt on the last tile of our route
-						// preserves old bus terminal behaviour
-						obj = no_cars_blocking( gr, cnv, curr_direction, next_90direction, ribi_t::none );
-					}
+				const ribi_t::ribi last_step = ribi_type(prev, here);
+				prev = here;
+				here = next;
+				next = test_index + 1u < r.get_count() ? r.at(test_index + 1u) : here;
+				const ribi_t::ribi step = ribi_type(prev, here);
+				if(  next != here  ||  step == last_step  ||  !gr->is_halt()  ) {
+					// check cars but allow to enter intersection if we are turning even when a car is blocking the halt on the last tile of our route
+					// preserves old bus terminal behaviour
+					obj = no_cars_blocking( gr, cnv, ribi_type(here, prev), ribi_type(here, next) );
 				}
 
 				// check roadsigns
@@ -449,29 +434,18 @@ bool road_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, ui
 					rs = gr->find<roadsign_t>();
 					if(  rs  ) {
 						// check, if we reached a choose point
-						if(  rs->is_free_route(curr_90direction)  &&  !target_halt.is_bound()  ) {
+						if(  rs->is_free_route(step)  &&  !target_halt.is_bound()  ) {
 							if(  second_check_count  ) {
 								return false;
 							}
-							if(  !choose_route( restart_speed, curr_90direction, test_index )  ) {
+							if(  !choose_route( restart_speed, step, test_index )  ) {
 								return false;
 							}
 						}
 					}
 				}
-				else {
-					rs = NULL;
-				}
 
-				// check for blocking intersection (see earlier HEX-PORT
-				// note on rotate90 → 120° hex approximation).
-				{
-					const ribi_t::ribi perp_curr2 = drives_on_left
-						? ribi_t::rotate_perpendicular_l(curr_90direction)
-						: ribi_t::rotate60 (ribi_t::rotate60 (curr_90direction));
-					int_block = ribi_t::is_threeway(str->get_ribi_unmasked())  &&  ((perp_curr2 & str->get_ribi_unmasked())  ||  curr_90direction != next_90direction  ||  (rs  &&  rs->get_desc()->is_traffic_light()));
-				}
-
+				int_block = ribi_t::is_threeway(str->get_ribi_unmasked());
 				test_index++;
 			}
 

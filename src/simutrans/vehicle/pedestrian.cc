@@ -324,14 +324,12 @@ void pedestrian_t::hop(grund_t *gr)
 			direction = calc_set_direction(from, get_pos(), pos_next);
 		}
 		else {
-			// HEX-PORT: 90° turn (cross-street) → 120° = 2× rotate60
-			// (closest hex symmetry), see TODO.md vehicle rendering
-			// notes.
-			ribi_t::ribi turn_ribi = on_left
-				? ribi_t::rotate_perpendicular_l(current_direction)
-				: ribi_t::rotate60 (ribi_t::rotate60 (current_direction));
+			// the turns towards our own sidewalk's side
+			const ribi_t::ribi near_side = on_left
+				? ribi_t::rotate60l(current_direction) | ribi_t::rotate60l(ribi_t::rotate60l(current_direction))
+				: ribi_t::rotate60(current_direction) | ribi_t::rotate60(ribi_t::rotate60(current_direction));
 
-			if (turn_ribi == new_direction) {
+			if (near_side & new_direction) {
 				// short diagonal (turn but do not cross street)
 				direction = calc_set_direction(from, get_pos(), pos_next);
 				steps_next = (ped_offset*181) / 128; // * sqrt(2)

@@ -57,6 +57,11 @@ jobs:
       # between the middles of its entry and exit edges, as projected
       # by hex_proj.h.  ~1 second.
       run: make -C tools/hex_chord_test run
+    - name: Road junction rule self-test
+      # vehicle/junction.h: upstream's answers on the square grid,
+      # drive-on-left the mirror image of drive-on-right on the hex grid.
+      # ~1 second.
+      run: make -C tools/hex_junction_test run
     - name: Back-image wall-floor decoder self-test
       # Pins the base-WALL_IMAGE_COUNT digit extraction in
       # ground/back_image_decode.h: range gates, single-wall

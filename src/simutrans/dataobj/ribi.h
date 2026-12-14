@@ -619,21 +619,18 @@ public:
 	static ribi rotate_for_map_rotate90(ribi x) { return rotate60(x); }
 
 	/// Rotate a ribi to the "perpendicular axis" of @p x — the axis
-	/// used by square-era crossroads collision-avoidance, broad-tunnel
-	/// side tiles, canal orthogonality, diagonal-bend detection, and
-	/// similar concepts that asked "what's 90° off this direction?".
+	/// used by square-era broad-tunnel side tiles, canal orthogonality,
+	/// and similar concepts that asked "what's 90° off this direction?".
 	///
 	/// Flat-top hex has no 90° axis relation; there are 3 hex axes
 	/// (N-S, NE-SW, NW-SE) at 60° spacing.  Stubbed as `rotate60`:
 	/// the "one step over" relation — same single-bit rotation the
 	/// old `rotate90` carried on a 4-ribi, reinterpreted for the
-	/// 6-ribi.  Per-caller review during the crossings-port cluster
-	/// may pick something different per site (test both neighbour
-	/// axes, redesign the check entirely).  The helper centralises
-	/// the stub choice and names the audit surface.
-	static ribi rotate_perpendicular(ribi x)   { return rotate60(x); }
-	/// Counter-clockwise companion to `rotate_perpendicular`.
-	static ribi rotate_perpendicular_l(ribi x) { return rotate60l(x); }
+	/// 6-ribi.  Per-caller review may pick something different per
+	/// site (test both neighbour axes, redesign the check entirely).
+	/// The helper centralises the stub choice and names the audit
+	/// surface (TODO.md → "`ribi_t::rotate_perpendicular` sweep").
+	static ribi rotate_perpendicular(ribi x) { return rotate60(x); }
 };
 
 /// Height (0..3) at hex corner @p c on slope @p sl — the base-4 digit at
