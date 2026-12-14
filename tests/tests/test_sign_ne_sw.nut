@@ -329,7 +329,8 @@ function test_sign_private_way_ne_sw()
 // A traffic light switches by game time: a whole round of its axes takes
 // 700 to 1100 steps. Advances the simulation until each light has shown the
 // number of states in wanted, or gives up. The result is, for each light, the
-// directions and the images the light had when each of its states came up.
+// directions and the back and front image the light had when each of its
+// states came up.
 // The state a light is first seen in is left out: a new light stands in state 0
 // with every direction of its tile until the first state change.
 function observe_trafficlights(lights, wanted)
@@ -345,7 +346,7 @@ function observe_trafficlights(lights, wanted)
 			local st = l.get_state()
 			if (st != last[i]) {
 				if (last[i] != -1) {
-					seen[i][st] <- [l.get_dirs(), l.get_image() + "/" + l.get_front_image()]
+					seen[i][st] <- [l.get_dirs(), l.get_image(), l.get_front_image()]
 				}
 				last[i] = st
 			}
@@ -359,19 +360,17 @@ function observe_trafficlights(lights, wanted)
 }
 
 
-function test_sign_trafficlight_ne_sw()
+// Puts the traffic light on a six-way junction with all three axes at (4,4),
+// and on two Y junctions: the NE-SW road with an arm to the SE at (4,12),
+// which has no N-S axis, and the N-S road with an arm to the SE at (11,12),
+// which has no NE-SW axis. Observes the lights through all their states,
+// removes everything again and returns what observe_trafficlights saw.
+function observe_trafficlight_junctions(trafficlight)
 {
 	local pl = player_x(0)
 	local wayremover = command_x(tool_remove_way)
 	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
-	local trafficlight = sign_desc_x.get_available_signs(wt_road).filter(@(idx, sign) sign.is_traffic_light())[0]
 
-	// the axes in the order of the states: green 0, 1 and 2, yellow 3, 4 and 5
-	local axes = [dir.northsouth, dir.northwest_southeast, dir.northeast_southwest]
-
-	// a six-way junction with all three axes at (4,4), and two Y junctions: the
-	// NE-SW road with an arm to the SE at (4,12), which has no N-S axis, and the
-	// N-S road with an arm to the SE at (11,12), which has no NE-SW axis
 	local lights_at = [coord3d(4, 4, 0), coord3d(4, 12, 0), coord3d(11, 12, 0)]
 	local roads = [
 		[coord3d(4, 1, 0),  coord3d(4, 7, 0)],
@@ -399,14 +398,38 @@ function test_sign_trafficlight_ne_sw()
 		ASSERT_TRUE(l.get_desc().is_traffic_light())
 	}
 
-	local seen = observe_trafficlights(lights, [6, 4, 4])
+	local wanted = [6, 4, 4]
+	local seen = observe_trafficlights(lights, wanted)
+	foreach (i, n in wanted) {
+		ASSERT_EQUAL(seen[i].len(), n)
+	}
+
+	foreach (p in lights_at) {
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, p), null)
+	}
+	foreach (r in roads) {
+		ASSERT_EQUAL(wayremover.work(pl, r[0], r[1], "" + wt_road), null)
+	}
+	RESET_ALL_PLAYER_FUNDS()
+
+	return seen
+}
+
+
+function test_sign_trafficlight_ne_sw()
+{
+	local trafficlight = sign_desc_x.get_available_signs(wt_road).filter(@(idx, sign) sign.is_traffic_light())[0]
+	local seen = observe_trafficlight_junctions(trafficlight)
+
+	// the axes in the order of the states: green 0, 1 and 2, yellow 3, 4 and 5
+	local axes = [dir.northsouth, dir.northwest_southeast, dir.northeast_southwest]
 
 	// every axis that has a road gets its turn: green with the axis as the
 	// direction, then yellow with none; the lights always show something
 	for (local i = 0; i < 3; i++) {
 		foreach (st, v in seen[i]) {
 			ASSERT_EQUAL(v[0], st < 3 ? axes[st % 3] : dir.none)
-			ASSERT_TRUE(v[1] != "-1/-1")
+			ASSERT_TRUE(v[1] != -1  ||  v[2] != -1)
 		}
 	}
 	for (local st = 0; st < 6; st++) {
@@ -424,17 +447,28 @@ function test_sign_trafficlight_ne_sw()
 		if (st in seen[1]) {
 			ASSERT_TRUE(other in seen[2])
 			ASSERT_EQUAL(seen[1][st][1], seen[2][other][1])
+			ASSERT_EQUAL(seen[1][st][2], seen[2][other][2])
 		}
 	}
+}
 
-	foreach (p in lights_at) {
-		ASSERT_EQUAL(command_x(tool_remover).work(pl, p), null)
-	}
-	foreach (r in roads) {
-		ASSERT_EQUAL(wayremover.work(pl, r[0], r[1], "" + wt_road), null)
-	}
 
-	RESET_ALL_PLAYER_FUNDS()
+// test_trafficlight_arms draws the arms behind the vehicles and those before
+// them as lightimage[<arms>][<state>], and has art for these only
+function test_sign_trafficlight_ne_sw_art()
+{
+	// the states with art, by the arms of the key
+	local art = { nw_n_ne = [0, 1, 5], se_s_sw = [1, 2], ne = [2, 4], se_sw = [4, 5], n = [3, 4], se_s = [0, 3] }
+	// the arms of each junction behind the vehicles and before them
+	local halves = [["nw_n_ne", "se_s_sw"], ["ne", "se_sw"], ["n", "se_s"]]
+
+	local seen = observe_trafficlight_junctions(sign_desc_x("test_trafficlight_arms"))
+	foreach (i, h in halves) {
+		foreach (st, v in seen[i]) {
+			ASSERT_EQUAL(v[1] != -1, art[h[0]].find(st) != null)
+			ASSERT_EQUAL(v[2] != -1, art[h[1]].find(st) != null)
+		}
+	}
 }
 
 

@@ -36,7 +36,7 @@ protected:
 	// HEX-PORT: was :2 bitfield; traffic lights now use 0..5 (3 axes
 	// × {green, yellow}).  Signals still use 0..2.
 	uint8 state;
-	enum { NUM_TRAFFIC_LIGHT_STATES = 6 };
+	enum { NUM_TRAFFIC_LIGHT_STATES = roadsign_desc_t::LIGHT_STATES };
 	uint8 dir:6; // 6-bit hex ribi mask (was :4 under square grid)
 
 	uint8 automatic:1;

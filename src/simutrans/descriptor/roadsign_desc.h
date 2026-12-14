@@ -34,6 +34,7 @@
  * 12   NE and SW front image list (optional)
  * 13   Drive-on-left NE and SW image list (optional)
  * 14   Drive-on-left NE and SW front image list (optional)
+ * 15   Traffic light image list (optional, see get_light_image_id)
  */
 class roadsign_desc_t : public obj_desc_transport_infrastructure_t {
 	friend class roadsign_reader_t;
@@ -97,7 +98,8 @@ public:
 		CHILD_NE_SW               = 11,
 		CHILD_NE_SW_FRONT         = 12,
 		CHILD_NE_SW_LEFT          = 13,
-		CHILD_NE_SW_LEFT_FRONT    = 14
+		CHILD_NE_SW_LEFT_FRONT    = 14,
+		CHILD_LIGHT               = 15
 	};
 
 	/*
@@ -222,6 +224,25 @@ public:
 		return img != IMG_EMPTY ? img : optional_image( CHILD_NE_SW_FRONT, index );
 	}
 
+	/// a traffic light goes through 0 N-S, 1 NW-SE and 2 NE-SW green, then the same three yellow
+	enum { LIGHT_STATES = 6, LIGHT_SLOTS = ribi_t::all + 1 };
+
+	/**
+	 * A traffic light stands on a junction and is drawn as two images: the
+	 * arms in ribi_t::lower_half before the vehicles, those in
+	 * ribi_t::upper_half behind them. An image shows the arms of its half
+	 * that the junction has, in the colours of the state, so the light list
+	 * is keyed by ribi as the images of a way are: LIGHT_SLOTS for every
+	 * state, of which only the sets within one half have an image.
+	 *
+	 * A light without this list has the square-grid art of the normal list,
+	 * which roadsign_t::calc_image folds the hex junction onto.
+	 */
+	image_id get_light_image_id(uint8 state, ribi_t::ribi half_arms) const
+	{
+		return optional_image( CHILD_LIGHT, LIGHT_SLOTS*state + half_arms );
+	}
+
 	/**
 	 * The gate of a private way sign. The normal list holds the closed gates
 	 * of the N-S and the NW-SE axis, then the open ones, and the NE and SW
@@ -248,9 +269,11 @@ public:
 	bool has_left_images()    const { return children > CHILD_LEFT; }
 	bool has_front_images(bool left) const { return children > (left ? CHILD_LEFT_FRONT : CHILD_FRONT); }
 	bool has_ne_sw_images() const { return children > CHILD_NE_SW; }
+	bool has_light_images() const { return children > CHILD_LIGHT; }
 
 	// only the normal list: this count decides whether a sign is a traffic light
-	// and whether it has electrified images, so the diagonals must stay out of it
+	// (unless it has the light list) and whether it has electrified images, so
+	// the diagonals must stay out of it
 	uint16 get_count() const { return get_child<image_list_t>(2)->get_count(); }
 
 	skin_desc_t const* get_cursor() const { return get_child<skin_desc_t>(3); }
@@ -293,7 +316,7 @@ public:
 	}
 
 	//  return true for a traffic light
-	bool is_traffic_light() const { return !is_signal_type()  &&  get_count() > 4; }
+	bool is_traffic_light() const { return !is_signal_type()  &&  (get_count() > 4  ||  has_light_images()); }
 
 	uint16 get_flags() const { return flags; }
 

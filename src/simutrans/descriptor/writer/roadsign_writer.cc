@@ -7,6 +7,7 @@
 #include <vector>
 #include "../../dataobj/tabfile.h"
 #include "../roadsign_desc.h"
+#include "../way_image_keys.h"
 #include "obj_node.h"
 #include "text_writer.h"
 #include "imagelist_writer.h"
@@ -103,6 +104,33 @@ void parse_images_numbered_variant(slist_tpl<std::string>& keys, tabfileobj_t& o
 }
 
 
+// parse "lightimage[<arms>][<state>]" into the light list, laid out as
+// roadsign_desc_t::get_light_image_id reads it; a set of arms without a key
+// has no image. Leaves the list empty and returns false if no key is there
+static bool parse_light_images(slist_tpl<std::string>& keys, tabfileobj_t& obj)
+{
+	bool any = false;
+	for(  uint8 state = 0;  state < roadsign_desc_t::LIGHT_STATES;  state++  ) {
+		for(  uint8 arms = 0;  arms < roadsign_desc_t::LIGHT_SLOTS;  arms++  ) {
+			const bool one_half = (arms & ribi_t::upper_half) == 0  ||  (arms & ribi_t::lower_half) == 0;
+			if(  arms == ribi_t::none  ||  !one_half  ) {
+				keys.append("");
+				continue;
+			}
+			char buf[64];
+			sprintf(buf, "lightimage[%s][%i]", way_image_keys::ribi_key(arms).c_str(), state);
+			const char* img = obj.get(buf);
+			any |= *img != 0;
+			keys.append(img);
+		}
+	}
+	if(  !any  ) {
+		keys.clear();
+	}
+	return any;
+}
+
+
 void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj)
 {
 	const sint64           price       = obj.get_int64("cost",      500) * 100;
@@ -167,7 +195,13 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	// so the count of the main list keeps meaning what it always meant - which
 	// is also what decides whether a sign is a traffic light
 	const bool plain_or_traffic_light = (flags & (roadsign_desc_t::SIGN_SIGNAL|roadsign_desc_t::SIGN_PRE_SIGNAL|roadsign_desc_t::SIGN_PRIORITY_SIGNAL|roadsign_desc_t::SIGN_LONGBLOCK_SIGNAL|roadsign_desc_t::PRIVATE_ROAD)) == 0;
-	const bool traffic_light = plain_or_traffic_light  &&  *obj.get("image[ne][0]");
+	// the optional lists, ordered as roadsign_desc_t::optional_children names them
+	slist_tpl<std::string> optional[12];
+
+	// a traffic light has either the light list, or square-grid art in the
+	// normal list, image[n..ne][phase]; with the light list the normal list is not needed
+	const bool hex_light = plain_or_traffic_light  &&  parse_light_images(optional[11], obj);
+	const bool traffic_light = hex_light  ||  (plain_or_traffic_light  &&  *obj.get("image[ne][0]"));
 	const bool plain_sign = plain_or_traffic_light  &&  !traffic_light;
 
 	if(  *obj.get("image[0]")  ) {
@@ -178,14 +212,12 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	else {
 		// image[0] is not defined.
 		// assume that images are defined in image[direction][state] syntax.
-		parse_images_2d(keys, obj, flags, "image", 0, plain_sign ? 1 : 8, true);
+		parse_images_2d(keys, obj, flags, "image", 0, plain_sign ? 1 : 8, !hex_light);
 	}
 
-	// the optional lists, ordered as roadsign_desc_t::optional_children names
-	// them. The diagonal entries are places and not directions, two for each
+	// the diagonal entries are places and not directions, two for each
 	// direction, so the [direction][state] syntax cannot name them and they
 	// are always numbered
-	slist_tpl<std::string> optional[11];
 	parse_images_numbered(optional[0], obj, "diagonal");                 // diagonal[n] ...
 	if(  optional[0].empty()  ) {
 		parse_images_numbered_variant(optional[0], obj, "diagonal", 0);  // ... or diagonal[n][0]
@@ -208,8 +240,7 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	}
 	// NE and SW, which have no place in the lists above: the NE image, then
 	// the SW image for every group of four of the list (the NE-SW gate, closed
-	// then open, for a private way). A traffic light has no art for them
-	// yet, and the [direction][state] syntax is taken by its image[ne][..]
+	// then open, for a private way). A traffic light has its own list for them
 	if(  !traffic_light  ) {
 		parse_images_numbered(optional[7], obj, "image_ne_sw", 1);
 		parse_images_numbered(optional[8], obj, "frontimage_ne_sw", 1);
@@ -219,7 +250,8 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 		}
 	}
 
-	// any other length would silently shift the images instead of failing here
+	// any other length would silently shift the images instead of failing here;
+	// the light list always has its full length
 	static const char* const optional_names[11] = { "diagonal", "frontimage", "frontdiagonal", "image[..][1]", "diagonal[..][1]", "frontimage[..][1]", "frontdiagonal[..][1]",
 	                                                "image_ne_sw", "frontimage_ne_sw", "image_ne_sw[..][1]", "frontimage_ne_sw[..][1]" };
 	for(  int j=0;  j<11;  j++  ) {
@@ -239,7 +271,7 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	cursorkeys.append(i);
 
 	int last_list = -1;
-	for(  int j=0;  j<11;  j++  ) {
+	for(  int j=0;  j<12;  j++  ) {
 		if(  !optional[j].empty()  ) {
 			last_list = j;
 		}
