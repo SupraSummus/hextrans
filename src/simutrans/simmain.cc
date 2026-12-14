@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <string>
+#include <vector>
 #include <new>
 
 #include "pathes.h"
@@ -76,6 +77,7 @@
 
 #include "network/network.h" // must be before any "windows.h" is included via bzlib2.h ...
 #include "dataobj/loadsave.h"
+#include "tool/simtool.h"
 #include "dataobj/environment.h"
 #include "dataobj/pakset_manager.h"
 #include "dataobj/tabfile.h"
@@ -823,7 +825,7 @@ static void ai_soak_run(karte_t *welt, uint32 quit_month, bool snapshots)
 		env_t::quit_simutrans = false;
 	}
 	dr_chdir( env_t::user_dir );
-	welt->save( "ai_soak.sve", true, SAVEGAME_VER_NR, true );
+	welt->save( "ai_soak.sve", true, true );
 	env_t::quit_simutrans = true;
 }
 
@@ -864,6 +866,96 @@ static void mapstats_dump(const karte_t *welt)
 	for(  int cl = 0;  cl < MAX_CLIMATES;  cl++  ) {
 		fprintf( stderr, "mapstats: climate %s %u\n", names[cl], (unsigned)count[cl] );
 	}
+}
+
+
+// -saveroundtrip: the terrain of the world as "x,y field value" lines,
+// one per corner height (visible and natural), water height and ground field.
+static std::vector<std::string> terrain_lines(const karte_t *welt)
+{
+	static const char *const corner_names[] = { "E", "SE", "SW", "W", "NW", "NE" };
+	std::vector<std::string> lines;
+	for(  sint16 y = 0;  y < welt->get_size().y;  y++  ) {
+		for(  sint16 x = 0;  x < welt->get_size().x;  x++  ) {
+			const koord k( x, y );
+			const grund_t *gr = welt->lookup_kartenboden( k );
+			if(  !gr  ) {
+				continue;
+			}
+			const std::string at = std::to_string( x ) + "," + std::to_string( y ) + " ";
+			for(  int c = 0;  c < 6;  c++  ) {
+				const hex_corner_t::type corner = (hex_corner_t::type)c;
+				lines.push_back( at + corner_names[c] + " " + std::to_string( welt->lookup_hgt_nocheck( k, corner ) ) );
+				lines.push_back( at + corner_names[c] + "-natural " + std::to_string( welt->lookup_natural_hgt_nocheck( k, corner ) ) );
+			}
+			lines.push_back( at + "water " + std::to_string( welt->get_water_hgt_nocheck( x, y ) ) );
+			lines.push_back( at + "z " + std::to_string( gr->get_hoehe() ) );
+			lines.push_back( at + "slope " + std::to_string( gr->get_grund_hang() ) );
+			lines.push_back( at + "type " + std::to_string( gr->get_typ() ) );
+			lines.push_back( at + "climate " + std::to_string( welt->get_climate( k ) ) );
+			lines.push_back( at + "climate-corners " + std::to_string( welt->access( k )->get_climate_corners() ) );
+		}
+	}
+	return lines;
+}
+
+
+// -saveroundtrip: raises one corner of some land tiles with the set-slope
+// tool, so the natural heights differ from the visible ones there, saves
+// the world to roundtrip.sve, loads it back and compares its terrain.
+// One "roundtrip: mismatch" line per field that changed (the first 20),
+// then a summary line, for tools/save_roundtrip_test.py.
+static void save_roundtrip(karte_t *welt)
+{
+	int overlays = 0;
+	for(  sint16 y = 0;  y < welt->get_size().y  &&  overlays < 16;  y += 3  ) {
+		for(  sint16 x = 0;  x < welt->get_size().x  &&  overlays < 16;  x += 3  ) {
+			const grund_t *gr = welt->lookup_kartenboden( x, y );
+			if(  gr  &&  gr->get_typ() == grund_t::boden  &&  gr->get_grund_hang() == slope_t::flat
+			     &&  tool_setslope_t::tool_set_slope_work( welt->get_public_player(), gr->get_pos(), encode_corners_hex(1, 0, 0, 0, 0, 0) ) == NULL  ) {
+				overlays++;
+			}
+		}
+	}
+
+	// the corners the check of the natural heights rests on
+	int off_natural = 0;
+	for(  sint16 y = 0;  y < welt->get_size().y;  y++  ) {
+		for(  sint16 x = 0;  x < welt->get_size().x;  x++  ) {
+			if(  !welt->lookup_kartenboden( x, y )  ) {
+				continue;
+			}
+			for(  int c = 0;  c < 6;  c++  ) {
+				const hex_corner_t::type corner = (hex_corner_t::type)c;
+				off_natural += welt->lookup_hgt_nocheck( koord( x, y ), corner ) != welt->lookup_natural_hgt_nocheck( koord( x, y ), corner );
+			}
+		}
+	}
+
+	const std::vector<std::string> before = terrain_lines( welt );
+	welt->save( "roundtrip.sve", false, true );
+	loadsave_t file;
+	if(  file.rd_open( "roundtrip.sve" ) != loadsave_t::FILE_STATUS_OK  ) {
+		dbg->fatal( "save_roundtrip()", "cannot read back roundtrip.sve" );
+	}
+	file.set_buffered( true );
+	welt->load( &file );
+	file.close();
+	const std::vector<std::string> after = terrain_lines( welt );
+
+	size_t mismatches = 0;
+	for(  size_t i = 0;  i < before.size()  ||  i < after.size();  i++  ) {
+		const std::string none( "(none)" );
+		const std::string &b = i < before.size() ? before[i] : none;
+		const std::string &a = i < after.size() ? after[i] : none;
+		if(  a != b  ) {
+			if(  mismatches++ < 20  ) {
+				fprintf( stderr, "roundtrip: mismatch saved %s loaded %s\n", b.c_str(), a.c_str() );
+			}
+		}
+	}
+	fprintf( stderr, "roundtrip: %d corners off their natural height, %u fields, %u mismatches\n",
+		off_natural, (unsigned)before.size(), (unsigned)mismatches );
 }
 
 
@@ -966,19 +1058,13 @@ int simu_main(int argc, char** argv)
 	{
 		loadsave_t settings_file;
 		if(  settings_file.rd_open("settings.xml") == loadsave_t::FILE_STATUS_OK  )  {
-			if(  settings_file.get_version_int()>loadsave_t::int_version(SAVEGAME_VER_NR, NULL )  ) {
-				// too new => remove it
-				settings_file.close();
-			}
-			else {
-				found_settings = true;
-				env_t::rdwr(&settings_file);
-				env_t::default_settings.rdwr(&settings_file);
-				settings_file.close();
-				// reset to false (otherwise these settings will persist)
-				env_t::default_settings.reset_after_global_settings_reload();
-				env_t::server_announce = 0;
-			}
+			found_settings = true;
+			env_t::rdwr(&settings_file);
+			env_t::default_settings.rdwr(&settings_file);
+			settings_file.close();
+			// reset to false (otherwise these settings will persist)
+			env_t::default_settings.reset_after_global_settings_reload();
+			env_t::server_announce = 0;
 		}
 	}
 
@@ -2067,7 +2153,10 @@ int simu_main(int argc, char** argv)
 			pak_save.erase( pak_save.length()-1 );
 			pak_save.append( ".sve" );
 			dr_chdir( env_t::user_dir );
-			welt->save( pak_save.c_str(), true, SAVEGAME_VER_NR, false );
+			welt->save( pak_save.c_str(), true, false );
+			if(  args.has_arg("-saveroundtrip")  ) {
+				save_roundtrip( welt );
+			}
 			env_t::quit_simutrans = true;  // skip the interactive loop below
 		}
 	}
@@ -2239,7 +2328,7 @@ int simu_main(int argc, char** argv)
 	{
 		dr_chdir( env_t::user_dir );
 		loadsave_t settings_file;
-		if(  settings_file.wr_open("settings.xml",loadsave_t::xml,0,"settings only/",SAVEGAME_VER_NR) == loadsave_t::FILE_STATUS_OK  ) {
+		if(  settings_file.wr_open("settings.xml",loadsave_t::xml,0,"settings only/") == loadsave_t::FILE_STATUS_OK  ) {
 			env_t::rdwr(&settings_file);
 			env_t::default_settings.rdwr(&settings_file);
 			settings_file.close();

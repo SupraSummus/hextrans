@@ -112,15 +112,20 @@ public:
 	static int autosave_level;
 
 	/**
-	 * Parses the version information from @p version_text to a version number.
+	 * Parses the hex save version from @p version_text,
+	 * the text after SAVEGAME_PREFIX: "<N>-<pak>", or "<N>" in XML.
 	 *
 	 * @param version_text
 	 * @param[out] pak Pointer to a sufficiently large buffer (>= 64 chars); when the function returns,
 	 *                 @p pak contains the pakset extension string. May be NULL.
-	 * @retval 0   if an error occurred or the save cannot be loaded
-	 * @retval !=0 the save version; in this case we can read the save file.
+	 * @retval 0   if @p version_text holds no hex save version
+	 * @retval !=0 the hex save version N
 	 */
 	static uint32 int_version(const char *version_text, char *pak);
+
+	/// The upstream save version (major*1000+minor) whose fields hex save version @p hex_version holds,
+	/// for 1 <= @p hex_version <= HEX_SAVE_VERSION.
+	static uint32 upstream_save_version(uint32 hex_version);
 
 	loadsave_t();
 	~loadsave_t();
@@ -128,8 +133,8 @@ public:
 	/// Open save file for reading. File format is detected automatically.
 	file_status_t rd_open(const char *filename);
 
-	/// Open save file for writing.
-	file_status_t wr_open(const char *filename, mode_t mode, int level, const char *pak_extension, const char *savegame_version );
+	/// Open save file for writing, in hex save version HEX_SAVE_VERSION.
+	file_status_t wr_open(const char *filename, mode_t mode, int level, const char *pak_extension );
 
 	/// Close an open save file. Returns an error message if saving was unsuccessful, the empty string otherwise.
 	const char *close();
@@ -151,6 +156,7 @@ public:
 	const char *get_pak_extension() const { return finfo.pak_extension; }
 
 	uint32 get_version_int() const { return finfo.version; }
+	inline bool is_hex_version_less(uint32 hex_version) const { return finfo.hex_version < hex_version; }
 	inline bool is_version_atleast(uint32 major, uint32 save_minor) const { return !is_version_less(major, save_minor); }
 	inline bool is_version_less(uint32 major, uint32 save_minor)    const { return finfo.version <  major * 1000U + save_minor; }
 	inline bool is_version_equal(uint32 major, uint32 save_minor)   const { return finfo.version == major * 1000U + save_minor; }
@@ -217,6 +223,9 @@ public:
 	}
 
 	friend class compare_loadsave_t; // to access stream
+
+protected:
+	void set_hex_version(uint32 hex_version);
 
 private:
 	void check_range(sint32 value, sint32 lo, sint32 hi, const char *type_name) const;

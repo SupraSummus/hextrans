@@ -108,7 +108,7 @@ bool nwc_gameinfo_t::execute(karte_t *welt)
 		// init the rest of the packet
 		SOCKET s = packet->get_sender();
 		loadsave_t fd;
-		if(  fd.wr_open( "serverinfo.sve", loadsave_t::xml_bzip2, 0, "info", SERVER_SAVEGAME_VER_NR ) == loadsave_t::FILE_STATUS_OK  ) {
+		if(  fd.wr_open( "serverinfo.sve", loadsave_t::xml_bzip2, 0, "info" ) == loadsave_t::FILE_STATUS_OK  ) {
 			gameinfo_t gi(welt);
 			gi.rdwr( &fd );
 			fd.close();
@@ -782,7 +782,7 @@ void nwc_sync_t::do_command(karte_t *welt)
 		bool old_restore_UI = env_t::restore_UI;
 		env_t::restore_UI = true;
 
-		welt->save( fn, true, SERVER_SAVEGAME_VER_NR, false );
+		welt->save( fn, true, false );
 		uint32 old_sync_steps = welt->get_sync_steps();
 		welt->load( fn );
 		welt->type_of_generation = karte_t::CLIENT_WORLD;
@@ -807,7 +807,7 @@ void nwc_sync_t::do_command(karte_t *welt)
 			// first save password hashes
 			sprintf( fn, "server%d-pwdhash.sve", env_t::server );
 			loadsave_t file;
-			if(  file.wr_open(fn, loadsave_t::zipped, 1, "hashes", SAVEGAME_VER_NR ) == loadsave_t::FILE_STATUS_OK  ) {
+			if(  file.wr_open(fn, loadsave_t::zipped, 1, "hashes" ) == loadsave_t::FILE_STATUS_OK  ) {
 				welt->rdwr_player_password_hashes( &file );
 				file.close();
 			}
@@ -828,7 +828,7 @@ void nwc_sync_t::do_command(karte_t *welt)
 			sprintf( fn, "server%d-network.sve", env_t::server );
 			bool old_restore_UI = env_t::restore_UI;
 			env_t::restore_UI = true;
-			welt->save( fn, false, SERVER_SAVEGAME_VER_NR, false );
+			welt->save( fn, false, false );
 			env_t::restore_UI = old_restore_UI;
 		}
 		else {

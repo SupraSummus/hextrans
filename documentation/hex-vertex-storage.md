@@ -68,6 +68,10 @@ canonicalises to `(q-1, H)`, one row past the tile grid.  Flat-top
 hex geometry shifts `+r` in the SW direction but never shifts `+q`,
 so only the south edge needs the extension.
 
+A save holds the visible and the natural array slot by slot,
+ahead of the tiles (`karte_t::rdwr_gamestate`),
+so a change to this layout needs a new hex save version (`simversion.h`).
+
 The total is `2 · (W+1) · (H+2)` slots — a little more than twice
 the square grid's `(W+1) · (H+1)`.  Along the transition the even
 slots (the E canonical corners of each tile) are still addressable

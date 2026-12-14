@@ -30,7 +30,6 @@
 #include "../dataobj/freelist.h"
 #include "../dataobj/koord.h"
 #include "../dataobj/loadsave.h"
-#include "../simversion.h"
 #include "../dataobj/translator.h"
 #include "../dataobj/environment.h"
 
@@ -183,23 +182,12 @@ void grund_t::rdwr(loadsave_t *file)
 			pos.z = get_typ() == grund_t::wasser ? z_w : z;
 		}
 		file->rdwr_byte(climate_data);
+		// the two high bits of the six-corner climate mask
+		uint8 corners_hi = (uint8)((corners_save >> 4) & 3u);
+		file->rdwr_byte(corners_hi);
 		if(  file->is_loading()  ) {
 			plan->set_climate((climate)(climate_data & 7));
-			uint8 corners_load = (climate_data >> 4) & 15u;
-			if(  file->is_version_atleast(SAVE_VERSION_HEX_CLIMATE_CORNERS_MAJOR, SAVE_VERSION_HEX_CLIMATE_CORNERS_MINOR)  ) {
-				uint8 hi = 0;
-				file->rdwr_byte(hi);
-				corners_load |= (uint8)((hi & 3u) << 4);
-			}
-			plan->set_climate_corners(corners_load);
-		}
-		else {
-			// Do not call set_climate / set_climate_corners here — that would
-			// clobber the live six-bit mask (high bits are not in climate_data).
-			if(  file->is_version_atleast(SAVE_VERSION_HEX_CLIMATE_CORNERS_MAJOR, SAVE_VERSION_HEX_CLIMATE_CORNERS_MINOR)  ) {
-				uint8 hi = (uint8)((corners_save >> 4) & 3u);
-				file->rdwr_byte(hi);
-			}
+			plan->set_climate_corners( ((climate_data >> 4) & 15u) | ((corners_hi & 3u) << 4) );
 		}
 	}
 
@@ -236,22 +224,8 @@ void grund_t::rdwr(loadsave_t *file)
 	}
 
 	if(file->is_version_atleast(88, 9)) {
-		if(  file->is_version_less(SAVE_VERSION_HEX_SLOPE_SHORT_MAJOR, SAVE_VERSION_HEX_SLOPE_SHORT_MINOR)  ) {
-			uint8 sl = (uint8)slope;
-			if(  file->is_version_less(112, 7)  &&  file->is_saving()  ) {
-				// truncate double slopes to single slopes, better than nothing
-				sl = min( corner_sw(slope), 1 ) + min( corner_se(slope), 1 ) * 2 + min( corner_ne(slope), 1 ) * 4 + min( corner_nw(slope), 1 ) * 8;
-			}
-			file->rdwr_byte(sl);
-			if(  file->is_loading()  ) {
-				slope = sl;
-			}
-		}
-		else {
-			// HEX-PORT: slope_t::type is sint16 (729 possible slopes under
-			// 6-corner base-3); byte saves wrapped slopes >= 256.
-			file->rdwr_short(slope);
-		}
+		// slope_t::type is sint16: 729 slopes under 6-corner base-3
+		file->rdwr_short(slope);
 	}
 	else {
 		// safe init for old version
@@ -270,37 +244,7 @@ void grund_t::rdwr(loadsave_t *file)
 		set_grund_hang(slope);
 	}
 
-	// restore grid
 	if(  file->is_loading()  ) {
-		// For wasser tiles every vertex sits at z_w (flat water).  For all
-		// other types the saved z equals pos.z (the minimum corner height)
-		// so each vertex height is pos.z + its corner delta from the slope.
-		const bool is_wasser = (get_typ() == grund_t::wasser);
-		auto hgt = [&](int delta) -> sint8 {
-			return is_wasser ? z_w : sint8(pos.z + delta);
-		};
-
-		// Every tile writes its own two canonical slots.
-		welt->set_grid_hgt_nocheck(k, hex_corner_t::E,  hgt(corner_e(slope)));
-		welt->set_grid_hgt_nocheck(k, hex_corner_t::SE, hgt(corner_se(slope)));
-
-		// Left edge: NW, W and SW corners canonicalise to the q==-1 sentinel
-		// column which no tile's normal E/SE write will ever reach.
-		if(  pos.x == 0  ) {
-			welt->set_grid_hgt_nocheck(k, hex_corner_t::NW, hgt(corner_nw(slope)));
-			welt->set_grid_hgt_nocheck(k, hex_corner_t::W,  hgt(corner_w(slope)));
-			welt->set_grid_hgt_nocheck(k, hex_corner_t::SW, hgt(corner_sw(slope)));
-		}
-		// Top edge: NE corner canonicalises to the r==-1 sentinel row.
-		if(  pos.y == 0  ) {
-			welt->set_grid_hgt_nocheck(k, hex_corner_t::NE, hgt(corner_ne(slope)));
-		}
-		// Bottom edge (q>0): SW corner canonicalises to the r==H sentinel row.
-		// The q==0 bottom-edge case is already handled by the left-edge block.
-		if(  pos.y == welt->get_size().y-1  &&  pos.x > 0  ) {
-			welt->set_grid_hgt_nocheck(k, hex_corner_t::SW, hgt(corner_sw(slope)));
-		}
-
 		welt->set_water_hgt_nocheck( k, z_w );
 	}
 

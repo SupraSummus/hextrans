@@ -108,7 +108,7 @@ void sve_cache_t::write_cache()
 	static const char *cache_file = SAVE_PATH_X "_cached.xml";
 
 	loadsave_t file;
-	if(  file.wr_open(cache_file, loadsave_t::xml, 0, "cache", SAVEGAME_VER_NR) != loadsave_t::FILE_STATUS_OK  ) {
+	if(  file.wr_open(cache_file, loadsave_t::xml, 0, "cache") != loadsave_t::FILE_STATUS_OK  ) {
 		return;
 	}
 

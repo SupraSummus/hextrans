@@ -7,7 +7,6 @@
 
 #include "../simunits.h"
 #include "../simdebug.h"
-#include "../simversion.h"
 #include "simobj.h"
 #include "../display/simimg.h"
 #include "../player/simplay.h"
@@ -680,17 +679,9 @@ void roadsign_t::rdwr(loadsave_t *file)
 		ticks_yellow_ns = ticks_yellow_ow = 2;
 	}
 
-	// HEX-PORT: 3rd-axis (NE-SW) durations; older saves default to
-	// the canonical 16/2 so NE-SW arms cycle sensibly after load.
-	if (file->is_version_atleast(SAVE_VERSION_HEX_TRAFFICLIGHT_3AXIS_MAJOR,
-	                             SAVE_VERSION_HEX_TRAFFICLIGHT_3AXIS_MINOR)) {
-		file->rdwr_byte(ticks_ne_sw);
-		file->rdwr_byte(ticks_yellow_ne_sw);
-	}
-	else if (file->is_loading()) {
-		ticks_ne_sw        = 16;
-		ticks_yellow_ne_sw = 2;
-	}
+	// 3rd-axis (NE-SW) durations
+	file->rdwr_byte(ticks_ne_sw);
+	file->rdwr_byte(ticks_yellow_ne_sw);
 
 	dummy = state;
 	file->rdwr_byte(dummy);

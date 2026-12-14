@@ -139,12 +139,9 @@ public:
 
 
 // the only task left are the respective init/reading routines
-class settings_general_stats_t : protected settings_stats_t, public gui_aligned_container_t, public action_listener_t
+class settings_general_stats_t : protected settings_stats_t, public gui_aligned_container_t
 {
-	gui_combobox_t savegame;
 public:
-	// needed for savegame combobox
-	bool action_triggered(gui_action_creator_t*, value_t) OVERRIDE;
 	void init(settings_t const*);
 	void read(settings_t*);
 };

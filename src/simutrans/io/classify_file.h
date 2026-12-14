@@ -52,7 +52,8 @@ public:
 
 public:
 	file_type_t file_type;
-	uint32 version;         ///< Version of saved game.
+	uint32 version;         ///< Upstream save version whose fields the saved game holds.
+	uint32 hex_version;     ///< Hex save version of saved game, 0 if none.
 	char pak_extension[64]; ///< Pak extension of saved game.
 	size_t header_size;     ///< Header size of saved game in bytes
 };

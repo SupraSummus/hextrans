@@ -187,6 +187,14 @@ jobs:
         export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
         export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
         python3 tools/heightfield_import_test.py
+    - name: Run save round-trip test
+      # Saves a generated map with sea and set-slope overlays through the
+      # engine's -saveroundtrip hook, loads it back and compares every
+      # vertex height and tile ground.
+      run: |
+        export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
+        export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
+        python3 tools/save_roundtrip_test.py
     - name: Soak the AI players
       # Nothing in the scenario suite runs the C++ AIs.  This plays seeds
       # 1-3 of a generated 128x128 map to January 1933 (the busy phase of

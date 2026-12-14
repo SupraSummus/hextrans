@@ -132,20 +132,6 @@ void bruecke_t::rdwr(loadsave_t *file)
 		}
 		free(const_cast<char *>(s));
 
-		if(  file->is_version_less(112, 7)  &&  env_t::pak_height_conversion_factor==2  ) {
-			// Pre-port (square) saves stored img enum values that do not
-			// map cleanly into the hex layout: legacy O_Start / W_Start
-			// (old-east / old-west) are now SE_Start / NW_Start, the
-			// hex-only NE/SW directions had no slot, and the double-
-			// height variants live at different ordinals.  Pre-port
-			// saves are out of scope (see TODO.md "Save format version
-			// bump"); refuse them rather than silently renumber.
-			dbg->fatal("bruecke_t::rdwr",
-			    "Pre-hex-port save (version<112,7, pak_height_conversion=2)"
-			    " holds a square-era bridge img value at (%s); save format"
-			    " conversion not implemented", get_pos().get_str());
-		}
-
 	}
 }
 

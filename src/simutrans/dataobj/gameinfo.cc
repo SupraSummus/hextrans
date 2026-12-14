@@ -129,12 +129,7 @@ void gameinfo_t::rdwr(loadsave_t *file)
 
 	file->rdwr_long( size_x );
 	file->rdwr_long( size_y );
-	if(  file->is_version_atleast(SAVE_VERSION_HEX_MAP_SHAPE_MAJOR, SAVE_VERSION_HEX_MAP_SHAPE_MINOR)  ) {
-		file->rdwr_long( size_d );
-	}
-	else {
-		size_d = 1;
-	}
+	file->rdwr_long( size_d );
 	for (int y = 0; y < MINIMAP_SIZE; y++) {
 		for (int x = 0; x < MINIMAP_SIZE; x++) {
 			if constexpr (sizeof(PIXVAL) != 2) {

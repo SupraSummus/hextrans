@@ -21,41 +21,6 @@ INIT_NUM( "intercity_road_length", env_t::intercity_road_length);
 */
 
 
-static char const* const version[] =
-{
-	"0.99.17",
-	"0.100.0",
-	"0.101.0",
-	"0.102.1",
-	"0.102.2",
-	"0.102.5",
-	"0.110.0",
-	"0.110.1",
-	"0.111.0",
-	"0.111.1",
-	"0.111.2",
-	"0.111.3",
-	"0.111.4",
-	"0.112.0",
-	"0.112.2",
-	"0.120.1",
-	"0.120.2",
-	"0.120.3",
-	"0.120.4",
-	"0.120.5",
-	"122.0"
-};
-
-bool settings_general_stats_t::action_triggered(gui_action_creator_t *comp, value_t v)
-{
-	assert( comp==&savegame ); (void)comp;
-
-	if(  v.i==-1  ) {
-		savegame.set_selection( 0 );
-	}
-	return true;
-}
-
 /* Nearly automatic lists with controls:
  * BEWARE: The init exit pair MUST match in the same order or else!!!
  */
@@ -63,19 +28,6 @@ void settings_general_stats_t::init(settings_t const* const sets)
 {
 	INIT_INIT
 
-	// combobox for savegame version
-	savegame.clear_elements();
-	for(  uint32 i=0;  i<lengthof(version);  i++  ) {
-		savegame.new_component<gui_scrolled_list_t::const_text_scrollitem_t>( version[i]+2, SYSCOL_TEXT ) ;
-		if(  strcmp(version[i],env_t::savegame_version_str)==0  ) {
-			savegame.set_selection( i );
-		}
-	}
-	savegame.set_focusable( false );
-	add_component( &savegame );
-	savegame.add_listener( this );
-	INIT_LB( "savegame version" );
-	SEPERATOR
 	INIT_BOOL( "drive_left", sets->is_drive_left() );
 	INIT_BOOL( "signals_on_left", sets->is_signals_left() );
 	SEPERATOR
@@ -113,11 +65,6 @@ void settings_general_stats_t::init(settings_t const* const sets)
 void settings_general_stats_t::read(settings_t* const sets)
 {
 	READ_INIT
-
-	int selected = savegame.get_selection();
-	if(  0 <= selected  &&  (uint32)selected < lengthof(version)  ) {
-		env_t::savegame_version_str = version[ selected ];
-	}
 
 	READ_BOOL_VALUE( sets->drive_on_left );
 	vehicle_base_t::set_overtaking_offsets( sets->drive_on_left );

@@ -355,15 +355,6 @@ void surface_t::get_natural_height_slope_from_grid(koord k, sint8 &hgt, slope_t:
 }
 
 
-void surface_t::reset_natural_to_visible()
-{
-	if(  grid_hgts  &&  natural_grid_hgts  ) {
-		const uint32 slots = vertex_slot_count(cached_grid_size.x, cached_grid_size.y);
-		memcpy(natural_grid_hgts, grid_hgts, slots);
-	}
-}
-
-
 bool surface_t::is_plan_height_changeable(sint16 x, sint16 y) const
 {
 	const planquadrat_t *plan = access(x,y);

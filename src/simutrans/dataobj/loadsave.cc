@@ -327,10 +327,10 @@ loadsave_t::file_status_t loadsave_t::rd_open(const char *filename_utf8)
 		dbg->warning("loadsave_t::rd_open", "File '%s' does not exist or is not accessible", filename_utf8);
 		return FILE_STATUS_ERR_INACCESSIBLE;
 	}
-	else if(  finfo.version == INVALID_FILE_VERSION  ) {
+	else if(  finfo.hex_version == 0  ) {
 		return FILE_STATUS_ERR_NO_VERSION;
 	}
-	else if(  finfo.version > (SIM_VERSION_MAJOR*1000 + SIM_SERVER_MINOR)  ) {
+	else if(  finfo.hex_version > HEX_SAVE_VERSION  ) {
 		/*
 		 * Reading future versions will almost certainly lead to exceptions; so we close here.
 		 * It would be nice to give a detailed message what failed (like the fatal error does)
@@ -339,6 +339,7 @@ loadsave_t::file_status_t loadsave_t::rd_open(const char *filename_utf8)
 		 */
 		return FILE_STATUS_ERR_FUTURE_VERSION;
 	}
+	set_hex_version(finfo.hex_version);
 
 	// now open the file
 	assert(stream == NULL);
@@ -408,7 +409,7 @@ loadsave_t::file_status_t loadsave_t::rd_open(const char *filename_utf8)
 }
 
 
-loadsave_t::file_status_t loadsave_t::wr_open( const char *filename_utf8, mode_t m, int level, const char *pak_extension, const char *savegame_version )
+loadsave_t::file_status_t loadsave_t::wr_open( const char *filename_utf8, mode_t m, int level, const char *pak_extension )
 {
 	mode = m;
 	close();
@@ -459,22 +460,16 @@ loadsave_t::file_status_t loadsave_t::wr_open( const char *filename_utf8, mode_t
 	// delete trailing path separator
 	finfo.pak_extension[strlen(finfo.pak_extension)-1] = 0;
 
-	finfo.version = int_version( savegame_version, NULL );
+	set_hex_version( HEX_SAVE_VERSION );
 
 	if(  !is_xml()  ) {
 		char str[4096];
-		size_t len;
-		if(  is_version_less(102, 3)  ) {
-			len = sprintf( str, SAVEGAME_PREFIX "%s%s%s\n", savegame_version, "zip", finfo.pak_extension );
-		}
-		else {
-			len = sprintf( str, SAVEGAME_PREFIX "%s-%s\n", savegame_version, finfo.pak_extension );
-		}
+		size_t len = sprintf( str, SAVEGAME_PREFIX "%u-%s\n", HEX_SAVE_VERSION, finfo.pak_extension );
 		write( str, len );
 	}
 	else {
 		char str[4096];
-		int n = sprintf( str, "<?xml version=\"1.0\"?>\n<Simutrans version=\"%s\" pak=\"%s\">\n", savegame_version, finfo.pak_extension );
+		int n = sprintf( str, XML_SAVEGAME_PREFIX "\n<" SAVEGAME_TAG " version=\"%u\" pak=\"%s\">\n", HEX_SAVE_VERSION, finfo.pak_extension );
 		write( str, n );
 		indent = 1;
 	}
@@ -491,7 +486,7 @@ const char *loadsave_t::close()
 
 	if(  is_xml()  && stream->is_writing() && stream->get_status() == rdwr_stream_t::STATUS_OK) {
 		// only write when close and no error occurred
-		const char *end = "\n</Simutrans>\n";
+		const char *end = "\n</" SAVEGAME_TAG ">\n";
 		write( end, strlen(end) );
 	}
 
@@ -1305,75 +1300,20 @@ void loadsave_t::rd_obj_id(char *id_buf, int size)
 
 uint32 loadsave_t::int_version(const char *version_text, char *pak_extension_str)
 {
-	// major number (0..)
-	uint32 v0 = atoi(version_text);
-	while(*version_text  &&  *version_text++ != '.')
-		;
-	if(!*version_text) {
+	if(  !isdigit(*version_text)  ) {
 		return 0;
 	}
-
-	// middle number (.99.)
-	uint32 v1 = atoi(version_text);
-	while(*version_text  &&  *version_text++ != '.')
-		;
-	if(!*version_text) {
-		return 0;
-	}
-
-	// minor number (..08)
-	uint32 v2 = atoi(version_text);
-	uint32 version = v0 * 1000000 + v1 * 1000 + v2;
-
-	while(*version_text  &&  isdigit(*version_text)) {
+	const uint32 version = atoi(version_text);
+	while(  isdigit(*version_text)  ) {
 		version_text++;
-	}
-	// simutrans-experimental savegame?
-	// the next char is either 'b'/'z'/'-',
-	// if it is '.' the we try to load a simutrans-experimental savegame
-	if(*version_text == '.') {
-		// Simutrans Extended savegame, we can't load it, return version=0
-		if (pak_extension_str) {
-			std::strcpy(pak_extension_str,"(st-exp)");
-		}
-		return 0;
-	}
-
-	if(  version<=102002  ) {
-		/* the compression and the mode we determined already ourselves
-		 * (otherwise we cannot read this => leave the mode alone but for unknown modes!)
-		 */
-		if (strstart(version_text, "bin")) {
-			version_text += 3;
-		}
-		else if (strstart(version_text, "zip")) {
-			version_text += 3;
-		}
-		else if(  *version_text  ) {
-			// illegal version ...
-			if (pak_extension_str) {
-				std::strcpy(pak_extension_str,"(broken)");
-			}
-			return 0;
-		}
-	}
-	else {
-		// skip the minus sign
-		if (*version_text=='-') {
-			version_text++;
-		}
 	}
 
 	if(  pak_extension_str  ) {
-		if(  *version_text  )  {
-			// also pak extension was saved
-			if(version>=99008) {
-				while(  *version_text>=32  ) {
-					*pak_extension_str = *version_text;
-					pak_extension_str++;
-					version_text++;
-				}
-			}
+		if(  *version_text=='-'  ) {
+			version_text++;
+		}
+		while(  *version_text>=32  ) {
+			*pak_extension_str++ = *version_text++;
 		}
 		*pak_extension_str = 0;
 	}
@@ -1382,17 +1322,36 @@ uint32 loadsave_t::int_version(const char *version_text, char *pak_extension_str
 }
 
 
+uint32 loadsave_t::upstream_save_version(uint32 hex_version)
+{
+	// entry N-1 for hex save version N
+	static const uint32 upstream[] = {
+		125006, // 1: the hex port on upstream 125.6
+	};
+	static_assert(lengthof(upstream) == HEX_SAVE_VERSION, "one upstream save version per hex save version");
+	assert(  hex_version >= 1  &&  hex_version <= HEX_SAVE_VERSION  );
+	return upstream[hex_version - 1];
+}
+
+
+void loadsave_t::set_hex_version(uint32 hex_version)
+{
+	finfo.hex_version = hex_version;
+	finfo.version = upstream_save_version(hex_version);
+}
+
+
 stream_loadsave_t::stream_loadsave_t(rdwr_stream_t *stream)
 {
 	this->stream = stream;
-	finfo.version = int_version(VERSION_NUMBER, NULL);
+	set_hex_version(HEX_SAVE_VERSION);
 }
 
 
 compare_loadsave_t::compare_loadsave_t(loadsave_t *file1, loadsave_t *file2)
 {
 	stream = new compare_file_rd_stream_t(file1->stream, file2->stream);
-	finfo.version = int_version(VERSION_NUMBER, NULL);
+	set_hex_version(HEX_SAVE_VERSION);
 	set_buffered(false);
 	file1->set_buffered(false);
 	file2->set_buffered(false);
