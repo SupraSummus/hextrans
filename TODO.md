@@ -1027,15 +1027,6 @@ before and after the sampling change;
 then `lo`/`ur` serve only the save and the script API.
 The passenger AI's hubs are in "AI players".
 
-Building removal restores one corner.
-`hausbauer_t::remove` gives a foundation tile its natural height and slope
-but writes only the NW corner to the grid,
-upstream's one grid point per tile;
-the other five keep what the foundation or a set-slope left.
-Next move: write all six corners from the new slope,
-with a test that removes a building from a tile
-whose corners a neighbour's set-slope moved.
-
 Back-wall redraw sets.
 `grund_t::recalc_back_wall_dependants` redraws the SE, S and SW tiles
 after a height or building change,
