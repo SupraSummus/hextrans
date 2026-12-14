@@ -58,7 +58,7 @@ static void test_window_is_the_hex_dilation()
 				for (sint16 y = -16; y <= 16; y++) {
 					for (sint16 x = -16; x <= 16; x++) {
 						const koord t(x, y);
-						CHECK(ai_station_reaches(t, pos, size, cov) == brute_reaches(t, pos, size, cov));
+						CHECK(ai_station_reaches(t, pos, footprint_t(size), cov) == brute_reaches(t, pos, size, cov));
 					}
 				}
 			}
@@ -80,7 +80,7 @@ static void test_legacy_window_overreaches()
 				for (sint16 y = -10; y <= 10; y++) {
 					for (sint16 x = -10; x <= 10; x++) {
 						const koord t(x, y);
-						if (ai_station_reaches(t, pos, size, cov)) {
+						if (ai_station_reaches(t, pos, footprint_t(size), cov)) {
 							CHECK(legacy_window(t, pos, size, cov));
 						}
 						else if (legacy_window(t, pos, size, cov)) {
@@ -100,9 +100,9 @@ static void test_legacy_window_overreaches()
 	// A 1x1 factory at coverage 3: the (3,3) corner of the old window is
 	// 6 steps away, whereas the (3,-3) corner is on the rim of the disc.
 	CHECK(legacy_window(koord(3, 3), koord(0, 0), koord(1, 1), 3));
-	CHECK(!ai_station_reaches(koord(3, 3), koord(0, 0), koord(1, 1), 3));
+	CHECK(!ai_station_reaches(koord(3, 3), koord(0, 0), footprint_t(koord(1, 1)), 3));
 	CHECK(koord_distance(koord(3, 3), koord(0, 0)) == 6);
-	CHECK(ai_station_reaches(koord(3, -3), koord(0, 0), koord(1, 1), 3));
+	CHECK(ai_station_reaches(koord(3, -3), koord(0, 0), footprint_t(koord(1, 1)), 3));
 }
 
 

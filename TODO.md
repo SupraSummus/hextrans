@@ -278,7 +278,7 @@ the rotation round trip on a D > 1 fixture,
 by porting the setup of `test_world_rotate_roundtrip`
 (16×16 coordinates) to positions inside the 9×7×5 hexagon,
 so that `tools/test.py --map` runs it.
-The single 60° step waits for the 6-orientation footprint
+The single 60° step waits for 60° layouts
 (see "Rotation cascade").
 
 **Enlarging moves the old grid.**
@@ -406,9 +406,11 @@ built on upstream's `karte_t::rotate90` cascade
 (`documentation/map-shape.md`, "Rotation").
 One call of the cascade is one 60° step of every stateful object,
 positions through `koord::rotate90(shape)` = `map_shape_t::rotate_tile`.
-Layouts, footprints, pixel offsets and axial rectangles
-(city area, scenario rects) have no 60° form yet:
-they turn by 180° on the step that completes a half turn
+Layouts, pixel offsets and axial rectangles
+(city area, scenario rects) have no 60° form yet;
+a footprint has one, the footprint of the next facing,
+but a building with fewer than six layouts has no layout for that facing.
+They turn by 180° on the step that completes a half turn
 (`settings_t::is_half_turn_rotation`).
 So `karte_t::can_rotate90` allows whole half turns only,
 from a world at 0° or 180°,
@@ -418,9 +420,8 @@ The rotate-until-saveable retry loops in `fabrikbauer` and
 `karte_t::destroy` / `save` stay gated dead;
 next move (#281 step 4) is to revive them as half-turn retries
 or delete them, per site.
-Next move for the single step: populated W×H×D maps (map-shape step 4+)
-and the 6-orientation footprint (AGENTS.md),
-then give layouts, footprints and offsets a 60° body
+Next move for the single step: populated W×H×D maps (map-shape step 4+),
+then give layouts and offsets a 60° body
 and widen `can_rotate90` to any step count;
 `perlin_hoehe`, `enlarge_map`'s origin shift, `enlarge_map_frame`,
 the compass and the script's footprint and layout transform
@@ -900,51 +901,61 @@ Land one with the bump:
 a headless check that generates a map with relief and water,
 saves, reloads and compares every vertex height.
 
-## Multi-tile building footprint — still 2 of 6 hex axes
+## Multi-tile building footprint
 
-`building_desc_t::get_size(layout)` (`descriptor/building_desc.h`)
-keeps the square-pak `(layout & 1) ? (size.y, size.x) : size` rule
-under hex, so multi-tile cells only ever lay out along koord +x
-(even layouts) or koord +y (odd layouts) — two of the six hex axis
-directions.  The pak bakes 6 distinct rotations for asymmetric
-multi-tile buildings, but only 2 of them align the model's long
-axis with the cell axis the engine paints; the other 4 render the
-building rotated relative to its footprint.  Next move: extend
-`get_size` to recognise all 6 hex neighbour directions and lift
-the consumers in `building_tile_desc_t::get_offset` and
-`gebaeude_t::get_tile_list` to match.  Pak side then walks
-all 6 directions in `iter_building_cells` /
-`building_hex_viewpoint`'s slice generation instead of the binary
-swap.  Soft trigger — only matters once residual misalignment is
-the visible artefact in-engine.
+`building_desc_t::get_footprint` lays a building's `dims` out as a parallelogram
+(`footprint_t` in `dataobj/koord.h`)
+turned with the facing of the layout,
+so layouts 4 and 5 run along the NE-SW axis.
+A description with fewer than six layouts folds those onto N and S
+(`adjust_layout`), so the third axis appears only for paks that ship six.
 
-The same extension should admit footprints that are not axial rectangles.
-`Dims=2,2` is a 4-hex rhombus, which has three orientations
-and only one of them expressible.
+City growth gives a multi-tile building an odd layout
+only when the building is one tile deep in it.
+`stadt_t::evaluate_size_res_com_ind` matches the free tiles
+against axial rectangles,
+and `orient_city_building` takes a layout only if its footprint lies in the rectangle found;
+the footprints of layouts 1 and 3 run SE and SW,
+those of 4 and 5 S and SW,
+so they lie in none unless they are a single row.
+Next move: replace the bit patterns by trying the footprints
+of the chosen building's layouts against the free tiles,
+on a window that reaches four rows south for layouts 4 and 5 of a 3x3 building.
+
+`footprint_t` is a parallelogram; it should also admit other cell sets.
 The compact hex footprint is the 3-hex triangle,
 whose two orientations are 60° apart.
 The hex pak128 townhalls and coal mines stand on the back triangle of their rhombus,
 with only a yard on the fourth tile,
 so a triangle footprint would need no new art, just one tile fewer.
+Next move: a cell list per layout in `building_desc_t`,
+which `get_footprint` and `building_tile_desc_t::get_offset` read
+in place of the parallelogram.
 
 Docks longer than one tile are refused on the NE-SW axis for now
-(`dock_footprint_missing` in `tool/simtool.cc`, slope and flat docks alike),
-because the footprint cannot follow the water there.
-Next move: once `get_size` has the third axis,
-delete that check and its message
-(and the one-tile limit that `ai_goods_t::create_ship_transport_vehicle`
-asks `hausbauer_t::get_random_station` for on those shores),
+(`dock_footprint_missing` in `tool/simtool.cc`, slope and flat docks alike).
+The footprint of layouts 4 and 5 follows the water there,
+but every dock in pak64 and the test pak has four layouts,
+which fold NE and SW onto N and S.
+Next move: give the test pak a six-layout dock,
+refuse only docks with fewer than six layouts,
+place a layout 5 dock from the shore tile,
+its northmost
+(`tool_station_dock_aux` takes the far end for every layout from 2 up),
 and make the NE and SW cases of `test_halt_build_harbour_all_directions`
 and `test_halt_build_flat_dock_all_directions`
-assert the same line of tiles as the other four directions.
+assert the same line of tiles as the other four directions for that dock;
+then lift the one-tile limit that `ai_goods_t::create_ship_transport_vehicle`
+asks `hausbauer_t::get_random_station` for on those shores
+where a six-layout dock exists.
 
 Broken-townhall layout guess.
 `check_bau_townhall` guesses the layout of a one-layout, non-square townhall
 by probing the four corners of its axial rectangle,
 turning the corner offset with `koord(-y, x)`.
 That enumerates the corners of a rectangle and its transpose,
-not a hex rotation, so it stays right while `get_size` keeps the
-`layout & 1` rule.
+the arrangement an odd 90° map step leaves,
+not a hex rotation.
 Nothing runs it today:
 every pak64 townhall is square, and so is the one in `tests/test-pak/`.
 Upstream wrote it for the arrangement an odd 90° map step leaves,
@@ -1255,7 +1266,7 @@ only for descriptions with at most four layouts,
 where `building_desc_t::adjust_layout` folds them onto S and SE
 as the townhall seed does,
 labelled with the `nordost` and `suedwest` keys;
-multi-tile extensions and docks wait for the third footprint axis
+multi-tile extensions and docks also need descriptions with six layouts
 (see "Multi-tile building footprint"),
 and so does the meaning of layouts 4..7 on 8-layout descriptions.
 

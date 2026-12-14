@@ -190,7 +190,12 @@ koord ai_passenger_t::find_harbour_pos(karte_t* welt, const stadt_t *s )
 				if(  testdist<bestdist  ) {
 					grund_t *gr = welt->lookup_kartenboden(k);
 					slope_t::type hang = gr->get_grund_hang();
-					if(  gr->ist_natur()  &&  gr->get_hoehe() == welt->get_water_hgt(k)  &&  slope_t::is_way(hang)  &&  welt->is_water( k - koord(hang), koord(hang) * 4 + koord(1, 1) )  ) {
+					// four tiles of water downhill
+					bool water_ahead = slope_t::is_way(hang);
+					for(  sint16 i = 1;  i <= 4  &&  water_ahead;  i++  ) {
+						water_ahead = welt->is_water( k - koord(hang) * i, footprint_t() );
+					}
+					if(  gr->ist_natur()  &&  gr->get_hoehe() == welt->get_water_hgt(k)  &&  water_ahead  ) {
 						// can built busstop here?
 						koord bushalt = k+koord(hang);
 						gr = welt->lookup_kartenboden(bushalt);
@@ -658,7 +663,7 @@ static koord find_airport_pos(karte_t* welt, const stadt_t *s )
 					// malus for out of town
 					testdist += 5;
 				}
-				if(  testdist<bestdist  &&  welt->square_is_free( k, 3, 3, NULL, ALL_CLIMATES )  ) {
+				if(  testdist<bestdist  &&  welt->footprint_is_free( k, footprint_t(koord(3, 3)), ALL_CLIMATES )  ) {
 					bestpos = k;
 					bestdist = testdist;
 				}
@@ -1259,7 +1264,8 @@ DBG_MESSAGE("ai_passenger_t::do_passenger_ki()","searching attraction");
 				int ziel_count=ausflug?attractions.get_count():fabriken.get_count();
 				for( int i=0;  i<ziel_count;  i++  ) {
 					unsigned dist;
-					koord pos, size;
+					koord pos;
+					footprint_t fp;
 
 					if(ausflug) {
 						const gebaeude_t* a = attractions[i];
@@ -1268,7 +1274,7 @@ DBG_MESSAGE("ai_passenger_t::do_passenger_ki()","searching attraction");
 							continue;
 						}
 						pos  = a->get_pos().get_2d();
-						size = a->get_tile()->get_desc()->get_size(a->get_tile()->get_layout());
+						fp = a->get_tile()->get_desc()->get_footprint(a->get_tile()->get_layout());
 					}
 					else {
 						const fabrik_t* f = fabriken[i].factory;
@@ -1278,7 +1284,7 @@ DBG_MESSAGE("ai_passenger_t::do_passenger_ki()","searching attraction");
 							continue;
 						}
 						pos  = f->get_pos().get_2d();
-						size = f->get_desc()->get_building()->get_size(f->get_rotate());
+						fp = f->get_desc()->get_building()->get_footprint(f->get_rotate());
 					}
 					const stadt_t *next_town = welt->find_nearest_city(pos);
 					if(next_town==NULL  ||  start_stadt==next_town) {
@@ -1287,7 +1293,7 @@ DBG_MESSAGE("ai_passenger_t::do_passenger_ki()","searching attraction");
 						// in any case we do not want to serve this location already
 						uint16 const c   = welt->get_settings().get_station_coverage();
 						koord  const cov = koord(c, c);
-						koord test_platz=find_area_for_hub(pos-cov,pos+size+cov,pos);
+						koord test_platz=find_area_for_hub(pos+fp.min_offset()-cov,pos+fp.max_offset()+koord(1,1)+cov,pos);
 						if(  !get_halt(test_platz).is_bound()  ) {
 							// not served
 							dist = koord_distance(platz1,test_platz);

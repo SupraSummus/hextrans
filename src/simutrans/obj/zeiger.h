@@ -20,7 +20,8 @@
 class zeiger_t : public obj_no_info_t
 {
 private:
-	koord area, offset;
+	footprint_t area;
+	koord offset; ///< the tile of area under the cursor
 	/// if >= 0, additionally mark the hex disc of this radius around the
 	/// cursor (station coverage preview)
 	sint16 hex_radius;
@@ -28,7 +29,7 @@ private:
 	/// images
 	image_id image, foreground_image;
 
-	/// (un)marks the cursor footprint at @p pos: the rectangular area
+	/// (un)marks the cursor footprint at @p pos: the area
 	/// and, if set, the coverage hex disc
 	void mark_at( koord3d pos, bool marking ) const;
 
@@ -45,12 +46,12 @@ public:
 
 	/**
 	 * Set area to be marked around cursor
-	 * @param area size of marked area
+	 * @param area the footprint of the marked area
 	 * @param center true if cursor is centered within marked area
-	 * @param offset if center==false then cursor is at position @p offset
+	 * @param offset if center==false then cursor is at tile @p offset of the area
 	 * @param hex_radius if >= 0 the hex disc of this radius is marked as well
 	 */
-	void set_area( koord area, bool center, koord offset = koord(0,0), sint16 hex_radius = -1 );
+	void set_area( const footprint_t &area, bool center, koord offset = koord(0,0), sint16 hex_radius = -1 );
 
 	/// set back image
 	void set_image( image_id b );

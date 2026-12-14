@@ -743,9 +743,9 @@ public:
 	zeiger_t * get_zeiger() const { return zeiger; }
 
 	/**
-	 * Marks an area using the grund_t mark flag.
+	 * Marks the tiles of @p area with its origin at @p pos using the grund_t mark flag.
 	 */
-	void mark_area( const koord3d center, const koord radius, const bool mark ) const;
+	void mark_area( const koord3d pos, const footprint_t &area, const bool mark ) const;
 
 	/**
 	 * Marks the hex disc of @p radius (koord_distance <= radius) around

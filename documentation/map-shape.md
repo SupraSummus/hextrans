@@ -369,9 +369,8 @@ turns the climate maps, sets the rotated shape in the settings and
 labels, the viewport, messages, windows, the scenario and the script
 transform.
 Ribis and slopes take exact 60° steps.
-Building layouts and footprints, factory origins, pixel offsets
-and axial rectangles (the city area, scenario rects) have no 60° form
-before the 6-orientation footprint:
+Building layouts, factory origins, pixel offsets
+and axial rectangles (the city area, scenario rects) have no 60° form yet:
 they turn by 180° on the step that completes a half turn
 (`settings_t::is_half_turn_rotation`),
 which is exact because positions take exact steps in between.
@@ -468,7 +467,7 @@ and small `contains` hunks inside upstream loops.
    against enumeration, for each old shape inside a larger one.
 6. **Rotation.** #281's 60° steps, built on `rotate_tile`.
    Half turns landed on any W×H×D;
-   the single step waits for this plan and the 6-orientation footprint
+   the single step waits for this plan and 60° layouts
    (`TODO.md`, "Rotation cascade").
    Test: the rotation round trip on a D > 1 fixture;
    `test_world_rotate_roundtrip` has the 16×16 coordinates

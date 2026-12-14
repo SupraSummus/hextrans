@@ -259,14 +259,14 @@ public:
 	image_id cursor;
 
 	/// cursor marks this area
-	koord cursor_area;
+	footprint_t cursor_area;
 
 	/// if >= 0 the cursor additionally marks the hex disc of this radius
 	/// (station coverage preview)
 	sint16 cursor_hex_radius;
 
 	
-	/// cursor offset within marked area (only effective if cursor_centered != false)
+	/// the tile of the marked area under the cursor (only effective if cursor_centered == false)
 	koord cursor_offset;
 
 	/// z-offset of cursor, possible values: Z_PLAN and Z_GRID
@@ -297,7 +297,7 @@ public:
 	/// sees the map (script_api::coordinate_transform_t); these give the world's.
 	uint8 world_layout(const building_desc_t *desc, uint8 layout) const;
 	bool names_far_corner() const;
-	koord footprint_origin(koord corner, koord size) const { return ::footprint_origin(corner, size, names_far_corner()); }
+	koord footprint_origin(koord corner, const footprint_t &fp) const { return ::footprint_origin(corner, fp, names_far_corner()); }
 
 	uint8  command_flags; // only shift and control
 	uint16 command_key;// key to toggle action for this function
@@ -321,7 +321,7 @@ public:
 
 	static uint16 const dummy_id = 0xFFFFU;
 
-	tool_t(uint16 const id) : id(id), cursor_area(1,1), cursor_hex_radius(-1)
+	tool_t(uint16 const id) : id(id), cursor_hex_radius(-1)
 	{
 		cursor = icon = IMG_EMPTY;
 		ok_sound = NO_SOUND;

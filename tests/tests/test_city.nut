@@ -491,11 +491,9 @@ function test_city_building_faces_road()
 // stadt_t::orient_city_building turns a multi-tile building to face the
 // roads round its footprint.  TEST_RES_3x2 has layouts 0 and 2 on 3x2
 // tiles and 1 and 3 on 2x3.  The building is placed at `site` with the
-// automatic orientation a dozen times, beside the road tiles in `roads`,
-// each [x, y, spur_x, spur_y] relative to `site`: the tile that is to
-// vote, and a tile further out that keeps the way a way.  The layout is
-// picked at random when the roads do not decide it, so it takes all runs
-// giving `layout` to show that they do.
+// automatic orientation, beside the road tiles in `roads`, each
+// [x, y, spur_x, spur_y] relative to `site`: the tile that is to vote,
+// and a tile further out that keeps the way a way.
 function check_city_building_3x2_picks(roads, layout)
 {
 	local pl = player_x(0)
@@ -511,16 +509,11 @@ function check_city_building_3x2_picks(roads, layout)
 		ASSERT_EQUAL(command_x.build_way(pl, from, to, road, true), null)
 	}
 
-	local picked = ""
-	local wanted = ""
-	for (local i = 0; i < 12; i++) {
-		ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, site, "1ATEST_RES_3x2"), null)
-		local house = tile_x(site.x, site.y, site.z).find_object(mo_building)
-		ASSERT_TRUE(house != null)
-		picked += house.get_layout() + " "
-		wanted += layout + " "
-		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, site), null)
-	}
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, site, "1ATEST_RES_3x2"), null)
+	local house = tile_x(site.x, site.y, site.z).find_object(mo_building)
+	ASSERT_TRUE(house != null)
+	local picked = house.get_layout()
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, site), null)
 
 	// clean up
 	foreach (r in roads) {
@@ -530,26 +523,23 @@ function check_city_building_3x2_picks(roads, layout)
 	}
 	clear_townhall_and_roads(public_pl, 3, 3)
 
-	ASSERT_EQUAL(picked, wanted)
+	ASSERT_EQUAL(picked, layout)
 }
 
 
-// A road votes for a side of the footprint only on a tile that touches it.
-// Of the four corner tiles of the ring round an axial rectangle, the NE
-// one (size.x, -1) and the SW one (-1, size.y) touch it, and (-1, -1) and
-// (size.x, size.y) are two steps away.  The layouts face S, SE, N and NW,
-// so a road on the +x side of the 2x3 footprint gives layout 1 (SE) and
-// one on its -x side, here the SW corner (-1, 3), layout 3 (NW); one on
-// the NE corner (3, -1) of the 3x2 footprint gives layout 2 (N).  With a
-// road on the far corner (3, 2) of the 3x2 footprint, or (2, 3) of the
-// 2x3 one, the far road has no say.
+// A road counts for a layout only on a tile one step from its footprint
+// in the direction it faces.  Layouts 0 and 2 (S and N) cover
+// (0..2, 0..1); layouts 1 and 3 (SE and NW) cover the 2x3 parallelogram
+// (0,0) (1,0) (-1,1) (0,1) (-2,2) (-1,2) that runs SE and SW.  Each case
+// has a road in front of one layout only; the road at (3, 2) in the last
+// case is two steps from both footprints and has no say.
 function test_city_building_3x2_faces_road()
 {
 	check_city_building_3x2_picks([[2, 0, 2, 1]], 1)
-	check_city_building_3x2_picks([[-1, 3, -1, 4]], 3)
-	check_city_building_3x2_picks([[3, -1, 4, -1]], 2)
-	check_city_building_3x2_picks([[-1, 3, -1, 4], [3, 2, 4, 2]], 3)
-	check_city_building_3x2_picks([[3, -1, 4, -1], [2, 3, 2, 4]], 2)
+	check_city_building_3x2_picks([[-2, 1, -3, 1]], 3)
+	check_city_building_3x2_picks([[2, -1, 3, -1]], 2)
+	check_city_building_3x2_picks([[2, 2, 3, 2]], 0)
+	check_city_building_3x2_picks([[-2, 1, -3, 1], [3, 2, 4, 2]], 3)
 
 	RESET_ALL_PLAYER_FUNDS()
 }

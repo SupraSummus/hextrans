@@ -148,9 +148,10 @@ void gebaeude_t::rotate90()
 {
 	obj_t::rotate90();
 
-	// A layout and a rectangular footprint have no 60° turn yet (that needs
-	// the 6-orientation footprint, see AGENTS.md): both turn by 180° on the
-	// step that completes a half turn and stay put on the two before it.
+	// A layout has no 60° turn yet: the footprint of the turned facing exists,
+	// but a building with fewer than six layouts has no layout for it (TODO.md,
+	// "Rotation cascade").  Layout and footprint turn by 180° on the step that
+	// completes a half turn and stay put on the two before it.
 	if(  !welt->get_settings().is_half_turn_rotation()  ) {
 		return;
 	}
@@ -159,13 +160,14 @@ void gebaeude_t::rotate90()
 	const building_desc_t* const building_desc = tile->get_desc();
 	if (building_desc->get_all_layouts() > 1  ||  building_desc->get_x() * building_desc->get_y() > 1) {
 		const uint8 layout = building_desc->get_half_turn_layout( tile->get_layout() );
-		const koord offset = tile->get_offset();
-		// the footprint is the same rectangle, entered from the far corner
-		const koord new_offset( building_desc->get_x(layout) - 1 - offset.x, building_desc->get_y(layout) - 1 - offset.y );
+		const footprint_t fp = building_desc->get_footprint(layout);
+		// the half turn maps the footprint onto itself, entered from the far corner
+		const koord new_offset = fp.far_corner() - tile->get_offset();
 
 		// such a tile exist?
-		if(  new_offset.x >= 0  &&  new_offset.y >= 0  &&  building_desc->get_x(layout) > new_offset.x  &&  building_desc->get_y(layout) > new_offset.y  ) {
-			const building_tile_desc_t* const new_tile = building_desc->get_tile(layout, new_offset.x, new_offset.y);
+		if(  fp.contains(new_offset)  ) {
+			const koord t = fp.tile_at(new_offset);
+			const building_tile_desc_t* const new_tile = building_desc->get_tile(layout, t.x, t.y);
 			// add new tile: but make them old (no construction)
 			uint32 old_insta_zeit = insta_zeit;
 			set_tile( new_tile, false );
@@ -614,19 +616,15 @@ bool gebaeude_t::is_city_building() const
 
 uint32 gebaeude_t::get_tile_list( vector_tpl<grund_t *> &list ) const
 {
-	koord size = get_tile()->get_desc()->get_size( get_tile()->get_layout() );
 	const koord3d pos0 = get_pos() - get_tile()->get_offset(); // get origin
-	koord k;
 
 	list.clear();
 	// add all tiles
-	for( k.y = 0; k.y < size.y; k.y++ ) {
-		for( k.x = 0; k.x < size.x; k.x++ ) {
-			if( grund_t* gr = welt->lookup( pos0+k ) ) {
-				if( gebaeude_t* const add_gb = gr->find<gebaeude_t>() ) {
-					if( is_same_building( add_gb ) ) {
-						list.append( gr );
-					}
+	for( koord d : get_tile()->get_desc()->get_footprint( get_tile()->get_layout() ) ) {
+		if( grund_t* gr = welt->lookup( pos0+d ) ) {
+			if( gebaeude_t* const add_gb = gr->find<gebaeude_t>() ) {
+				if( is_same_building( add_gb ) ) {
+					list.append( gr );
 				}
 			}
 		}
@@ -728,18 +726,14 @@ bool gebaeude_t::is_same_building(const gebaeude_t* other) const
 
 gebaeude_t* gebaeude_t::get_first_tile()
 {
-	koord size = get_tile()->get_desc()->get_size( get_tile()->get_layout() );
 	const koord3d pos0 = get_pos() - get_tile()->get_offset(); // get origin
-	koord k;
 
 	// add all tiles
-	for( k.y = 0; k.y < size.y; k.y++ ) {
-		for( k.x = 0; k.x < size.x; k.x++ ) {
-			if( grund_t* gr = welt->lookup( pos0+k ) ) {
-				if( gebaeude_t* const add_gb = obj_cast<gebaeude_t>(gr->first_no_way_obj()) ) {
-					if( is_same_building( add_gb ) ) {
-						return add_gb;
-					}
+	for( koord d : get_tile()->get_desc()->get_footprint( get_tile()->get_layout() ) ) {
+		if( grund_t* gr = welt->lookup( pos0+d ) ) {
+			if( gebaeude_t* const add_gb = obj_cast<gebaeude_t>(gr->first_no_way_obj()) ) {
+				if( is_same_building( add_gb ) ) {
+					return add_gb;
 				}
 			}
 		}

@@ -512,14 +512,14 @@ public:
 	sint8 get_max_allowed_height() const { return max_allowed_height; }
 
 public:
-	/// @return true, wenn Platz an Stelle @p pos mit Groesse @p dim dim Water ist
-	bool is_water(koord pos, koord dim) const;
+	/// @return true, if every tile of @p fp with its origin at @p pos is water.
+	bool is_water(koord pos, const footprint_t &fp) const;
 
-	/// @return true, if square in place (i,j) with size w, h is constructible.
-	bool square_is_free(koord k, sint16 w, sint16 h, int *last_y, climate_bits cl) const;
+	/// @return true, if every tile of @p fp with its origin at @p pos is constructible.
+	bool footprint_is_free(koord pos, const footprint_t &fp, climate_bits cl) const;
 
 	/// @return true, if all tiles within @p radius hex steps of @p centre are
-	/// constructible, as square_is_free tests them with @p centre as its first tile.
+	/// constructible, as footprint_is_free tests them with @p centre as its first tile.
 	bool disc_is_free(koord centre, sint16 radius, climate_bits cl) const;
 
 private:

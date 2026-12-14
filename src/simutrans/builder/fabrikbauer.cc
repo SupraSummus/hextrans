@@ -51,18 +51,15 @@ static sint32 fab_map_w=0;
  */
 static void add_factory_to_fab_map(karte_t const* const welt, fabrik_t const* const fab)
 {
-	koord3d      const& pos     = fab->get_pos();
+	koord        const  pos     = fab->get_pos().get_2d();
 	sint16       const  spacing = welt->get_settings().get_min_factory_spacing();
-	building_desc_t const& bdsc  = *fab->get_desc()->get_building();
-	uint8        const  rotate  = fab->get_rotate();
-	sint16       const  start_y = max(0, pos.y - spacing);
-	sint16       const  start_x = max(0, pos.x - spacing);
-	sint16       const  end_y   = min(welt->get_size().y - 1, pos.y + bdsc.get_y(rotate) + spacing);
-	sint16       const  end_x   = min(welt->get_size().x - 1, pos.x + bdsc.get_x(rotate) + spacing);
-	for (sint16 y = start_y; y < end_y; ++y) {
-		for (sint16 x = start_x; x < end_x; ++x) {
-			// the corners of the rectangle are further than spacing steps away
-			if (koord_distance_to_rect(koord(x, y), pos.get_2d(), bdsc.get_size(rotate)) > (uint32)spacing) {
+	footprint_t  const  fp      = fab->get_desc()->get_building()->get_footprint(fab->get_rotate());
+	koord        const  lo      = pos + fp.min_offset() - koord(spacing, spacing);
+	koord        const  hi      = pos + fp.max_offset() + koord(spacing, spacing);
+	for (sint16 y = max(0, lo.y); y <= min(welt->get_size().y - 1, hi.y); ++y) {
+		for (sint16 x = max(0, lo.x); x <= min(welt->get_size().x - 1, hi.x); ++x) {
+			// the corners of the bounding rectangle are further than spacing steps away
+			if (fp.distance(koord(x, y) - pos) > (uint32)spacing) {
 				continue;
 			}
 			fab_map[fab_map_w * y + x / 8] |= 1 << (x % 8);
@@ -120,14 +117,14 @@ class factory_site_searcher_t: public building_placefinder_t  {
 public:
 	factory_site_searcher_t(karte_t* welt, factory_desc_t::site_t site_) : building_placefinder_t(welt), site(site_) {}
 
-	bool is_area_ok(koord pos, sint16 w, sint16 h, climate_bits cl) const OVERRIDE
+	bool is_area_ok(koord pos, climate_bits cl) const OVERRIDE
 	{
 		// do not build too close to an existing factory
-		if (is_factory_at(pos) || is_factory_at(pos+koord(w,h))) {
+		if (is_factory_at(pos) || is_factory_at(pos + fp.far_corner())) {
 			return false;
 		}
 
-		if(  !building_placefinder_t::is_area_ok(pos, w, h, cl)  ) {
+		if(  !building_placefinder_t::is_area_ok(pos, cl)  ) {
 			return false;
 		}
 
@@ -135,7 +132,7 @@ public:
 		uint16 condmet = 0;
 		switch(site) {
 			case factory_desc_t::forest:
-				mincond = w*h+w+h; // at least w*h+w+h trees, i.e. few tiles with more than one tree
+				mincond = fp.size.x*fp.size.y+fp.size.x+fp.size.y; // at least w*h+w+h trees, i.e. few tiles with more than one tree
 				break;
 
 			case factory_desc_t::shore:
@@ -145,57 +142,55 @@ public:
 				mincond = 1;
 		}
 
-		// needs to run one tile wider than the factory on all sides
-		for (sint16 y = -1;  y < h; y++) {
-			for (sint16 x = -1; x < w; x++) {
-				koord k(pos + koord(x,y));
-				grund_t *gr = welt->lookup_kartenboden(k);
-				if (!gr) {
-					return false;
+		for(  koord d : fp  ) {
+			grund_t *gr = welt->lookup_kartenboden(pos + d);
+			// actual factory tile: is there something top like elevated monorails?
+			if(  gr->get_leitung()!=NULL  ||  welt->lookup(gr->get_pos()+koord3d(0,0,1)  )!=NULL) {
+				// something on top (monorail or power lines)
+				return false;
+			}
+			// check for trees unless the map was generated without trees
+			if(  site==factory_desc_t::forest  &&  welt->get_settings().get_tree_distribution()!=settings_t::TREE_DIST_NONE  &&  condmet < mincond  ) {
+				for(uint8 i=0; i< gr->obj_count(); i++) {
+					if (gr->obj_bei(i)->get_typ() == obj_t::baum) {
+						condmet++;
+					}
 				}
-				if(  0 <= x  &&  x < w  &&  0 <= y  &&  y < h  ) {
-					// actual factory tile: is there something top like elevated monorails?
-					if(  gr->get_leitung()!=NULL  ||  welt->lookup(gr->get_pos()+koord3d(0,0,1)  )!=NULL) {
-						// something on top (monorail or power lines)
-						return false;
+			}
+		}
+
+		// the tiles next to the factory: check for road, shore, river
+		for(  koord d : footprint_ring(fp)  ) {
+			if(  condmet >= mincond  ) {
+				break;
+			}
+			const koord k = pos + d;
+			grund_t *gr = welt->lookup_kartenboden(k);
+			if (!gr) {
+				return false;
+			}
+			switch (site) {
+				case factory_desc_t::City:
+					condmet += gr->hat_weg(road_wt);
+					break;
+				case factory_desc_t::shore:
+					condmet += welt->get_climate(k)==water_climate;
+					break;
+				case factory_desc_t::river:
+				if(  welt->get_settings().get_river_number() >0  ) {
+					weg_t* river = gr->get_weg(water_wt);
+					if (river  &&  river->get_desc()->get_styp()==type_river) {
+						condmet++;
+						DBG_DEBUG("factory_site_searcher_t::is_area_ok()", "Found river near %s", pos.get_str());
 					}
-					// check for trees unless the map was generated without trees
-					if(  site==factory_desc_t::forest  &&  welt->get_settings().get_tree_distribution()!=settings_t::TREE_DIST_NONE  &&  condmet < mincond  ) {
-						for(uint8 i=0; i< gr->obj_count(); i++) {
-							if (gr->obj_bei(i)->get_typ() == obj_t::baum) {
-								condmet++;
-							}
-						}
-					}
+					break;
 				}
 				else {
-					// border tile: check for road, shore, river
-					if(  condmet < mincond  &&  (-1==x  ||  x==w)  &&  (-1==y  ||  y==h)  ) {
-						switch (site) {
-							case factory_desc_t::City:
-								condmet += gr->hat_weg(road_wt);
-								break;
-							case factory_desc_t::shore:
-								condmet += welt->get_climate(k)==water_climate;
-								break;
-							case factory_desc_t::river:
-							if(  welt->get_settings().get_river_number() >0  ) {
-								weg_t* river = gr->get_weg(water_wt);
-								if (river  &&  river->get_desc()->get_styp()==type_river) {
-									condmet++;
-									DBG_DEBUG("factory_site_searcher_t::is_area_ok()", "Found river near %s", pos.get_str());
-								}
-								break;
-							}
-							else {
-								// always succeeds on maps without river ...
-								condmet++;
-								break;
-							}
-							default: ;
-						}
-					}
+					// always succeeds on maps without river ...
+					condmet++;
+					break;
 				}
+				default: ;
 			}
 		}
 		if(  site==factory_desc_t::forest  &&  condmet>=3  ) {
@@ -345,18 +340,22 @@ void factory_builder_t::find_producer(weighted_vector_tpl<const factory_desc_t *
 }
 
 
-bool factory_builder_t::check_construction_site(koord pos, koord size, factory_desc_t::site_t site, bool is_factory, climate_bits cl)
+bool factory_builder_t::check_construction_site(koord pos, const footprint_t &fp, factory_desc_t::site_t site, bool is_factory, climate_bits cl)
 {
 	// do not build too close or on an existing factory
-	if (!welt->is_within_limits(pos) || is_factory_at(pos) || is_factory_at(pos+size)) {
+	if (!welt->is_within_limits(pos) || is_factory_at(pos) || is_factory_at(pos + fp.far_corner())) {
 		return false;
 	}
 
 	// check for water (no shore in sight!)
 	if(site==factory_desc_t::Water) {
 		// we want at least 3 tiles of empty water around a water factory
-		for (int y = -3; y < size.y + 3; y++) {
-			for (int x = -3; x < size.x + 3; x++) {
+		const koord lo = fp.min_offset() - koord(3, 3), hi = fp.max_offset() + koord(3, 3);
+		for (sint16 y = lo.y; y <= hi.y; y++) {
+			for (sint16 x = lo.x; x <= hi.x; x++) {
+				if (fp.distance(koord(x, y)) > 3) {
+					continue;
+				}
 				const grund_t* gr = welt->lookup_kartenboden(pos + koord(x, y));
 				// need to check for water buildings (e.g. fisheries)
 				if (gr == NULL  ||  !gr->is_water()  ||  gr->get_grund_hang() != slope_t::flat  ||  gr->find<gebaeude_t>()) {
@@ -367,17 +366,17 @@ bool factory_builder_t::check_construction_site(koord pos, koord size, factory_d
 	}
 	else {
 		if (is_factory  &&  site!=factory_desc_t::Land) {
-			return factory_site_searcher_t(welt, site).is_area_ok(pos, size.x, size.y, cl);
+			return factory_site_searcher_t(welt, site).is_place_ok(pos, fp, cl);
 		}
 		else {
-			return welt->square_is_free(pos, size.x, size.y, NULL, cl);
+			return welt->footprint_is_free(pos, fp, cl);
 		}
 	}
 	return true;
 }
 
 
-koord3d factory_builder_t::find_random_construction_site(koord pos, int radius, koord size, factory_desc_t::site_t site, const building_desc_t *desc, bool ignore_climates, uint32 max_iterations)
+koord3d factory_builder_t::find_random_construction_site(koord pos, int radius, const footprint_t &fp, factory_desc_t::site_t site, const building_desc_t *desc, bool ignore_climates, uint32 max_iterations)
 {
 	bool is_factory = desc->get_type()==building_desc_t::factory;
 
@@ -391,7 +390,7 @@ koord3d factory_builder_t::find_random_construction_site(koord pos, int radius, 
 	uint32 index  = simrand(area);
 	koord k;
 
-	max_iterations = min( area/(size.x*size.y)+1, max_iterations );
+	max_iterations = min( area/fp.count()+1, max_iterations );
 	const uint32 a = diam+1;
 	const uint32 c = 37; // very unlikely to have this as a factor in somewhere ...
 
@@ -406,8 +405,8 @@ koord3d factory_builder_t::find_random_construction_site(koord pos, int radius, 
 			continue;
 		}
 
-		// check place (it will actually check an grosse.x/y size rectangle, so we can iterate over less tiles)
-		if(  factory_builder_t::check_construction_site(k, size, site, is_factory, climates)  ) {
+		// check place (it will actually check the whole footprint, so we can iterate over less tiles)
+		if(  factory_builder_t::check_construction_site(k, fp, site, is_factory, climates)  ) {
 			// then accept first hit
 			if (site != factory_desc_t::Water && site != factory_desc_t::Land) {
 				DBG_MESSAGE("factory_builder_t::find_random_construction_site","Found spot for %d at %s / %d\n", site, k.get_str(), max_iterations);
@@ -453,7 +452,7 @@ void factory_builder_t::distribute_attractions(int max_number)
 		}
 
 		int rotation=simrand(attraction->get_all_layouts()-1);
-		pos = find_random_construction_site(pos.get_2d(), 20, attraction->get_size(rotation), factory_desc_t::Land, attraction, false, 0x0FFFFFFF); // so far -> land only
+		pos = find_random_construction_site(pos.get_2d(), 20, attraction->get_footprint(rotation), factory_desc_t::Land, attraction, false, 0x0FFFFFFF); // so far -> land only
 		if(welt->lookup(pos)) {
 			// space found, build attraction
 			hausbauer_t::build(welt->get_public_player(), pos.get_2d(), rotation, attraction);
@@ -505,23 +504,19 @@ fabrik_t* factory_builder_t::build_factory(koord3d* parent, const factory_desc_t
 
 	// make all water station
 	if(info->get_placement() == factory_desc_t::Water) {
-		const building_desc_t *desc = info->get_building();
-		koord dim = desc->get_size(rotate);
+		const footprint_t fp = info->get_building()->get_footprint(rotate);
 
 		// create water halt
 		halthandle_t halt = haltestelle_t::create(pos.get_2d(), welt->get_public_player());
 		if(halt.is_bound()) {
 
 			// add all other tiles of the factory to the halt
-			for(  int x=pos.x;  x<pos.x+dim.x;  x++  ) {
-				for(  int y=pos.y;  y<pos.y+dim.y;  y++  ) {
-					if(welt->is_within_limits(x,y)) {
-						grund_t *gr = welt->lookup_kartenboden(x,y);
-						// build the halt on factory tiles on open water only,
-						// since the halt can't be removed otherwise
-						if(gr->is_water()  &&  !(gr->hat_weg(water_wt))  &&  gr->find<gebaeude_t>()) {
-							halt->add_grund( gr );
-						}
+			for(  koord d : fp  ) {
+				if(  grund_t *gr = welt->lookup_kartenboden(pos.get_2d() + d)  ) {
+					// build the halt on factory tiles on open water only,
+					// since the halt can't be removed otherwise
+					if(gr->is_water()  &&  !(gr->hat_weg(water_wt))  &&  gr->find<gebaeude_t>()) {
+						halt->add_grund( gr );
 					}
 				}
 			}
@@ -533,23 +528,19 @@ fabrik_t* factory_builder_t::build_factory(koord3d* parent, const factory_desc_t
 	else {
 		// connect factory to stations
 		// search for nearby stations and connect factory to them
-		koord dim = info->get_building()->get_size(rotate);
+		for(  koord d : info->get_building()->get_footprint(rotate)  ) {
+			const planquadrat_t *plan = welt->access(pos.get_2d() + d);
+			const halthandle_t *halt_list = plan->get_haltlist();
 
-		for(  int x=pos.x;  x<pos.x+dim.x;  x++  ) {
-			for(  int y=pos.y;  y<pos.y+dim.y;  y++  ) {
-				const planquadrat_t *plan = welt->access(x,y);
-				const halthandle_t *halt_list = plan->get_haltlist();
-
-				for(  unsigned h=0;  h<plan->get_haltlist_count();  h++  ) {
-					if (halt_list[h]->connect_factory(fab)) {
-						if (x != pos.x  ||  y != pos.y) {
-							// factory halt list is already correct at pos
-							fab->link_halt(halt_list[h]);
-						}
+			for(  unsigned h=0;  h<plan->get_haltlist_count();  h++  ) {
+				if (halt_list[h]->connect_factory(fab)) {
+					if (d != koord(0, 0)) {
+						// factory halt list is already correct at pos
+						fab->link_halt(halt_list[h]);
 					}
-					// cannot call halt_list[h]->verbinde_fabriken() here,
-					// as it modifies halt_list in its calls to fabrik_t::unlink_halt and fabrik_t::link_halt
 				}
+				// cannot call halt_list[h]->verbinde_fabriken() here,
+				// as it modifies halt_list in its calls to fabrik_t::unlink_halt and fabrik_t::link_halt
 			}
 		}
 	}
@@ -637,12 +628,12 @@ int factory_builder_t::build_link(koord3d* parent, const factory_desc_t* info, s
 	// in town we need a different place search
 	if (placement == factory_desc_t::City) {
 
-		koord size=info->get_building()->get_size(0);
+		const building_desc_t *bdesc = info->get_building();
 
 		// build consumer (factory) in town
 		stadt_t *city = welt->find_nearest_city(pos->get_2d());
 
-		climate_bits cl = ignore_climates ? ALL_CLIMATES : info->get_building()->get_allowed_climate_bits();
+		climate_bits cl = ignore_climates ? ALL_CLIMATES : bdesc->get_allowed_climate_bits();
 
 		/* Three variants:
 		 * A:
@@ -651,29 +642,12 @@ int factory_builder_t::build_link(koord3d* parent, const factory_desc_t* info, s
 		 * continues to the next city.
 		 * Otherwise seems to me the most realistic.
 		 */
-		bool is_rotate=info->get_building()->get_all_layouts()>1  &&  size.x!=size.y  &&  info->get_building()->can_rotate();
-		// first try with standard orientation
-		koord k = factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), size.x, size.y, cl );
-
-		// second try: rotated
-		koord k1 = koord::invalid;
-		if (is_rotate  &&  (k == koord::invalid  ||  simrand(256)<128)) {
-			k1 = factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), size.y, size.x, cl );
-		}
-
-		rotate = simrand( info->get_building()->get_all_layouts() );
-		if (k1 == koord::invalid) {
-			if (size.x != size.y) {
-				rotate &= 2; // rotation must be even number
-			}
-		}
-		else {
-			k = k1;
-			rotate |= 1; // rotation must be odd number
-		}
-		if (!info->get_building()->can_rotate()) {
-			rotate = 0;
-		}
+		uint8 layout = 0;
+		koord k = bdesc->can_rotate()
+			? factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), bdesc, cl, &layout)
+			: factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), bdesc->get_footprint(0), cl);
+		// facing either way on its footprint
+		rotate = bdesc->can_rotate()  &&  simrand(2) ? bdesc->get_half_turn_layout(layout) : layout;
 
 		INT_CHECK( "fabrikbauer 588" );
 
@@ -865,7 +839,7 @@ int factory_builder_t::build_chain_link(const fabrik_t* our_fab, const factory_d
 
 		INT_CHECK("fabrikbauer 697");
 
-		koord3d k = find_random_construction_site( our_fab->get_pos().get_2d(), DISTANCE, producer_d->get_building()->get_size(rotate), placement, producer_d->get_building(), ignore_climates, 20000 );
+		koord3d k = find_random_construction_site( our_fab->get_pos().get_2d(), DISTANCE, producer_d->get_building()->get_footprint(rotate), placement, producer_d->get_building(), ignore_climates, 20000 );
 		if(  k == koord3d::invalid  ) {
 			// this factory cannot buuild in the desired vincinity
 			producer.remove( producer_d );
@@ -1071,13 +1045,13 @@ int factory_builder_t::increase_industry_density( bool tell_me )
 				if(!in_city) {
 					// find somewhere on the map: the disc around its middle must reach the farthest corner,
 					// so most samples fall off the map (hence the larger budget)
-					pos = find_random_construction_site( koord(welt->get_size().x/2,welt->get_size().y/2), (welt->get_size().x+welt->get_size().y)/2, fab->get_building()->get_size(rotation),fab->get_placement(),fab->get_building(),ignore_climates,4*10000);
+					pos = find_random_construction_site( koord(welt->get_size().x/2,welt->get_size().y/2), (welt->get_size().x+welt->get_size().y)/2, fab->get_building()->get_footprint(rotation),fab->get_placement(),fab->get_building(),ignore_climates,4*10000);
 				}
 				else {
 					// or within the city limit
 					const stadt_t *city = pick_any_weighted(welt->get_cities());
 					koord diff = city->get_rechtsunten()-city->get_linksoben();
-					pos = find_random_construction_site( city->get_center(), max(diff.x,diff.y)/2, fab->get_building()->get_size(rotation),fab->get_placement(),fab->get_building(),ignore_climates, 1000);
+					pos = find_random_construction_site( city->get_center(), max(diff.x,diff.y)/2, fab->get_building()->get_footprint(rotation),fab->get_placement(),fab->get_building(),ignore_climates, 1000);
 				}
 				if(welt->lookup(pos)) {
 					// Space found...

@@ -324,8 +324,9 @@ function test_building_buy_house_attraction()
 	local building_desc = building_desc_x("STADIUM2")
 	local builder = command_x(tool_build_house)
 
-	// build stadium using public player
-	ASSERT_EQUAL(builder.work(public_pl, coord3d(0,0,0), "11" + building_desc.get_name()), null)
+	// build stadium using public player; layout 0, because the footprint of
+	// layout 1 runs SW from its origin, off the map at (0,0)
+	ASSERT_EQUAL(builder.work(public_pl, coord3d(0,0,0), "10" + building_desc.get_name()), null)
 
 	{
 		ASSERT_EQUAL(command_x(tool_buy_house).work(pl, coord3d(0,0,0)), "Das Feld gehoert\neinem anderen Spieler\n")

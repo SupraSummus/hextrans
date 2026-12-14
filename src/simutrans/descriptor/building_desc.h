@@ -261,6 +261,22 @@ public:
 
 	sint16 get_area() const { return size.x * size.y; }
 
+	/// The side @p layout faces (ribi_t::layout_to_ribi), or the axis a
+	/// through stop or depot lies on.
+	ribi_t::ribi get_facing(uint8 layout) const;
+
+	/**
+	 * The tiles of this building in @p layout: size.y deep along the axis it
+	 * faces along and size.x wide along the next axis counterclockwise, so
+	 * each of the three axes has its footprint and the half turn keeps it.
+	 * The tiles are numbered as makeobj stores them, per get_size(layout).
+	 */
+	footprint_t get_footprint(uint8 layout) const;
+
+	/// The first layout of each different footprint, in layout order, into
+	/// @p first; returns how many there are, at most three.
+	uint8 get_footprint_layouts(uint8 first[3]) const;
+
 	uint8 get_all_layouts() const { return layouts; }
 
 	uint32 get_extra() const { return extra_data; }

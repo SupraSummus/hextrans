@@ -532,9 +532,9 @@ function test_factory_fields_follow_rotated_footprint()
 		local fab = factory_x(7, 7)
 		local tiles = fab.get_tile_list()
 		ASSERT_EQUAL(tiles.len(), 3)
-		// layout 0 runs along q, layout 1 along r
+		// layout 0 runs SE along q, layout 1 SW along q + r
 		foreach (t in tiles) {
-			ASSERT_EQUAL(rotation == 0 ? t.y : t.x, 7)
+			ASSERT_EQUAL(rotation == 0 ? t.y : t.x + t.y, rotation == 0 ? 7 : 14)
 		}
 
 		local fields = fab.get_fields_list()

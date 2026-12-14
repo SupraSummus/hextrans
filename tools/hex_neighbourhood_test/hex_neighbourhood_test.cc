@@ -4,8 +4,12 @@
 // "(-1..size)^2 ring" that square-grid neighbour loops walk around it has two
 // corners, (-1,-1) and (size.x,size.y), that are not adjacent.
 //
+// Then footprint_t and footprint_ring, the parallelogram a building stands on
+// in each of the six orientations of its layouts, against the same searches.
+//
 // Also pins pos_list_t / pos_list_wh_t in world/pos_list.h, the outward spiral
-// of the placefinder: the hex disc, once each, closest first in the map plane.
+// of the placefinder: the hex disc, once each, closest first in the map plane,
+// and for a footprint every place that covers a tile, once each.
 //
 // And hex_turn_steps, the turn of a route at a tile, which way_builder_t::
 // build_river and tool_build_roadsign_t::mark_tiles use to find a route's
@@ -194,68 +198,60 @@ static void test_pos_list_restart()
 
 
 // The physical distance (squared) from the origin to the nearest tile of the
-// w x h box anchored at `a`, found by looking at every tile.
-static uint32 brute_box_distance(koord a, sint16 w, sint16 h)
+// footprint placed with its origin at `a`, found by looking at every tile.
+static uint32 brute_footprint_distance(koord a, const footprint_t &fp)
 {
 	uint32 best = 0xFFFFFFFFu;
-	for (sint16 y = 0; y < h; y++) {
-		for (sint16 x = 0; x < w; x++) {
-			const uint32 d = physical_distance_sq(koord(0, 0), a + koord(x, y));
-			if (d < best) {
-				best = d;
-			}
+	for (koord d : fp) {
+		const uint32 dist = physical_distance_sq(koord(0, 0), a + d);
+		if (dist < best) {
+			best = dist;
 		}
 	}
 	return best;
 }
 
 
-// pos_list_wh_t walks the boxes whose nearest tile in steps (clamp(0, anchor,
-// anchor + size - 1) in each axis) is within M steps of the origin, once each,
-// and never moves to a nearer box: the physical distance to the nearest tile
-// of the box does not decrease.  Clamping does not find the nearest tile in the
-// map plane when q and r have opposite signs: a box at (2..4, -6) is nearest
-// at (3, -6).
-static void test_pos_list_wh_anchors_every_box_once()
+// pos_list_wh_t walks the placements of a footprint whose nearest tile in
+// steps is within M steps of the origin, once each, and never moves to a
+// nearer one: the physical distance to the nearest tile does not decrease.
+// The nearest tile in steps is not the nearest in the map plane when q and r
+// have opposite signs: a box at (2..4, -6) is nearest at (3, -6).
+static void check_pos_list_wh(const footprint_t &fp)
 {
 	const sint16 m = 6;
-	for (sint16 w = 1; w <= 6; w++) {
-		for (sint16 h = 1; h <= 6; h++) {
-			pos_list_wh_t list(m, w, h);
-			std::set<std::pair<int, int> > seen;
-			koord k;
-			uint32 prev = 0;
-			uint32 containing = 0;
-			while (list.get_next_pos(k)) {
-				CHECK(seen.insert(std::make_pair((int)k.x, (int)k.y)).second);
+	pos_list_wh_t list(m, fp);
+	std::set<std::pair<int, int> > seen;
+	koord k;
+	uint32 prev = 0;
+	uint32 containing = 0;
+	while (list.get_next_pos(k)) {
+		CHECK(seen.insert(std::make_pair((int)k.x, (int)k.y)).second);
 
-				const uint32 d = brute_box_distance(k, w, h);
-				CHECK(d >= prev);
-				prev = d;
-				containing += d == 0;
-			}
-			CHECK(containing == (uint32)(w * h));
+		const uint32 d = brute_footprint_distance(k, fp);
+		CHECK(d >= prev);
+		prev = d;
+		containing += d == 0;
+	}
+	CHECK(containing == fp.count());
 
-			// restart() starts over, with the same or another size
-			list.restart(w, h);
-			uint32 again = 0;
-			while (list.get_next_pos(k)) {
-				again++;
-			}
-			CHECK(again == seen.size());
+	// restart() starts over
+	list.restart(fp);
+	uint32 again = 0;
+	while (list.get_next_pos(k)) {
+		again++;
+	}
+	CHECK(again == seen.size());
 
-			std::set<std::pair<int, int> > expected;
-			for (sint16 y = -3 * m; y <= 3 * m; y++) {
-				for (sint16 x = -3 * m; x <= 3 * m; x++) {
-					const koord nearest(clamp<sint16>(0, x, x + w - 1), clamp<sint16>(0, y, y + h - 1));
-					if (koord_distance(koord(0, 0), nearest) <= (uint32)m) {
-						expected.insert(std::make_pair((int)x, (int)y));
-					}
-				}
+	std::set<std::pair<int, int> > expected;
+	for (sint16 y = -3 * m; y <= 3 * m; y++) {
+		for (sint16 x = -3 * m; x <= 3 * m; x++) {
+			if (fp.distance(koord(0, 0) - koord(x, y)) <= (uint32)m) {
+				expected.insert(std::make_pair((int)x, (int)y));
 			}
-			CHECK(seen == expected);
 		}
 	}
+	CHECK(seen == expected);
 }
 
 
@@ -338,12 +334,172 @@ static void test_turn_steps_chord_weight()
 	}
 }
 
+// footprint_t, the tiles of a building on two of the hex axes.
+// SE, S, SW: koord::neighbours[0..2], spelt out against static init order
+static const koord south[3] = { koord(1, 0), koord(0, 1), koord(-1, 1) };
+
+static void for_each_footprint(void (*check)(const footprint_t &))
+{
+	for (int i = 0; i < 3; i++) {
+		for (int j = 0; j < 3; j++) {
+			if (i == j) {
+				continue;
+			}
+			for (sint16 w = 1; w <= 4; w++) {
+				for (sint16 h = 1; h <= 4; h++) {
+					check(footprint_t(koord(w, h), south[i], south[j]));
+				}
+			}
+		}
+	}
+}
+
+
+// Each tile once, at its index; tile_at inverts at; the origin is the
+// northmost tile (screen height q/2 + r) and the bounding rectangle is tight.
+static void check_tiles(const footprint_t &fp)
+{
+	std::set<std::pair<int, int>> seen;
+	uint32 index = 0;
+	koord lo(0, 0), hi(0, 0);
+	for (koord d : fp) {
+		CHECK(d == fp.at(index));
+		CHECK(fp.tile_at(d) == koord((sint16)(index % fp.size.x), (sint16)(index / fp.size.x)));
+		CHECK(fp.contains(d));
+		CHECK(d == koord(0, 0)  ||  d.x + 2 * d.y > 0);
+		seen.insert(std::make_pair(d.x, d.y));
+		lo = koord(std::min(lo.x, d.x), std::min(lo.y, d.y));
+		hi = koord(std::max(hi.x, d.x), std::max(hi.y, d.y));
+		index++;
+	}
+	CHECK(index == fp.count());
+	CHECK(seen.size() == fp.count());
+	CHECK(lo == fp.min_offset());
+	CHECK(hi == fp.max_offset());
+	CHECK(fp.far_corner() == fp.at(fp.count() - 1));
+}
+
+
+// distance and contains agree with a search over the tiles.
+static void check_distance(const footprint_t &fp)
+{
+	for (sint16 y = -8; y <= 8; y++) {
+		for (sint16 x = -8; x <= 8; x++) {
+			const koord p(x, y);
+			uint32 best = 0xFFFFFFFFu;
+			for (koord d : fp) {
+				best = std::min(best, koord_distance(p, d));
+			}
+			CHECK(fp.distance(p) == best);
+			CHECK(fp.contains(p) == (best == 0));
+		}
+	}
+	// footprint_ring: the tiles one step away, once each
+	std::set<std::pair<int, int>> ring, expected;
+	uint32 n = 0;
+	for (koord d : footprint_ring(fp)) {
+		ring.insert(std::make_pair(d.x, d.y));
+		n++;
+	}
+	for (sint16 y = -8; y <= 8; y++) {
+		for (sint16 x = -8; x <= 8; x++) {
+			if (fp.distance(koord(x, y)) == 1) {
+				expected.insert(std::make_pair(x, y));
+			}
+		}
+	}
+	CHECK(ring == expected);
+	CHECK(n == ring.size());
+	// a parallelogram has two acute and two obtuse corners
+	CHECK(n == 2u * (uint32)(fp.size.x + fp.size.y) + 2u);
+}
+
+
+// footprint_t::is_ahead: the tiles one step in a direction from the
+// footprint.  Its sides along u and v have size.y and size.x of them; the two
+// directions between the axes meet it at a corner and see one side of each,
+// size.x + size.y - 1 tiles.  The six directions together see the ring.
+static void check_ahead(const footprint_t &fp)
+{
+	std::set<std::pair<int, int>> seen, ring;
+	for (koord d : footprint_ring(fp)) {
+		ring.insert(std::make_pair(d.x, d.y));
+	}
+	for (koord dir : koord::neighbours) {
+		uint32 n = 0;
+		for (koord d : footprint_ring(fp)) {
+			if (fp.is_ahead(d, dir)) {
+				seen.insert(std::make_pair(d.x, d.y));
+				n++;
+			}
+		}
+		const koord t = fp.tile_at(dir);
+		const uint32 expected = t.y == 0 ? fp.size.y : t.x == 0 ? fp.size.x : fp.size.x + fp.size.y - 1;
+		CHECK(n == expected);
+	}
+	CHECK(seen == ring);
+}
+
+
+// Footprints are equal when their tiles are.
+static void test_footprint_equality()
+{
+	for (int i = 0; i < 3; i++) {
+		for (int j = 0; j < 3; j++) {
+			if (i == j) {
+				continue;
+			}
+			// one tile, whatever the axes
+			CHECK(footprint_t(koord(1, 1), south[i], south[j]) == footprint_t(koord(1, 1)));
+			// transposed along swapped axes
+			CHECK(footprint_t(koord(3, 2), south[i], south[j]) == footprint_t(koord(2, 3), south[j], south[i]));
+			CHECK(footprint_t(koord(3, 2), south[i], south[j]) != footprint_t(koord(3, 2), south[j], south[i]));
+			// a row along u, whatever v
+			const int k = 3 - i - j;
+			CHECK(footprint_t(koord(3, 1), south[i], south[j]) == footprint_t(koord(3, 1), south[i], south[k]));
+		}
+	}
+	CHECK(footprint_t(koord(2, 2)) != footprint_t(koord(2, 2), south[1], south[2]));
+}
+
+
+// A turn by 60 degrees steps takes the cells of the (SE, S) footprint onto
+// one of the three pairs of southward axes, up to a shift.
+static void test_footprint_turns()
+{
+	const koord size(3, 2);
+	const footprint_t base(size);
+	for (int steps = 0; steps < 6; steps++) {
+		// the turned cells, moved so that the northmost one is at the origin
+		std::set<std::pair<int, int>> turned;
+		koord north(0, 0);
+		bool first = true;
+		for (koord d : base) {
+			const koord t = hex_axial_rotate(d, steps);
+			if (first  ||  t.x + 2 * t.y < north.x + 2 * north.y) {
+				north = t;
+				first = false;
+			}
+		}
+		for (koord d : base) {
+			const koord t = hex_axial_rotate(d, steps) - north;
+			turned.insert(std::make_pair(t.x, t.y));
+		}
+		// size.x along the k-th southward direction, size.y along the next
+		const int k = steps % 3;
+		std::set<std::pair<int, int>> expected;
+		for (koord d : footprint_t(size, south[k], south[(k + 1) % 3])) {
+			expected.insert(std::make_pair(d.x, d.y));
+		}
+		CHECK(turned == expected);
+	}
+}
+
 
 int main()
 {
 	test_pos_list_is_sorted_disc();
 	test_pos_list_restart();
-	test_pos_list_wh_anchors_every_box_once();
 	test_disc_indexing();
 	test_matches_brute_force();
 	test_is_minkowski_sum_with_hex_disc();
@@ -351,6 +507,12 @@ int main()
 	test_turn_steps();
 	test_turn_steps_vs_legacy_bend();
 	test_turn_steps_chord_weight();
+	for_each_footprint(check_tiles);
+	for_each_footprint(check_distance);
+	for_each_footprint(check_ahead);
+	for_each_footprint(check_pos_list_wh);
+	test_footprint_turns();
+	test_footprint_equality();
 
 	if (failures) {
 		std::fprintf(stderr, "%d failure(s)\n", failures);

@@ -986,25 +986,14 @@ void karte_t::distribute_cities(int new_city_count, sint32 new_mean_citizen_coun
 					gebaeude_t const* const gb = obj_cast<gebaeude_t>(lookup_kartenboden(cities[i]->get_pos())->first_no_way_obj());
 					bool ok = false;
 					if(  gb  &&  gb->is_townhall()  ) {
-						koord k_check = cities[i]->get_pos() + koord(-1,-1);
-						const koord size = gb->get_tile()->get_desc()->get_size(gb->get_tile()->get_layout());
-						koord inc(1,0);
+						const koord origin = gb->get_pos().get_2d() - gb->get_tile()->get_offset();
 						// scan all adjacent tiles, take the first that has a road
-						for(sint32 i=0; i<2*size.x+2*size.y+4  &&  !ok; i++) {
-							grund_t *gr = lookup_kartenboden(k_check);
+						for(  koord d : footprint_ring(gb->get_tile()->get_desc()->get_footprint(gb->get_tile()->get_layout()))  ) {
+							grund_t *gr = lookup_kartenboden(origin + d);
 							if (gr  &&  gr->hat_weg(road_wt)) {
 								k.append(gr->get_pos());
 								ok = true;
-							}
-							k_check = k_check + inc;
-							if (i==size.x+1) {
-								inc = koord(0,1);
-							}
-							else if (i==size.x+size.y+2) {
-								inc = koord(-1,0);
-							}
-							else if (i==2*size.x+size.y+3) {
-								inc = koord(0,-1);
+								break;
 							}
 						}
 					}
@@ -5603,16 +5592,14 @@ static void mark_tile( grund_t *gr, const bool mark )
 }
 
 
-void karte_t::mark_area( const koord3d pos, const koord size, const bool mark ) const
+void karte_t::mark_area( const koord3d pos, const footprint_t &area, const bool mark ) const
 {
-	for( sint16 y=pos.y;  y<pos.y+size.y;  y++  ) {
-		for( sint16 x=pos.x;  x<pos.x+size.x;  x++  ) {
-			grund_t *gr = lookup( koord3d(x,y,pos.z));
-			if (!gr) {
-				gr = lookup_kartenboden( x,y );
-			}
-			mark_tile(gr, mark);
+	for( koord d : area ) {
+		grund_t *gr = lookup( pos + d );
+		if (!gr) {
+			gr = lookup_kartenboden( pos.get_2d() + d );
 		}
+		mark_tile(gr, mark);
 	}
 }
 

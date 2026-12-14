@@ -9,24 +9,20 @@
 #include "../simintr.h"
 #include "../simtypes.h"
 #include "placefinder.h"
+#include "../descriptor/building_desc.h"
 
 /*
  * Checks if all tiles are suitable for the building to be built
  * Includes boundary tiles around the building
  */
-bool placefinder_t::is_area_ok(koord pos, sint16 w, sint16 h, climate_bits cl) const
+bool placefinder_t::is_area_ok(koord pos, climate_bits cl) const
 {
 	if(!welt->is_within_limits(pos)) {
 		return false;
 	}
-	koord k(w, h);
-
-	while(k.y-- > 0) {
-		k.x = w;
-		while(k.x-- > 0) {
-			if(!is_tile_ok(pos, k, cl)) {
-				return false;
-			}
+	for(koord d : fp) {
+		if(!is_tile_ok(pos, d, cl)) {
+			return false;
 		}
 	}
 	return true;
@@ -39,7 +35,8 @@ bool placefinder_t::is_area_ok(koord pos, sint16 w, sint16 h, climate_bits cl) c
  */
 bool placefinder_t::is_boundary_tile(koord d) const
 {
-	return d.x == 0 || d.x == w - 1 || d.y == 0 || d.y == h - 1;
+	const koord t = fp.tile_at(d);
+	return t.x == 0 || t.x == fp.size.x - 1 || t.y == 0 || t.y == fp.size.y - 1;
 }
 
 /*
@@ -51,59 +48,52 @@ bool placefinder_t::is_tile_ok(koord /*pos*/, koord /*d*/, climate_bits /*cl*/) 
 	return true;
 }
 
-koord placefinder_t::find_place(koord start, sint16 w, sint16 h, climate_bits cl, bool *r)
+koord placefinder_t::find_place(koord start, const footprint_t *footprints, uint8 n, climate_bits cl, uint8 *which)
 {
 	// without a limit the disc has to reach the far acute corner of the map from any start
 	sint16 radius = max_radius > 0 ? max_radius : (sint16)min(16000, welt->get_size().x + welt->get_size().y);
-	pos_list_wh_t results_straight(radius, w, h);
 
-	this->w = w;
-	this->h = h;
-
-	koord rel1, rel2;
-
-	if((r && *r) && w != h) {
-		//
-		// Here we also search for the rotated positions.
-		//
-		pos_list_wh_t results_rotated(radius, h, w);
-
-		if(is_area_ok(start, w, h, cl)) {
-			*r = false;
-			return start;
-		}
-		if(is_area_ok(start, h, w, cl)) {
-			*r = true;
-			return start;
-		}
-		while(results_straight.get_next_pos(rel1) && results_rotated.get_next_pos(rel2)) {
-			if(is_area_ok(start + rel1, w, h, cl)) {
-				*r = false;
-				return start + rel1;
-			}
-			if(is_area_ok(start + rel2, h, w, cl)) {
-				*r = true;
-				return start + rel2;
-			}
-			INT_CHECK("simcity 1313");
-		}
+	// each list starts with the places that contain start
+	pos_list_wh_t *lists[3];
+	assert(n <= lengthof(lists));
+	for(uint8 i = 0; i < n; i++) {
+		lists[i] = new pos_list_wh_t(radius, footprints[i]);
 	}
-	else {
-		//
-		// Search without rotated positions.
-		//
-		if(is_area_ok(start, w, h, cl)) {
-			return start;
-		}
-		while(results_straight.get_next_pos(rel1)) {
-			if(is_area_ok(start + rel1, w, h, cl)) {
-				if(r) {
-					*r = false;
+	koord found = koord::invalid;
+	for(bool more = true;  more  &&  found == koord::invalid;  ) {
+		for(uint8 i = 0;  i < n  &&  found == koord::invalid;  i++) {
+			koord rel;
+			if(!lists[i]->get_next_pos(rel)) {
+				more = false;
+				break;
+			}
+			fp = footprints[i];
+			if(is_area_ok(start + rel, cl)) {
+				found = start + rel;
+				if(which) {
+					*which = i;
 				}
-				return start + rel1;
 			}
-			INT_CHECK("simcity 1314");
 		}
+		INT_CHECK("simcity 1313");
 	}
-	return koord::invalid;
+	for(uint8 i = 0; i < n; i++) {
+		delete lists[i];
+	}
+	return found;
+}
+
+
+koord placefinder_t::find_place(koord start, const building_desc_t *desc, climate_bits cl, uint8 *layout)
+{
+	uint8 first[3];
+	footprint_t footprints[3];
+	const uint8 n = desc->get_footprint_layouts(first);
+	for(uint8 i = 0; i < n; i++) {
+		footprints[i] = desc->get_footprint(first[i]);
+	}
+	uint8 which = 0;
+	const koord found = find_place(start, footprints, n, cl, &which);
+	*layout = first[which];
+	return found;
 }
