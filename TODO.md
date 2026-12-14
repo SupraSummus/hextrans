@@ -158,17 +158,6 @@ Which families hextrans-pak128 has migrated,
 and the powerline axis cells it still has to repoint,
 is its own `TODO.md` → "Way .dat migration to hex ribi keys".
 
-River ways have a narrow engine-side visibility fallback:
-`way_desc_t::get_image_id` maps missing `type_river` multi-ribi slots
-to an available single-edge river sprite,
-and `weg_t::pick_image_slot` falls back
-from missing river slope sprites to the flat-ribi path.
-This is not a general way-art shim;
-it exists because natural map generation can create rivers
-before pak128 has complete 64-slot river art.
-Delete the fallback when `landscape.rivers`
-ships real hex flat and slope river sprites.
-
 The hex ribi rework didn't bump the on-disk `way_desc` save version
 (the `has_double_slopes=` opt-in did, taking it from 8 to 9, but
 that's an unrelated additive field with a legacy default).  Pre-built

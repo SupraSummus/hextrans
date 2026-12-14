@@ -398,9 +398,7 @@ void weg_t::apply_image_slot(const way_image_slot_t& slot)
 
 // Replicates `calc_image()`'s dispatch without the snow-flag refresh,
 // foreground suppression or dirty marking.  Reads the cached is_snow()
-// flag, the ground's slope, and `ribi`.  River fallback (rivers with
-// no slope sprite render as flat) is folded in here so the returned
-// slot is the one whose image is actually visible.
+// flag, the ground's slope, and `ribi`.
 //
 // Caller must have updated the is_snow() flag for the new tile state
 // before calling -- `calc_image()` and `check_season()` both do so
@@ -447,17 +445,7 @@ way_image_slot_t weg_t::pick_image_slot() const
 				return way_image_slot_t::for_slope_half(img_slope, high_half, snow);
 			}
 		}
-		const way_image_slot_t slope_slot = way_image_slot_t::for_slope(img_slope, snow);
-		// River fallback: rivers without slope sprites render flat,
-		// matching the surface under the slope.  The fallback is part
-		// of the slot pick (not a post-resolve fixup) so the returned
-		// slot describes the image actually shown.
-		if (get_waytype() == water_wt
-			&& desc->get_styp() == type_river
-			&& slope_slot.resolve(desc, false) == IMG_EMPTY) {
-			return way_image_slot_t::for_flat(ribi, snow);
-		}
-		return slope_slot;
+		return way_image_slot_t::for_slope(img_slope, snow);
 	}
 	return way_image_slot_t::for_flat(ribi, snow);
 }
