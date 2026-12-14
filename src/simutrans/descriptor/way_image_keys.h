@@ -58,6 +58,17 @@ namespace way_image_keys {
 	/// slope-image slot).
 	const char* slope_key(slope_t::type slope);
 
+	/// Powerline images on the three hex axes, in the image list that
+	/// upstream filled with square diagonals: a span over a way on
+	/// each axis, then a span without a mast on each.
+	enum : uint16 { AXES = 3, AXIS_SLOTS = 2 * AXES };
+
+	/// Key of an axis slot, e.g. "crossing[s_n]" or "nomast[se_nw]".
+	std::string axis_slot_key(uint16 slot);
+
+	/// Slot of the straight @p axis, or -1 if @p axis is not straight.
+	int axis_slot(ribi_t::ribi axis, bool crossing);
+
 	/// Half-slope slot index — full slope's index (0..17) plus 18 for
 	/// the low-half block or 36 for the high-half block.  Returns -1
 	/// if @p slope has no slope-image slot.

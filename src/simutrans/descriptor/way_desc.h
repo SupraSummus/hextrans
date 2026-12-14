@@ -25,7 +25,7 @@ class tool_t;
  *  1   Copyright
  *  2   Images for flat ways (indexed by ribi)
  *  3   Images for slopes
- *  4   Images for straight diagonal ways
+ *  4   Powerline images by axis (way_image_keys::axis_slot)
  *  5   Skin (cursor and icon)
  * if number_of_seasons == 0  (no winter images)
  *  6-8  front images of image lists 2-4
@@ -78,7 +78,7 @@ private:
 	/**
 	 * calculates index of image list for flat ways
 	 * for winter and/or front images
-	 * add +1 and +2 to get slope and straight diagonal images, respectively
+	 * add +1 and +2 to get slope and powerline axis images, respectively
 	 */
 	uint16 image_list_base_index(bool snow, bool front) const
 	{
@@ -230,20 +230,22 @@ public:
 		return get_child<image_list_t>(n)->get_image_id((uint16)slot);
 	}
 
-	image_id get_diagonal_image_id(ribi_t::ribi ribi, uint8 season, bool front = false) const
+	/// Powerline span on the axis of the straight @p axis, over a way
+	/// or without a mast.
+	image_id get_axis_image_id(ribi_t::ribi axis, bool crossing, uint8 season) const
 	{
-		if (front  &&  !front_images) {
+		const int slot = way_image_keys::axis_slot(axis, crossing);
+		if (slot < 0) {
 			return IMG_EMPTY;
 		}
-		// no is_bend() assert: leitung2 still indexes this list with
-		// the legacy square bend values 3/6/9/12
-		const uint16 n = image_list_base_index(season, front) + 2;
-		return get_child<image_list_t>(n)->get_image_id(ribi / 3 - 1);
+		const uint16 n = image_list_base_index(season, false) + 2;
+		return get_child<image_list_t>(n)->get_image_id((uint16)slot);
 	}
 
-	/// Upstream close-diagonal sprites (two half-tile images of a
-	/// square diagonal).  Hex has no close diagonals, so
-	/// `close_diagonals` stays false and this is a tripwire.
+	/// Upstream diagonal and close-diagonal sprites (a square diagonal,
+	/// whole or as two half-tile images).  Hex has no diagonals, so
+	/// `close_diagonals` stays false and these are tripwires.
+	image_id get_diagonal_image_id(ribi_t::ribi ribi, uint8 season, bool front = false) const;
 	image_id get_close_diagonal_image_id(uint8 nr, uint8 season, bool front = false) const;
 
 	/// True iff the .dat declares `has_double_slopes=1`.  Lets a way

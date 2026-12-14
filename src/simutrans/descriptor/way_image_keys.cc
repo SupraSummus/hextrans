@@ -80,6 +80,32 @@ namespace way_image_keys {
 	}
 
 
+	// The axes in slot order, which the keys and the slots both follow.
+	static const ribi_t::ribi axes[AXES] = {
+		(ribi_t::ribi)(ribi_t::southeast | ribi_t::northwest),
+		(ribi_t::ribi)(ribi_t::south     | ribi_t::north),
+		(ribi_t::ribi)(ribi_t::southwest | ribi_t::northeast)
+	};
+
+
+	std::string axis_slot_key(uint16 slot)
+	{
+		return std::string(slot < AXES ? "crossing[" : "nomast[") + ribi_key(axes[slot % AXES]) + "]";
+	}
+
+
+	int axis_slot(ribi_t::ribi axis, bool crossing)
+	{
+		const ribi_t::ribi a = ribi_t::doubles(axis);
+		for (int i = 0; i < AXES; i++) {
+			if (axes[i] == a) {
+				return crossing ? i : AXES + i;
+			}
+		}
+		return -1;
+	}
+
+
 	const char* slope_key(slope_t::type s)
 	{
 		const int nr = full_slope_slot(s);

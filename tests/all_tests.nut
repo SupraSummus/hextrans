@@ -218,7 +218,7 @@ all_tests <- [
 	test_powerline_build_over_transformer,
 	test_powerline_build_transformer_multiple,
 	test_powerline_remove_powerbridge,
-	// test_powerline_ways: HEX-PORT PENDING.
+	test_powerline_ways,
 	test_reservation_clear_ground,
 	test_reservation_clear_road,
 	test_reservation_clear_rail,

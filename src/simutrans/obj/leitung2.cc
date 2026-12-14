@@ -299,37 +299,16 @@ void leitung_t::calc_image()
 	}
 	else {
 		if(gr->hat_wege()) {
-			// crossing with road or rail.  HEX-PORT: the sprite
-			// table is keyed on the 4 old-4-bit diagonal combo
-			// values (3, 6, 9, 12) that represented square-era
-			// NE/SE/NW/SW crossings.  Under hex we have 3 axes and
-			// 3 perpendicular-crossings, but only 2 sprite slots —
-			// pick the old "E-W" sprite for the hex SE-NW axis
-			// (closest via 2:1 iso rename) and the old "other"
-			// sprite for everything else.  Real hex powerline
-			// crossing sprites wait on the sprite port.  The
-			// ribi_t::is_straight_ew predicate is gone; we test
-			// explicitly for the SE-NW axis pair.
-			weg_t* way = gr->get_weg_nr(0);
-			const ribi_t::ribi way_ribi = way->get_ribi();
-			const bool way_is_old_ew = (way_ribi == (ribi_t::ribi)(ribi_t::southeast | ribi_t::northwest));
-			if(way_is_old_ew) {
-				set_image( desc->get_diagonal_image_id((uint8)3, snow));  // old ribi_t::north|ribi_t::east
-			}
-			else {
-				set_image( desc->get_diagonal_image_id((uint8)6, snow));  // old ribi_t::south|ribi_t::east
-			}
+			// crossing with road or rail
+			set_image( desc->get_axis_image_id(ribi, true, snow));
 			is_crossing = true;
 		}
 		else {
-			if(ribi_t::is_straight(ribi)  &&  !ribi_t::is_single(ribi)  &&  (pos.x+pos.y)&1) {
-				// every second skip mast
-				if(ribi_t::is_straight_ns(ribi)) {
-					set_image( desc->get_diagonal_image_id((uint8)9, snow));  // old ribi_t::north|ribi_t::west
-				}
-				else {
-					set_image( desc->get_diagonal_image_id((uint8)12, snow));  // old ribi_t::south|ribi_t::west
-				}
+			// every second mast skipped, counted on the coordinate the
+			// line steps along: x+y is the same all along NE-SW
+			const koord step(ribi_t::ribi(ribi & ribi_t::lower_half));
+			if(ribi_t::is_straight(ribi)  &&  !ribi_t::is_single(ribi)  &&  (step.x ? pos.x : pos.y)&1) {
+				set_image( desc->get_axis_image_id(ribi, false, snow));
 			}
 			else {
 				set_image( desc->get_image_id(ribi, snow));
