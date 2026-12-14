@@ -94,3 +94,16 @@ y)` will migrate to `get_hoehe(koord tile, hex_corner_t::type c)` —
 that rewrite is tracked separately in `TODO.md` under "Per-vertex
 height storage".  This doc covers only the pure topology primitives
 underneath it.
+
+## Under water
+
+The vertex grid holds the ground, the floor under water included.
+A tile's height and slope show what is drawn:
+the water surface on a water tile,
+and on a shore tile its corners under water lifted to the water level.
+So a tile under water does not match the grid,
+and changing the water changes only the tile.
+`tool_change_water_height_t` reads a corner below the old water level
+from the grid and any other corner from the tile.
+The terraformer still reads a shore tile from the tile alone
+(`TODO.md` → "Terraformer overwrites the floor under shore tiles").
