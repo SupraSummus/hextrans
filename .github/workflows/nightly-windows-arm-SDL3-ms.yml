@@ -3,7 +3,7 @@
 
 name: Nightly Built Windows ARM64 SDL3
 
-on: [push]
+on: [workflow_dispatch]
 
 jobs:
   winSDL3-ARM64:
