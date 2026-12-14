@@ -260,6 +260,8 @@ tiles within n steps" loop.  Around a multi-tile footprint, the same
 trap is a ring of the axial rectangle with its `(-1,-1)` and `(size)`
 corners: `footprint_t::distance` is the hex distance to the footprint,
 and `footprint_ring` walks the tiles that touch it.
+Around any other set of tiles, such as a town,
+`hex_hull_t` is the hexagon to measure from.
 Refresh from PR #201 if a finer symmetry question arises.
 
 ## Prose line breaks

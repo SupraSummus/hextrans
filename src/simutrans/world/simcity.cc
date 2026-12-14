@@ -713,6 +713,7 @@ void stadt_t::recalc_city_size()
 	}
 
 	has_high_density = (buildings.get_count()<10  ||  get_homeless() > 2500  ||  get_unemployed() > 2500  ||  (buildings.get_count()*100l)/((ur.x-lo.x)*(ur.y-lo.y)+1) > min_building_density);
+	recalc_area();
 	if(  has_high_density  ) {
 		// wider borders for faster growth of sparse small towns
 		lo -= koord(2,2);
@@ -725,6 +726,18 @@ void stadt_t::recalc_city_size()
 
 	lo.clip_min(koord(0,0));
 	ur.clip_max(koord(welt->get_size().x-1,welt->get_size().y-1));
+}
+
+
+void stadt_t::recalc_area()
+{
+	area = hex_hull_t(pos);
+	for(gebaeude_t* const i : buildings) {
+		if (i->get_tile()->get_desc()->get_type() != building_desc_t::headquarters) {
+			area.include(i->get_pos().get_2d());
+		}
+	}
+	area.grow(has_high_density ? 2 : 1);
 }
 
 
@@ -1034,6 +1047,7 @@ stadt_t::stadt_t(player_t* player, koord pos, sint32 citizens, const building_de
 	won = 0;
 
 	lo = ur = pos;
+	area = hex_hull_t(pos);
 
 	/* get a unique cityname */
 	char                          const* n       = "simcity";
@@ -1389,6 +1403,8 @@ void stadt_t::rotate90( const map_shape_t &from )
 	// again on the half turn, with the corners swapped.
 	lo.rotate90( from );
 	ur.rotate90( from );
+	// the buildings have turned already
+	recalc_area();
 	// reset building search
 	best_strasse.reset(pos);
 	best_haus.reset(pos);

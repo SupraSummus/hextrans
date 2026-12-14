@@ -2729,7 +2729,7 @@ stadt_t *karte_t::find_nearest_city(const koord k) const
 
 	if(  is_within_limits(k)  ) {
 		for(stadt_t* const s :  cities  ) {
-			if(  k.x >= s->get_linksoben().x  &&  k.y >= s->get_linksoben().y  &&  k.x < s->get_rechtsunten().x  &&  k.y < s->get_rechtsunten().y  ) {
+			if(  s->get_area().distance(k) == 0  ) {
 				const uint32 dist = koord_distance( k, s->get_center() );
 				if(  !contains  ) {
 					// no city within limits => this is best

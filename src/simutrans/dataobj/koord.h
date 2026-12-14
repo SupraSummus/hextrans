@@ -335,6 +335,56 @@ static inline uint32 koord_distance_to_rect(const koord &p, const koord &pos, co
 	                               clamp<sint16>(p.y, pos.y, pos.y + size.y - 1)));
 }
 
+/**
+ * The smallest hexagon with sides on the hex axes that holds a set of tiles:
+ * the lowest and highest q, r and s = -q - r of a tile.  Unlike the axial
+ * bounding rectangle, a parallelogram whose (+q, +r) and (-q, -r) corners lie
+ * twice as far out as its sides, it reaches equally far on all six sides.
+ */
+class hex_hull_t
+{
+	sint16 lo[3], hi[3]; // q, r, s
+
+public:
+	explicit hex_hull_t(koord k = koord(0, 0))
+	{
+		const sint16 c[3] = { k.x, k.y, (sint16)(-k.x - k.y) };
+		for(  int i=0;  i<3;  i++  ) {
+			lo[i] = hi[i] = c[i];
+		}
+	}
+
+	void include(koord k)
+	{
+		const sint16 c[3] = { k.x, k.y, (sint16)(-k.x - k.y) };
+		for(  int i=0;  i<3;  i++  ) {
+			lo[i] = min(lo[i], c[i]);
+			hi[i] = max(hi[i], c[i]);
+		}
+	}
+
+	void grow(sint16 n)
+	{
+		for(  int i=0;  i<3;  i++  ) {
+			lo[i] -= n;
+			hi[i] += n;
+		}
+	}
+
+	/// Hex steps from @p k to the nearest tile inside, 0 for a tile inside.
+	/// The hex disc around k has its sides on the same axes, so it reaches
+	/// the hexagon as soon as it reaches past every bound k lies beyond.
+	uint32 distance(koord k) const
+	{
+		const sint32 c[3] = { k.x, k.y, -k.x - k.y };
+		sint32 d = 0;
+		for(  int i=0;  i<3;  i++  ) {
+			d = max(d, max(lo[i] - c[i], c[i] - hi[i]));
+		}
+		return (uint32)d;
+	}
+};
+
 // multiply the value by the distance weight
 static inline uint32 weight_by_distance(const sint32 value, const uint32 distance)
 {

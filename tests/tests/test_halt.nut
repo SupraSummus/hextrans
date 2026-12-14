@@ -1721,6 +1721,60 @@ function test_halt_name_has_hex_direction()
 }
 
 
+// A stop is named for the town centre or a suburb
+// by its hex distance from the town's buildings,
+// the same on all sides of a town of one tile.
+function test_halt_name_zone_is_a_disc()
+{
+	local pl = player_x(0)
+	local public_pl = player_x(1)
+	local road_desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local pax_halt  = building_desc_x.get_available_stations(building_desc_x.station, wt_road, good_desc_x.passenger)[0]
+	local wayremover = command_x(tool_remove_way)
+	local townhall = coord3d(8, 8, 0)
+	local steps = [coord(1, 0), coord(0, 1), coord(-1, 1), coord(-1, 0), coord(0, -1), coord(1, -1)]
+	local compass = [" Southeast ", " South ", " Southwest ", " Northwest ", " North ", " Northeast "]
+
+	// the townhall is the town's only building, and the area is grown by two
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, townhall, "0"), null)
+
+	// steps from the townhall, and whether the name is a suburb's,
+	// which names the direction from the town
+	foreach (c in [[3, false], [4, true]]) {
+		local n = c[0], suburb = c[1]
+		for (local dq = -n; dq <= n; dq++) {
+			for (local dr = -n; dr <= n; dr++) {
+				if (hex_distance(0, 0, dq, dr) != n) {
+					continue
+				}
+				local k = coord3d(townhall.x + dq, townhall.y + dr, 0)
+				// a road leading away from the town
+				local end = null
+				foreach (s in steps) {
+					if (end == null  &&  hex_distance(0, 0, dq + s.x, dr + s.y) > n) {
+						end = coord3d(k.x + s.x, k.y + s.y, 0)
+					}
+				}
+				ASSERT_EQUAL(command_x.build_way(pl, k, end, road_desc, true), null)
+				ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, pax_halt.get_name()), null)
+
+				local name = halt_x.get_halt(k, pl).get_name()
+				local has_direction = false
+				foreach (word in compass) {
+					has_direction = has_direction  ||  name.find(word) != null
+				}
+				ASSERT_EQUAL(has_direction, suburb)
+
+				ASSERT_EQUAL(wayremover.work(pl, k, end, "" + wt_road), null)
+			}
+		}
+	}
+
+	clear_townhall_and_roads(public_pl, townhall.x, townhall.y)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // A new stop within the catchment of a factory is named after it
 // ("<city> <factory> yard"), one out of reach is not.
 function test_halt_name_from_factory()
