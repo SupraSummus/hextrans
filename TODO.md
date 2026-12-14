@@ -47,23 +47,6 @@ Then feed the structured input of `fuzz_command`
 (see "Command-handling fuzzer") through the same check,
 a fuzzer that checks rotations.
 
-## Lower_to water-tile NW-only gate
-
-`terraformer_t::lower_to` short-circuits water tiles unless the NW
-corner is being lowered.  The NW pick is the legacy "tile reference
-height" corner from the square era — under hex no single corner has
-that role.  In practice the gate decides "did the corner the water
-table is keyed off of drop", and the answer probably wants to be
-"did `min_corner` drop" or "did any corner that touches a
-neighbour-with-higher-water drop".  Real semantic choice, not a
-mechanical refactor: #383.
-`can_lower_tile_to` mirrors the same gate so its noop short-circuit
-matches `lower_to` exactly; both retire together.  `raise_to`
-already migrated to a corner-neutral `!any_up` short-circuit — the
-"flat-at-water-level → land" reconciliation that used to keep the
-water-side gate open is now driven by the targeted-corner lift in
-`surface_t::grid_raise`.
-
 ## Terraformer overwrites the floor under shore tiles
 
 `read_corners` in `terraformer.cc` gives a land tile's corners from its surface,

@@ -96,9 +96,11 @@ private:
 	/// Add a target for one world vertex, mirrored to all in-map owner tiles.
 	void add_vertex_node(koord tile, hex_corner_t::type corner, sint8 h);
 
-	/// Propagate this node's targets along the hex vertex graph;
-	/// op-direction (raise vs lower) flips the skip condition and
-	/// the neighbour-step sign.
+	/// The corners of @p node's tile now (@p h0) and once the node is
+	/// applied (@p hn).  @returns whether any corner moves.
+	bool node_corners(const node_t &node, sint8 h0[hex_corner_t::count], sint8 hn[hex_corner_t::count]) const;
+
+	/// Propagate the corners this node moves along the hex vertex graph.
 	void prepare_node(const node_t node);
 
 	/**
