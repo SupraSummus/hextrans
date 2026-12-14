@@ -225,15 +225,6 @@ the flat-image migration above.
 
 ## Per-vertex height storage — remaining writer-side ports
 
-The natural-height channel (`natural_grid_hgts`) is not yet persisted
-in saves.  On load it is seeded from `grid_hgts` as a best effort, so
-saves that include set-slope-tool overlays will round-trip with those
-overlays looking like natural ground to a post-load
-`recalc_natural_slope`.  The loss is contained — the visible grid is
-unchanged across save/load, only the natural-vs-artificial
-distinction at already-overlaid vertices is lost — and a save-format
-bump will fix it.  Tied to the wider save-format cluster.
-
 `karte_t::calc_humidity_map_region` branches on `ribi_t::northwest`
 / `southeast` / `north` for wind direction, leaving NE, SW and
 explicit S unhandled — only 4 of the 6 hex wind directions feed the
@@ -323,7 +314,7 @@ layer is not.
 Three writers prototype the new convention —
 `way` (64-slot ribi protocol, `Image[se]` / `Image[se_nw]` / … keys),
 `bridge` (3 hex-axis segments + 6 hex-edge starts/ramps,
-hex-aware enum, tripwire on pre-port saves; commit `1e21a2a`),
+hex-aware enum; commit `1e21a2a`),
 and `tunnel` (6 hex-edge portals via `hex_keys::edge_names`,
 low-edge naming matching bridge —
 inverting the upstream high-edge convention so legacy paks render permuted,
@@ -387,12 +378,6 @@ of `test_sign_oneway_ne_sw_art` with `image_ne_sw[n][1]` entries.
 direction; tied to the `ribi_t::_dir` widening tracked in "Vehicle
 direction enum — compound 2-step displacements" below.  Holds with
 the viewport / sprite port.
-
-Cross-descriptor save-format situation is the wider "Save format
-version bump" cluster below — bridge has a tripwire refusing pre-port
-saves, others still load square keys into hex slots silently.  Bump
-once the structural changes settle so the tripwires can land
-together.
 
 ## ribi_t — audit surfaces
 
@@ -591,16 +576,6 @@ at most 8° off on an edge,
 Hex art with more directions would widen `ribi_t::_dir`
 and that table together.
 
-Save-file format: `weg_t`'s in-memory ribi is now two full bytes
-(was a packed 4-bit bitfield that silently truncated hex bits 4-5),
-and the rdwr load path masks against `ribi_t::all` instead of `15`.
-The on-disk byte layout is unchanged for now, but old saves load
-their 4-bit values into the new low-4-bits slots — which under
-hex mean SE/S/SW/NW, not the original N/E/S/W.  Needs a save
-version bump + a one-shot converter (or clean rejection) before
-any pre-port saved game survives a round-trip.  See also the
-"Save format version bump" section below.
-
 **Aircraft landing-circle 4-of-6 runways.**
 `air_vehicle_t::calc_route` in `air_vehicle.cc:418` switches on the
 runway end's `get_weg_ribi` to pick an offset into the 16-step
@@ -619,8 +594,8 @@ widening the switch alone isn't enough;
 the table needs new step sequences for the NE/SW approach geometries.
 The AI airport builder lays only N-S and SE-NW
 (see "Airport layout" below),
-so the path is reachable from player-built NE/SW runways
-and pre-port savegames, not from AI gameplay.
+so the path is reachable from player-built NE/SW runways,
+not from AI gameplay.
 Lands together with a hex-aware hold-pattern geometry —
 likely 6-direction symmetric circles rather than 4.
 
@@ -713,8 +688,9 @@ also when a player builds a 2-edge bend or 3-edge Y junction on a
 canonical edge ramp (plateau-chord rule in
 `slope_admits_plateau_chord`).
 `resolve_way_ground` skips save-state slope/ribi pairs rejected by
-`slope_allows_ribi`, so legacy or transitional saves with forbidden
-ways do not abort while drawing.  A load-time validator remains the
+`slope_allows_ribi`, so a save with forbidden ways
+(crafted, or written before a rule tightened) does not abort while drawing.
+A load-time validator remains the
 proper cleanup move when save migration gets a dedicated pass.
 
 Fences draw one whole-tile cell per set of fenced back edges:
@@ -871,24 +847,6 @@ every shore tile drawn through this path produces wrong pixels.  Port
 the replication geometry to hex alongside the rest of the wasser
 display path.
 
-## Save format version bump
-
-Vertex topology, slope encoding and ribi width have shifted or will
-shift further; the on-disk format is incompatible with upstream square
-saves.  The `grund_t` slope field widened from byte to short in the
-fork-reserved 124.900 save range so new six-corner slopes round-trip,
-but this is only a narrow fix for post-port saves.  Once the
-structural changes settle, either reject old upstream saves cleanly or
-write a one-shot square→hex converter (hard because 4 corners do not
-map cleanly to 6).
-
-Nothing tests the terrain save/load round trip end to end,
-including the map-edge and water branches
-of the restore block in `grund_t::rdwr`.
-Land one with the bump:
-a headless check that generates a map with relief and water,
-saves, reloads and compares every vertex height.
-
 ## Multi-tile building footprint
 
 `building_desc_t::get_footprint` lays a building's `dims` out as a parallelogram
@@ -990,7 +948,8 @@ so `hausbauer_t::get_facing_ribi` reads a stop's or depot's exit or axis
 from its way and falls back to the layout.
 A lone 4-layout NE or SW terminal whose road was removed
 can only be reconnected from its folded N or S side.
-Next move: store the real facing in `gebaeude_t` with the next save-format bump,
+Next move: store the real facing in `gebaeude_t`
+behind a new hex save version (`simversion.h`),
 read it first in `get_facing_ribi`,
 then drop the way-derived path and the fallback.
 

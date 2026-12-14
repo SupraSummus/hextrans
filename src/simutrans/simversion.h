@@ -20,28 +20,14 @@
 #define SIM_VERSION_PATCH   2
 #define SIM_VERSION_BUILD SIM_BUILD_NIGHTLY
 
-// Beware: SAVEGAME minor is often ahead of version minor when there were patches.
-// ==> These have no direct connection at all!
-//
-// Hextrans is a save-incompatible fork: terrain topology, slope encoding and
-// direction semantics diverge from upstream Simutrans.  Keep fork saves in a
-// high minor range so they are visibly not upstream saves.  The minor stays
-// above upstream's so every upstream is_version_atleast(MAJOR, x) gate holds.
-#define SIM_SAVE_MINOR      902
-#define SIM_SERVER_MINOR    902
-
-// Each fork-only on-disk change gets a named gate below, never a bare
-// comparison against SIM_SAVE_MINOR.  The next one takes 125.903 (gate
-// at MAJOR 125); no 125.901 save was ever written.
-#define SAVE_VERSION_HEX_CLIMATE_CORNERS_MAJOR 124
-#define SAVE_VERSION_HEX_CLIMATE_CORNERS_MINOR   5
-#define SAVE_VERSION_HEX_SLOPE_SHORT_MAJOR     124
-#define SAVE_VERSION_HEX_SLOPE_SHORT_MINOR     900
-#define SAVE_VERSION_HEX_TRAFFICLIGHT_3AXIS_MAJOR 124
-#define SAVE_VERSION_HEX_TRAFFICLIGHT_3AXIS_MINOR 901
-#define SAVE_VERSION_HEX_MAP_SHAPE_MAJOR       124
-#define SAVE_VERSION_HEX_MAP_SHAPE_MINOR       902
-// NOTE: increment before next release to enable save/load of new features
+// Saves start "Hextrans <N>", not "Simutrans 0.<major>.<minor>",
+// so neither game reads the other's saves.
+// N grows by one with every change to what a save holds;
+// a fork-only change is read behind is_hex_version_less(SAVE_VERSION_HEX_<feature>).
+// loadsave_t::upstream_save_version maps each N to the upstream save version
+// whose fields it holds, as the upstream is_version_* gates read it,
+// so merging an upstream save change takes a new N.
+#define HEX_SAVE_VERSION 1
 
 /* for next release 125.0 */
 #define MAKEOBJ_VERSION "60.12"
@@ -71,11 +57,9 @@
 
 #define VERSION_DATE __DATE__
 
-#define SAVEGAME_PREFIX  "Simutrans "
+#define SAVEGAME_TAG     "Hextrans"
+#define SAVEGAME_PREFIX  SAVEGAME_TAG " "
 #define XML_SAVEGAME_PREFIX  "<?xml version=\"1.0\"?>"
-
-#define SAVEGAME_VER_NR        "0." QUOTEME(SIM_VERSION_MAJOR) "." QUOTEME(SIM_SAVE_MINOR)
-#define SERVER_SAVEGAME_VER_NR "0." QUOTEME(SIM_VERSION_MAJOR) "." QUOTEME(SIM_SERVER_MINOR)
 
 #define RES_VERSION_NUMBER  0, SIM_VERSION_MAJOR, SIM_VERSION_MINOR, SIM_VERSION_PATCH
 

@@ -65,9 +65,6 @@ public:
 
 	static bool reselect_closes_tool;
 
-	/// version for which the savegames should be created
-	static const char *savegame_version_str;
-
 	/// this the the preferred GUI theme at startup
 	static plainstring default_theme;
 

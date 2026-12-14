@@ -9349,7 +9349,7 @@ bool tool_work_world_t::init(player_t*)
 		}
 		dr_chdir(env_t::user_dir);
 		long start_save = dr_time();
-		welt->save(default_param+1, false, env_t::savegame_version_str, false);
+		welt->save(default_param+1, false, false);
 		DBG_MESSAGE("loadsave_frame_t::item_action", "save world %li ms", dr_time() - start_save);
 		welt->set_dirty();
 		welt->reset_timer();

@@ -164,20 +164,15 @@ a vertex on a cut line is raised from its on-map tile only.
 
 `settings_t` keeps `size_x`/`size_y` as W and H and adds `size_d`, default 1;
 `get_map_shape()` returns the `map_shape_t`.
-`settings_t::rdwr` writes `size_d` behind a named gate in `simversion.h`,
-`SAVE_VERSION_HEX_MAP_SHAPE_MAJOR/MINOR` (124, 902),
-with `SIM_SAVE_MINOR` and `SIM_SERVER_MINOR` at 902;
-older saves read D = 1.
+`settings_t::rdwr` writes `size_d`.
 `rdwr_gamestate` sets `cached_grid_size` from the shape before the tiles load,
 through `surface_t::set_cached_shape`,
 and refuses a shape that is invalid or wider than 32766 cells.
 
 `gameinfo_t` carries W, H (the sides, from the settings,
 where it used to copy `get_size()`: equal at D = 1)
-and D under the same gate.
-The file holding it travels with its own version header
-(`SERVER_SAVEGAME_VER_NR` for `NWC_GAMEINFO`),
-so a reader of either version parses it;
+and D.
+The file holding it travels with its own save header;
 `nwc_gameinfo_t` itself is unchanged.
 The server list prints `W×H×D` when D > 1.
 The listserver announcement keeps `&size=` at the bounding extents

@@ -87,7 +87,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	}
 
 	loadsave_t file;
-	if (file.rd_open(save_path) != loadsave_t::FILE_STATUS_OK  ||  file.is_version_less(84, 6)) {
+	if (file.rd_open(save_path) != loadsave_t::FILE_STATUS_OK) {
 		return 0;
 	}
 	file.set_buffered(true);

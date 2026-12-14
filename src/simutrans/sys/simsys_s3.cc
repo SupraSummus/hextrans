@@ -383,7 +383,7 @@ static void save_settings_silently()
 	dr_chdir( env_t::user_dir );
 
 	loadsave_t settings_file;
-	if(  settings_file.wr_open( "settings.xml", loadsave_t::xml, 0, "settings only/", SAVEGAME_VER_NR ) == loadsave_t::FILE_STATUS_OK  ) {
+	if(  settings_file.wr_open( "settings.xml", loadsave_t::xml, 0, "settings only/" ) == loadsave_t::FILE_STATUS_OK  ) {
 		env_t::rdwr( &settings_file );
 		env_t::default_settings.rdwr( &settings_file );
 		settings_file.close();

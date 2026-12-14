@@ -58,7 +58,6 @@ char env_t::currency_symbol[16] = "";
 bool env_t::currency_left = false;
 
 plainstring env_t::default_theme;
-const char *env_t::savegame_version_str = SAVEGAME_VER_NR;
 bool env_t::straight_way_without_control = false;
 bool env_t::networkmode = false;
 bool env_t::restore_UI = false;
@@ -285,8 +284,6 @@ void env_t::init()
 
 	default_sortmode = 1; // sort by amount
 	default_mapmode = 0;  // show cities
-
-	savegame_version_str = SAVEGAME_VER_NR;
 
 	show_month = DATE_FMT_US;
 	show_factory_storage_bar = 0;

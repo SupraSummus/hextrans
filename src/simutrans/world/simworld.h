@@ -1237,10 +1237,9 @@ public:
 	 * 
 	 * @param filename name of the file to write.
 	 * @param autosave
-	 * @param version
 	 * @param silent
 	 */
-	void save(const char *filename, bool autosave, const char *version, bool silent);
+	void save(const char *filename, bool autosave, bool silent);
 
 	/**
 	 * Loads a map from a file.

@@ -125,6 +125,8 @@ merge `origin/simutrans` into `main` (or cherry-pick targeted
 commits when the full set isn't wanted). Conflicts are usually in
 files the hex port has already rewritten and are resolved by
 keeping the hex side; upstream-only files apply clean.
+An upstream save-format change conflicts in `simversion.h`
+and takes a new hex save version (the comment there says how).
 
 ```sh
 git fetch https://github.com/simutrans/simutrans master
@@ -453,6 +455,7 @@ CI runs these:
   - `tools/nwc_protocol_test/` — black-box multiplayer wire tests.
   - `tools/hex_*_test/` — standalone self-tests of the hex geometry.
   - `tools/heightfield_import_test.py` — relief-image import against a geometric model.
+  - `tools/save_roundtrip_test.py` — terrain unchanged across a save and load.
   - `tools/ai_soak.py` — the computer players unattended (`-ai_soak`).
   - `src/fuzz/` — libFuzzer / AFL++ harnesses, replaying `src/fuzz/corpus/`.
 
@@ -465,7 +468,7 @@ These run by hand:
   - `tools/bench_upstream/run.py` — speed of an upstream patch on a heavy pak64 world.
 
 The engine-side hooks they drive
-(`-flatmap`, `-heightfield`, `-mapstats`, `-ai_soak`)
+(`-flatmap`, `-heightfield`, `-mapstats`, `-saveroundtrip`, `-ai_soak`)
 sit together in `simmain.cc`.
 
 The `hex_*_test` programs compile the production sources they check,

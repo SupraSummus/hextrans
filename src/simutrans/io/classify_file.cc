@@ -41,6 +41,7 @@ bool classify_file_data(rdwr_stream_t *stream, file_info_t *info);
 file_info_t::file_info_t() :
 	file_type(TYPE_RAW),
 	version(INVALID_FILE_VERSION),
+	hex_version(0),
 	header_size(0)
 {
 	pak_extension[0] = 0;
@@ -49,7 +50,8 @@ file_info_t::file_info_t() :
 
 file_info_t::file_info_t(file_type_t file_type, uint32 version) :
 	file_type(file_type),
-	version(version)
+	version(version),
+	hex_version(0)
 {
 	pak_extension[0] = 0;
 }
@@ -65,6 +67,9 @@ file_classify_status_t classify_save_file(const char *path, file_info_t *info)
 		dbg->error("classify_file()", "Invalid path");
 		return FILE_CLASSIFY_INVALID_ARGS;
 	}
+
+	// a reused info keeps nothing of the file classified before
+	*info = file_info_t();
 
 	FILE *f = dr_fopen(path, "rb");
 	if (!f) {
@@ -303,8 +308,8 @@ bool classify_file_data(rdwr_stream_t *stream, file_info_t *info)
 	}
 
 	if (strstart(buf, SAVEGAME_PREFIX)) {
-		info->version = loadsave_t::int_version(buf + sizeof(SAVEGAME_PREFIX) - 1, info->pak_extension);
-		if(  info->version == 0  ) {
+		info->hex_version = loadsave_t::int_version(buf + sizeof(SAVEGAME_PREFIX) - 1, info->pak_extension);
+		if(  info->hex_version == 0  ) {
 			info->version = INVALID_FILE_VERSION;
 			return false;
 		}
@@ -343,8 +348,8 @@ bool classify_file_data(rdwr_stream_t *stream, file_info_t *info)
 		}
 		*s = 0;
 
-		info->version = loadsave_t::int_version(str, info->pak_extension);
-		if(  info->version == 0  ) {
+		info->hex_version = loadsave_t::int_version(str, info->pak_extension);
+		if(  info->hex_version == 0  ) {
 			info->version = INVALID_FILE_VERSION;
 			info->header_size = 0;
 			return false;
@@ -353,29 +358,27 @@ bool classify_file_data(rdwr_stream_t *stream, file_info_t *info)
 		stream->read(buf, sizeof(" pak=\"") - 1);
 		info->header_size += sizeof(" pak=\"") - 1;
 
-		if (info->version > 0) {
-			s = info->pak_extension;
-			for (int i = 0; i < 63; i++) {
-				char c;
-				stream->read(&c, 1);
-				info->header_size++;
-
-				if (c=='\"') {
-					break;
-				}
-				*s++ = c;
-			}
-			*s = 0;
-
+		s = info->pak_extension;
+		for (int i = 0; i < 63; i++) {
 			char c;
-			do {
-				info->header_size++;
-				stream->read(&c, 1);
-			} while (c != '>');
+			stream->read(&c, 1);
+			info->header_size++;
+
+			if (c=='\"') {
+				break;
+			}
+			*s++ = c;
 		}
+		*s = 0;
+
+		char c;
+		do {
+			info->header_size++;
+			stream->read(&c, 1);
+		} while (c != '>');
 	}
 	else {
-		// not a Simutrans specific file
+		// not a hextrans save: an upstream Simutrans save lands here too
 		info->version = INVALID_FILE_VERSION;
 		info->header_size = 0;
 		return false;

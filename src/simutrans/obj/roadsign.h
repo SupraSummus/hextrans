@@ -70,9 +70,8 @@ protected:
 	 * HEX-PORT: ticks_ow drives the NS-green phase and ticks_ns drives
 	 * SE-NW-green — upstream named these by the axis that is RED, not
 	 * green.  ticks_ne_sw / ticks_yellow_ne_sw are new and drive NE-SW
-	 * directly; renaming the legacy fields to match would silently
-	 * reinterpret old saves' custom timings, so the mismatch stays
-	 * until a coordinated rename + save migration lands.
+	 * directly.  The other two keep upstream's names, so upstream
+	 * merges into this class stay clean.
 	 */
 	uint8 ticks_ns;
 	uint8 ticks_ow;

@@ -2180,7 +2180,7 @@ karte_t::karte_t() :
 	set_dirty();
 
 	// for new world just set load version to current savegame version
-	load_version = loadsave_t::int_version( env_t::savegame_version_str, NULL );
+	load_version = loadsave_t::upstream_save_version( HEX_SAVE_VERSION );
 
 	// standard prices
 	goods_manager_t::set_multiplier( 1000 );
@@ -3115,7 +3115,7 @@ void karte_t::new_month()
 		cbuffer_t buf;
 		dr_chdir(env_t::user_dir); // make sure we are in the right directory
 		buf.printf( SAVE_PATH_X "autosave%02i.sve", last_month+1 );
-		save( buf, true, env_t::savegame_version_str, true );
+		save( buf, true, true );
 	}
 }
 
@@ -3674,9 +3674,9 @@ bool karte_t::play_sound_area_clipped(koord const k, uint16 const idx, sound_typ
 }
 
 
-void karte_t::save(const char *filename, bool autosave, const char *version_str, bool silent )
+void karte_t::save(const char *filename, bool autosave, bool silent )
 {
-	dbg->message("karte_t::save", "%s game to '%s', version=%s, ticks=%u", autosave ? "Auto-saving" : "Saving", filename, version_str, ticks);
+	dbg->message("karte_t::save", "%s game to '%s', ticks=%u", autosave ? "Auto-saving" : "Saving", filename, ticks);
 
 	loadsave_t  file;
 	std::string savename = filename;
@@ -3686,7 +3686,7 @@ void karte_t::save(const char *filename, bool autosave, const char *version_str,
 	const loadsave_t::mode_t mode = autosave ? loadsave_t::autosave_mode : loadsave_t::save_mode;
 	const int save_level = autosave ? loadsave_t::autosave_level : loadsave_t::save_level;
 
-	if(  file.wr_open( savename.c_str(), mode, save_level, env_t::pak_name.c_str(), version_str ) != loadsave_t::FILE_STATUS_OK  ) {
+	if(  file.wr_open( savename.c_str(), mode, save_level, env_t::pak_name.c_str() ) != loadsave_t::FILE_STATUS_OK  ) {
 		create_win(new news_img("Kann Spielstand\nnicht speichern.\n"), w_info, magic_none);
 		dbg->error("karte_t::save", "Cannot open file '%s' for writing! Check permissions!", savename.c_str());
 	}
@@ -3977,21 +3977,15 @@ bool karte_t::load(const char *filename)
 		name.append(filename);
 	}
 
-	if(file.rd_open(name) != loadsave_t::FILE_STATUS_OK) {
-
-		if(  file.get_version_int()==0  ||  file.get_version_int()>loadsave_t::int_version(SAVEGAME_VER_NR, NULL )  ) {
-			dbg->warning("karte_t::load()", translator::translate("WRONGSAVE") );
-			create_win( new news_img("WRONGSAVE"), w_info, magic_none );
-		}
-		else {
-			dbg->warning("karte_t::load()", translator::translate("Kann Spielstand\nnicht laden.\n") );
-			create_win(new news_img("Kann Spielstand\nnicht laden.\n"), w_info, magic_none);
-		}
-	}
-	else if(file.is_version_less(84, 6)) {
-		// too old
+	const loadsave_t::file_status_t status = file.rd_open(name);
+	if(  status == loadsave_t::FILE_STATUS_ERR_NO_VERSION  ||  status == loadsave_t::FILE_STATUS_ERR_FUTURE_VERSION  ) {
+		// not a hextrans save, such as an upstream square one, or one from a newer build
 		dbg->warning("karte_t::load()", translator::translate("WRONGSAVE") );
-		create_win(new news_img("WRONGSAVE"), w_info, magic_none);
+		create_win( new news_img("WRONGSAVE"), w_info, magic_none );
+	}
+	else if(  status != loadsave_t::FILE_STATUS_OK  ) {
+		dbg->warning("karte_t::load()", translator::translate("Kann Spielstand\nnicht laden.\n") );
+		create_win(new news_img("Kann Spielstand\nnicht laden.\n"), w_info, magic_none);
 	}
 	else {
 		DBG_MESSAGE("karte_t::load()","Savegame version is %u", file.get_version_int());
@@ -4434,7 +4428,7 @@ DBG_MESSAGE("karte_t::load()", "%d factories loaded", all_factories.get_count())
 	clear_random_mode(LOAD_RANDOM);
 
 	// loading finished, reset savegame version to current
-	load_version = loadsave_t::int_version( env_t::savegame_version_str, NULL );
+	load_version = loadsave_t::upstream_save_version( HEX_SAVE_VERSION );
 
 	dbg->warning("karte_t::load()","loaded savegame from %i/%i, next month=%i, ticks=%i (per month=1<<%i)",last_month,last_year,next_month_ticks,ticks,karte_t::ticks_per_world_month_shift);
 }
@@ -4659,12 +4653,20 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 		old_blockmanager_t::rdwr(this, file);
 	}
 
+	// Every vertex height, visible and natural, ahead of the tiles:
+	// a tile holds only its own ground, not the sea floor under water
+	// nor the natural heights under the set-slope tool's overlays.
+	const uint32 slots = vertex_slot_count(get_size().x, get_size().y);
+	for(  uint32 i = 0;  i < slots;  i++  ) {
+		file->rdwr_byte(grid_hgts[i]);
+		file->rdwr_byte(natural_grid_hgts[i]);
+	}
+
 	// rdwr tiles
 	if (file->is_loading()) {
 		DBG_MESSAGE("karte_t::rdwr_gamestate()","loading tiles");
 
-		// off-map cells of the W x H x D hexagon are not in the stream;
-		// a save before SAVE_VERSION_HEX_MAP_SHAPE has D = 1 and no off-map cell
+		// off-map cells of the W x H x D hexagon are not in the stream
 		for (int y = 0; y < get_size().y; y++) {
 			for (int x = 0; x < get_size().x; x++) {
 				if(  is_within_limits(x, y)  ) {
@@ -4765,17 +4767,6 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 			}
 			DBG_MESSAGE("karte_t::rdwr_gamestate()", "saved hgt");
 		}
-	}
-
-	if(  file->is_loading()  ) {
-		// Modern saves route every loaded vertex through the per-vertex
-		// writer (`grund_t::rdwr` etc.), which already keeps both
-		// channels in sync.  Ancient legacy paths above (versions
-		// < 102.2) write `grid_hgts[i*2]` directly, so seed the natural
-		// channel from visible as a catch-up — the natural channel is
-		// not persisted in saves yet, see TODO.md.  The bulk copy is a
-		// no-op for modern saves and only fires once at load.
-		reset_natural_to_visible();
 	}
 
 	// rdwr climate map
@@ -5902,7 +5893,7 @@ void karte_t::stop(bool exit_game)
 			char fn[256];
 			sprintf(fn, "server%d-pwdhash.sve", env_t::server);
 			loadsave_t file;
-			if (file.wr_open(fn, loadsave_t::zipped, 1, "hashes", SAVEGAME_VER_NR) == loadsave_t::FILE_STATUS_OK) {
+			if (file.wr_open(fn, loadsave_t::zipped, 1, "hashes") == loadsave_t::FILE_STATUS_OK) {
 				world->rdwr_player_password_hashes(&file);
 				file.close();
 			}
@@ -5920,7 +5911,7 @@ void karte_t::stop(bool exit_game)
 			sprintf(fn, "server%d-restore.sve", env_t::server);
 			bool old_restore_UI = env_t::restore_UI;
 			env_t::restore_UI = true;
-			world->save(fn, false, SAVEGAME_VER_NR, false);
+			world->save(fn, false, false);
 			env_t::restore_UI = old_restore_UI;
 		}
 		else if (env_t::reload_and_save_on_quit) {
@@ -5938,7 +5929,7 @@ void karte_t::stop(bool exit_game)
 				// save windows
 				loadsave_t file;
 				pak_name.append(".sve");
-				if (file.wr_open(pak_name.c_str(), loadsave_t::autosave_mode, loadsave_t::autosave_level, env_t::pak_name.c_str(), SAVEGAME_VER_NR) == loadsave_t::FILE_STATUS_OK) {
+				if (file.wr_open(pak_name.c_str(), loadsave_t::autosave_mode, loadsave_t::autosave_level, env_t::pak_name.c_str()) == loadsave_t::FILE_STATUS_OK) {
 					// we could open for writing
 					file.rdwr_byte(active_player_nr);
 					// save all open windows
@@ -5958,7 +5949,7 @@ void karte_t::stop(bool exit_game)
 				pak_name.append(".sve");
 
 				dr_chdir(env_t::user_dir);
-				world->save(pak_name.c_str(), true, SAVEGAME_VER_NR, false);
+				world->save(pak_name.c_str(), true, false);
 				env_t::restore_UI = old_restore_UI;
 			}
 		}
@@ -6443,7 +6434,7 @@ static void heavy_rotate_saves(const char *prefix, uint32 sync_steps, uint32 num
 
 	cbuffer_t name;
 	name.printf(SAVE_PATH_X "heavy/heavy-%s-%04d.sve", prefix, sync_steps);
-	world()->save(name, false, SERVER_SAVEGAME_VER_NR, true);
+	world()->save(name, false, true);
 
 	if (sync_steps >= num_to_keep) {
 		cbuffer_t old_name;
@@ -6695,7 +6686,7 @@ bool karte_t::interactive(uint32 quit_month)
 						// first save password hashes
 						sprintf(fn, "server%d-pwdhash.sve", env_t::server);
 						loadsave_t pwdwrfile;
-						if (pwdwrfile.wr_open(fn, loadsave_t::zipped, 1, "hashes", SAVEGAME_VER_NR) == loadsave_t::FILE_STATUS_OK) {
+						if (pwdwrfile.wr_open(fn, loadsave_t::zipped, 1, "hashes") == loadsave_t::FILE_STATUS_OK) {
 							rdwr_player_password_hashes(&pwdwrfile);
 							pwdwrfile.close();
 						}
@@ -6712,7 +6703,7 @@ bool karte_t::interactive(uint32 quit_month)
 						sprintf(fn, "server%d-network.sve", env_t::server);
 						bool old_restore_UI = env_t::restore_UI;
 						env_t::restore_UI = true;
-						save(fn, false, SERVER_SAVEGAME_VER_NR, false);
+						save(fn, false, false);
 						env_t::restore_UI = old_restore_UI;
 
 						// restore password hashes for us

@@ -135,15 +135,6 @@ void pillar_t::rdwr(loadsave_t *file)
 			}
 		}
 		asymmetric = desc && desc->has_pillar_asymmetric();
-
-		if(  file->is_version_less(112, 7) && env_t::pak_height_conversion_factor==2  ) {
-			// Pre-port (square) pillar img enum is incompatible with
-			// hex layout; refuse the save (see bruecke_t::rdwr).
-			dbg->fatal("pillar_t::rdwr",
-			    "Pre-hex-port save (version<112,7, pak_height_conversion=2)"
-			    " holds a square-era pillar img value; save format"
-			    " conversion not implemented");
-		}
 	}
 }
 

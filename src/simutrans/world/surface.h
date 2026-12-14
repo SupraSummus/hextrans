@@ -124,9 +124,6 @@ protected:
 	 * onto @c grid_hgts.  `recalc_natural_slope` reads from this
 	 * array so neighbour-driven natural-slope reconstruction is not
 	 * contaminated by player-applied overlays at shared vertices.
-	 *
-	 * Save format: not yet persisted; on load this is initialised
-	 * from @c grid_hgts as a best effort.  See `TODO.md`.
 	 */
 	sint8 *natural_grid_hgts = NULL;
 
@@ -466,13 +463,6 @@ public:
 	inline void set_grid_hgt_visible_only(koord tile, hex_corner_t::type c, sint8 hgt) {
 		grid_hgts[vertex_slot_index(canonical_vertex({tile, c}), cached_grid_size.x)] = hgt;
 	}
-
-	// Copy `grid_hgts` over `natural_grid_hgts` wholesale — seeds the
-	// natural channel from visible after raw-indexing writes that
-	// don't go through the per-vertex API.  The per-vertex writer
-	// above already keeps the channels in sync, so most callers don't
-	// need this; the live caller is the legacy < 102.2 save-load path.
-	void reset_natural_to_visible();
 
 public:
 	/// @return water height - versions without checks for speed
