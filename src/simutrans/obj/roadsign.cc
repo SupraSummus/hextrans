@@ -52,7 +52,7 @@ roadsign_t::roadsign_t(loadsave_t *file) : obj_t ()
 		/* if more than one state, we will switch direction and phase for traffic lights
 		 * however also gate signs need indications
 		 */
-		automatic = (desc->get_count()>4  &&  desc->get_wtyp()==road_wt)  ||  (desc->get_count()>2  &&  desc->is_private_way());
+		automatic = (desc->is_traffic_light()  &&  desc->get_wtyp()==road_wt)  ||  (desc->get_count()>2  &&  desc->is_private_way());
 	}
 	else {
 		automatic = false;
@@ -95,7 +95,7 @@ roadsign_t::roadsign_t(player_t *player, koord3d pos, ribi_t::ribi dir, const ro
 	/* if more than one state, we will switch direction and phase for traffic lights
 	 * however also gate signs need indications
 	 */
-	automatic = (desc->get_count()>4  &&  desc->get_wtyp()==road_wt)  ||  (desc->get_count()>2  &&  desc->is_private_way());
+	automatic = (desc->is_traffic_light()  &&  desc->get_wtyp()==road_wt)  ||  (desc->get_count()>2  &&  desc->is_private_way());
 	// only traffic light need switches
 	if(  automatic  ) {
 		welt->sync_roadsigns.add(this);
@@ -420,13 +420,15 @@ void roadsign_t::calc_image()
 	else {
 		// traffic light
 		weg_t *str=gr->get_weg(road_wt);
-		if(str) {
-			// HEX-PORT: pakset's arm images are those of N, S, SE and NW, and
-			// its 4 direction slots {SE-NW, NS} × {green, yellow}; the NE and
-			// SW arms draw as the N and S ones, and NE-SW (states 2 / 5)
-			// projects onto the NS slot, as placeholder visuals until
-			// traffic light art for the third axis ships (TODO.md →
-			// "roadsign_writer.cc").
+		if(  str  &&  desc->has_light_images()  ) {
+			const ribi_t::ribi arms = str->get_ribi_unmasked();
+			foreground_image = desc->get_light_image_id( state, arms & ribi_t::lower_half );
+			tmp_image        = desc->get_light_image_id( state, arms & ribi_t::upper_half );
+		}
+		else if(str) {
+			// square-grid art: images of the N, S, SE and NW arms in the
+			// phases {SE-NW, N-S} x {green, yellow}. The NE and SW arms are
+			// drawn as the N and S ones, and NE-SW green and yellow as N-S
 			const uint8 weg_dir = roadsign_desc_t::fold_ne_sw( str->get_ribi_unmasked() );
 			static const uint8 state_to_direction[NUM_TRAFFIC_LIGHT_STATES] = {
 				/* NS green    */ 1,

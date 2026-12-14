@@ -75,3 +75,25 @@ image_ne_sw[0]=icon.0.0
 image_ne_sw[1]=-
 frontimage_ne_sw[0]=-
 frontimage_ne_sw[1]=icon.0.0
+---
+# A traffic light with art in the light list, lightimage[<arms>][<state>],
+# for the halves of the junctions of test_sign_trafficlight_ne_sw_art only,
+# in states chosen so that each junction shows its own pattern of images.
+obj=roadsign
+name=test_trafficlight_arms
+copyright=hextrans test
+cursor=icon.0.0
+waytype=road
+lightimage[nw_n_ne][0]=icon.0.0
+lightimage[nw_n_ne][1]=icon.0.0
+lightimage[nw_n_ne][5]=icon.0.0
+lightimage[se_s_sw][1]=icon.0.0
+lightimage[se_s_sw][2]=icon.0.0
+lightimage[ne][2]=icon.0.0
+lightimage[ne][4]=icon.0.0
+lightimage[se_sw][4]=icon.0.0
+lightimage[se_sw][5]=icon.0.0
+lightimage[n][3]=icon.0.0
+lightimage[n][4]=icon.0.0
+lightimage[se_s][0]=icon.0.0
+lightimage[se_s][3]=icon.0.0

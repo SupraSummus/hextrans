@@ -239,7 +239,7 @@ and each descriptor maps it onto the art it has;
 a `ribi < 16` check on the simulation side is square-grid residue.
 Ported writers take their key names from `descriptor/writer/hex_keys.h`.
 
-Three direction-keyed writers still embed their own square-era
+Two direction-keyed writers still embed their own square-era
 tables.  Each is gated on its first hex pakset asset — mechanical
 key renames without matching art are an invisible no-op, so
 migrations land per-family with the asset that uses them.
@@ -262,31 +262,18 @@ road-rail crossing on the NE-SW axis needs art that doesn't exist in
 pak128 today.  Engine port and pakset port land together,
 after the choice in #382.
 
-**`roadsign_writer.cc`** has three hardcoded direction tables
-(2/4/8 entries) and only 4 image slots for traffic lights
-({SE-NW, NS} × {green, yellow}).
-The engine-side FSM is 3-axis adaptive, but `calc_image` draws the
-NE and SW arms as the N and S arms and projects NE-SW (states 2 / 5)
-onto the NS slots (`state_to_direction[6]`),
-so 6-way intersections cycle correctly under the hood
-but render with miscoloured arms.
-Plain signs, signals and private way signs take NE and SW art from
-`image_ne_sw[n]` already (see `roadsign_desc_t::direction_slot`);
-a light cannot, because its 8 images per phase name arms and arm
-pairs, and two image layers cannot show six arms.
-Next move: decide the NE and SW arm layout of a traffic light (#381),
-read it from a list of its own like `image_ne_sw`,
-add a dummy light to `tests/test-pak/test_sign_ne_sw.dat`,
-and delete the arm folding and `state_to_direction` in the same change.
-Paksets follow with `image_ne_sw[..]` entries for their signals and
-signs (`image[ne][..]` is not available as the key: it marks a
-traffic light).
-
-**Drive-on-left NE and SW sign images** have no test:
+**Drive on the left** has no test for the NE and SW art of signs:
 a script can read the drive-on-left setting
 (`settings.get_drive_on_left`) but not set it.
-Next move: a setter in `api_settings.cc`, then a drive-on-left variant
-of `test_sign_oneway_ne_sw_art` with `image_ne_sw[n][1]` entries.
+A traffic light drawn from the light list has no left variant at all:
+it ignores `offset_left`
+and shows its posts where the pak drew them for right-hand traffic.
+Next move: a setter in `api_settings.cc`,
+then a drive-on-left variant of `test_sign_oneway_ne_sw_art`
+with `image_ne_sw[n][1]` entries,
+and a `lightimage_left[arms][state]` list
+that `roadsign_desc_t::get_light_image_id` reads under drive on the left,
+tested the same way with `test_trafficlight_arms`.
 
 ## ribi_t — audit surfaces
 

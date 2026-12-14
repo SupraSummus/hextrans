@@ -257,6 +257,7 @@ all_tests <- [
 	test_sign_oneway_ne_sw_art,
 	test_sign_private_way_ne_sw,
 	test_sign_trafficlight_ne_sw,
+	test_sign_trafficlight_ne_sw_art,
 	test_slope_to_dir,
 	test_slope_can_set,
 	test_slope_set_and_restore,
