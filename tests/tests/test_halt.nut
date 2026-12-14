@@ -1482,9 +1482,10 @@ function test_halt_build_station_extension()
 		ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, 3, 3)), null)
 		ASSERT_EQUAL(pl.get_current_maintenance(), old_maintenance)
 
-		// up slope is automatically removed
+		// up slope is automatically removed, from the grid too
 		ASSERT_EQUAL(square_x(5, 3).get_tile_at_height(1), null)
 		ASSERT_EQUAL(square_x(5, 3).get_tile_at_height(2), null)
+		ASSERT_EQUAL(aitest_terrain_faults(coord(3, 1), coord(7, 5)), "")
 	}
 
 	{
@@ -1496,9 +1497,10 @@ function test_halt_build_station_extension()
 		ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, 2, 2)), null)
 		ASSERT_EQUAL(pl.get_current_maintenance(), old_maintenance)
 
-		// up slope is automatically removed
-		ASSERT_EQUAL(square_x(5, 3).get_tile_at_height(1), null)
-		ASSERT_EQUAL(square_x(5, 3).get_tile_at_height(2), null)
+		// up slope is automatically removed, from the grid too
+		ASSERT_EQUAL(square_x(5, 2).get_tile_at_height(1), null)
+		ASSERT_EQUAL(square_x(5, 2).get_tile_at_height(2), null)
+		ASSERT_EQUAL(aitest_terrain_faults(coord(3, 1), coord(7, 5)), "")
 	}
 
 	ASSERT_EQUAL(wayremover.work(pl, coord3d(4, 2, 0), coord3d(4, 4, 0), "" + wt_road), null)

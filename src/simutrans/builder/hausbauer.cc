@@ -459,7 +459,10 @@ void hausbauer_t::remove( player_t *player, gebaeude_t *gb )
 
 		// there might be walls from foundations left => thus some tiles may need to be redrawn
 		grund_t::recalc_back_wall_dependants(newk);
-		welt->set_grid_hgt_nocheck(newk, hex_corner_t::NW, new_hgt + corner_nw(new_slope));
+		for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+			const hex_corner_t::type corner = (hex_corner_t::type)c;
+			welt->set_grid_hgt_nocheck(newk, corner, new_hgt + corner_height(new_slope, corner));
+		}
 	}
 
 }
