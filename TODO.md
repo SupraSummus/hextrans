@@ -64,6 +64,21 @@ so with the floor read, lowering a dry corner of a shore tile
 would set the neighbouring water to the floor and drain the lake.
 Test: raise and lower a dry corner of a shore tile,
 then check the neighbours' water and, by draining, the floor.
+
+`lower_to` also writes the floor when it lowers a neighbour's water:
+it raises the neighbour's corners under water to the old water level,
+as upstream does to leave flat ground behind.
+Those corners can be vertices this lowering has just written,
+so the result depends on the order of the tiles,
+and a tile lowered while still water keeps its old surface
+over a grid that no longer matches it.
+Next move: lower the neighbour's water
+the way `tool_change_water_height_t` does,
+its loop body moved into a `surface_t` method both call,
+and drop the raise.
+Rework the water table first,
+or a drained tile stays water and gets its water set below its floor.
+Test: a tile-against-grid check in `aitest_terrain_faults`.
 Epic: #378.
 
 ## Bridge double-height policy: art-permissive
@@ -1011,6 +1026,15 @@ and measure the growth shape with `tools/city_anisotropy.py`
 before and after the sampling change;
 then `lo`/`ur` serve only the save and the script API.
 The passenger AI's hubs are in "AI players".
+
+Building removal restores one corner.
+`hausbauer_t::remove` gives a foundation tile its natural height and slope
+but writes only the NW corner to the grid,
+upstream's one grid point per tile;
+the other five keep what the foundation or a set-slope left.
+Next move: write all six corners from the new slope,
+with a test that removes a building from a tile
+whose corners a neighbour's set-slope moved.
 
 Back-wall redraw sets.
 `grund_t::recalc_back_wall_dependants` redraws the SE, S and SW tiles

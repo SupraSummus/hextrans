@@ -21,6 +21,14 @@ inconsistent heights.  The question this doc answers is: given a
 `hex_vertex_t` (a (tile, corner) pair), how do we pick the one
 canonical owner out of the three, and how do we lay out the storage?
 
+Upstream code that writes or tests only a tile's NW grid point
+does not choose a corner:
+that point is the one the tile owns in the square array.
+Here a tile reads and writes all six corners,
+so such code ports to all six corners, or to any of them in a test.
+The canonical owner below is a storage detail,
+never a reason to treat corners E and SE apart from the rest.
+
 ## Canonical ownership: lex-min over tile coords
 
 Of the three (tile, corner) names for a world vertex, we pick the one
