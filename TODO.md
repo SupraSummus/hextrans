@@ -7,44 +7,8 @@ NOT a changelog — describing finished work, current status, or
 recent progress belongs in git history or the code itself, not here.
 If an entry becomes outdated, delete it.
 
-## Tests pending migration to hex model
+## Deep-water grid-height clobber in `tool_change_water_height_t`
 
-Scenario tests that encode square-grid geometry are commented out in
-`tests/all_tests.nut` with a short `// foo: HEX-PORT PENDING` tag —
-see `AGENTS.md` → "Tests and the hex port".  The function body stays
-in the test file with a short header comment.  Entries below list
-what's currently skipped and the restoration trigger; remove an
-entry here when its test is re-enabled.
-
-**`ASSERT_WAY_PATTERN` protocol (for the tests still pending below).**
-`ASSERT_WAY_PATTERN` takes an array-of-arrays of 6-bit ribi integers
-(`-1` = don't care, `0` = no way)
-and tripwires on string rows
-because Squirrel indexes `row[x]` to ASCII codes
-(so the legacy `"..5....."` shorthand
-silently produced wrong expected values),
-and 6-bit hex ribis don't fit a single digit besides.
-When migrating a pending test,
-the original patterns assume 4-bit square-axis paths,
-so the actual hex-pathfinder route has to be reasoned out
-(or read off a temporary dump) —
-at least for `wt_road`
-the builder hugs allowed/buildable tiles into a hex staircase
-rather than the square L-path.
-Worked examples:
-`test_way_road_build_{straight, parallel, crossing, below_powerline}`,
-`test_scenario_rules_allow_forbid_tool_stacked_{rect, cube}`,
-`test_way_road_upgrade_{downgrade, crossing}`,
-`test_way_tram_build_{on_road, in_tunel}`,
-`test_way_road_cityroad_*`,
-`test_way_tunnel_{build_straight, build_up_down, make_public}`;
-the tunnel ones demonstrate the 6-vertex hex-hill scaffold
-from `tests/test_helpers.nut`,
-and `test_way_tram_build_in_tunel` additionally shows
-a 2-axis tunnel cross (S-axis road + SE-axis tram)
-threading one buried hex tile with ribi 16|2|8|1=27.
-
-**Deep-water grid-height clobber in `tool_change_water_height_t`.**
 The hex apply loop ends with `set_grid_hgt_nocheck(kt, c, hn[c])` for
 all six corners, `hn[c] = max(new_water_height, h0[c])`.  Upstream
 square (`origin/simutrans`) never writes the grid array here — it keeps
@@ -65,12 +29,7 @@ verifiable headless.  When fixed, add the deep-water subcase to
 `test_terraform_raise_lower_water_level`: 2-deep pit, assert rim is
 `*_double` shallow / `*_narrow` deep, drain, assert full restore.
 
-**Powerline 3rd hex axis.**  `test_powerline_ways` builds powerlines
-along a diagonal road and across the NE-SW direction.  Under hex there
-are 3 axes and the 3rd (NE-SW) has no powerline crossing sprite or
-connection FSM support (`leitung2.cc` diagonal-image table is keyed on
-4 old-combo values).  Restore after the crossing-cluster / 3rd-axis
-work lands.
+## Test leftovers
 
 **`ASSERT_THROWS` helper for scenario tests.**
 43 sites across `tests/tests/*.nut` hand-roll the same
@@ -80,8 +39,6 @@ Add `ASSERT_THROWS(expected_msg, callable)` to `test_helpers.nut`
 and collapse the sites to one line each.
 Soft trigger:
 fold in next time a test file in this set is being rewritten anyway.
-
-## Test leftovers
 
 `test_city_building_3x2_faces_road` ends with zero maintenance
 but still leaves something behind:
@@ -223,6 +180,17 @@ catenary / elevated variants) compiles cleanly but draws blank
 for slope and half-slope sprites.  Migrate per family alongside
 the flat-image migration above.
 
+Powerlines read two more keys per hex axis,
+`crossing[<axis>]` over a way and `nomast[<axis>]` for a span without a mast,
+e.g. `crossing[s_n]`.
+They replace `diagonal[NE]` and `diagonal[SE]`,
+the crossings of the pak N-S and E-W lines,
+and `diagonal[NW]` and `diagonal[SW]`, their spans without a mast.
+By the heading map above the pak N-S line is hex `sw_ne`
+and the pak E-W line is hex `se_nw`;
+hex `s_n` has no square art.
+Next move: repoint the powerline .dat's four diagonal cells to those keys.
+
 ## Per-vertex height storage — remaining writer-side ports
 
 `karte_t::calc_humidity_map_region` branches on `ribi_t::northwest`
@@ -293,9 +261,8 @@ or a `debug` hook that reads a vertex slot, in a test.
 
 The simulation should speak full 6-way hex directions everywhere
 (the 6-bit `ribi_t`), without narrowing for the benefit of legacy
-4-direction art.  Sim-side code pattern-matching on square-era ribi
-values (`leitung2.cc` magic 3/6 in the crossing-image picker) or
-bound-checking with `ribi < 16` (`way_obj_desc.h` crossings) is
+4-direction art.  Sim-side code bound-checking with `ribi < 16`
+(`way_obj_desc.h` crossings) is
 residual square-grid assumption to clean up, not a sim/art
 compromise to ratify.
 
@@ -528,21 +495,6 @@ the cost so prefer_parallel detection isn't load-bearing (e.g.
 always treat fresh-with-way-neighbour as cheap and let curve cost
 break ties).  Move when the 60°-family pattern actually surfaces
 in gameplay or AI grids.
-
-**Diagonal way-image selection.**  Hex has no out-of-axis diagonal
-direction — every direction lies on an axis.  The `+2` offset for the
-diagonal slot in `way_desc_t::image_list_base_index` is preserved for
-save/load layout compatibility; `way_writer` emits an empty imagelist
-into it.  `leitung2.cc`'s 4 surviving `get_diagonal_image_id` calls
-on old 4-bit combo values (3, 6, 9, 12) are dead-end residue; delete
-together with the "Powerline 3rd hex axis" cluster's gameplay
-redesign.
-
-**`is_straight_ns` last caller.**  `leitung2.cc` picks one of two
-powerline diagonal sprites with the 2-axis predicate; NE-SW lands on
-the wrong branch.  Bound to the "Powerline 3rd hex axis" sprite
-cluster above; retires together with that cluster (along with
-`is_straight_ns` itself).
 
 **`ribi_t::is_perpendicular` 2-axis vs 3-axis.**
 Hex has no 90° relation between axes;

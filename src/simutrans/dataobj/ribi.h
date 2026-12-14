@@ -531,16 +531,6 @@ public:
 		return x != none
 		    && ((x & ~ns) == 0 || (x & ~nesw) == 0 || (x & ~nwse) == 0);
 	}
-	/// True iff @p x's set bits are all on the N-S axis (north,
-	/// south, or both).  Hex-only predicates for the other two axes
-	/// (NE-SW, NW-SE) deliberately don't exist yet — callers using
-	/// is_straight_ns historically split 2-axis logic, and hex has
-	/// 3 axes; those callers need explicit triage.
-	static bool is_straight_ns(ribi x) {
-		const ribi ns = (ribi)(north | south);
-		return x != none && (x & ~ns) == 0;
-	}
-
 	/// Hex-axis identifier for a straight @p x: returns the upper-half
 	/// representative (`north`, `northwest`, or `northeast`) of the
 	/// axis the set bits lie on, or `none` if @p x is empty or

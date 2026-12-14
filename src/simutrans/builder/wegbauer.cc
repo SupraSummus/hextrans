@@ -1081,14 +1081,14 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 				}
 			}
 			if(to->get_weg_nr(0)!=NULL) {
-				// only 90 deg crossings, only a single way
+				// only crossings of two axes, only a single way
 				ribi_t::ribi w_ribi= to->get_weg_nr(0)->get_ribi_unmasked();
 				if (!ribi_t::is_straight(w_ribi) || (ribi_t::doubles(w_ribi) & ribi_t::doubles(ribi_type(zv))) != 0) {
 					warn_fail = "No suitable ground!";
 					return STEP_GENERAL;
 				}
 				if(to->has_two_ways()) {
-					// only 90 deg crossings, only for trams ...
+					// only crossings of two axes, only for trams ...
 					ribi_t::ribi w_ribi= to->get_weg_nr(1)->get_ribi_unmasked();
 					if (!ribi_t::is_straight(w_ribi) || (ribi_t::doubles(w_ribi) & ribi_t::doubles(ribi_type(zv))) != 0) {
 						warn_fail = "No suitable ground!";

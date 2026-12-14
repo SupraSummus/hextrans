@@ -13,6 +13,11 @@ waytype_t way_desc_t::get_finance_waytype() const
 	return get_styp() == type_tram ? tram_wt : get_wtyp();
 }
 
+image_id way_desc_t::get_diagonal_image_id(ribi_t::ribi, uint8, bool) const
+{
+	dbg->fatal("way_desc_t::get_diagonal_image_id", "no square diagonals under hex");
+}
+
 image_id way_desc_t::get_close_diagonal_image_id(uint8, uint8, bool) const
 {
 	dbg->fatal("way_desc_t::get_close_diagonal_image_id", "no close diagonals under hex");

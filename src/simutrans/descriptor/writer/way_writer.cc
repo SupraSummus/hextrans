@@ -117,13 +117,12 @@ void way_writer_t::write_obj(FILE* outfp, obj_node_t& parent, tabfileobj_t& obj)
 			imagelist_writer_t::instance()->write_obj(outfp, node, keys);
 			keys.clear();
 
-			// Diagonal sprites — upstream's `_diagonal` smooth-bend
-			// variant.  Hex has no out-of-axis diagonal direction
-			// (every direction lies on an axis), so this block is
-			// always empty under hex; the imagelist node is still
-			// emitted because `way_desc::image_list_base_index`
-			// keeps a `+2` offset for it.
+			// Powerline axis sprites, where upstream wrote diagonals.
+			for (uint16 i = 0; i < way_image_keys::AXIS_SLOTS; ++i) {
+				keys.append(get_keyed(prefix + way_image_keys::axis_slot_key(i), season));
+			}
 			imagelist_writer_t::instance()->write_obj(outfp, node, keys);
+			keys.clear();
 
 			if (season == 0 && backtofront == 0) {
 				slist_tpl<string> cursorkeys;

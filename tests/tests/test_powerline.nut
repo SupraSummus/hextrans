@@ -441,173 +441,58 @@ function test_powerline_build_transformer_multiple()
 }
 
 
-// test_powerline_ways: HEX-PORT PENDING.
 function test_powerline_ways()
 {
 	local pl = player_x(0)
-	local public_pl = player_x(1)
 	local wayremover = command_x(tool_remove_way)
-
 	local powerline = way_desc_x.get_available_ways(wt_power, st_flat)[0]
 	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
-	local tramway = way_desc_x.get_available_ways(wt_rail, st_tram)[0]
+	local axes = [dir.southeast, dir.south, dir.southwest]
+	local c = coord3d(3, 3, 0)
 
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(2, 1, 0), coord3d(2, 3, 0), road, true), null)
-
-	{
-		// road-powerline crossing
-		ASSERT_EQUAL(command_x.build_way(pl, coord3d(1, 2, 0), coord3d(3, 2, 0), powerline, true), null)
-		ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 0),
-			[
-				"........",
-				"..4.....",
-				"..5.....",
-				"..1.....",
-				"........",
-				"........",
-				"........",
-				"........"
-			])
-
-		ASSERT_WAY_PATTERN(wt_power, coord3d(0, 0, 0),
-			[
-				"........",
-				"........",
-				".2A8....",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........"
-			])
-
-		ASSERT_EQUAL(wayremover.work(pl, coord3d(1, 2, 0), coord3d(3, 2, 0), "" + wt_power), null)
-		ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 0),
-			[
-				"........",
-				"..4.....",
-				"..5.....",
-				"..1.....",
-				"........",
-				"........",
-				"........",
-				"........"
-			])
+	// a powerline crosses a straight road on either other axis,
+	// but does not run along it or end on it
+	foreach (road_dir in axes) {
+		local r = dir.to_coord(road_dir)
+		ASSERT_EQUAL(command_x.build_way(pl, c - r, c + r, road, true), null)
+		foreach (line_dir in axes) {
+			local l = dir.to_coord(line_dir)
+			if (line_dir == road_dir) {
+				ASSERT_EQUAL(command_x.build_way(pl, c - l - l, c + l + l, powerline, true), "No suitable ground!")
+				continue
+			}
+			ASSERT_EQUAL(command_x.build_way(pl, c - l, c, powerline, true), "No suitable ground!")
+			ASSERT_EQUAL(command_x.build_way(pl, c - l, c + l, powerline, true), null)
+			ASSERT_TRUE(tile_x(c.x, c.y, c.z).find_object(mo_powerline) != null)
+			ASSERT_EQUAL(wayremover.work(pl, c - l, c + l, "" + wt_power), null)
+		}
+		ASSERT_EQUAL(wayremover.work(pl, c - r, c + r, "" + wt_road), null)
 	}
 
+	// nor crosses a bend, here on the one axis the bend leaves free
 	{
-		// build powerline ending on road
-		ASSERT_EQUAL(command_x.build_way(pl, coord3d(1, 2, 0), coord3d(2, 2, 0), powerline, true), "No suitable ground!")
-		ASSERT_WAY_PATTERN(wt_power, coord3d(0, 0, 0),
-			[
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........"
-			])
+		local n = dir.to_coord(dir.north)
+		local se = dir.to_coord(dir.southeast)
+		local sw = dir.to_coord(dir.southwest)
+		ASSERT_EQUAL(command_x.build_way(pl, c + n, c, road, true), null)
+		ASSERT_EQUAL(command_x.build_way(pl, c, c + se, road, true), null)
+		ASSERT_EQUAL(command_x.build_way(pl, c - sw, c + sw, powerline, true), "No suitable ground!")
+		ASSERT_EQUAL(wayremover.work(pl, c + n, c, "" + wt_road), null)
+		ASSERT_EQUAL(wayremover.work(pl, c, c + se, "" + wt_road), null)
 	}
 
+	// a power bridge does not end under a road bridge's deck
 	{
-		// build powerline over end of road
-		ASSERT_EQUAL(command_x.build_way(pl, coord3d(1, 3, 0), coord3d(2, 3, 0), powerline, true), "No suitable ground!")
-		ASSERT_WAY_PATTERN(wt_power, coord3d(0, 0, 0),
-			[
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........"
-			])
-
-		ASSERT_EQUAL(command_x.build_way(pl, coord3d(1, 3, 0), coord3d(3, 3, 0), powerline, true), null)
-		ASSERT_WAY_PATTERN(wt_power, coord3d(0, 0, 0),
-			[
-				"........",
-				"........",
-				"........",
-				".2A8....",
-				"........",
-				"........",
-				"........",
-				"........"
-			])
-		ASSERT_EQUAL(wayremover.work(pl, coord3d(1, 3, 0), coord3d(3, 3, 0), "" + wt_power), null)
-	}
-
-	{
-		// build powerline in the same direction as way below
-		ASSERT_EQUAL(command_x.build_way(pl, coord3d(2, 0, 0), coord3d(2, 4, 0), powerline, true), "No suitable ground!")
-		ASSERT_WAY_PATTERN(wt_power, coord3d(0, 0, 0),
-			[
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........"
-			])
-	}
-
-	// remove straight way, add diagonal way
-	ASSERT_EQUAL(wayremover.work(pl, coord3d(2, 1, 0), coord3d(2, 3, 0), "" + wt_road), null)
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(7, 0, 0), coord3d(0, 7, 0), road, true), null)
-
-	{
-		ASSERT_EQUAL(command_x.build_way(pl, coord3d(1, 4, 0), coord3d(6, 4, 0), powerline, true), "No suitable ground!")
-		ASSERT_WAY_PATTERN(wt_power, coord3d(0, 0, 0),
-			[
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........"
-			])
-
-		// and the other direction
-		ASSERT_EQUAL(command_x.build_way(pl, coord3d(4, 1, 0), coord3d(4, 6, 0), powerline, true), "No suitable ground!")
-		ASSERT_WAY_PATTERN(wt_power, coord3d(0, 0, 0),
-			[
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........",
-				"........"
-			])
-	}
-
-	ASSERT_EQUAL(wayremover.work(pl, coord3d(0, 7, 0), coord3d(7, 0, 0), "" + wt_road), null)
-
-	{
-		local road_bridge_desc = bridge_desc_x.get_available_bridges(wt_road)[0]
+		local road_bridge = bridge_desc_x.get_available_bridges(wt_road)[0]
 		local power_bridge = bridge_desc_x.get_available_bridges(wt_power)[0]
-		ASSERT_TRUE(road_bridge_desc != null)
-		ASSERT_TRUE(power_bridge != null)
-
-		// build bridge on flat ground
-		ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 4, 0), coord3d(3, 2, 0), road_bridge_desc), null)
-		ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), power_bridge), "")
+		ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 4, 0), coord3d(3, 2, 0), road_bridge), null)
 		ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(3, 3, 0), power_bridge), "")
-
 		ASSERT_EQUAL(wayremover.work(pl, coord3d(3, 5, 0), coord3d(3, 1, 0), "" + wt_road), null)
 	}
 
-
-	// clean up
+	local empty = array(8, array(8, 0))
+	ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 0), empty)
+	ASSERT_WAY_PATTERN(wt_power, coord3d(0, 0, 0), empty)
 	RESET_ALL_PLAYER_FUNDS()
 }
 
