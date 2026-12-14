@@ -415,11 +415,7 @@ call_tool_work build_station_rotation(player_t* pl, koord3d pos, const building_
 	static cbuffer_t buf;
 	buf.clear();
 	if (layout >= 0) {
-		// the script gives the layout of its rotation 0; the world turns by
-		// half turns only (karte_t::can_rotate90)
-		if (coordinate_transform_t::get_rotation() >= 3) {
-			layout = building->get_half_turn_layout((uint8)layout);
-		}
+		// the tool turns the script's layout (tool_build_station_t::get_desc)
 		buf.printf("%s,%i", building->get_name(), layout);
 	}
 	else {

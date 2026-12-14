@@ -121,6 +121,29 @@ vector_tpl<grund_t*> const& factory_get_fields_list(fabrik_t *fab)
 
 vector_tpl<halthandle_t> const& square_get_halt_list(planquadrat_t *plan); // api_tiles.cc
 
+// consumers and suppliers as the script names factories (factory_x)
+static vector_tpl<koord> const& factory_corners(vector_tpl<koord> const& positions)
+{
+	static vector_tpl<koord> list;
+	list.clear();
+	for(koord k : positions) {
+		if(  const fabrik_t *f = fabrik_t::get_fab(k)  ) {
+			list.append(coordinate_transform_t::factory_corner(f));
+		}
+	}
+	return list;
+}
+
+vector_tpl<koord> const& factory_get_consumers(fabrik_t *fab)
+{
+	return factory_corners(fab->get_consumer());
+}
+
+vector_tpl<koord> const& factory_get_suppliers(fabrik_t *fab)
+{
+	return factory_corners(fab->get_suppliers());
+}
+
 vector_tpl<halthandle_t> const& factory_get_halt_list(fabrik_t *fab)
 {
 	planquadrat_t *plan = welt->access(fab->get_pos().get_2d());
@@ -260,13 +283,13 @@ void export_factory(HSQUIRRELVM vm)
 	 * Get list of consumers of this factory.
 	 * @returns array of coordinates of consumers
 	 */
-	register_method(vm, &fabrik_t::get_consumer, "get_consumers");
+	register_method(vm, &factory_get_consumers, "get_consumers", true);
 
 	/**
 	 * Get list of consumers of this factory.
 	 * @returns array of coordinates of suppliers
 	 */
-	register_method(vm, &fabrik_t::get_suppliers, "get_suppliers");
+	register_method(vm, &factory_get_suppliers, "get_suppliers", true);
 
 	/**
 	 * Get (translated or custom) name of factory.

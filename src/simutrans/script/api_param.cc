@@ -8,6 +8,9 @@
 
 #include "../world/simcity.h"
 #include "../simfab.h"
+#include "../simdebug.h"
+#include "../descriptor/building_desc.h"
+#include "../descriptor/factory_desc.h"
 #include "../builder/goods_manager.h"
 #include "../dataobj/schedule.h"
 #include "../dataobj/loadsave.h"
@@ -104,6 +107,39 @@ namespace script_api {
 	void coordinate_transform_t::slope_sq2w(slope_t::type &s)
 	{
 		rotate_slope(s, get_rotation());
+	}
+
+	bool coordinate_transform_t::is_half_turned()
+	{
+		if (get_rotation() % 3 != 0) {
+			dbg->fatal("coordinate_transform_t::is_half_turned", "no footprint turns by %d steps of 60 degrees", get_rotation());
+		}
+		return get_rotation() == 3;
+	}
+
+	uint8 coordinate_transform_t::layout_sq2w(const building_desc_t *desc, uint8 layout)
+	{
+		return is_half_turned() ? desc->get_half_turn_layout(layout) : layout;
+	}
+
+	uint8 coordinate_transform_t::layout_w2sq(const building_desc_t *desc, uint8 layout)
+	{
+		// a half turn is its own inverse
+		return layout_sq2w(desc, layout);
+	}
+
+	koord coordinate_transform_t::factory_corner(const fabrik_t *fab)
+	{
+		const koord size = fab->get_desc()->get_building()->get_size(fab->get_rotate());
+		return footprint_corner(fab->get_pos_origin().get_2d(), size, is_half_turned());
+	}
+
+	// a factory as the script names it
+	static koord3d factory_pos_w2sq(const fabrik_t *fab)
+	{
+		koord k = coordinate_transform_t::factory_corner(fab);
+		coordinate_transform_t::koord_w2sq(k);
+		return koord3d(k, fab->get_pos().z);
 	}
 
 // integer arguments
@@ -414,8 +450,7 @@ namespace script_api {
 		if (fab == NULL) {
 			sq_pushnull(vm); return 1;
 		}
-		koord pos(fab->get_pos().get_2d());
-		coordinate_transform_t::koord_w2sq(pos);
+		const koord3d pos = factory_pos_w2sq(fab);
 		return push_instance(vm, "factory_x", pos.x, pos.y);
 	}
 
@@ -445,7 +480,7 @@ namespace script_api {
 				}
 			}
 		}
-		sq_raise_error(vm, "No production slot [%d] in factory at (%s)", i, fab->get_pos().get_str());
+		sq_raise_error(vm, "No production slot [%d] in factory at (%s)", i, factory_pos_w2sq(fab).get_str());
 		return NULL;
 	}
 
@@ -467,7 +502,7 @@ namespace script_api {
 				}
 			}
 		}
-		sq_raise_error(vm, "No input slot [%d] in factory at (%s)", i, fab->get_pos().get_str());
+		sq_raise_error(vm, "No input slot [%d] in factory at (%s)", i, factory_pos_w2sq(fab).get_str());
 		return NULL;
 	}
 
@@ -490,7 +525,7 @@ namespace script_api {
 				}
 			}
 		}
-		sq_raise_error(vm, "No output slot [%d] in factory at (%s)", i, fab->get_pos().get_str());
+		sq_raise_error(vm, "No output slot [%d] in factory at (%s)", i, factory_pos_w2sq(fab).get_str());
 		return NULL;
 	}
 

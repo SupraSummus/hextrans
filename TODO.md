@@ -423,7 +423,8 @@ and the 6-orientation footprint (AGENTS.md),
 then give layouts, footprints and offsets a 60° body
 and widen `can_rotate90` to any step count;
 `perlin_hoehe`, `enlarge_map`'s origin shift, `enlarge_map_frame`,
-the script layout transform and the compass handle 0° and 180° only.
+the compass and the script's footprint and layout transform
+(`coordinate_transform_t::is_half_turned`) handle 0° and 180° only.
 Rename `rotate90` to `rotate_one_step` in its own mechanical PR.
 `objlist_t::rotate90_moving` still reorders movers with the square
 heading sets (`append_dirs`, `rotated_append_dirs`, `rotated_mirror_dirs`);
@@ -441,15 +442,14 @@ each of those fails turned but passes unturned,
 so it shows a direction or anchor the engine still takes from the world frame.
 Rerun a class with `tools/test.py --rotate =<name>` after its fix
 and drop the names that pass.
-A multi-tile footprint is anchored at its world NW corner,
-the far corner as the script sees it after the half turn,
-so the house, factory, dock, transformer and footprint tests
-build somewhere else or off the map:
-next move is a `coordinate_transform_t` footprint transform
-(script corner `p` to world corner `C - p - (size - 1)`)
-applied where the script API passes a building position
-(`build_house`, `build_factory`, `build_station`, `build_depot`),
-the same move for the 60° step later.
+Two tests break a tie in the world frame:
+a stop between two halts joins the one it scans first
+(`test_halt_build_separate`),
+and a halt lists its factories in scan order
+(`test_halt_build_near_factories`);
+next move is to pick the joined halt by a frame-free rule
+(the older halt, the one with more tiles)
+and to sort the factory list by name, or to compare it as a set.
 The sign and signal tests see `get_dirs_masked` flip:
 `roadsign_t` picks a new sign's first direction by ribi bit order in the
 world frame;

@@ -3024,7 +3024,7 @@ inline sint8 check_layout(const building_desc_t* h, koord max_size, sint8 rotati
 #define RC(i) check_layout(h,maxarea,(i))
 
 // calculates the "best" orientation of a citybuilding
-int stadt_t::orient_city_building(const koord k, const building_desc_t *h, koord maxarea )
+int stadt_t::orient_city_building(const koord k, const building_desc_t *h, koord maxarea, bool far_corner )
 {
 	/*******************************************************
 	* these are the layout possible for city buildings
@@ -3049,6 +3049,8 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, koord
 		return -1;
 	}
 
+	const auto origin = [&](koord size) { return footprint_origin(k, size, far_corner); };
+
 	// old, highly sophisticated routines for symmetric buildings
 	if(  h->get_x()  ==  h->get_y()  ) {
 		int rotation = 0;
@@ -3056,10 +3058,11 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, koord
 		if(  max_layout  ) {
 			// check for pavement on each of the six sides
 			ribi_t::ribi streetdir = ribi_t::none;
+			const koord o = origin(h->get_size());
 			for(  uint8 i = 0;  i < lengthof(koord::neighbours);  i++  ) {
 				const koord d = koord::neighbours[i];
 				koord offset = ((d + koord(1, 1)) / 2) * (h->get_x(0)-1);	// symmetric building
-				gr = welt->lookup_kartenboden(k + offset + d);
+				gr = welt->lookup_kartenboden(o + offset + d);
 				if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ){
 					streetdir |= ribi_t::nesw[i];
 				}
@@ -3100,10 +3103,11 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, koord
 		// corner tiles of the ring round an axial rectangle, the NE and SW ones
 		// touch it; (-1,-1) and (size.x,size.y) are two steps away.
 		const auto touching_road = [&](koord d, koord size) {
-			if (koord_distance_to_rect(k + d, k, size) != 1) {
+			const koord o = origin(size);
+			if (koord_distance_to_rect(o + d, o, size) != 1) {
 				return false;
 			}
-			const grund_t* g = welt->lookup_kartenboden(k + d);
+			const grund_t* g = welt->lookup_kartenboden(o + d);
 			return g && g->hat_weg(road_wt);
 		};
 

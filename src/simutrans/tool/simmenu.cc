@@ -24,6 +24,7 @@
 #include "../builder/brueckenbauer.h"
 #include "../builder/tunnelbauer.h"
 #include "../script/script_tool_manager.h"
+#include "../script/api_param.h"
 
 #include "../descriptor/building_desc.h"
 #include "../descriptor/bridge_desc.h"
@@ -1049,6 +1050,18 @@ const char *tool_t::work(player_t *, koord3d)
 const char *tool_t::move(player_t *, uint16_t, koord3d)
 {
 	return "";
+}
+
+
+uint8 tool_t::world_layout(const building_desc_t *desc, uint8 layout) const
+{
+	return is_scripted() ? script_api::coordinate_transform_t::layout_sq2w(desc, layout) : layout;
+}
+
+
+bool tool_t::names_far_corner() const
+{
+	return is_scripted()  &&  script_api::coordinate_transform_t::is_half_turned();
 }
 
 

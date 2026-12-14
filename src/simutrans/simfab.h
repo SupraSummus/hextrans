@@ -526,6 +526,7 @@ public:
 
 	/// gets position of a building belonging to factory
 	koord3d get_pos() const { return pos; }
+	koord3d get_pos_origin() const { return pos_origin; }
 
 	void rotate90( const map_shape_t &from );
 

@@ -18,6 +18,7 @@
 
 class baum_t;
 class bruecke_t;
+class building_desc_t;
 class convoi_t;
 class fabrik_t;
 class factory_supplier_desc_t;
@@ -569,6 +570,19 @@ namespace script_api {
 		 * rotate original slope to actual slope
 		 */
 		static void slope_sq2w(slope_t::type &s);
+
+		/**
+		 * Whether the world turned by half a turn since the script started,
+		 * so that a script names a footprint by its far corner (footprint_origin).
+		 * Fatal for a 60° step, which no footprint takes yet (karte_t::can_rotate90).
+		 */
+		static bool is_half_turned();
+
+		static uint8 layout_sq2w(const building_desc_t *desc, uint8 layout);
+		static uint8 layout_w2sq(const building_desc_t *desc, uint8 layout);
+
+		/// world tile of the corner the script names @p fab by
+		static koord factory_corner(const fabrik_t *fab);
 
 		/// 60° steps the world turned since the script started, 0..5
 		static uint8 get_rotation() { return rotation == invalid_rotation ? 0 : rotation % 6; }
