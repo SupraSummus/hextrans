@@ -384,6 +384,18 @@ static inline koord operator - (const koord &a)
 	return koord(-a.x, -a.y);
 }
 
+// The engine names a footprint of `size` tiles by its corner nearest the
+// origin; a frame turned by half a turn sees that corner as the far one.
+static inline koord footprint_origin(const koord corner, const koord size, const bool far_corner)
+{
+	return far_corner ? corner - size + koord(1, 1) : corner;
+}
+
+static inline koord footprint_corner(const koord origin, const koord size, const bool far_corner)
+{
+	return far_corner ? origin + size - koord(1, 1) : origin;
+}
+
 
 // All axial offsets within hex distance r of the origin — the hex disc
 // koord_distance(koord(0, 0), d) <= r.  A plain (-r..r)^2 double loop

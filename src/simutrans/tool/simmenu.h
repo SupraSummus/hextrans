@@ -31,6 +31,7 @@ class karte_ptr_t;
 class zeiger_t;
 class cbuffer_t;
 class karte_t;
+class building_desc_t;
 
 enum {
 	// general tools (one click)
@@ -291,6 +292,12 @@ public:
 	bool is_scripted()        const { return flags & WFL_SCRIPT; }
 	bool no_check()           const { return flags & WFL_NO_CHK; }
 	bool can_use_gui()        const { return is_local_execution()  &&  !is_scripted(); }
+
+	/// A script names a building by its layout and footprint corner as it
+	/// sees the map (script_api::coordinate_transform_t); these give the world's.
+	uint8 world_layout(const building_desc_t *desc, uint8 layout) const;
+	bool names_far_corner() const;
+	koord footprint_origin(koord corner, koord size) const { return ::footprint_origin(corner, size, names_far_corner()); }
 
 	uint8  command_flags; // only shift and control
 	uint16 command_key;// key to toggle action for this function

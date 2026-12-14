@@ -457,7 +457,8 @@ public:
 	factory_set_t& access_target_factories_for_mail() { return target_factories_mail; }
 
 	// calculated the "best" orietation of city buildings, also used by editor, thus public
-	static int orient_city_building(const koord k, const building_desc_t *h, koord maxarea );
+	/// @param far_corner @p k names the footprint by its far corner (footprint_origin)
+	static int orient_city_building(const koord k, const building_desc_t *h, koord maxarea, bool far_corner = false );
 
 	// this function removes houses from the city house list
 	// (called when removed by player, or by town)

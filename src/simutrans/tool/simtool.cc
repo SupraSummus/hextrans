@@ -4609,15 +4609,16 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 			rotation %= desc->get_all_layouts();
 		}
 		koord testsize = desc->get_size(rotation);
-		offsets = koord(0,0);
+		const koord origin = footprint_origin(k, testsize);
+		offsets = k - origin;
 
-		if(  !welt->square_is_free(k, testsize.x, testsize.y, NULL, desc->get_allowed_climate_bits())  ) {
+		if(  !welt->square_is_free(origin, testsize.x, testsize.y, NULL, desc->get_allowed_climate_bits())  ) {
 			return NOTICE_TILE_FULL;
 		}
 		// check over/under halt
 		for(  sint16 x=0;  x<testsize.x;  x++  ) {
 			for(  sint16 y=0;  y<testsize.y;  y++  ) {
-				const planquadrat_t *pl = welt->access(k+koord(x,y));
+				const planquadrat_t *pl = welt->access(origin+koord(x,y));
 				for(  uint8 i=0;  i < pl->get_boden_count();  i++  ) {
 					halthandle_t test_halt = pl->get_boden_bei(i)->get_halt();
 					if(test_halt.is_bound()) {
@@ -4635,7 +4636,7 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 			}
 		}
 		if(!halt.is_bound()) {
-			halt = suche_nahe_haltestelle(new_owner, welt, welt->lookup_kartenboden(k)->get_pos(), desc->get_x(rotation), desc->get_y(rotation) );
+			halt = suche_nahe_haltestelle(new_owner, welt, welt->lookup_kartenboden(origin)->get_pos(), desc->get_x(rotation), desc->get_y(rotation) );
 			// is there no halt to connect?
 			if(  !halt.is_bound()  ) {
 				return "Post muss neben\nHaltestelle\nliegen!\n";
@@ -5359,6 +5360,9 @@ const building_desc_t *tool_build_station_t::get_desc( sint8 &rotation ) const
 		free( building );
 	}
 
+	if(  tdsc  &&  rotation >= 0  ) {
+		rotation = world_layout(tdsc->get_desc(), rotation % tdsc->get_desc()->get_all_layouts());
+	}
 	return tdsc ? tdsc->get_desc() : NULL;
 }
 
@@ -6422,7 +6426,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 		if(  desc->get_type()!=building_desc_t::attraction_land  &&  desc->get_type()!=building_desc_t::attraction_city  ) {
 			// auto rotation only valid for city buildings
 			koord max_size(max(desc->get_size().x, desc->get_size().y), max(desc->get_size().x, desc->get_size().y));
-			rotation = stadt_t::orient_city_building( k, desc, max_size);
+			rotation = stadt_t::orient_city_building( k, desc, max_size, names_far_corner() );
 			if(  rotation < 0 ) {
 				return NOTICE_UNSUITABLE_GROUND;
 			}
@@ -6432,10 +6436,11 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 		}
 	}
 	else {
-		rotation = (default_param[1]-'0') % desc->get_all_layouts();
+		rotation = world_layout(desc, (default_param[1]-'0') % desc->get_all_layouts());
 	}
 
 	koord size = desc->get_size(rotation);
+	koord origin = footprint_origin(k, size);
 
 	if (stadt_t* city = welt->find_nearest_city(k)) {
 		// we need a city for it
@@ -6443,17 +6448,19 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 		// process ignore climates switch
 		climate_bits cl = (default_param  &&  default_param[0]=='1') ? ALL_CLIMATES : desc->get_allowed_climate_bits();
 
-		bool hat_platz = welt->square_is_free( k, desc->get_x(rotation), desc->get_y(rotation), NULL, cl );
+		bool hat_platz = welt->square_is_free( origin, size.x, size.y, NULL, cl );
 		if(!hat_platz  &&  size.y!=size.x  &&  desc->get_all_layouts()>1  &&  (strempty(default_param)  ||  default_param[1]=='#'  ||  default_param[1]=='A')) {
 			// try other rotation too ...
 			rotation = (rotation+1) % desc->get_all_layouts();
-			hat_platz = welt->square_is_free( k, desc->get_x(rotation), desc->get_y(rotation), NULL, cl );
+			size = desc->get_size(rotation);
+			origin = footprint_origin(k, size);
+			hat_platz = welt->square_is_free( origin, size.x, size.y, NULL, cl );
 		}
 
 		// Place found...
 		if(hat_platz) {
 			player_t *gb_player = desc->is_city_building() ? NULL : welt->get_public_player();
-			gebaeude_t *gb = hausbauer_t::build(gb_player, k, rotation, desc, city);
+			gebaeude_t *gb = hausbauer_t::build(gb_player, origin, rotation, desc, city);
 			if(gb) {
 				// building successful
 				if(  desc->get_type()==building_desc_t::monument  ) {
@@ -6528,7 +6535,7 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 		ignore_climates = default_param[0] == '1';
 		// find out rotation (# for random)
 		if (default_param[1] != '#') {
-			rotation = (default_param[1] - '0') % fab->get_building()->get_all_layouts();
+			rotation = world_layout(fab->get_building(), (default_param[1] - '0') % fab->get_building()->get_all_layouts());
 		}
 		// prodution value
 		if (default_param[2] != ',') {
@@ -6546,33 +6553,38 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 		rotation = simrand(fab->get_building()->get_all_layouts() - 1);
 	}
 	koord size = fab->get_building()->get_size(rotation);
+	koord origin = footprint_origin(pos.get_2d(), size);
 	climate_bits cl = ignore_climates ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
 
 	bool hat_platz = false;
 	if(fab->get_placement()==factory_desc_t::Water) {
 		// at sea
-		hat_platz = welt->is_water( pos.get_2d(), fab->get_building()->get_size(rotation) );
+		hat_platz = welt->is_water( origin, size );
 
 		if(!hat_platz  &&  size.y!=size.x  &&  fab->get_building()->get_all_layouts()>1  &&  (!has_factory_param(default_param)  ||  default_param[1]=='#')) {
 			// try other rotation too ...
 			rotation = (rotation+1) % fab->get_building()->get_all_layouts();
-			hat_platz = welt->is_water( pos.get_2d(), fab->get_building()->get_size(rotation) );
+			size = fab->get_building()->get_size(rotation);
+			origin = footprint_origin(pos.get_2d(), size);
+			hat_platz = welt->is_water( origin, size );
 		}
 	}
 	else {
 		// and on solid ground
-		hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl );
+		hat_platz = welt->square_is_free( origin, size.x, size.y, NULL, cl );
 
 		if(!hat_platz  &&  size.y!=size.x  &&  fab->get_building()->get_all_layouts()>1  &&  (!has_factory_param(default_param)  ||  default_param[1]=='#')) {
 			// try other rotation too ...
 			rotation = (rotation+1) % fab->get_building()->get_all_layouts();
-			hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl );
+			size = fab->get_building()->get_size(rotation);
+			origin = footprint_origin(pos.get_2d(), size);
+			hat_platz = welt->square_is_free( origin, size.x, size.y, NULL, cl );
 		}
 	}
 
 	if(hat_platz) {
 		// eventually adjust production
-		koord3d build_pos = gr->get_pos();
+		koord3d build_pos = welt->lookup_kartenboden(origin)->get_pos();
 		factory_desc_t::site_t placement = fab->get_placement();
 		// if climates are ignored, then special placements as well => either Land, water, or City
 		if (ignore_climates && placement >= factory_desc_t::City) {
@@ -6743,17 +6755,19 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 		return "";
 	}
 
-	int rotation = (has_factory_param(default_param)  &&  default_param[1]!='#') ? (default_param[1]-'0') % fab->get_building()->get_all_layouts() : simrand(fab->get_building()->get_all_layouts());
+	int rotation = (has_factory_param(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), (default_param[1]-'0') % fab->get_building()->get_all_layouts()) : simrand(fab->get_building()->get_all_layouts());
 
 	// process ignore climates switch
 	climate_bits cl = (has_factory_param(default_param)  &&  default_param[0]=='1') ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
 
-	bool hat_platz = this->can_build_factory_here(fab, pos.get_2d(), rotation, cl);
+	koord origin = footprint_origin(pos.get_2d(), fab->get_building()->get_size(rotation));
+	bool hat_platz = this->can_build_factory_here(fab, origin, rotation, cl);
 
 	if (!hat_platz && fab->get_building()->get_all_layouts()>1  &&  (!has_factory_param(default_param)  ||  default_param[1]=='#')) {
 		// try other rotation
 		rotation = (rotation +1) % fab->get_building()->get_all_layouts();
-		hat_platz = this->can_build_factory_here(fab, pos.get_2d(), rotation, cl);
+		origin = footprint_origin(pos.get_2d(), fab->get_building()->get_size(rotation));
+		hat_platz = this->can_build_factory_here(fab, origin, rotation, cl);
 	}
 
 	if(hat_platz) {
@@ -6763,7 +6777,7 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 			initial_prod = welt->inverse_scale_with_month_length( atol(default_param+2) );
 		}
 
-		fabrik_t *f = factory_builder_t::build_factory(NULL, fab, initial_prod, rotation, gr->get_pos(), welt->get_public_player());
+		fabrik_t *f = factory_builder_t::build_factory(NULL, fab, initial_prod, rotation, welt->lookup_kartenboden(origin)->get_pos(), welt->get_public_player());
 		if(f) {
 			// at least one factory has been built
 			// === removed on player request === welt->get_viewport()->change_world_position( pos );

@@ -3,28 +3,10 @@
 # One name per line, `#` starts a comment.  The classes and their next
 # moves are in TODO.md, "Rotated suite".
 
-# A multi-tile footprint is anchored at its world NW corner, which the
-# script sees as the far corner after the half turn.
-test_city_building_3x2_faces_road
-test_building_build_house_valid_desc
-test_building_build_house_auto_rotation_attraction
-test_building_buy_house_attraction
-test_building_rotate_house
-test_building_rotate_factory
-test_factory_build_pp
-test_factory_build_climate
-test_factory_link
-test_halt_build_harbour_all_directions
-test_halt_build_flat_dock_near_water_fixed_rotation_valid
-test_halt_build_flat_dock_all_directions
+# The engine breaks a tie in the world frame: a stop between two halts
+# joins the first it scans, a halt lists its factories in scan order.
 test_halt_build_separate
-test_halt_build_near_factory
 test_halt_build_near_factories
-test_powerline_build_transformer
-test_powerline_build_underground_transformer_on_powerline
-test_powerline_build_over_transformer
-test_powerline_build_transformer_multiple
-test_way_elevated_over_building_footprint
 
 # Tools pick a default direction by ribi bit order in the world frame.
 test_sign_build_oneway
