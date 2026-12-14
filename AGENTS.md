@@ -1,5 +1,19 @@
 # AGENTS.md
 
+> I conclude that there are two ways of constructing a software design:
+> One way is to make it so simple that there are obviously no deficiencies
+> and the other way is to make it so complicated
+> that there are no obvious deficiencies.
+> The first method is far more difficult.
+>
+> — C. A. R. Hoare, *The Emperor's Old Clothes* (1980 Turing Award lecture)
+
+Aim for the first method.
+A change is done when it reads as obviously right:
+symmetric where the problem is symmetric,
+one mechanism instead of a case per caller,
+no special case the geometry does not have.
+
 Canonical agent-facing project doc. `CLAUDE.md` in the repo root
 is a symlink to this file so Claude Code's default load path keeps
 working — edit `AGENTS.md`, both names resolve to it.
