@@ -1318,11 +1318,10 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 			// avoid colliding with `ribi_t::north` (=16).
 			if(  clip  ) {
 				const ribi_t::ribi way_ribi = (static_cast<const weg_t*>(d))->get_ribi_unmasked();
-				const ribi_t::ribi both_back = (ribi_t::ribi)(ribi_t::northwest | ribi_t::north | ribi_t::northeast);
-				const uint8 non_convex = (way_ribi & both_back) == both_back ? 0 : 64;
+				const uint8 non_convex = (way_ribi & ribi_t::upper_half) == ribi_t::upper_half ? 0 : 64;
 				gfx->clear_all_poly_clip( CLIP_NUM_VAR );
 				add_hex_back_wall_clips(xpos, ypos, raster_tile_width, get_disp_way_slope(), way_ribi, non_convex CLIP_NUM_PAR);
-				gfx->activate_ribi_clip( (way_ribi & both_back) | non_convex  CLIP_NUM_PAR );
+				gfx->activate_ribi_clip( (way_ribi & ribi_t::upper_half) | non_convex  CLIP_NUM_PAR );
 			}
 			d->display( xpos, ypos CLIP_NUM_PAR );
 		}
@@ -1597,14 +1596,13 @@ void grund_t::display_obj_all(const sint16 xpos, const sint16 ypos, const sint16
 	// are active AND we have a back image; otherwise our back wall
 	// would clip into the back-image area drawn by the back-wall
 	// neighbour.  Front walls always non-convex.
-	const ribi_t::ribi both_back = (ribi_t::ribi)(ribi_t::northwest | ribi_t::north | ribi_t::northeast);
-	const uint8 non_convex = ((ribi & both_back) == both_back)  &&  back_imageid ? 0 : 64;
+	const uint8 non_convex = ((ribi & ribi_t::upper_half) == ribi_t::upper_half)  &&  back_imageid ? 0 : 64;
 	add_hex_back_wall_clips(xpos, ypos, raster_tile_width, slope, ribi, non_convex CLIP_NUM_PAR);
 	add_hex_front_wall_clips(xpos, ypos, raster_tile_width, slope, ribi CLIP_NUM_PAR);
 
 	// display background
 	if (!tunnel_portal  ||  slope == slope_t::flat) {
-		gfx->activate_ribi_clip( (both_back & ribi) | 64 CLIP_NUM_PAR );
+		gfx->activate_ribi_clip( (ribi_t::upper_half & ribi) | 64 CLIP_NUM_PAR );
 	}
 	else {
 		// also clip along the upper edge of the tunnel tile
