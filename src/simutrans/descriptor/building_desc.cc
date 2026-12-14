@@ -102,6 +102,12 @@ uint8 building_tile_desc_t::get_layout() const
 }
 
 
+ribi_t::ribi building_tile_desc_t::get_facing() const
+{
+	return get_desc()->get_facing(get_layout());
+}
+
+
 
 /**
  * Return the relative position of an image in the whole building image

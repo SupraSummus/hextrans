@@ -195,9 +195,9 @@ function test_depot_build_road()
 
 
 // pak64's depots have 4 layouts, so building_desc_t::adjust_layout stores
-// a NE depot as layout 2 (N) and a SW depot as layout 0 (S).  The road
-// builder has to read the depot's direction off its way: the road along the
-// depot's own axis stays buildable, a road from any other side is refused.
+// a NE depot as layout 2 (N) and a SW depot as layout 0 (S).  The depot keeps
+// the side it faces: the road along the depot's own axis stays buildable,
+// a road from any other side is refused, also once its road is gone.
 function test_depot_third_axis()
 {
 	local pl = player_x(0)
@@ -229,6 +229,15 @@ function test_depot_third_axis()
 			ASSERT_EQUAL(way_dirs_at(site, wt_road), face)
 			ASSERT_EQUAL(way_dirs_at(side, wt_road), 0)
 		}
+
+		// without its road the depot still faces `face`, not the folded side
+		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, out, out, "" + wt_road), null)
+		ASSERT_EQUAL(way_dirs_at(site, wt_road), 0)
+		local folded = face == dir.northeast ? dir.north : dir.south
+		local folded_side = site + dir.to_coord(folded)
+		ASSERT_EQUAL(command_x.build_way(pl, folded_side, site, roads[0], true), "A building blocks the construction")
+		ASSERT_EQUAL(command_x.build_way(pl, out, site, roads[0], true), null)
+		ASSERT_EQUAL(way_dirs_at(site, wt_road), face)
 
 		ASSERT_EQUAL(command_x(tool_remover).work(pl, site), null)
 		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, site, out, "" + wt_road), null)

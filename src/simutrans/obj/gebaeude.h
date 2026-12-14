@@ -9,6 +9,7 @@
 
 #include "simobj.h"
 #include "../simcolor.h"
+#include "../dataobj/ribi.h"
 
 class building_tile_desc_t;
 class fabrik_t;
@@ -22,6 +23,13 @@ class gebaeude_t : public obj_t
 {
 private:
 	const building_tile_desc_t *tile;
+
+	/**
+	 * The side the building faces, or both ends of the axis of a through
+	 * stop or depot.  The tile cannot tell: building_desc_t::adjust_layout
+	 * folds the NE and SW layouts a building lacks onto N and S.
+	 */
+	ribi_t::ribi facing;
 
 	/**
 	 * Time control for animation progress.
@@ -150,6 +158,9 @@ public:
 	void set_tile( const building_tile_desc_t *t, bool start_with_construction );
 
 	const building_tile_desc_t *get_tile() const { return tile; }
+
+	ribi_t::ribi get_facing() const { return facing; }
+	void set_facing(ribi_t::ribi f) { facing = f; }
 
 	bool is_within_players_network(const player_t* player) const;
 

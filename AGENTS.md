@@ -105,6 +105,10 @@ The engine moved first:
 with the facing of each of the six layouts (`footprint_t` in `dataobj/koord.h`),
 and paks follow with images for the facings they lack;
 `adjust_layout` folds a missing NE or SW layout onto one they have.
+The fold reaches only the images:
+`gebaeude_t::get_facing` keeps the side the building faces.
+Filling every description up to six layouts at pak load was rejected,
+because upstream code reads `get_all_layouts()` as the count a pak ships.
 
 ## Diff against the upstream `simutrans` branch
 

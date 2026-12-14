@@ -419,6 +419,19 @@ on the heading before and after the step.
 The `ribi_t::rotate_for_map_rotate90` / `rotate_perpendicular` stubs
 (currently `rotate60`) stay until that rename.
 
+*Building facing.*
+`gebaeude_t::get_facing` keeps the side a building faces
+past the NE / SW fold of its layout, and the half-turn step turns it;
+a 60° step of a building with fewer than six layouts needs exactly that.
+Only stops and depots get their unfolded facing when built, though:
+`hausbauer_t::build` folds the layout before it makes the tiles,
+so every other building starts with the folded facing of its tile.
+Next move: set the facing from the unfolded layout in `hausbauer_t::build`
+and in city growth (`orient_city_building`),
+then lay the footprint out from the facing,
+draw the tile of its folded layout,
+and let the townhall road guess in `stadt_t::finish_rd` read the facing.
+
 **Rotated suite.**
 `tools/test.py --rotate` (and its CI step) runs the suite
 on the 16×16 map turned by 180°,
@@ -940,18 +953,6 @@ forbidden or projected onto 2 axes).  The traffic-light FSM has
 landed under that policy, and so has collision avoidance
 (`documentation/hex-junctions.md`);
 the airport layout still needs porting against the same choice.
-
-*Stop and depot facing is read from the way.*
-`get_layout()` is folded for NE and SW
-unless a building has a layout per side (6) or axis (3, 12, 24),
-so `hausbauer_t::get_facing_ribi` reads a stop's or depot's exit or axis
-from its way and falls back to the layout.
-A lone 4-layout NE or SW terminal whose road was removed
-can only be reconnected from its folded N or S side.
-Next move: store the real facing in `gebaeude_t`
-behind a new hex save version (`simversion.h`),
-read it first in `get_facing_ribi`,
-then drop the way-derived path and the fallback.
 
 *Airport layout.*  `ai_passenger.cc:499` builds a hex diamond
 using 4 of 6 hex edges (taxiway crosses on N-S and old-E-W = hex

@@ -617,8 +617,7 @@ bool way_builder_t::check_building( const grund_t *to, const koord dir ) const
 		if(  desc->get_all_layouts()&1  ) {
 			return false;
 		}
-		// the stored layout cannot tell NE / SW from S / SE, the way can
-		const ribi_t::ribi facing = hausbauer_t::get_facing_ribi(to, building->get_tile());
+		const ribi_t::ribi facing = building->get_facing();
 		if(  desc->is_terminal()  ) {
 			return  r == facing;
 		}
