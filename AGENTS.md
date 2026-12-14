@@ -14,6 +14,16 @@ symmetric where the problem is symmetric,
 one mechanism instead of a case per caller,
 no special case the geometry does not have.
 
+Code, comments and docs follow the same rule,
+each level saying only what the one below cannot.
+Code says what names, types and structure can carry.
+A comment says what the code cannot:
+why, an invariant, the alternative rejected at that spot.
+A doc says what no single comment can:
+a design or convention spanning files.
+Each fact lives once, on the lowest level that can hold it,
+and the levels above point down to it.
+
 Canonical agent-facing project doc. `CLAUDE.md` in the repo root
 is a symlink to this file so Claude Code's default load path keeps
 working — edit `AGENTS.md`, both names resolve to it.
@@ -120,8 +130,6 @@ git show refs/heads/simutrans:src/simutrans/<file> | sed -n 'A,Bp'
 git grep -n '<symbol>' refs/heads/simutrans -- 'src/simutrans/<dir>/*'
 ```
 
-(`git fetch --unshallow origin` first if `git log` is short.)
-
 To sync upstream: fetch `simutrans/simutrans` master, fast-forward
 the local `simutrans` branch onto it, and push to `origin`. Then
 merge `origin/simutrans` into `main` (or cherry-pick targeted
@@ -179,6 +187,11 @@ and dropped in the fork too if upstream declines it.
 A speed-up without a hex reason counts the same
 (PR #261, about 3 ms off a pak64 load, closed).
 The NETTOOL retirement (closed PRs #225, #227, #228) is the worked example.
+
+The upstream wiki's development pages
+(`https://simutrans-germany.com/wiki/wiki/tiki-browse_freetags.php?tag=development`)
+say which class lives where but are thin on FSMs, field semantics and save layout;
+read them for orientation only.
 
 ## Cross-checking simutrans-extended
 
@@ -320,7 +333,6 @@ and deletes the matching `TODO.md` entries.
 To surface stale entries, blame `TODO.md` and sort paragraphs
 (blank-line separated) by their max `author-time`: the lowest
 non-header values are the entries no edit has touched longest.
-`git fetch --unshallow origin` first if history is grafted.
 
 ## Commit message rules
 
@@ -336,19 +348,10 @@ commits in the same area. ≤ 72 chars, no metrics.
 Body: usually 1–2 short paragraphs, often none. Cover the
 load-bearing reason, a non-obvious trade-off, a shim's retirement
 trigger — anything that would surprise a reader who knows the
-codebase but not this commit. Don't:
-
-- Re-explain the surrounding subsystem; link to the file, symbol or
-  prior commit.
-- Enumerate every line deleted or call site touched.
-- Narrate verification ("verified with `cmake --build`", "ASAN
-  clean").
-- Recap the companion engine/pakset commit; name it and stop.
-- Inline durable design context. That belongs in `TODO.md` /
-  `AGENTS.md`, where it stays current.
-
-If a body is getting long, prefer splitting the commit or moving the
-context into `TODO.md` / `AGENTS.md`.
+codebase but not this commit. Leave out verification narrative,
+recaps of the subsystem or the companion commit,
+and durable design context, which belongs in `TODO.md` / `AGENTS.md`.
+A long body usually means the commit should be split.
 
 Voice — write so the maintainer reading the commit in two years
 doesn't hear the chat that produced it. Category labels and
@@ -412,149 +415,23 @@ large failing set, expect most failures to be cascades from a smaller
 number of actual hex regressions. Work the cascade head first, rerun,
 and see what is left before classifying the tail.
 
-Hex test-authoring primer. Coordinate-to-direction: along `+y` (constant
-`x`, increasing `y`) is hex S; along `+x` is hex SE under the current
-2:1 viewport rename (see "Old-east→hex-SE" in `TODO.md`). Slope names
-use a low-edge-X convention: `south_narrow` has S as the *low* edge, so
-the tile rises toward N. `slope_type(ribi)` (in `dataobj/ribi.cc`)
-returns the slope where a way ascends in the ribi direction —
-`slope_type(N) == south_narrow` and so on. Ribi values are in
-`dataobj/ribi.h` (SE=1, S=2, SW=4, NW=8, N=16, NE=32).
+Hex terrain for a test comes from the scaffolds in `tests/test_helpers.nut`.
+For an edge-narrow slope on one tile without lifting it,
+`grid_lower` the two corners of that edge
+(`test_powerline_build_underground_transformer_on_powerline`).
 
-To set up a single elevated tile with clean 2-corner edge slopes on
-its 6 neighbours, use `raise_hex_tile(pl, q, r, z)` from
-`test_helpers.nut`: 3 `grid_raise` plus 3 `grid_raise_at_corner` calls
-hit all 6 vertices of the centre tile, each shared with one of the 6
-surrounding tiles (which inherit edge slopes for free).
-`raise_hex_tile_pair_S` is the 2-tile S-axis variant — `(q, r)` and
-`(q, r+1)` share 2 vertices across their common edge.
-`lower_hex_tile{,_pair_S}` reverse the lift, and applied to flat
-ground (`z=-1`) instead dig a flat-floored pit one level down —
-`test_terraform_raise_lower_water_level` uses that as a watertight
-basin: water poured into the floor stays contained by the 0-height
-rim. The square-era 4-grid_raise scaffold (raise the 4 NW corners of
-a 2x2 grid square) does not produce a flat hex tile — it hits only 4
-of the 6 vertices, leaving an alternating-corner slope.
+## Longer docs
 
-When the test wants an edge-narrow slope on a single tile (e.g. for
-a tunnel mouth or bridge ramp) without lifting the whole tile,
-`grid_lower` / `grid_lower_at_corner` the 2 corners of the chosen
-edge directly — the tile then carries an `<edge>_narrow` slope at
-base z-1 with the chosen edge low.  Each lowered corner is shared
-with 2 other tiles, so this only works when those neighbours aren't
-blocked by buildings.  `test_powerline_build_underground_transformer_on_powerline`
-is the worked example (SE edge of (3,2) lowered for a NW-facing
-mouth that tunnels under an adjacent mine tile).
+In `documentation/`:
 
-`way_desc_t::has_double_slopes()` reads an explicit `has_double_slopes=`
-.dat key (way_desc save version 9); paksets opt each way in or out
-independently of which slope sprites they ship.  Pak64 doesn't set it,
-so every pak64 way answers `false` and a second consecutive
-`setslope(all_down)` on the same underground tunnel tile fails with
-"Tile not empty".  Tests that need a 2-step underground staircase
-(`test_way_tunnel_build_above_tunnel_slope`, `_across_tunnel_slope`)
-select `test_tunnel_double` from `tests/test-pak/` (a road tunnel that
-lays the `test_road_double` way) rather than `tunnel_desc_x.get_available_tunnels(wt_road)[0]`.
-
-Multiple tunnel mouths converging on one buried tile: use
-`raise_hex_hill_with_six_mouths(pl, q, r, z, desc)` from
-`test_helpers.nut` — it raises the hill and drills 6 mouths (one
-full S-axis drill + 4 single-mouth branches that `find_end_pos`
-joins to the buried network).  The mechanic to know: a no-ctrl
-build call on a fresh hex-neighbour tile, when `find_end_pos` finds
-existing underground tunnel uphill, adds a single mouth that joins
-as a branch — *not* an isolated stub.  Ctrl-flag mouths look similar
-but create a way with `ribi = 0` and won't satisfy downstream
-single-ribi gates (depot, signal, …).  Branched networks refuse
-piecemeal removal ("This tunnel branches.  You can try Control+Click
-to remove."), so cleanup wants `set_flags(2)` throughout.
-
-## Externalize the thinking
-
-Long internal monologue on a hard idea is brittle. A private chain
-of reasoning has no sanity check beyond the agent's own confidence,
-and if the session is interrupted or compacted mid-thought the work
-disappears with it. Default to thinking on the page: short, frequent
-user-visible checkpoints — one sentence describing what you're
-trying to figure out, what you've ruled out, what the next probe is
-— beat a ten-paragraph internal deliberation that surfaces only as
-a conclusion.
-
-When the idea is concrete enough to live in the codebase, write it
-there. A stub with a fatal body and a one-line comment, a paragraph
-in `TODO.md`, an exploratory unit test, a half-finished edit
-committed on the working branch — all are durable, all are visible,
-and all give the user a place to redirect before the agent spends
-an hour chasing the wrong shape. Prefer many small visible moves
-over one large invisible one.
-
-This applies hardest to the kind of design questions this port
-keeps producing — vertex topology, ribi widening, slope encoding.
-Those are the problems where a long internal chain is most tempting
-and least reliable.
-
-## Design docs
-
-Longer-form design and planning docs live under `documentation/`:
-
-  - `documentation/libcurl-port.md` — live behaviour of the four
-    HTTP call sites now routed through libcurl, plus resolved
-    decisions (proxy policy, address-family, gating).  Legacy
-    in-house socket code remains under `#else SIMUTRANS_USE_CURL`
-    for one release cycle as a downstream fallback; retirement
-    trigger in `TODO.md` → "libcurl rollback gate retirement".
-  - `documentation/hex-vertex-storage.md` — per-vertex height
-    storage on the hex grid, canonical ownership rule and storage
-    layout.  Describes live behaviour.
-  - `documentation/map-shape.md` — the W×H×D hexagon world
-    (#280): bounding-rhombus storage with a validity predicate,
-    save/load, world-creation dialog and image frame, rotation.
-    Design plus a PR-sized plan; step 1 (`map_shape_t`) is live.
-  - `documentation/world-mutation-deferral.md` — why GUI handlers
-    can't synchronously call `welt->init()` / `welt->load()` /
-    `karte_t::destroy()` (event dispatch nests inside
-    `karte_t::step`), and the `tool_t` dispatch path that fixes
-    it.  Describes live behaviour.
-  - `documentation/city-anisotropy.md` — measured shape of hex city
-    growth: what was fixed, and why the remaining m=2 mode is street
-    texture, not a bias to chase.
-  - `documentation/agent-sessions.md` — how a session runs parallel
-    agents: where work comes from, one branch and PR per fix group,
-    review and merge rules.
-  - `documentation/fuzz-corpora.md` — what goes in
-    `src/fuzz/corpus/` and what stays out-of-band: the committed
-    corpus is a regression-and-wiring gate (generated smoke seeds +
-    minimized bug reproducers), not a coverage corpus, and the
-    grown mutation corpus is not committed.
-
-## Upstream documentation pointers
-
-The upstream Simutrans wiki has development-tagged pages worth a
-look when porting unfamiliar subsystems.  The index is at
-`https://simutrans-germany.com/wiki/wiki/tiki-browse_freetags.php?tag=development`
-and currently has four entries:
-
-  - `en_Developing_Simutrans` — contribution prerequisites, coding
-    style, directory structure, debugging tips.
-  - `en_GUI_code` — gui_aligned_container_t, gui_frame_t, table
-    layout conventions used in info windows.
-  - `en_Overview_of_Simutrans_Code` — index to seven chapters
-    (world, ways, ribis, signs, vehicles, schedules, convoys).
-  - `en_Translation` — `.tab` files, `translator::translate()`,
-    the SimuTranslator workflow.
-
-The chapter pages live at `en_Code_Overview_<N>_<Topic>` URLs
-(e.g. `en_Code_Overview_4_Signs`).  In practice the chapters are
-high-level overviews — useful for "what class lives where" but
-thin on the implementation details a porter actually needs (FSMs,
-field semantics, save layout); read these as orientation, not as
-ground truth.  The code itself remains the source of truth, with
-upstream `refs/heads/simutrans` (see "Diff against the upstream
-`simutrans` branch") as the practical comparison surface.
-
-There is also an automatically-generated code-reference site at
-`https://doc.simutrans-germany.com/Simutrans-Code/` referenced by
-the wiki; not exercised here yet.
+  - `libcurl-port.md` — the HTTP call sites routed through libcurl.
+  - `hex-vertex-storage.md` — per-vertex heights on the hex grid.
+  - `map-shape.md` — the W×H×D hexagon world (#280).
+  - `world-mutation-deferral.md` — why GUI handlers defer `welt->init()` / `load()` / `destroy()`.
+  - `city-anisotropy.md` — measured shape of hex city growth.
+  - `agent-sessions.md` — how a session runs parallel agents.
+  - `fuzz-corpora.md` — what goes in `src/fuzz/corpus/` and what stays out.
+  - `claude-code-web-dev.md`, `codex-local-dev.md` — agent dev setups, incl. the ASAN build.
 
 ## Working notes
 
@@ -571,366 +448,44 @@ locally under cmake can fail CI.  Reproduce with `autoconf &&
 clean.
 
 `clang-tidy --checks='-*,misc-include-cleaner' -p build <file>.cc`
-flags two warning classes: unused direct includes ("is not used
-directly") and missing direct includes ("no header providing X is
-directly included").  The cleanup is honest only if both halves
-run together — removing unused without adding missing just shifts a
-file's dependencies further onto transitive includes, not less.
-Either half on its own is mechanical divergence from upstream
-without a hex-port reason, and the tree relies on transitive
-includes pervasively, so a mass sweep just enlarges the merge
-surface.  Useful for spot-checking a file you're already rewriting,
-or before submitting an upstream-bound PR; not as a working-tree
-cleanup pass.
+reports unused and missing direct includes.
+Fix both halves together or neither,
+and only in a file you are already rewriting
+or before an upstream-bound PR,
+never as a tree-wide sweep
+(see "Refactors without a hex reason").
 
-`tools/test.py` runs the scenario suite end-to-end against pak64 — it
-fetches pak64 on first invocation (~30 MB, cached) and skips setup it
-already did, so warm runs are dominated by sim startup. Pass substring
-filters to narrow the run: `tools/test.py halt` runs only tests whose
-name contains "halt". This is the cmake-Debug fast loop.
-The engine's user dir for these runs lives under `build/test-data/`,
-so parallel worktrees don't share scenario or test-pak links.
-`tools/test.py --map` loads the W×H×D hexagon fixture
-`tests/empty-hex-9x7x5.sve` instead of `empty-16x16.sve`
-and runs only the `test_map_shape` tests,
-the ones that read the map shape from the settings
-(`--map FILE pattern…` picks another fixture or other tests).
-Regenerate the fixture with `-flatmap 9,7,5` (see below).
+Each tool's docstring or file header says how to run it.
+CI runs these:
 
-The harness launches the engine with `-fast` (fast-forward + uncapped
-`max_acceleration`, so `idle_time` collapses to 0 and sim steps run
-back-to-back instead of at the ~5 steps/s NORMAL throttle of
-`3200/time_multiplier` in `karte_t::step`). `run-automated-tests.sh`
-defaults this on; `SIM_FAST= tools/test.py …` opts back into the
-throttle for comparison. Most tests run synchronously inside the
-scenario's `start()` and never wait on game time, but the
-`sleep()`-bound convoy tests in `test_transport` / `test_way_road`
-cost ~65s under the throttle, and `-fast` drops the full suite from
-~75s to ~3.5s. Fast-forward is the *more* reproducible mode for these:
-the loop advances game time in fixed 100ms quanta (`sync_step(100)` in
-`karte_t::interactive`), whereas NORMAL derives `delta_t` from
-wall-clock × `time_multiplier` (`interrupt_check` in `simintr.cc`), so
-the tick sequence the tests observe is machine-speed-independent under
-`-fast`. Assertions are unchanged; only timing moves.
+  - `tools/test.py` — the scenario suite against pak64, the local loop.
+  - `tools/nwc_protocol_test/` — black-box multiplayer wire tests.
+  - `tools/hex_*_test/` — standalone self-tests of the hex geometry.
+  - `tools/heightfield_import_test.py` — relief-image import against a geometric model.
+  - `tools/ai_soak.py` — the computer players unattended (`-ai_soak`).
+  - `src/fuzz/` — libFuzzer / AFL++ harnesses, replaying `src/fuzz/corpus/`.
 
-CI (`.github/workflows/run-tests.yml`) runs the same scenario suite
-under clang+ASAN+UBSAN on every push, so any hex regression surfaces
-there. The local fast loop trades sanitizer coverage for speed; reach
-for the autoconf+ASAN recipe in `documentation/claude-code-web-dev.md`
-when reproducing a sanitizer-class CI failure. Real-game GUI play is
-still not testable in this env; flag assumptions that depend on a
-human at the keyboard.
+These run by hand:
 
-`tools/hex_*_test/` are standalone C++ self-tests
-that CI runs before the engine build (`make -C tools/hex_vertex_test run`).
-They compile the production sources they check
-(`dataobj/koord_hex.cc`, `dataobj/map_shape.h`, `display/hex_proj.h`,
-`ground/back_image_decode.h`, `dataobj/height_field_sample.h`),
-never a copy.
-Code that can't build standalone gets split into a dependency-free file first,
+  - `tools/ai_learn.py` — fits the AIs' link choices to soak results (`-ai_policy`).
+  - `tools/city_anisotropy.py` — shape of grown cities.
+  - `tools/mapgen_metrics.py` — climate shares of generated maps.
+  - `tools/bench_pak.py` — pakset load time.
+
+The engine-side hooks they drive
+(`-flatmap`, `-heightfield`, `-mapstats`, `-ai_soak`)
+sit together in `simmain.cc`.
+
+The `hex_*_test` programs compile the production sources they check,
+never a copy;
+code that cannot build standalone is split into a dependency-free file first,
 the way `koord_hex.cc` came out of `koord.cc`.
 
-`tools/heightfield_import_test.py` imports synthetic relief images
-through the `-heightfield FILE [D]` hook in `simmain.cc`,
-the path of the new-world dialog's "Load relief"
-(`karte_t::load_heightfield`, then `enlarge_map`).
-The image size fixes W and H for D
-(`documentation/map-shape.md`, "Image coordinates").
-The hook prints every tile's base height, `-` off the hexagon,
-and the test compares them with a model of the pixel-to-tile mapping
-written in the test itself.
-CI runs it after the scenario suite.
-
-`tools/city_anisotropy.py` measures how non-round city footprints come
-out under the hex grid (see `documentation/city-anisotropy.md`).  It
-maps grown-city tiles through the flat-top basis and reports the
-gyration tensor in both the axial and physical frame, separating the
-basis shear from genuine algorithmic bias.  `--run` generates a flat
-map via the `-flatmap N` hook in `simmain.cc` (a gated test flag in the
-default-map path; `-flatmap W,H,D` writes a W×H×D hexagon instead;
-needs the headless none-backend build) and grows
-cities on it; `--series` grows a spread of city sizes and correlates the
-m=2 angular mode against footprint size (a scale-invariant m=2 floor is
-intrinsic street texture, a decaying one is founding-skeleton bias);
-`--self-test` validates the math with no engine.
-
-`-ai_soak SIZE [SEED]` (in `simmain.cc`, beside `-flatmap`)
-runs the computer players unattended,
-which nothing else in the test suite exercises.
-It generates a SIZE×SIZE map with cities and industry from SEED
-(SIZE = `W,H,D` generates that hexagon, `documentation/map-shape.md`),
-adds one goods and one passenger AI,
-skips the start-up banner,
-and steps the world flat out to `-until YEAR.MONTH`,
-logging one `ai_soak: YYYY.MM convoys=… halts=… cities=… ais=… rng=…`
-line per game month to stderr,
-and saves the world it ends with to `ai_soak.sve` in the user directory.
-`ais` counts the AIs still alive:
-once both have gone bankrupt the run only soaks an idle world.
-`dbg->fatal` and failed asserts (Debug builds) abort with SIGABRT
-instead of waiting for a key on the fatal dialog,
-so a crash is a non-zero exit status plus a core file or a `gdb` backtrace.
-Two runs with the same SIZE and SEED print the same `rng` on every line;
-a mismatch is a new source of nondeterminism.
-A full run, from `simutrans/`:
-`SDL_VIDEODRIVER=dummy ../build/simutrans/simutrans -objects pak -nosound
--nomidi -debug 2 -ai_soak 128 1 -until 1952.1`.
-`tools/ai_soak.py [SEED…] [--until YEAR.MONTH]` wraps that for several seeds
-(default 1–3 to 1933.1, the busy phase of both AIs)
-and exits non-zero on any abort or crash;
-`--shape W,H,D` soaks the hexagon instead.
-CI runs it after the scenario suite,
-and again for a game year on 48×40×32.
-CI's `make` build defines `NDEBUG`,
-so there a failed assert shows up later as a null-handle crash;
-reproduce in a Debug build to get the assert.
-`-ai_script NAME` replaces the two C++ AIs
-by the scripted AI `ai/NAME` (`sqai`, `sqai_rail`).
-A script error does not pause the game in this mode,
-whatever the script asked for with `set_pause_on_error`,
-so a script that fails on every step gives a long log, not a hang;
-the errors are in `script-ai-2.log` in the user directory.
-Every January the run logs one line per AI
-with its halts, convoys and cash.
-`-ai_snapshot` adds a screenshot of the newest AI halt each January,
-`screenshot/aisoak-YYYY.MM-map.png` in the user directory,
-and `-windows.png` for the open script-error window, if any.
-It also shoots the info windows that embed a small world view,
-`-view-halt.png` (the newest AI halt), `-view-convoy.png` (an AI convoy
-on the road) and `-view-factory.png` (the first factory),
-and for the halt and the factory `-view-NAME-main.png`,
-the main view's picture of the area the small view shows.
-The two agree pixel for pixel
-except for the station labels and overlays only the main view draws.
-It also works with `SDL_VIDEODRIVER=dummy`.
-
-`-ai_policy FILE` (with `-ai_soak`) gives the goods AI a policy
-(`player/ai_policy.h`):
-it scores every unserved supplier → consumer link by weighted features
-and builds the best one if it scores above zero.
-`-ai_policy_passenger FILE` does the same for the passenger AI's town pairs.
-Without a file an AI keeps its hand-written choices.
-Either way the soak logs one `ai_line:` line per link an AI tries
-and one `ai_convoy:` line per AI convoy and month,
-and when the goods AI retires one.
-`tools/ai_learn.py` (`--ai passenger` for the passenger AI)
-joins the two into what each link earned
-and fits a logistic regression of "the link paid back" on the features,
-which is the next policy;
-`--eval FILE` (or `none`, the hand-written AI) scores a policy on `--seeds`
-by the AI's net wealth at the end over the starting money.
-Fitting a whole game's wealth instead (CMA-ES, tried and dropped)
-settles on never building:
-one number for a dozen links, most of which lose.
-It wants a headless Release build in `build-release/`
-(`cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DSIMUTRANS_BACKEND=none`);
-a Debug build plays a game several times slower.
-
-`tools/mapgen_metrics.py` prints the climate shares of generated maps
-through the `-mapstats SIZE [SEED [humidity|height]]` hook in `simmain.cc`
-(terrain, lakes and rivers as in a normal new world, no cities or industry).
-Run it once per engine build, with `--binary` for the other one,
-to compare a change to the climate passes on the same maps.
-The same seed gives the same terrain,
-but a change that draws a different number of random values
-moves the random stream after it, so compare means over several seeds.
-
-`tools/nwc_protocol_test/` is the multiplayer wire-protocol suite —
-black-box tests that spawn a headless server, send one hand-rolled
-NWC_* packet, and assert on the parsed reply. Plain `unittest`,
-discovered from the package root: `python3 -m unittest discover -s
-tools/nwc_protocol_test -t .` (add `-k <pattern>` to filter, or name a
-module like `tools.nwc_protocol_test.test_auth_player` to run one
-group). The same step in CI also runs under ASAN/UBSAN; sanitizer
-hits on forged packets fail loudly.
-
-`tools/bench_pak.py` is the pakset-loading perf rig.
-It builds `src/bench/bench_pak.cc`
-(a plain `main` linked against the full simutrans source set,
-like `fuzz_pak`, in `build-bench/`)
-and times `load_pak_from_fp` per `.pak` file
-over pak64 / pak128 / pak192.comic
-(fetched into `build-bench/paks/`).
-It measures the decode + pixel-decode + image-registration phase —
-not `finish_loading` (xref resolution / checksum),
-which is private and needs a complete pakset.
-File bytes are slurped in once
-so the timed loop is parse, not disk.
-Each timed iteration runs in a forked child:
-reading a pak populates the readers' own static tables
-(`hausbauer_t`, vehiclebuilder, …)
-with no clean in-process reset,
-so an in-process reload would walk freed descriptors —
-fork-after-preload gives every iteration pristine tables,
-with the preloaded bytes shared copy-on-write.
-Point it at an arbitrary pakset with `--dir PATH`;
-`--json` for machine-readable output.
-Not in CI (a perf number, not a pass/fail gate).
-
-Representative-config note:
-by default it configures `-DSIMUTRANS_BACKEND=sdl2` (`COLOUR_DEPTH=16`),
-which is the load a consumer machine actually does —
-the `adler32` dedup hash in `image_reader.cc`
-plus `simgraph16_register_image`'s player-colour scan dominate,
-and a `COLOUR_DEPTH=0` headless build skips the pixel work
-(`goto adjust_image`),
-under-measuring the real load ~4× on pak64.
-The bench runs headless (no display):
-the bench CMakeLists swaps the SDL windowing sources
-(`simsys_s2`, `clipboard_s2`, `sdl2_sound`)
-out of the inherited list for the headless ones,
-since `simgraph16`'s `register_image` only populates software image tables —
-no framebuffer needed.
-`simsys_posix.cc` carries a `SIMSYS_POSIX_ALLOW_COLOUR_DEPTH` opt-in
-for exactly this combination (it never draws).
-`--backend none` gives the pure decode+decompress number
-with no pixel work.
-
-`src/fuzz/fuzz_nettool.cc` is the libFuzzer harness for the wire
-parser as it is compiled in the standalone `nettool` binary
-(`NETTOOL=1`).  It drives the production `recv()` end to end via a
-`socketpair()` — the fuzz bytes go in one end, `packet_t(SOCKET)`
-reads them out the other and dispatches on the wire id to the
-matching `nwc_*::rdwr`.  No parallel parser; what the fuzzer
-exercises is exactly what nettool runs against a remote peer,
-including the incremental-read state machine inside `recv()`.  Build
-with clang + `-DSIMUTRANS_BUILD_FUZZERS=ON` and the existing
-sanitizer flags; the target is parser-only (nettool source subset,
-no `karte_t`).  CI replays `src/fuzz/corpus/nettool/` through it in
-`-runs=0` mode — the committed corpus is generated smoke seeds plus
-minimized bug reproducers (each repro pins one fixed defect), and any
-crash / leak / sanitizer hit fails the job.  Active mutation is
-out-of-band: the same binary takes `-max_total_time=N corpus/` to
-explore, and a crash gets minimised via `-minimize_crash=1 -runs=...
-crash-input` and committed under `src/fuzz/corpus/nettool/`.  The
-corpus-commit policy (what goes in, what stays out-of-band) is in
-`documentation/fuzz-corpora.md`.  The
-ingame multiplayer server links the full source set rather than the
-NETTOOL subset; its wire surface is covered by `fuzz_command_preauth`
-(below).
-
-`src/fuzz/fuzz_pak.cc` is the libFuzzer harness for the pak
-descriptor reader.  The fuzz bytes are wrapped in a `FILE*` via
-`fmemopen` and handed to `pakset_manager_t::load_pak_from_fp` — the
-same entry the in-game loader uses per file after `dr_fopen`.  That
-covers the magic-prefix scan, the version decoder, and the recursive
-node tree that dispatches through `registered_readers` to ~25
-`obj_reader_t::read_node` implementations.  The readers self-register
-at static init via `OBJ_READER_DEF`, so the type table is populated
-before `LLVMFuzzerTestOneInput` runs — but only when the *full*
-simutrans source set links, so the fuzz_pak target inherits the
-simutrans target's sources via `get_target_property` rather than
-duplicating the list.  Needs `-DSIMUTRANS_BACKEND=none` (headless)
-and binds the null renderer (`SIMGRAPH_TYPE_NULL`) so the image
-reader's `gfx->register_image` doesn't NPE.  Defensive `dbg->fatal`
-sites in the readers (e.g. "Cannot handle too new node version")
-would normally abort the iteration and drown real findings under
-expected aborts; the harness routes them through
-`log_t::set_fatal_hook` to a C++ exception that unwinds back to the
-per-iteration recovery point, so they read as input-rejection and
-only sanitizer-detected bugs fail the run.  Throwing (rather than
-`longjmp`) runs the destructors of stack objects live across the
-fatal — notably the reader's `node_body` buffer — so they don't leak.
-The harness runs with `ASAN_OPTIONS=detect_leaks=1` and calls
-`pakset_manager_t::free_all_descriptors()` after each input, which
-deletes the whole descriptor DAG and drops the load registries + the
-`images_adlers` dedup cache, so the baseline is clean and an active
-campaign surfaces only genuinely new leaks (RSS stays flat instead of
-growing per iteration).
-
-That teardown is the `TRACK_DESCRIPTORS` build (the
-`SIMUTRANS_TRACK_DESCRIPTORS` CMake option, forced on for `fuzz_pak`;
-off and zero-cost in the shipping engine and in `makeobj`).  Under the
-macro `obj_desc_t` gains a virtual destructor, so `delete` on a tracked
-node dispatches to the concrete type (e.g. `image_t::~image_t` frees
-`data`) — exhaustively correct for every desc type, with no per-reader
-enumeration.  `obj_desc_t::operator new` is the chokepoint that records
-each node into a file-local pointer set in `pakset_manager.cc` (so a
-desc orphaned by a fatal before `read_nodes` returns is still reclaimed,
-and a deduped image node is recorded once); the hooks are free functions,
-so `obj_desc.h` keeps no `pakset_manager` dependency.  Deletion is flat,
-never recursive through `children`, so no double-free and no stack blow
-on deep input.  The same `free_all_descriptors()` is wired into
-`simu_main`'s shutdown (after `gfx->exit()`) so a `TRACK_DESCRIPTORS`
-engine build can exit leak-clean.
-
-One wrinkle worth knowing: the virtual destructor makes `obj_desc_t`
-polymorphic, which would otherwise switch on UBSAN's `-fsanitize=vptr`
-for every `get_child<T>` downcast and turn the teardown into an unrelated
-type-confusion checker.  `fuzz_pak` compiles with `-fno-sanitize=vptr` to
-keep the vtable scoped to destruction; the `get_child` downcast
-assumption is tracked separately (see the `get_name()` cluster).
-
-`src/fuzz/fuzz_command.cc` is the libFuzzer harness for network
-command *handling* — the post-parse surface (`nwc_tool_t::do_command`
-→ `tool->init`/`work`) that `fuzz_nettool` does not reach.  Unlike the
-two parser-only harnesses it stands up a real `karte_t` and so needs a
-pakset + base files on disk at runtime (`SIMUTRANS_FUZZ_BASE` /
-`SIMUTRANS_FUZZ_PAK`; same full-source inheritance + fatal-hook
-recovery as fuzz_pak).  It is a POC, not yet in CI; the in-process
-per-input world reset is too slow for a real campaign (~2-5
-execs/sec), so the planned campaign mode is a fork-after-init engine —
-see `TODO.md` for the measurements and next steps.
-
-`src/fuzz/fuzz_command_preauth.cc` is the libFuzzer harness for the
-pre-auth network surface of the ingame multiplayer server: wire bytes
-through `packet_t::recv()`, then the real `read_from_packet` (the
-full ingame dispatch including `nwc_tool_t` / `nwc_chg_player_t` /
-`nwc_scenario_*`, which sit outside `fuzz_nettool`'s NETTOOL=1
-subset), then for `NWC_TOOL` a direct `init_tool()` call to fire
-`create_tool(attacker_tool_id)` and the per-tool `rdwr_custom_data`
-overrides — the same path that `nwc_tool_t::clone` runs *before* the
-authentication check.  No `karte_t`,
-no pakset — `dbg` + null `gfx` and the throwing fatal hook, plus the
-minimum global state a real server exposes to the wire parser:
-`env_t::server` set (so `nwc_service_t::rdwr` doesn't short-circuit
-and the post-rdwr `failed()` paths enable in nwc_nick / nwc_chat /
-nwc_sync / nwc_game / nwc_check), and the receiving socket registered
-via `socket_list_t::add_client` per iteration (so paths that look the
-sender up don't trip an assert).  Runs at ~9000 execs/sec and is the
-CI replay gate for the pre-auth attack surface.
-
-`detect_leaks=1` is meaningful here under *both* CI replay and active
-mutation, using the same recovery idiom as `fuzz_pak`: the fatal hook
-throws (`fuzz_fatal`) and the production parse path is exception-safe,
-so an input-driven `dbg->fatal` deep in `rdwr` unwinds the stack
-leak-clean rather than leaking the in-flight command.  The load-bearing
-production change is in `read_from_packet`: it owns the command in a
-`std::unique_ptr` while `receive()` parses (and `receive()` has already
-adopted the packet into `nwc->packet`), so a throw mid-`rdwr` frees
-both, and the normal receive-failure return frees both without a manual
-delete.  The harness then calls the real `read_from_packet` — full
-interface, not a reimplemented dispatch — holds the result in its own
-`unique_ptr` for the one allocation that lands *after* it returns
-(`init_tool`'s tool, which `~nwc_tool_t` frees on unwind), and catches
-`fuzz_fatal` at the iteration boundary.  The per-iteration
-`socket_list_t::reset()` deletes the client slot so no standing
-`socket_info_t` leaks either.  A first-contact finding from this
-harness — `nwc_nick_t` / `nwc_chat_t` calling
-`get_client(get_client_id(sender))` without guarding the OOB
-sentinel — is tracked in `TODO.md`.
-
-`src/fuzz/fuzz_savegame.cc` fuzzes savegame loading,
-which a multiplayer client does with the bytes a server sends it.
-Each input is a whole save file;
-a world that loads runs a few steps and is torn down.
-The game exits on `dbg->fatal`, and so does the harness,
-so every input needs a process of its own:
-mutate with AFL++, which forks a child per input after the engine standup,
-and replay with the libFuzzer build one file per run, as CI does.
-The recipe, the seeds and what to commit are in
-`documentation/fuzz-corpora.md`.
+Real-game GUI play is not testable in this environment;
+flag assumptions that depend on a human at the keyboard.
 
 Claude Code on the web checks out a shallow clone — `git log` only
 reaches back a handful of commits and `git blame` on older lines
 returns "(grafted)". Run `git fetch --unshallow origin` when the
 question actually needs history (tracing upstream intent, bisecting
 across the port commit); default to staying shallow.
-
-The repo is checked out locally at `/home/user/hextrans` (and the
-pakset at `/home/user/hextrans-pak128`). Edit and inspect through
-the local working tree — `Read`, `Edit`, `git grep`, `cmake --build`
-— not the GitHub API. The MCP `mcp__github__*` tools are for
-genuine GitHub operations (PRs, issues, CI status, cross-repo
-search); using them for local file reads or edits costs round-trips
-and skips the file-tooling that's already wired up.

@@ -39,7 +39,7 @@ Worked examples:
 `test_way_road_cityroad_*`,
 `test_way_tunnel_{build_straight, build_up_down, make_public}`;
 the tunnel ones demonstrate the 6-vertex hex-hill scaffold
-from the AGENTS.md primer,
+from `tests/test_helpers.nut`,
 and `test_way_tram_build_in_tunel` additionally shows
 a 2-axis tunnel cross (S-axis road + SE-axis tram)
 threading one buried hex tile with ribi 16|2|8|1=27.
@@ -1107,7 +1107,6 @@ and soak a map where one town gets a second route.
 ## AI policy learning
 
 `-ai_policy`, `-ai_policy_passenger` and `tools/ai_learn.py`
-(AGENTS.md, after `-ai_soak`)
 fit the AIs' link choices to what links earned in soaks.
 Progress and results are in issue #346.
 
