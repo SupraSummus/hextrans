@@ -143,11 +143,11 @@ public:
 /**
  * pos_list_wh_t:
  *
- * Extended version of pos_list_t. Provides the anchors (the tile with the
- * smallest q and r) of the w by h boxes around the origin, closest first: the
- * physical distance to the nearest tile of the box does not decrease.  The
- * boxes are those whose nearest tile is in the hex disc of radius max_radius,
- * once each; the w * h boxes that contain the origin come first.
+ * Extended version of pos_list_t. Provides the origins of a footprint
+ * (footprint_t) placed around the origin of the map, closest first: the
+ * physical distance to the nearest tile of the footprint does not decrease.
+ * The placements are those whose nearest tile is in the hex disc of radius
+ * max_radius, once each; the ones that contain the origin come first.
  *
  * The square-grid version took the corner of the box nearest the origin along
  * each axis for its nearest tile.  That is the nearest tile in hex steps, but
@@ -155,22 +155,22 @@ public:
  * distance q^2 + q*r + r^2 falls with q up to |r| / 2, so a box at
  * (2..4, -6) is nearest at (3, -6), not at (2, -6).
  *
- * Every box belongs to its nearest tile p, the smallest (q, r) of the tiles
- * at the same distance, which pos_list_t hands out closest first.  p is the
- * nearest tile of the box exactly when no neighbour of p nearer the origin
- * (or as near with a smaller (q, r)) is in it: the distance is a sum of convex
- * functions of q, r and q + r, so a tile with no nearer neighbour in the box is
- * nearer than all of them.  The boxes of p are the offsets (i, j) of p from
- * the anchor with that property.
+ * Every placement belongs to its nearest tile p, the smallest (q, r) of the
+ * tiles at the same distance, which pos_list_t hands out closest first.  p is
+ * the nearest tile of the placement exactly when no neighbour of p nearer the
+ * origin (or as near with a smaller (q, r)) is in it: the distance is a sum of
+ * convex functions of q, r and q + r, and a footprint is convex, so a tile
+ * with no nearer neighbour in it is nearer than all of them.  The placements
+ * of p are the tiles (i, j) of the footprint that p can be with that property.
  */
 class pos_list_wh_t : public pos_list_t {
-	sint16 w;
-	sint16 h;
+	footprint_t fp;
+	koord step[6];    // koord::neighbours in the footprint's tile coordinates
 
-	koord p;          // the tile that the boxes below have as their nearest
+	koord p;          // the tile that the placements below have as their nearest
 	uint8 nearer;     // bit n: neighbours[n] of p is nearer the origin
-	sint16 i_lo, i_hi, j_lo, j_hi; // offsets of p in the box, bounded by the neighbours on an axis
-	sint16 i, j;      // the next offset to try, j > j_hi when p has no more
+	sint16 i_lo, i_hi, j_lo, j_hi; // tiles p can be, bounded by the neighbours along a row or column
+	sint16 i, j;      // the next tile to try, j > j_hi when p has no more
 
 	void exhaust()
 	{
@@ -194,17 +194,28 @@ class pos_list_wh_t : public pos_list_t {
 			return false;
 		}
 		nearer = 0;
+		i_lo = 0;
+		i_hi = fp.size.x - 1;
+		j_lo = 0;
+		j_hi = fp.size.y - 1;
 		for(uint8 n = 0; n < 6; n++) {
 			if(is_nearer(p + koord::neighbours[n], p)) {
 				nearer |= 1u << n;
+				// a nearer neighbour along a row or column leaves p one column or row
+				if(step[n] == koord(1, 0)) {
+					i_lo = fp.size.x - 1;
+				}
+				else if(step[n] == koord(-1, 0)) {
+					i_hi = 0;
+				}
+				else if(step[n] == koord(0, 1)) {
+					j_lo = fp.size.y - 1;
+				}
+				else if(step[n] == koord(0, -1)) {
+					j_hi = 0;
+				}
 			}
 		}
-		// a nearer SE, NW, S or N neighbour in the box leaves one column or row
-		// for p: koord::neighbours[] is SE, S, SW, NW, N, NE
-		i_lo = (nearer & (1u << 0)) ? w - 1 : 0;
-		i_hi = (nearer & (1u << 3)) ? 0 : w - 1;
-		j_lo = (nearer & (1u << 1)) ? h - 1 : 0;
-		j_hi = (nearer & (1u << 4)) ? 0 : h - 1;
 		i = i_lo;
 		j = j_lo;
 		if(i_lo > i_hi) {
@@ -217,9 +228,9 @@ class pos_list_wh_t : public pos_list_t {
 	{
 		for(uint8 n = 0; n < 6; n++) {
 			if(nearer & (1u << n)) {
-				const sint16 x = oi + koord::neighbours[n].x;
-				const sint16 y = oj + koord::neighbours[n].y;
-				if(x >= 0  &&  x < w  &&  y >= 0  &&  y < h) {
+				const sint16 x = oi + step[n].x;
+				const sint16 y = oj + step[n].y;
+				if(x >= 0  &&  x < fp.size.x  &&  y >= 0  &&  y < fp.size.y) {
 					return false;
 				}
 			}
@@ -228,16 +239,19 @@ class pos_list_wh_t : public pos_list_t {
 	}
 
 public:
-	pos_list_wh_t(sint16 max_radius, sint16 w, sint16 h) :
-		pos_list_t(max_radius)
+	pos_list_wh_t(sint16 max_radius, const footprint_t &footprint) :
+		pos_list_t(max_radius),
+		fp(footprint)
 	{
-		restart(w, h);
+		restart(footprint);
 	}
 
-	void restart(sint16 w, sint16 h)
+	void restart(const footprint_t &footprint)
 	{
-		this->w = w;
-		this->h = h;
+		fp = footprint;
+		for(uint8 n = 0; n < 6; n++) {
+			step[n] = fp.tile_at(koord::neighbours[n]);
+		}
 		restart();
 	}
 	void restart()
@@ -256,7 +270,7 @@ public:
 					j++;
 				}
 				if(is_nearest_tile(oi, oj)) {
-					k = koord(p.x - oi, p.y - oj);
+					k = p - fp.at(oi, oj);
 					return true;
 				}
 			}

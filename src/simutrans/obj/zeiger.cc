@@ -14,11 +14,10 @@
 #include "../dataobj/environment.h"
 #include "zeiger.h"
 
-zeiger_t::zeiger_t(loadsave_t *file) : obj_no_info_t()
+zeiger_t::zeiger_t(loadsave_t *file) : obj_no_info_t(), area(koord(0,0))
 {
 	image = IMG_EMPTY;
 	foreground_image = IMG_EMPTY;
-	area = koord(0,0);
 	offset = koord(0,0);
 	hex_radius = -1;
 	image_offset = koord(0,0);
@@ -27,12 +26,12 @@ zeiger_t::zeiger_t(loadsave_t *file) : obj_no_info_t()
 
 
 zeiger_t::zeiger_t(koord3d pos, player_t *player) :
-	obj_no_info_t(pos)
+	obj_no_info_t(pos),
+	area(koord(0,0))
 {
 	set_owner( player );
 	image = IMG_EMPTY;
 	foreground_image = IMG_EMPTY;
-	area = koord(0,0);
 	offset = koord(0,0);
 	hex_radius = -1;
 	image_offset = koord(0,0);
@@ -41,7 +40,7 @@ zeiger_t::zeiger_t(koord3d pos, player_t *player) :
 
 void zeiger_t::mark_at( koord3d pos, bool marking ) const
 {
-	welt->mark_area( pos - offset, area, marking );
+	welt->mark_area( pos - area.at(offset.x, offset.y), area, marking );
 	if(  hex_radius >= 0  ) {
 		welt->mark_area_hex( pos, hex_radius, marking );
 	}
@@ -128,10 +127,10 @@ void zeiger_t::set_image_offset(koord new_image_offset)
 }
 
 
-void zeiger_t::set_area(koord new_area, bool center, koord new_offset, sint16 new_hex_radius)
+void zeiger_t::set_area(const footprint_t &new_area, bool center, koord new_offset, sint16 new_hex_radius)
 {
 	if (center) {
-		new_offset = new_area/2;
+		new_offset = new_area.size/2;
 	}
 
 	if(new_area==area  &&  new_offset==offset  &&  new_hex_radius==hex_radius) {

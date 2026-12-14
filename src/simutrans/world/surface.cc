@@ -166,17 +166,14 @@ climate surface_t::climate_at_clamped(koord k) const
 }
 
 
-bool surface_t::is_water(koord pos, koord dim) const
+bool surface_t::is_water(koord pos, const footprint_t &fp) const
 {
-	koord k;
-	for(  k.y = pos.y;  k.y < pos.y + dim.y;  k.y++  ) {
-		for(  k.x = pos.x;  k.x < pos.x + dim.x;  k.x++  ) {
-			if(  !is_within_grid_limits( k + koord(1, 1) )  ||  max_hgt(k) > get_water_hgt(k)  ) {
-				return false;
-			}
+	for(  koord d : fp  ) {
+		const koord k = pos + d;
+		if(  !is_within_grid_limits( k + koord(1, 1) )  ||  max_hgt(k) > get_water_hgt(k)  ) {
+			return false;
 		}
 	}
-
 	return true;
 }
 
@@ -210,35 +207,21 @@ bool surface_t::tile_is_free(koord k_check, sint16 platz_base_h, sint16 platz_ma
 }
 
 
-bool surface_t::square_is_free(koord pos, sint16 w, sint16 h, int *last_y, climate_bits cl) const
+bool surface_t::footprint_is_free(koord pos, const footprint_t &fp, climate_bits cl) const
 {
-	if(pos.x < 0  ||  pos.y < 0  ||  pos.x+w > get_size().x || pos.y+h > get_size().y) {
-		return false;
-	}
-
 	grund_t *gr = lookup_kartenboden(pos);
 	if(  !gr  ) {
-		// off-map cell of the W x H x D hexagon
-		if(  last_y  ) {
-			*last_y = pos.y;
-		}
+		// off the map, or an off-map cell of the W x H x D hexagon
 		return false;
 	}
 	const sint16 platz_base_h = gr->get_hoehe(); // remember the base height of the first tile
 	const sint16 platz_max_h = gr->get_hoehe() + slope_t::max_diff( gr->get_grund_hang() ); // remember the max height of the first tile
 
-	koord k_check;
-	for(k_check.x=pos.x; k_check.x<pos.x+w; k_check.x++) {
-		for(k_check.y=pos.y+h-1; k_check.y>=pos.y; k_check.y--) {
-			if(  !tile_is_free(k_check, platz_base_h, platz_max_h, cl)  ) {
-				if(  last_y  ) {
-					*last_y = k_check.y;
-				}
-				return false;
-			}
+	for(  koord d : fp  ) {
+		if(  !tile_is_free(pos + d, platz_base_h, platz_max_h, cl)  ) {
+			return false;
 		}
 	}
-
 	return true;
 }
 

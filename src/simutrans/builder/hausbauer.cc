@@ -472,9 +472,10 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 	koord dim;
 
 	uint8 layout = desc->adjust_layout(org_layout);
-	// the footprint of the folded layout: SW (odd) folds onto S (even), which
-	// the old fold did not, and a non-square building must fit the tiles it gets
-	dim = desc->get_size(layout);
+	// the footprint of the folded layout, which the tiles it gets fit:
+	// tile k of the layout stands at pos + fp.at(k)
+	const footprint_t fp = desc->get_footprint(layout);
+	dim = fp.size;
 	bool needs_ground_recalc = false;
 
 	if (desc->is_city_building()) {
@@ -483,8 +484,9 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 		stadt_t* city = static_cast<stadt_t*>(param);
 		for (k.y = 0; k.y < dim.y; k.y++) {
 			for (k.x = 0; k.x < dim.x; k.x++) {
-				if (!city->check_ground_tile_for_house(welt->lookup_kartenboden(pos + k),base_height)) {
-					dbg->error("hausbauer_t::build", "check_ground_tile_for_house failed at (%s)", (pos + k).get_str());
+				const koord d = fp.at(k.x, k.y);
+				if (!city->check_ground_tile_for_house(welt->lookup_kartenboden(pos + d),base_height)) {
+					dbg->error("hausbauer_t::build", "check_ground_tile_for_house failed at (%s)", (pos + d).get_str());
 					// cannot build here!
 					return NULL;
 				}
@@ -499,16 +501,17 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 	if(desc->get_area() > 1) {
 		for( k.y = 0; k.y < dim.y; k.y++ ) {
 			for( k.x = 0; k.x < dim.x; k.x++ ) {
-				if( grund_t* gr = welt->lookup_kartenboden( pos + k ) ) {
+				const koord d = fp.at(k.x, k.y);
+				if( grund_t* gr = welt->lookup_kartenboden( pos + d ) ) {
 					base_h = max( base_h, gr->get_hoehe() );
-					if( gr->get_hoehe()!=base_h  &&  welt->lookup( koord3d( pos+k, base_h ) ) ) {
+					if( gr->get_hoehe()!=base_h  &&  welt->lookup( koord3d( pos+d, base_h ) ) ) {
 						// there is already a ground here!
-						dbg->error("hausbauer_t::build","Fail to create new ground at (%s): There is already a ground above!", (pos+k).get_str() );
+						dbg->error("hausbauer_t::build","Fail to create new ground at (%s): There is already a ground above!", (pos+d).get_str() );
 						return NULL;
 					}
 				}
 				else {
-					dbg->error("hausbauer_t::build", "Not on the map at %s", (pos+k).get_str());
+					dbg->error("hausbauer_t::build", "Not on the map at %s", (pos+d).get_str());
 					return NULL;
 				}
 			}
@@ -516,7 +519,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 	}
 	else {
 		// single tile
-		grund_t* gr = welt->lookup_kartenboden( pos + k );
+		grund_t* gr = welt->lookup_kartenboden( pos );
 		base_h = gr->get_hoehe() + +slope_t::max_diff( gr->get_grund_hang() );
 	}
 	// now we must raise all grounds to base_h during construction
@@ -524,6 +527,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 	for(k.y = 0; k.y < dim.y; k.y ++) {
 		for(k.x = 0; k.x < dim.x; k.x ++) {
 //DBG_DEBUG("hausbauer_t::build()","get_tile() at %i,%i",k.x,k.y);
+			const koord d = fp.at(k.x, k.y);
 			const building_tile_desc_t *tile = desc->get_tile(layout, k.x, k.y);
 
 			// skip empty tiles
@@ -536,7 +540,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 						DBG_MESSAGE("hausbauer_t::build()","get_tile() empty at %i,%i",k.x,k.y);
 				continue;
 			}
-			gebaeude_t *gb = new gebaeude_t(koord3d(pos + k,base_h), player, tile);
+			gebaeude_t *gb = new gebaeude_t(koord3d(pos + d,base_h), player, tile);
 			if (first_building == NULL) {
 				first_building = gb;
 			}
@@ -550,7 +554,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 				gb->add_alter(10000);
 			}
 
-			grund_t *gr = welt->lookup_kartenboden(pos + k);
+			grund_t *gr = welt->lookup_kartenboden(pos + d);
 			if(gr->is_water()) {
 				gr->obj_add(gb);
 			}
@@ -564,7 +568,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 					gebaeude_t* old_gb = gr->find<gebaeude_t>();
 					DBG_MESSAGE("hausbauer_t::build", "Destroy old building at %s", old_gb->get_pos().get_str());
 					hausbauer_t::remove(player, old_gb);
-					gr = welt->lookup_kartenboden(pos + k); // since it is normal ground right now
+					gr = welt->lookup_kartenboden(pos + d); // since it is normal ground right now
 					// in principle, we could just update the tile on 1x1 buildings (and do some additional housekeeping) but this is safer
 				}
 
@@ -588,8 +592,8 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 
 				// build new foundation
 				needs_ground_recalc |= gr->get_grund_hang()!=slope_t::flat  ||  gr->get_hoehe()!=base_h;
-				grund_t *gr2 = new fundament_t( koord3d(pos+k,base_h), slope_t::flat);
-				welt->access(pos+k)->boden_ersetzen(gr, gr2);
+				grund_t *gr2 = new fundament_t( koord3d(pos+d,base_h), slope_t::flat);
+				welt->access(pos+d)->boden_ersetzen(gr, gr2);
 				gr = gr2;
 //DBG_DEBUG("hausbauer_t::build()","ground count now %i",gr->obj_count());
 				gr->obj_add( gb );
@@ -600,7 +604,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 				}
 
 				if(needs_ground_recalc) {
-					grund_t::recalc_back_wall_dependants(pos+k);
+					grund_t::recalc_back_wall_dependants(pos+d);
 				}
 			}
 			gb->set_pos( gr->get_pos() );

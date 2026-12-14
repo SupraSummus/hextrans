@@ -15,14 +15,14 @@
 
 /**
  * Whether a station whose catchment has radius @p cov, standing on @p tile,
- * reaches the footprint @p pos .. @p pos + @p size - (1,1).  The tiles for
+ * reaches the footprint @p fp with its origin at @p pos.  The tiles for
  * which this holds are the hex dilation of the footprint.  The axial
  * rectangle grown by @p cov is not that: its (+cov,+cov) and (-cov,-cov)
  * corners are 2*cov steps away.
  */
-static inline bool ai_station_reaches(const koord &tile, const koord &pos, const koord &size, uint16 cov)
+static inline bool ai_station_reaches(const koord &tile, const koord &pos, const footprint_t &fp, uint16 cov)
 {
-	return koord_distance_to_rect(tile, pos, size) <= cov;
+	return fp.distance(tile - pos) <= cov;
 }
 
 

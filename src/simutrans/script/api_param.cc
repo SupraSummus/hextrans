@@ -130,8 +130,8 @@ namespace script_api {
 
 	koord coordinate_transform_t::factory_corner(const fabrik_t *fab)
 	{
-		const koord size = fab->get_desc()->get_building()->get_size(fab->get_rotate());
-		return footprint_corner(fab->get_pos_origin().get_2d(), size, is_half_turned());
+		const footprint_t fp = fab->get_desc()->get_building()->get_footprint(fab->get_rotate());
+		return footprint_corner(fab->get_pos_origin().get_2d(), fp, is_half_turned());
 	}
 
 	// a factory as the script names it

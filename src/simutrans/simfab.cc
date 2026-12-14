@@ -769,12 +769,10 @@ fabrik_t::fabrik_t(loadsave_t* file)
 	else {
 		build(rotate, false, false);
 		// now get rid of construction image
-		for(  sint16 y=0;  y<desc->get_building()->get_y(rotate);  y++  ) {
-			for(  sint16 x=0;  x<desc->get_building()->get_x(rotate);  x++  ) {
-				gebaeude_t *gb = welt->lookup_kartenboden( pos_origin.get_2d()+koord(x,y) )->find<gebaeude_t>();
-				if(  gb  ) {
-					gb->add_alter(10000);
-				}
+		for(  koord d : desc->get_building()->get_footprint(rotate)  ) {
+			gebaeude_t *gb = welt->lookup_kartenboden( pos_origin.get_2d()+d )->find<gebaeude_t>();
+			if(  gb  ) {
+				gb->add_alter(10000);
 			}
 		}
 	}
@@ -1045,16 +1043,16 @@ bool fabrik_t::add_random_field(uint16 probability)
 	// we start closest to the factory, and check for valid tiles as we move out
 	uint8 radius = 1;
 	// the footprint of the layout it was built in
-	const koord size = get_desc()->get_building()->get_size(rotate);
+	const footprint_t fp = get_desc()->get_building()->get_footprint(rotate);
 
 	// pick a coordinate to use - create a list of valid locations and choose a random one
 	vector_tpl<grund_t *> build_locations;
 	do {
-		for(sint32 xoff = -radius; xoff < radius + size.x ; xoff++) {
-			for(sint32 yoff =-radius ; yoff < radius + size.y; yoff++) {
+		for(sint32 xoff = fp.min_offset().x - radius; xoff <= fp.max_offset().x + radius; xoff++) {
+			for(sint32 yoff = fp.min_offset().y - radius; yoff <= fp.max_offset().y + radius; yoff++) {
 				// only the shell this many steps out (nearer tiles were checked earlier);
-				// the corners of the rectangle are further out
-				if(  koord_distance_to_rect(koord(xoff, yoff), koord(0, 0), size) != radius  ) {
+				// the corners of the bounding rectangle are further out
+				if(  fp.distance(koord(xoff, yoff)) != radius  ) {
 					continue;
 				}
 
@@ -3184,11 +3182,11 @@ void fabrik_t::rotate90( const map_shape_t &from )
 	pos_origin.rotate90( from );
 	pos.rotate90( from );
 	if(  welt->get_settings().is_half_turn_rotation()  ) {
-		// The footprint has no 60° turn yet (see gebaeude_t::rotate90):
+		// A factory turns by 180° only (see gebaeude_t::rotate90):
 		// on the half turn the old origin corner is the far corner.
 		const building_desc_t *bdesc = desc->get_building();
 		rotate = bdesc->get_half_turn_layout( rotate );
-		pos_origin -= koord( bdesc->get_x(rotate)-1, bdesc->get_y(rotate)-1 );
+		pos_origin -= bdesc->get_footprint(rotate).far_corner();
 	}
 
 	for(koord & i : consumer) {
@@ -3326,19 +3324,15 @@ bool fabrik_t::add_supplier(fabrik_t* fab)
 void fabrik_t::get_tile_list( vector_tpl<koord> &tile_list ) const
 {
 	gebaeude_t *gb = welt->lookup( pos )->find<gebaeude_t>();
-	koord size = get_desc()->get_building()->get_size( gb->get_tile()->get_layout() );
 	const koord3d pos0 = gb->get_pos() - gb->get_tile()->get_offset(); // get origin
-	koord k;
 
 	tile_list.clear();
 	// add all tiles
-	for( k.y = 0; k.y < size.y; k.y++ ) {
-		for( k.x = 0; k.x < size.x; k.x++ ) {
-			if( grund_t* gr = welt->lookup( pos0+k ) ) {
-				if( gebaeude_t* const add_gb = obj_cast<gebaeude_t>(gr->first_no_way_obj()) ) {
-					if( add_gb->get_fabrik()==this ) {
-						tile_list.append( (pos0+k).get_2d() );
-					}
+	for( koord d : get_desc()->get_building()->get_footprint( gb->get_tile()->get_layout() ) ) {
+		if( grund_t* gr = welt->lookup( pos0+d ) ) {
+			if( gebaeude_t* const add_gb = obj_cast<gebaeude_t>(gr->first_no_way_obj()) ) {
+				if( add_gb->get_fabrik()==this ) {
+					tile_list.append( (pos0+d).get_2d() );
 				}
 			}
 		}

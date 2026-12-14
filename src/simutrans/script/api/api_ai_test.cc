@@ -302,7 +302,7 @@ static SQInteger aitest_suche_platz(HSQUIRRELVM vm)
 	const koord target = param<koord>::get(vm, 5);
 	koord run(param<sint16>::get(vm, 6), 0);
 
-	const bool found = ai != NULL  &&  ai->suche_platz(start, run, target, off);
+	const bool found = ai != NULL  &&  ai->suche_platz(start, run, target, footprint_t(off));
 	return aitest_push_site(vm, ai, found, start, run);
 }
 

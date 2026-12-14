@@ -95,27 +95,16 @@ work, not engine blockers.  `FENCE_IMAGE_COUNT = 7` is a recent
 case: the engine carves the full hex back-wall mask now, and the
 visual side waits on the pakset commit that fills indices 3..13.
 
-Leading sometimes means a bigger engine change than a slot count, and
-building footprint orientation is the case to know.  Today
-`building_desc_t::get_size`/`get_x`/`get_y` derive a building's per-layout
-footprint as only two shapes — a rectangle and its transpose, keyed on
-`layout & 1` — a square-grid 90°-rotation artifact, both axis-aligned in
-`(q, r)`.  Hex's 3rd axis (NE–SW) is a *diagonal* of that rectangle, so
-under the current model a multi-tile building has no NE/SW orientation;
-only a 1×1 footprint (a single hex, 6 real edges) does.  This is a
-missing *engine* capability, not a pakset gate: orienting a multi-tile
-building to all 6 hex directions needs the footprint model extended to a
-genuine axial rotation of the cell set (per-layout cell lists, or a
-parallelogram footprint), and that is engine work to do independent of
-any pak — the pakset supplies images once it exists.  Until then the
-cheap slice is the layout→direction mapping, correct for 1×1 buildings
-as-is and ungated by sprite count: the townhall road seed in
-`check_bau_townhall` orients over all 6 hex faces for any 1×1 townhall
-(`adjust_layout` folds a missing NE/SW orientation onto an available
-image, so even pak64's 1-layout townhall seeds isotropically).
-Multi-tile 3rd-axis orientation is deferred engine work; the
-powerline crossing entry in `TODO.md` needs the same footprint
-extension.
+Leading sometimes means a bigger engine change than a slot count,
+and building footprint orientation is the worked example.
+The square-grid model laid a building out as a rectangle or its transpose,
+keyed on `layout & 1`,
+so a multi-tile building had no NE-SW orientation.
+The engine moved first:
+`building_desc_t::get_footprint` turns the parallelogram of `dims`
+with the facing of each of the six layouts (`footprint_t` in `dataobj/koord.h`),
+and paks follow with images for the facings they lack;
+`adjust_layout` folds a missing NE or SW layout onto one they have.
 
 ## Diff against the upstream `simutrans` branch
 
@@ -263,9 +252,9 @@ square is not a hex disc.  `hex_disc` in `koord.h` iterates the
 true disc (`for (koord d : hex_disc(r))`); reach for it in any "all
 tiles within n steps" loop.  Around a multi-tile footprint, the same
 trap is a ring of the axial rectangle with its `(-1,-1)` and `(size)`
-corners: `koord_distance_to_rect(p, pos, size)` is the hex distance to
-the footprint, `== 1` for the tiles that touch it.  Refresh from PR #201
-if a finer symmetry question arises.
+corners: `footprint_t::distance` is the hex distance to the footprint,
+and `footprint_ring` walks the tiles that touch it.
+Refresh from PR #201 if a finer symmetry question arises.
 
 ## Prose line breaks
 

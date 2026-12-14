@@ -40,25 +40,17 @@ bool ai_building_place_with_road_finder::is_road_at(sint16 x, sint16 y) const {
 }
 
 
-bool ai_building_place_with_road_finder::is_area_ok(koord pos, sint16 w, sint16 h, climate_bits cl) const {
-	if(building_placefinder_t::is_area_ok(pos, w, h, cl)) {
+bool ai_building_place_with_road_finder::is_area_ok(koord pos, climate_bits cl) const {
+	if(building_placefinder_t::is_area_ok(pos, cl)) {
 		// check to not built on a road
-		int i, j;
-		for(j=pos.x; j<pos.x+w; j++) {
-			for(i=pos.y; i<pos.y+h; i++) {
-				if(is_road_at(j,i)) {
-					return false;
-				}
+		for(koord d : fp) {
+			if(is_road_at(pos.x + d.x, pos.y + d.y)) {
+				return false;
 			}
 		}
 		// now check for road connection
-		for(i = pos.y; i < pos.y + h; i++) {
-			if(is_road_at(pos.x - 1, i) ||  is_road_at(pos.x + w, i)) {
-				return true;
-			}
-		}
-		for(i = pos.x; i < pos.x + w; i++) {
-			if(is_road_at(i, pos.y - 1) ||  is_road_at(i, pos.y + h)) {
+		for(koord d : footprint_ring(fp)) {
+			if(is_road_at(pos.x + d.x, pos.y + d.y)) {
 				return true;
 			}
 		}
@@ -168,7 +160,7 @@ bool ai_t::suche_platz(koord pos, koord &size, koord *dirs)
 /** needed renovation due to different sized factories
  * also try "nicest" place first
  */
-bool ai_t::suche_platz(koord &start, koord &size, koord target, koord off)
+bool ai_t::suche_platz(koord &start, koord &size, koord target, const footprint_t &off)
 {
 	// distance of last found point
 	int dist=0x7FFFFFFF;
@@ -189,11 +181,11 @@ bool ai_t::suche_platz(koord &start, koord &size, koord target, koord off)
 		dir[1] = koord( 0, sgn(target.y-start.y) );
 	}
 
-	DBG_MESSAGE("ai_t::suche_platz()","at (%i,%i) for size (%i,%i)",xpos,ypos,off.x,off.y);
-	int maxy = min( welt->get_size().y, ypos + off.y + cov );
-	int maxx = min( welt->get_size().x, xpos + off.x + cov );
-	for (int y = max(0,ypos-cov);  y < maxy;  y++) {
-		for (int x = max(0,xpos-cov);  x < maxx;  x++) {
+	DBG_MESSAGE("ai_t::suche_platz()","at (%i,%i) for size (%i,%i)",xpos,ypos,off.size.x,off.size.y);
+	int maxy = min( welt->get_size().y, ypos + off.max_offset().y + cov + 1 );
+	int maxx = min( welt->get_size().x, xpos + off.max_offset().x + cov + 1 );
+	for (int y = max(0,ypos+off.min_offset().y-cov);  y < maxy;  y++) {
+		for (int x = max(0,xpos+off.min_offset().x-cov);  x < maxx;  x++) {
 			platz = koord(x,y);
 			// the station has to reach the factory: the corners of the axial rectangle do not
 			if(  !ai_station_reaches( platz, fab_pos, off, cov )  ) {
@@ -284,7 +276,8 @@ bool ai_t::built_update_headquarter()
 				grund_t *gr = welt->lookup_kartenboden(place);
 				gebaeude_t *prev_hq = gr->find<gebaeude_t>();
 				// other size?
-				if(  desc->get_size()!=prev_hq->get_tile()->get_desc()->get_size()  ) {
+				const building_tile_desc_t *prev_tile = prev_hq->get_tile();
+				if(  desc->get_footprint(0) != prev_tile->get_desc()->get_footprint(prev_tile->get_layout())  ) {
 					// needs new place
 					place = koord::invalid;
 				}
@@ -303,8 +296,9 @@ bool ai_t::built_update_headquarter()
 					}
 				}
 				if(st) {
-					bool is_rotate=desc->get_all_layouts()>1;
-					place = ai_building_place_with_road_finder(welt).find_place(st->get_pos(), desc->get_x(), desc->get_y(), desc->get_allowed_climate_bits(), &is_rotate);
+					// tool_headquarter_t takes the first footprint that fits
+					uint8 layout;
+					place = ai_building_place_with_road_finder(welt).find_place(st->get_pos(), desc, desc->get_allowed_climate_bits(), &layout);
 				}
 			}
 			const char *err="No suitable ground!";

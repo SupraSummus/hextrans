@@ -109,8 +109,48 @@ uint8 building_tile_desc_t::get_layout() const
 koord building_tile_desc_t::get_offset() const
 {
 	const building_desc_t *desc = get_desc();
-	koord size = desc->get_size(get_layout()); // rotate if necessary
-	return koord( index % size.x, (index / size.x) % size.y );
+	return desc->get_footprint(get_layout()).at((uint32)(index % desc->get_area()));
+}
+
+
+ribi_t::ribi building_desc_t::get_facing(uint8 layout) const
+{
+	layout = adjust_layout(layout);
+	return is_transport_building()  &&  !is_terminal()
+		? get_through_axis(layout)
+		: ribi_t::layout_to_ribi[layout < 6 ? layout : layout & 1];
+}
+
+
+footprint_t building_desc_t::get_footprint(uint8 layout) const
+{
+	layout = adjust_layout(layout);
+	const ribi_t::ribi facing = get_facing(layout);
+	uint8 edge = 0;
+	while(  !(facing & (1 << edge))  ) {
+		edge++;
+	}
+	// koord::neighbours runs SE, S, SW and on round, one edge per bit
+	const koord along = koord::neighbours[edge % 3], across = koord::neighbours[(edge + 2) % 3];
+	// makeobj stores the tiles of an odd layout as a transposed grid
+	return layout & 1 ? footprint_t(get_size(layout), along, across) : footprint_t(get_size(layout), across, along);
+}
+
+
+uint8 building_desc_t::get_footprint_layouts(uint8 first[3]) const
+{
+	uint8 n = 0;
+	for(  uint8 l = 0;  l < layouts  &&  n < 3;  l++  ) {
+		const footprint_t fp = get_footprint(l);
+		uint8 i = 0;
+		while(  i < n  &&  get_footprint(first[i]) != fp  ) {
+			i++;
+		}
+		if(  i == n  ) {
+			first[n++] = l;
+		}
+	}
+	return n;
 }
 
 

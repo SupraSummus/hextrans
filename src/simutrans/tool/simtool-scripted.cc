@@ -208,12 +208,12 @@ tool_exec_script_t::tool_exec_script_t(const scripted_tool_info_t *info) : tool_
 bool tool_exec_script_t::init(player_t* player)
 {
 	bool res = false;
-	cursor_area = get_cursor_area();
+	cursor_area = footprint_t(get_cursor_area());
 	cursor_offset = get_cursor_offset();
 	// rotate the offset; the area is the same rectangle after the half turn,
 	// the only rotation karte_t::can_rotate90 allows
 	if(  world()->get_settings().get_rotation() == 3  ) {
-		cursor_offset = cursor_area - koord(1,1) - cursor_offset;
+		cursor_offset = cursor_area.size - koord(1,1) - cursor_offset;
 	}
 	return init_vm(player)  &&  call_function(script_vm_t::FORCE, "init", player, res)== NULL  &&  res;
 }

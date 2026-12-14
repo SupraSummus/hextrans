@@ -384,19 +384,6 @@ static inline koord operator - (const koord &a)
 	return koord(-a.x, -a.y);
 }
 
-// The engine names a footprint of `size` tiles by its corner nearest the
-// origin; a frame turned by half a turn sees that corner as the far one.
-static inline koord footprint_origin(const koord corner, const koord size, const bool far_corner)
-{
-	return far_corner ? corner - size + koord(1, 1) : corner;
-}
-
-static inline koord footprint_corner(const koord origin, const koord size, const bool far_corner)
-{
-	return far_corner ? origin + size - koord(1, 1) : origin;
-}
-
-
 // All axial offsets within hex distance r of the origin — the hex disc
 // koord_distance(koord(0, 0), d) <= r.  A plain (-r..r)^2 double loop
 // is NOT a disc in axial coords: it reaches 2r hex steps along the
@@ -458,4 +445,183 @@ public:
 	iterator begin() const { return iterator(koord(min_dx(-r, r), -r), r); }
 	iterator end()   const { return iterator(koord(min_dx(r + 1, r), r + 1), r); }
 };
+
+
+/**
+ * The tiles of a building in one layout, as offsets from its origin tile.
+ *
+ * size.y rows of size.x tiles: tile (x, y) lies at u*x + v*y, where u and v
+ * are the southward directions of two hex axes (SE, S, SW, the first three
+ * koord::neighbours).  The cells are a parallelogram, and its origin is its
+ * northmost tile.  The axial rectangle u = SE, v = S is one of the three
+ * orientations a turn by 60° steps gives it (building_desc_t::get_footprint);
+ * SE and SW are 120° apart, so that footprint has its origin at an obtuse
+ * corner.
+ *
+ * The index y*size.x + x of tile (x, y) is the order of a layout's tiles
+ * in the pak.
+ *
+ *   for (koord d : footprint) { ... origin + d ... }
+ */
+class footprint_t
+{
+public:
+	koord u, v;
+	koord size;
+
+	explicit footprint_t(koord size_ = koord(1, 1), koord u_ = koord(1, 0), koord v_ = koord(0, 1)) :
+		u(u_), v(v_), size(size_) {}
+
+	uint32 count() const { return (uint32)size.x * (uint32)size.y; }
+
+	koord at(sint16 x, sint16 y) const { return u * x + v * y; }
+
+	koord at(uint32 index) const { return at((sint16)(index % size.x), (sint16)(index / size.x)); }
+
+	/// The tile opposite the origin.
+	koord far_corner() const { return at((sint16)(size.x - 1), (sint16)(size.y - 1)); }
+
+	/// The tile (x, y) at offset @p d, which may lie outside the footprint.
+	koord tile_at(koord d) const
+	{
+		// u and v are two hex steps on different axes, a basis of the lattice
+		// with determinant +-1, so the inverse is integral
+		const sint16 det = u.x * v.y - u.y * v.x;
+		return koord((sint16)((d.x * v.y - d.y * v.x) / det), (sint16)((u.x * d.y - u.y * d.x) / det));
+	}
+
+	bool contains(koord d) const
+	{
+		const koord t = tile_at(d);
+		return 0 <= t.x  &&  t.x < size.x  &&  0 <= t.y  &&  t.y < size.y;
+	}
+
+	/// Whether offset @p d is next to the footprint on its side towards
+	/// @p dir: one step that way from one of its tiles.
+	bool is_ahead(koord d, koord dir) const { return contains(d - dir)  &&  !contains(d); }
+
+	/// Hex distance from offset @p d to the nearest tile.
+	uint32 distance(koord d) const
+	{
+		// Clamping into the parallelogram, as koord_distance_to_rect does, finds
+		// the nearest tile when the axes meet at 60°: a hex symmetry takes them
+		// to SE and S.  At a 120° origin, clamp from the 60° corner next to it.
+		koord corner(0, 0), a = u;
+		if(  physical_dot_x2(u, v) < 0  ) {
+			corner = at((sint16)(size.x - 1), 0);
+			a = -u;
+		}
+		const footprint_t acute(size, a, v);
+		const koord t = acute.tile_at(d - corner);
+		return koord_distance(d, corner + acute.at(clamp<sint16>(t.x, 0, size.x - 1), clamp<sint16>(t.y, 0, size.y - 1)));
+	}
+
+	/// The axial bounding rectangle: lowest and highest q and r of a tile.
+	koord min_offset() const
+	{
+		const koord a = u * (sint16)(size.x - 1), b = v * (sint16)(size.y - 1);
+		return koord((sint16)(min(a.x, 0) + min(b.x, 0)), (sint16)(min(a.y, 0) + min(b.y, 0)));
+	}
+
+	koord max_offset() const
+	{
+		const koord a = u * (sint16)(size.x - 1), b = v * (sint16)(size.y - 1);
+		return koord((sint16)(max(a.x, 0) + max(b.x, 0)), (sint16)(max(a.y, 0) + max(b.y, 0)));
+	}
+
+	class iterator
+	{
+		const footprint_t *fp;
+		uint32 index;
+
+	public:
+		iterator(const footprint_t *f, uint32 i) : fp(f), index(i) {}
+		koord operator * () const { return fp->at(index); }
+		bool operator != (const iterator &other) const { return index != other.index; }
+		iterator &operator ++ () { index++; return *this; }
+	};
+
+	iterator begin() const { return iterator(this, 0); }
+	iterator end()   const { return iterator(this, count()); }
+};
+
+/// Whether two footprints have the same tiles, which a single row has along
+/// either of the other axes, and a transposed footprint along its axes swapped.
+static inline bool operator == (const footprint_t &a, const footprint_t &b)
+{
+	if (a.count() != b.count()) {
+		return false;
+	}
+	for (koord d : a) {
+		if (!b.contains(d)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static inline bool operator != (const footprint_t &a, const footprint_t &b)
+{
+	return !(a == b);
+}
+
+
+/**
+ * The tiles next to a footprint, as offsets from its origin.  The square-grid
+ * ring (-1..w) x (-1..h) of an axial rectangle has two corners that are two
+ * steps away from it.
+ *
+ *   for (koord d : footprint_ring(fp)) { ... origin + d ... }
+ */
+class footprint_ring
+{
+	const footprint_t fp;
+	koord lo, hi;
+
+public:
+	explicit footprint_ring(const footprint_t &f) :
+		fp(f), lo(f.min_offset() - koord(1, 1)), hi(f.max_offset() + koord(1, 1)) {}
+
+	class iterator
+	{
+		const footprint_ring *ring;
+		koord d;
+
+		void skip()
+		{
+			while (d.y <= ring->hi.y  &&  ring->fp.distance(d) != 1) {
+				step();
+			}
+		}
+		void step()
+		{
+			if (++d.x > ring->hi.x) {
+				d.x = ring->lo.x;
+				d.y++;
+			}
+		}
+
+	public:
+		iterator(const footprint_ring *r, koord start) : ring(r), d(start) { skip(); }
+		koord operator * () const { return d; }
+		bool operator != (const iterator &other) const { return d != other.d; }
+		iterator &operator ++ () { step(); skip(); return *this; }
+	};
+
+	iterator begin() const { return iterator(this, lo); }
+	iterator end()   const { return iterator(this, koord(lo.x, (sint16)(hi.y + 1))); }
+};
+
+
+// The engine names a footprint by its origin; a frame turned by half a turn
+// sees that tile as the far corner.
+static inline koord footprint_origin(const koord corner, const footprint_t &fp, const bool far_corner)
+{
+	return far_corner ? corner - fp.far_corner() : corner;
+}
+
+static inline koord footprint_corner(const koord origin, const footprint_t &fp, const bool far_corner)
+{
+	return far_corner ? origin + fp.far_corner() : origin;
+}
 #endif

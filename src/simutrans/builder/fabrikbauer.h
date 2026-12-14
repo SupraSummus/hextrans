@@ -135,25 +135,25 @@ private:
 	 * Checks if the site at @p pos is suitable for construction.
 	 *
 	 * @param pos
-	 * @param size Size of the building site
+	 * @param fp the footprint of the building
 	 * @param site
 	 * @param is_factory
 	 * @param cl allowed climates
 	 */
-	static bool check_construction_site(koord pos, koord size, factory_desc_t::site_t site, bool is_factory, climate_bits cl);
+	static bool check_construction_site(koord pos, const footprint_t &fp, factory_desc_t::site_t site, bool is_factory, climate_bits cl);
 
 	/**
 	 * Find a random site to place a factory.
 	 *
 	 * @param pos
 	 * @param radius Radius of the search circle around @p pos
-	 * @param size size of the building site
+	 * @param fp the footprint of the building
 	 * @param site
 	 * @param desc
 	 * @param ignore_climates
 	 * @param max_iterations
 	 */
-	static koord3d find_random_construction_site(koord pos, int radius, koord size, factory_desc_t::site_t site, const building_desc_t *desc, bool ignore_climates, uint32 max_iterations);
+	static koord3d find_random_construction_site(koord pos, int radius, const footprint_t &fp, factory_desc_t::site_t site, const building_desc_t *desc, bool ignore_climates, uint32 max_iterations);
 
 	/**
 	 * Checks if all factories in this factory tree can be rotated.
