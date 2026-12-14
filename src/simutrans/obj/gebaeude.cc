@@ -23,6 +23,7 @@ static pthread_mutex_t add_to_city_mutex = PTHREAD_MUTEX_INITIALIZER;
 #include "simobj.h"
 #include "way/schiene.h"
 #include "../simconst.h"
+#include "../simversion.h"
 #include "../simfab.h"
 #include "../display/simimg.h"
 #include "../display/simgraph.h"
@@ -63,6 +64,7 @@ static pthread_mutex_t add_to_city_mutex = PTHREAD_MUTEX_INITIALIZER;
 void gebaeude_t::init()
 {
 	tile = NULL;
+	facing = ribi_t::none;
 	anim_time = 0;
 	sync = false;
 	zeige_baugrube = false;
@@ -155,6 +157,7 @@ void gebaeude_t::rotate90()
 	if(  !welt->get_settings().is_half_turn_rotation()  ) {
 		return;
 	}
+	const ribi_t::ribi turned_facing = ribi_t::backward(facing);
 
 	// must or can rotate?
 	const building_desc_t* const building_desc = tile->get_desc();
@@ -188,6 +191,8 @@ void gebaeude_t::rotate90()
 			welt->set_nosave();
 		}
 	}
+	// after set_tile, which takes the folded facing of the turned tile
+	facing = turned_facing;
 }
 
 
@@ -232,6 +237,12 @@ void gebaeude_t::add_alter(uint32 a)
 void gebaeude_t::set_tile( const building_tile_desc_t *new_tile, bool start_with_construction )
 {
 	insta_zeit = welt->get_ticks();
+
+	// A tile of the same facing (other platform ends, an upgrade in place)
+	// keeps the facing; one that turns the building brings its own.
+	if(  tile == NULL  ||  tile->get_facing() != new_tile->get_facing()  ) {
+		facing = new_tile->get_facing();
+	}
 
 	if(!zeige_baugrube  &&  tile!=NULL) {
 		// mark old tile dirty
@@ -1005,6 +1016,13 @@ void gebaeude_t::rdwr(loadsave_t *file)
 		}
 	}
 
+	if(  file->is_hex_version_less(SAVE_VERSION_HEX_BUILDING_FACING)  ) {
+		facing = ribi_t::none; // for finish_rd
+	}
+	else {
+		file->rdwr_byte(facing);
+	}
+
 	if(file->is_loading()) {
 		anim_frame = 0;
 		anim_time = 0;
@@ -1021,6 +1039,11 @@ void gebaeude_t::rdwr(loadsave_t *file)
 bool gebaeude_t::finish_rd()
 {
 	player_t::add_maintenance(get_owner(), tile->get_desc()->get_maintenance(welt), tile->get_desc()->get_finance_waytype());
+
+	if(  facing == ribi_t::none  ) {
+		// from a save that did not hold it
+		facing = hausbauer_t::get_facing_ribi(welt->lookup(get_pos()), tile);
+	}
 
 	// citybuilding, but no town?
 	if(  tile->get_offset()==koord(0,0)  ) {
@@ -1094,7 +1117,7 @@ void gebaeude_t::cleanup(player_t *player)
 		grund_t * gr = welt->lookup( get_pos() );
 		if(gr) {
 			// the platform runs along the axis of the way
-			const ribi_t::ribi axis = ribi_t::doubles(hausbauer_t::get_facing_ribi(gr, tile));
+			const ribi_t::ribi axis = ribi_t::doubles(facing);
 			const koord far_step  = koord::step(axis & ribi_t::lower_half); // S, SE or SW
 			const koord near_step = koord::step(axis & ribi_t::upper_half); // N, NW or NE
 
@@ -1112,7 +1135,7 @@ void gebaeude_t::cleanup(player_t *player)
 				if(gb  &&  gb->get_tile()->get_desc()->has_platform_ends()) {
 					koord xy = gb->get_tile()->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
-					if(ribi_t::doubles(hausbauer_t::get_facing_ribi(gr, gb->get_tile())) == axis) {
+					if(ribi_t::doubles(gb->get_facing()) == axis) {
 						// the S, SE or SW neighbour's N, NW or NE end
 						const building_desc_t *nd = gb->get_tile()->get_desc();
 						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) | 4);
@@ -1135,7 +1158,7 @@ void gebaeude_t::cleanup(player_t *player)
 				if(gb  &&  gb->get_tile()->get_desc()->has_platform_ends()) {
 					koord xy = gb->get_tile()->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
-					if(ribi_t::doubles(hausbauer_t::get_facing_ribi(gr, gb->get_tile())) == axis) {
+					if(ribi_t::doubles(gb->get_facing()) == axis) {
 						// the N, NW or NE neighbour's S, SE or SW end
 						const building_desc_t *nd = gb->get_tile()->get_desc();
 						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) | 2);

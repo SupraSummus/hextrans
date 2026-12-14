@@ -120,6 +120,9 @@ public:
 	koord get_offset() const;
 
 	uint8 get_layout() const;
+
+	/// The facing of this tile's layout (building_desc_t::get_facing).
+	ribi_t::ribi get_facing() const;
 };
 
 /**

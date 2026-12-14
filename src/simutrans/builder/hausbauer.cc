@@ -638,34 +638,38 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 
 ribi_t::ribi hausbauer_t::get_facing_ribi(const grund_t* gr, const building_tile_desc_t* tile)
 {
-	const bool terminal = tile->get_desc()->is_terminal();
+	const building_desc_t* desc = tile->get_desc();
+	if (!desc->is_transport_building()) {
+		return tile->get_facing();
+	}
 
 	// read the ways the way tool_station_aux reads them to choose the layout
 	ribi_t::ribi ribi = ribi_t::none;
 	if (const weg_t* w = gr->get_weg_nr(0)) {
 		ribi = w->get_ribi_unmasked();
-		if (!terminal  &&  gr->has_two_ways()) {
+		if (!desc->is_terminal()  &&  gr->has_two_ways()) {
 			ribi |= gr->get_weg_nr(1)->get_ribi_unmasked();
 		}
 	}
 
-	if (terminal) {
-		return ribi_t::is_single(ribi) ? ribi : ribi_t::layout_to_ribi[tile->get_layout()];
+	if (desc->is_terminal()) {
+		return ribi_t::is_single(ribi) ? ribi : tile->get_facing();
 	}
 	const ribi_t::ribi axis = ribi_t::doubles(ribi);
-	return axis != ribi_t::none ? axis : tile->get_desc()->get_through_axis(tile->get_layout());
+	return axis != ribi_t::none ? axis : tile->get_facing();
 }
 
 
 gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d pos, int built_layout, const building_desc_t *desc, void *param)
 {
 	uint8 corner_layout = 6; // assume single building (for platform ends)
+	const ribi_t::ribi facing = get_facing_ribi(welt->lookup(pos), desc->get_tile(desc->adjust_layout(built_layout) % desc->get_all_layouts(), 0, 0));
 
 	// adjust layout of neighbouring building
 	if(desc->is_transport_building()  &&  desc->get_all_layouts()>1) {
 
 		// the platform runs along the axis of the way
-		const ribi_t::ribi axis = ribi_t::doubles(get_facing_ribi(welt->lookup(pos), desc->get_tile(desc->adjust_layout(built_layout) % desc->get_all_layouts(), 0, 0)));
+		const ribi_t::ribi axis = ribi_t::doubles(facing);
 		const koord far_step  = koord::step(axis & ribi_t::lower_half); // S, SE or SW
 		const koord near_step = koord::step(axis & ribi_t::upper_half); // N, NW or NE
 
@@ -709,7 +713,7 @@ gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d
 					koord xy = gb->get_tile()->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
 
-					if(ribi_t::doubles(get_facing_ribi(gr, gb->get_tile())) == axis) {
+					if(ribi_t::doubles(gb->get_facing()) == axis) {
 						// and the neighbour's N, NW or NE end
 						const building_desc_t *nd = gb->get_tile()->get_desc();
 						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) & ~4);
@@ -742,7 +746,7 @@ gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d
 				if(gb->get_tile()->get_desc()->has_platform_ends()) {
 					koord xy = gb->get_tile()->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
-					if(ribi_t::doubles(get_facing_ribi(gr, gb->get_tile())) == axis) {
+					if(ribi_t::doubles(gb->get_facing()) == axis) {
 						// and the neighbour's S, SE or SW end
 						const building_desc_t *nd = gb->get_tile()->get_desc();
 						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) & ~2);
@@ -793,6 +797,7 @@ gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d
 	else {
 		gb = new gebaeude_t(pos, player, tile);
 	}
+	gb->set_facing( facing );
 //DBG_MESSAGE("hausbauer_t::build_station_extension_depot()","building stop pri=%i",pri);
 
 	// remove pointer

@@ -1327,6 +1327,7 @@ uint32 loadsave_t::upstream_save_version(uint32 hex_version)
 	// entry N-1 for hex save version N
 	static const uint32 upstream[] = {
 		125006, // 1: the hex port on upstream 125.6
+		125006, // 2: the facing of buildings
 	};
 	static_assert(lengthof(upstream) == HEX_SAVE_VERSION, "one upstream save version per hex save version");
 	assert(  hex_version >= 1  &&  hex_version <= HEX_SAVE_VERSION  );

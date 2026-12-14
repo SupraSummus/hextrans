@@ -172,13 +172,11 @@ public:
 	static gebaeude_t* build_station_extension_depot(player_t* player, koord3d pos, int layout, const building_desc_t* desc, void* param = NULL);
 
 	/**
-	 * The direction a stop or depot built from @p tile on @p gr faces: its
-	 * single exit for a terminal (4 layout) building, both ends of its axis
-	 * for a through building.
-	 * The ways on @p gr tell, not the layout: building_desc_t::adjust_layout
-	 * folds the NE / SW layouts onto N / S, so the stored layout cannot
-	 * tell them apart.  Falls back to the layout where the ways don't
-	 * (no way, or a bent one).
+	 * The gebaeude_t::get_facing of a building built from @p tile on @p gr.
+	 * For a stop or depot the ways on @p gr tell, as they told the tool the
+	 * layout: its single exit for a terminal, the axis for a through one.
+	 * Otherwise, and where the ways don't tell (no way, or a bent one),
+	 * the facing of the tile.
 	 */
 	static ribi_t::ribi get_facing_ribi(const grund_t* gr, const building_tile_desc_t* tile);
 
