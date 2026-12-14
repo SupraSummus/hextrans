@@ -126,22 +126,18 @@ leitung_t::~leitung_t()
 	grund_t *gr = welt->lookup(get_pos());
 	if(gr) {
 		leitung_t *conn[4];
-		int neighbours = gimme_neighbours(conn);
+		gimme_neighbours(conn);
 		gr->obj_remove(this);
 		set_flag( obj_t::not_on_map );
 
-		if(neighbours>1) {
-			// only reconnect if two connections ...
-			bool first = true;
-			for(int i=0; i<4; i++) {
-				if(conn[i]!=NULL) {
-					if(!first) {
-						// replace both nets
-						powernet_t *new_net = new powernet_t();
-						conn[i]->replace(new_net);
-					}
-					first = false;
+		// the first neighbour keeps the net, the others may now be cut off
+		bool first = true;
+		for(int i=0; i<4; i++) {
+			if(conn[i]!=NULL) {
+				if(!first) {
+					conn[i]->replace(new powernet_t());
 				}
+				first = false;
 			}
 		}
 
@@ -152,11 +148,9 @@ leitung_t::~leitung_t()
 			}
 		}
 
-		if(neighbours==0) {
-			delete net;
-		}
 		player_t::add_maintenance(get_owner(), -get_maintenance(), powerline_wt);
 	}
+	set_net(NULL);
 }
 
 
@@ -174,6 +168,13 @@ void leitung_t::rotate90()
 {
 	obj_t::rotate90();
 	ribi = ribi_t::rotate90( ribi );
+}
+
+
+void leitung_t::set_net(powernet_t* p)
+{
+	powernet_t::change_member(net, p);
+	net = p;
 }
 
 
@@ -251,14 +252,10 @@ void leitung_t::verbinde()
 		}
 	}
 	else if(new_net) {
-		powernet_t *my_net = get_net();
 		for( uint8 i=0;  i<4;  i++  ) {
 			if(conn[i] && conn[i]->get_net()!=new_net) {
 				conn[i]->replace(new_net);
 			}
-		}
-		if(my_net && my_net!=new_net) {
-			delete my_net;
 		}
 	}
 }
