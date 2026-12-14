@@ -2401,6 +2401,16 @@ const char *tool_change_water_height_t::work( player_t *, koord3d pos )
 
 				welt->set_water_hgt_nocheck(x, y, new_water_height );
 				welt->access(x, y)->correct_water();
+			}
+		}
+	}
+
+	// Climates only once every tile has its water: a tile at groundwater
+	// level next to water becomes beach, so judging it against a
+	// neighbour the loop has yet to drain would leave the beach behind.
+	for(  int y = 1;  y<welt->get_size().y - 1;  y++  ) {
+		for(  int x = 1;  x<welt->get_size().x - 1;  x++  ) {
+			if(  stage[array_koord(x,y)] > -1  ) {
 				welt->calc_climate( koord( x, y ), true );
 			}
 		}
