@@ -9,6 +9,13 @@ on:
   pull_request:
 name: Automated Tests
 
+env:
+  # ccache 4 defaults to ~/.cache/ccache; the cache steps below save this
+  # directory, so name it.
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  # Each run saves the cache it restored plus its new objects; this caps it.
+  CCACHE_MAXSIZE: 1G
+
 jobs:
   run-tests-linux:
     runs-on: ubuntu-24.04
@@ -86,13 +93,14 @@ jobs:
     - name: Cache
       uses: actions/cache@v4
       with:
-        path: ~/.ccache
+        path: ${{ env.CCACHE_DIR }}
         key: ccache:${{ github.job }}:${{ github.ref }}:${{ github.sha }}
         restore-keys: |
           ccache:${{ github.job }}:${{ github.ref }}
           ccache:${{ github.job }}
     - name: Configure Simutrans Build
       run: |
+        ccache --zero-stats
         autoconf
         CC="ccache clang" CXX="ccache clang++" ./configure
         echo "FLAGS += -Wno-cast-align" >> config.default
@@ -108,6 +116,7 @@ jobs:
       # the default `make` target.
       run: |
         CC="ccache clang" CXX="ccache clang++" make -C src/makeobj -j$(nproc)
+        ccache --show-stats
     - name: Install pak64
       run: |
         pushd simutrans
@@ -212,9 +221,58 @@ jobs:
         export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
         export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
         python3 -m unittest discover -v -s tools/nwc_protocol_test -t .
+    - name: Run HTTP e2e suite
+      # Baseline coverage for the four HTTP call sites ahead of the
+      # libcurl migration (see documentation/libcurl-port.md).  Drives
+      # the in-house code today via -listserver / -ip_query_host
+      # pointed at tools/http_fixture/server.py, so a regression in
+      # either the in-house path or its libcurl replacement surfaces
+      # here under the same ASAN/UBSAN config as the scenario suite.
+      run: |
+        export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
+        export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
+        python3 tools/http_fixture/test_e2e.py
+
+  replay-fuzz-corpora:
+    # Its own job, in parallel with run-tests-linux: it builds the engine
+    # again through CMake and needs nothing from the other job's build.
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+    - name: Install dependencies
+      run: |
+        sudo apt-get -y update
+        sudo apt-get -ym install libbz2-dev zlib1g-dev libpng-dev libcurl4-openssl-dev clang-18 libclang-rt-18-dev cmake ccache
+    - name: Cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ccache:${{ github.job }}:${{ github.ref }}:${{ github.sha }}
+        restore-keys: |
+          ccache:${{ github.job }}:${{ github.ref }}
+          ccache:${{ github.job }}
+    - name: Build fuzz harnesses
+      run: |
+        ccache --zero-stats
+        cmake -S . -B build-fuzz \
+          -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
+          -DSIMUTRANS_BUILD_FUZZERS=ON \
+          -DSIMUTRANS_SANITIZE_ADDRESS=ON -DSIMUTRANS_SANITIZE_UNDEFINED=ON \
+          -DSIMUTRANS_BACKEND=none -DCMAKE_BUILD_TYPE=Debug
+        cmake --build build-fuzz --target svnheader
+        cmake --build build-fuzz --target fuzz_nettool fuzz_pak fuzz_command_preauth fuzz_savegame -j$(nproc)
+        ccache --show-stats
+    - name: Install pak64
+      run: |
+        pushd simutrans
+        ../tools/get_pak.sh pak64
+        popd
+    - name: Install language files
+      run: tools/get_lang_files.sh
     - name: Replay fuzz corpora
-      # Builds the libFuzzer harnesses under src/fuzz/ and replays each
-      # committed corpus in one-shot mode (-runs=0): every file is
+      # Replays each committed corpus of the libFuzzer harnesses under
+      # src/fuzz/ in one-shot mode (-runs=0): every file is
       # consumed once, no mutation.  Any input that crashes / leaks /
       # trips ASAN/UBSAN fails the job.  The corpus holds generated
       # smoke seeds (build/wiring check) and minimized bug reproducers
@@ -225,13 +283,6 @@ jobs:
       # baseline is clean and a leak in replay is a real regression.
       run: |
         export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
-        cmake -S . -B build-fuzz \
-          -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
-          -DSIMUTRANS_BUILD_FUZZERS=ON \
-          -DSIMUTRANS_SANITIZE_ADDRESS=ON -DSIMUTRANS_SANITIZE_UNDEFINED=ON \
-          -DSIMUTRANS_BACKEND=none -DCMAKE_BUILD_TYPE=Debug
-        cmake --build build-fuzz --target svnheader
-        cmake --build build-fuzz --target fuzz_nettool fuzz_pak fuzz_command_preauth fuzz_savegame -j$(nproc)
         ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=1" \
           ./build-fuzz/src/fuzz/fuzz_nettool -runs=0 src/fuzz/corpus/nettool/
         ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=1" \
@@ -253,14 +304,3 @@ jobs:
           ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0" \
             ./build-fuzz/src/fuzz/fuzz_savegame -detect_leaks=0 "$PWD/$f"
         done
-    - name: Run HTTP e2e suite
-      # Baseline coverage for the four HTTP call sites ahead of the
-      # libcurl migration (see documentation/libcurl-port.md).  Drives
-      # the in-house code today via -listserver / -ip_query_host
-      # pointed at tools/http_fixture/server.py, so a regression in
-      # either the in-house path or its libcurl replacement surfaces
-      # here under the same ASAN/UBSAN config as the scenario suite.
-      run: |
-        export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
-        export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
-        python3 tools/http_fixture/test_e2e.py
