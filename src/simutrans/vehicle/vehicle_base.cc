@@ -16,6 +16,7 @@
 #include "../simconvoi.h"
 #include "../descriptor/sprite_dir.h"
 #include "screen_chord.h"
+#include "junction.h"
 
 
 // dx, dy: the screen vector of the chord through the tile, in W/8 (see
@@ -122,6 +123,7 @@ bool vehicle_base_t::is_about_to_hop( const sint8 neu_xoff, const sint8 neu_yoff
 vehicle_base_t::vehicle_base_t():
 	obj_t()
 {
+	entry_edge = ribi_t::none;
 	image = IMG_EMPTY;
 	set_flag( obj_t::is_vehicle );
 	steps = 0;
@@ -137,6 +139,7 @@ vehicle_base_t::vehicle_base_t():
 vehicle_base_t::vehicle_base_t(koord3d pos):
 	obj_t(pos)
 {
+	entry_edge = ribi_t::none;
 	image = IMG_EMPTY;
 	set_flag( obj_t::is_vehicle );
 	pos_next = pos;
@@ -159,6 +162,7 @@ void vehicle_base_t::rotate90()
 	koord chord(dx, dy);
 	obj_t::rotate90();
 	direction = ribi_t::rotate_for_map_rotate90(direction );
+	entry_edge = ribi_t::rotate_for_map_rotate90(entry_edge);
 	pos_next.rotate90( welt->get_map_shape() );
 	// The chord and its start are lattice vectors and turn with the map.
 	if(  rotate_screen_lattice_vector( chord, 1, 1 )  ) {
@@ -483,95 +487,28 @@ sint16 vehicle_base_t::get_hoff(const sint16 raster_width) const
 }
 
 
-/* true, if one could pass through this field
- * also used for citycars, thus defined here
- */
-vehicle_base_t *vehicle_base_t::no_cars_blocking( const grund_t *gr, const convoi_t *cnv, const uint8 current_direction, const uint8 next_direction, const uint8 next_90direction )
+// The rule of documentation/hex-junctions.md.
+vehicle_base_t *vehicle_base_t::no_cars_blocking( const grund_t *gr, const convoi_t *cnv, ribi_t::ribi entry, ribi_t::ribi exit )
 {
-	// Search vehicle
+	const junction_rule_t rule( 6, welt->get_settings().is_drive_left() );
 	for(  uint8 pos=1;  pos<(uint8)gr->obj_count();  pos++  ) {
-		if(  vehicle_base_t* const v = obj_cast<vehicle_base_t>(gr->obj_bei(pos))  ) {
-			if(  v->get_typ()==obj_t::pedestrian  ) {
-				continue;
+		vehicle_base_t* const v = obj_cast<vehicle_base_t>(gr->obj_bei(pos));
+		if(  !v  ||  v->get_typ()==obj_t::pedestrian  ||  v->get_waytype()!=road_wt  ) {
+			continue;
+		}
+		bool other_moving = false;
+		if(  road_vehicle_t const* const at = obj_cast<road_vehicle_t>(v)  ) {
+			if(  cnv == at->get_convoi()  ) {
+				continue; // ourself
 			}
-
-			// check for car
-			uint8 other_direction=255;
-			bool other_moving = false;
-			if(  road_vehicle_t const* const at = obj_cast<road_vehicle_t>(v)  ) {
-				// ignore ourself
-				if(  cnv == at->get_convoi()  ) {
-					continue;
-				}
-				other_direction = at->get_direction();
-				other_moving = at->get_convoi()->get_akt_speed() > kmh_to_speed(1);
-			}
-			// check for city car
-			else if(  v->get_waytype() == road_wt  ) {
-				other_direction = v->get_direction();
-				if(  private_car_t const* const sa = obj_cast<private_car_t>(v)  ){
-					other_moving = sa->get_current_speed() > 1;
-				}
-			}
-
-			// ok, there is another car ...
-			if(  other_direction != 255  ) {
-				if(  next_direction == other_direction  &&  !ribi_t::is_threeway(gr->get_weg_ribi(road_wt))  ) {
-					// cars going in the same direction and no crossing => that mean blocking ...
-					return v;
-				}
-
-				const ribi_t::ribi other_90direction = (gr->get_pos().get_2d() == v->get_pos_next().get_2d()) ? other_direction : calc_direction(gr->get_pos(), v->get_pos_next());
-				if(  other_90direction == next_90direction  ) {
-					// Want to exit in same as other   ~50% of the time
-					return v;
-				}
-
-				// HEX-PORT: 4-way crossroads collision logic baked in
-				// rotate45 (one-lane cross) and rotate90 (perpendicular).
-				// Under hex, crossroads have 3 or 6 arms at 60° spacing;
-				// rotate45 → rotate60, rotate90 → two rotate60 calls
-				// (via rotate_perpendicular).  Collision
-				// behaviour is approximate; a real hex-crossroads port
-				// is tracked in TODO.md → "Building / crossing cluster".
-				const bool drives_on_left = welt->get_settings().is_drive_left();
-				const bool across = next_direction == (drives_on_left ? ribi_t::rotate60l(next_90direction) : ribi_t::rotate60(next_90direction)); // turning across the opposite directions lane
-				const bool other_across = other_direction == (drives_on_left ? ribi_t::rotate60l(other_90direction) : ribi_t::rotate60(other_90direction)); // other is turning across the opposite directions lane
-				if(  other_direction == next_direction  &&  !(other_across || across)  ) {
-					// entering same straight waypoint as other ~18%
-					return v;
-				}
-
-				const bool straight = next_direction == next_90direction; // driving straight
-				const ribi_t::ribi current_90direction = straight ? ribi_t::backward(next_90direction) : (ribi_t::ribi)((~(next_direction|ribi_t::backward(next_90direction))) & ribi_t::all);
-				const bool other_straight = other_direction == other_90direction; // other is driving straight
-				const bool other_exit_same_side = current_90direction == other_90direction; // other is exiting same side as we're entering
-				const bool other_exit_opposite_side = ribi_t::backward(current_90direction) == other_90direction; // other is exiting side across from where we're entering
-				if(  across  &&  ((ribi_t::is_perpendicular(current_90direction,other_direction)  &&  other_moving)  ||  (other_across  &&  other_exit_opposite_side)  ||  ((other_across  ||  other_straight)  &&  other_exit_same_side  &&  other_moving) ) )  {
-					// other turning across in front of us from orth entry dir'n   ~4%
-					return v;
-				}
-
-				const bool headon = ribi_t::backward(current_direction) == other_direction; // we're meeting the other headon
-				// HEX-PORT: old rotate90 → rotate_perpendicular.
-				const ribi_t::ribi perpendicular_90 = drives_on_left
-					? ribi_t::rotate_perpendicular_l(next_90direction)
-					: ribi_t::rotate60 (ribi_t::rotate60 (next_90direction));
-				const bool other_exit_across = perpendicular_90 == other_90direction; // other is exiting by turning across the opposite directions lane
-				if(  straight  &&  (ribi_t::is_perpendicular(current_90direction,other_direction)  ||  (other_across  &&  other_moving  &&  (other_exit_across  ||  (other_exit_same_side  &&  !headon))) ) ) {
-					// other turning across in front of us, but allow if other is stopped - duplicating historic behaviour   ~2%
-					return v;
-				}
-				else if(  other_direction == current_direction  &&  current_90direction == ribi_t::none  ) {
-					// entering same diagonal waypoint as other   ~1%
-					return v;
-				}
-
-				// else other car is not blocking   ~25%
-			}
+			other_moving = at->get_convoi()->get_akt_speed() > kmh_to_speed(1);
+		}
+		else if(  private_car_t const* const sa = obj_cast<private_car_t>(v)  ) {
+			other_moving = sa->get_current_speed() > 1;
+		}
+		if(  rule.blocks( v->entry_edge, ribi_type(gr->get_pos(), v->get_pos_next()), other_moving, entry, exit )  ) {
+			return v;
 		}
 	}
-
-	// way is free
 	return NULL;
 }

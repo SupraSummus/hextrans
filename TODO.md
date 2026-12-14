@@ -496,11 +496,9 @@ the same scenario test covers its cleanup.
 and read off-map heights at the far edges, which the rotated run exposed;
 the other sites want the same review against `is_within_limits`.
 
-**`ribi_t::rotate_perpendicular` / `_l` sweep.**
+**`ribi_t::rotate_perpendicular` sweep.**
 Square-era "90° off this direction" sites, stubbed to `rotate60`.
-The collision sites (`road_vehicle.cc`, `pedestrian.cc`, `vehicle_base.cc`)
-go with the junction port (see "Crossroads collision FSM").
-The rest are build geometry:
+They are build geometry:
 broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`),
 canal orthogonality (`wasser.cc`),
 and the parallel-way and shore-perpendicular heuristics in `simtool.cc`.
@@ -548,15 +546,12 @@ the wrong branch.  Bound to the "Powerline 3rd hex axis" sprite
 cluster above; retires together with that cluster (along with
 `is_straight_ns` itself).
 
-**`ribi_t::is_perpendicular` 2-axis vs 3-axis.**  Under hex there
-is no true 90° axis relation; the current predicate returns true
-when x and y together span more than one hex axis (= "different
-axes").  Callers in `route.cc`, `wegbauer.cc`, `vehicle_base.cc`
-use this for collision avoidance and pathfinding.  Each needs
-review: some want "different axis" (current semantic fits), some
-may want "specific axis pair" for crossings that only care about
-2 of 3 hex axes.  Not a silent bug today but the semantic shift
-from 2-axis to 3-axis is a gameplay choice.
+**`ribi_t::is_perpendicular` 2-axis vs 3-axis.**
+Hex has no 90° relation between axes;
+the predicate is true when x and y lie on different axes.
+The pathfinding in `route.cc` and `wegbauer.cc` calls it.
+Next move: per caller, decide whether "different axis" fits
+or the check wants one particular pair of the three axes.
 
 **Vehicle direction enum — compound 2-step displacements.**
 `vehicle_base_t::calc_set_direction(start, end)` is called both with
@@ -763,11 +758,16 @@ derive them from `chord_left_offset` like the pedestrians' far sidewalk.
 of the tiles before and after a tile,
 which files the off-axis chords of 60° bends as NE, SW or none,
 so it names only one of the two edges such a chord lies between.
-`can_go_alte_richtung` works around it by adding the route's first step,
-and `no_cars_blocking` reads the entry edge from it.
-Next move: once the junction port keeps the entry edge in `vehicle_base_t`
-(see "Crossroads collision FSM"),
-test the going-backwards against it and drop the added step.
+`can_go_alte_richtung` works around it by adding the route's first step.
+Next move: test the going-backwards against `vehicle_base_t::entry_edge`
+and drop the added step.
+
+A pedestrian turning on its own sidewalk
+crosses the corner in `ped_offset * sqrt(2)` steps (`pedestrian_t::hop`),
+the corner of a square turn.
+On hex the 60° and the 120° turn have corners of different lengths.
+Next move: take the length of the chord between the two sidewalk points
+`ped_offset` in from the entry and exit edges.
 
 Zoom levels where the tile raster width is not a multiple of 4
 break the hex lattice: `u = W/4` truncates,
@@ -979,8 +979,9 @@ sweep in "ribi_t — audit surfaces".  Shared trigger is "hex
 crossroads have a real design" — the design choice is **full
 3-axis** (Y- and 6-way intersections are first-class, not
 forbidden or projected onto 2 axes).  The traffic-light FSM has
-landed under that policy; collision avoidance
-and airport layout still need porting against the same choice.
+landed under that policy, and so has collision avoidance
+(`documentation/hex-junctions.md`);
+the airport layout still needs porting against the same choice.
 
 *Stop and depot facing is read from the way.*
 `get_layout()` is folded for NE and SW
@@ -993,36 +994,11 @@ Next move: store the real facing in `gebaeude_t` with the next save-format bump,
 read it first in `get_facing_ribi`,
 then drop the way-derived path and the fallback.
 
-*Crossroads collision FSM.*
-`vehicle_base_t::no_cars_blocking` and the "do not block intersections" test
-in `road_vehicle_t::can_enter_tile` still run upstream's square rules
-with `rotate60` in place of `rotate45` and `rotate90`.
-Transcribed and enumerated over a 6-way junction,
-they miss 158 of the 360 crossing pairs of moving cars,
-block 66 pairs that do not cross,
-and give 136 different answers once the scene turns by 60°;
-the side-arm test checks the arm 120° to the right
-but the one 60° to the left when driving on the left.
-`documentation/hex-junctions.md` has the rule that replaces them.
-Next move, one PR:
-the rule as grid-neutral functions,
-checked by `tools/hex_junction_test/`
-against upstream's five rules, transcribed, on the square;
-the entry edge in `vehicle_base_t`;
-`no_cars_blocking` taking the entry and exit edge,
-its callers in `road_vehicle.cc` and `simroadtraffic.cc`,
-the junction test as `is_threeway` and the pedestrian turn,
-dropping their `rotate_perpendicular` calls;
-a scenario with bus lines through a Y and a 6-way junction from every arm,
-each reaching its trips in time, in the rotated suite too.
-A drive-on-left variant waits for the setter
-named in "Drive-on-left NE and SW sign images".
-
 *Airport layout.*  `ai_passenger.cc:499` builds a hex diamond
 using 4 of 6 hex edges (taxiway crosses on N-S and old-E-W = hex
 SE-NW), which compiles and produces something playable but is not
-a real hex airport.  Lands together with the other items here when
-crossroads design lands.
+a real hex airport.
+Next move: lay the runway and taxiways out on all three axes.
 
 ## AI players — site selection still square
 

@@ -449,26 +449,22 @@ bool private_car_t::can_enter_tile(grund_t *gr)
 		return false;
 	}
 
-	// calculate new direction
-	// are we just turning around?
-	const uint8 this_direction = get_direction();
+	// edges of the tile we enter, from here and to pos_next_next
+	const ribi_t::ribi entry = ribi_type(pos_next, get_pos());
+	const ribi_t::ribi exit = ribi_type(pos_next, pos_next_next);
 	bool frei = false;
 	if(  get_pos()==pos_next_next  ) {
 		// turning around => single check
-		const uint8 next_direction = ribi_t::backward(this_direction);
-		frei = (NULL == no_cars_blocking( gr, NULL, next_direction, next_direction, next_direction ));
+		frei = (NULL == no_cars_blocking( gr, NULL, entry, exit ));
 
 		// do not block railroad crossing
 		if(frei  &&  gr->get_crossing()) {
 			// look back for turning
 			const grund_t *gr_current = welt->lookup(get_pos());
-			frei = (NULL == no_cars_blocking(gr_current, NULL, next_direction, next_direction, next_direction ));
+			frei = (NULL == no_cars_blocking( gr_current, NULL, ribi_t::backward(exit), ribi_t::none ));
 		}
 	}
 	else {
-		// driving on: check for crossings etc. too
-		const uint8 next_direction = this->calc_direction(get_pos(), pos_next_next);
-
 		// do not block this crossing (if possible)
 		if(ribi_t::is_threeway(str->get_ribi_unmasked())) {
 			// but leaving from railroad crossing is more important
@@ -479,11 +475,10 @@ bool private_car_t::can_enter_tile(grund_t *gr)
 			}
 			grund_t *test = welt->lookup(pos_next_next);
 			if(  test  ) {
-				uint8 next_90direction = this->calc_direction(pos_next, pos_next_next);
-				frei = (NULL == no_cars_blocking( gr, NULL, this_direction, next_direction, next_90direction ));
+				frei = (NULL == no_cars_blocking( gr, NULL, entry, exit ));
 				if(  frei  ) {
 					// check, if it can leave this crossings
-					frei = (NULL == no_cars_blocking( test, NULL, next_direction, next_90direction, next_90direction ));
+					frei = (NULL == no_cars_blocking( test, NULL, ribi_t::backward(exit), ribi_t::none ));
 				}
 			}
 			// this fails with two crossings together; however, I see no easy way out here ...
@@ -494,7 +489,7 @@ bool private_car_t::can_enter_tile(grund_t *gr)
 			// Overtaking vehicles shouldn't have anything blocking them
 			if(  !is_overtaking()  ) {
 				// not a crossing => skip 90 degrees check!
-				vehicle_base_t *dt = no_cars_blocking( gr, NULL, this_direction, next_direction, next_direction );
+				vehicle_base_t *dt = no_cars_blocking( gr, NULL, entry, exit );
 				if(  dt  ) {
 					if(dt->is_stuck()) {
 						// previous vehicle is stuck => end of traffic jam ...
@@ -550,10 +545,9 @@ bool private_car_t::can_enter_tile(grund_t *gr)
 					// should not reach here!
 					break;
 				}
-				const uint8 next_direction = ribi_type(dir);
-				const uint8 nextnext_direction = ribi_type(dir);
+				const ribi_t::ribi next_direction = ribi_type(dir);
 				// test next field after way crossing
-				if(no_cars_blocking( test, NULL, next_direction, nextnext_direction, nextnext_direction )) {
+				if(no_cars_blocking( test, NULL, ribi_t::backward(next_direction), next_direction )) {
 					return false;
 				}
 				// ok, left the crossing
@@ -777,6 +771,7 @@ void private_car_t::hop(grund_t* to)
 	}
 	calc_image();
 
+	entry_edge = ribi_type(pos_next, get_pos());
 	set_pos(pos_next);
 	enter_tile(to);
 

@@ -3,8 +3,8 @@
 What blocks a road vehicle about to enter a junction tile (#286),
 the question `vehicle_base_t::no_cars_blocking` answers.
 Y- and 6-way junctions are first-class.
-The code does not follow this yet;
-`TODO.md` → "Crossroads collision FSM" tracks the port.
+`vehicle/junction.h` holds the rule
+and `tools/hex_junction_test` checks it against upstream's.
 
 ## The rule
 
@@ -12,7 +12,9 @@ A vehicle crosses a tile from an entry edge to an exit edge.
 Where one of the two is not known,
 it goes straight on:
 a vehicle that ends its route on the tile has no exit,
-and a private car loaded from a save has no entry.
+and one put on the tile, at the start of its route
+or as a private car loaded from a save, has no entry.
+A car with neither has no movement and blocks nothing.
 
 Put two lane points on every edge of the tile,
 inbound then outbound in clockwise order when driving on the right,
@@ -75,8 +77,5 @@ and a 6-way junction two opposite arms.
 
 ## What each vehicle carries
 
-The exit edge of a car on the tile is the step to its `pos_next`.
-The entry edge is kept in `vehicle_base_t`,
-set with the chord in `calc_set_direction`.
-It is not saved:
-`convoi_t::finish_rd` restores it from the route tiles.
+The exit edge of a car on the tile is the step to its `pos_next`,
+the entry edge is `vehicle_base_t::entry_edge`.

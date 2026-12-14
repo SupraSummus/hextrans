@@ -337,9 +337,11 @@ void vehicle_t::initialise_journey(route_t::index_t start_route_index, bool reca
 		// always set pos_next
 		pos_next = r.at(route_index);
 		assert(get_pos() == r.at(start_route_index));
-		// the vehicle stays in its tile: refresh its length as hop() set it,
+		// the vehicle stays in its tile: refresh what hop() set,
 		// from the tile before this one to the next
-		steps_next = calc_chord_steps_next(r.at(start_route_index > 0 ? start_route_index - 1 : 0), get_pos(), pos_next);
+		const koord3d prev = r.at(start_route_index > 0 ? start_route_index - 1 : 0);
+		steps_next = calc_chord_steps_next(prev, get_pos(), pos_next);
+		entry_edge = ribi_type(get_pos(), prev);
 	}
 	else {
 		// set pos_next
@@ -351,6 +353,7 @@ void vehicle_t::initialise_journey(route_t::index_t start_route_index, bool reca
 			check_for_finish = true;
 		}
 		set_pos(r.at(start_route_index));
+		entry_edge = ribi_t::none;
 
 		// recalc directions
 		previous_direction = direction;
@@ -537,6 +540,7 @@ void vehicle_t::hop(grund_t* gr)
 
 	koord3d pos_prev = get_pos();
 	set_pos( pos_next );  // next field
+	entry_edge = ribi_type(get_pos(), pos_prev);
 	if(route_index<cnv->get_route()->get_count()-1) {
 		route_index ++;
 		pos_next = cnv->get_route()->at(route_index);
