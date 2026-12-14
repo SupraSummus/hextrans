@@ -32,7 +32,9 @@ working — edit `AGENTS.md`, both names resolve to it.
 
 This fork of Simutrans is transitioning from the upstream square-tile
 grid to a **hexagonal grid**. **`TODO.md`** is the live list of items
-still to do. Key design decisions (flat-top hex, right-prism
+still to do;
+the pakset, `SupraSummus/hextrans-pak128`,
+keeps its own `TODO.md`. Key design decisions (flat-top hex, right-prism
 z-stacking, in-place port) are summarised below.
 
 ## Approach
