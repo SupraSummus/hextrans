@@ -31,6 +31,9 @@ The engine is --exe, else build-release/ (a headless Release build:
 `cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DSIMUTRANS_BACKEND=none`),
 else whatever tools/ai_soak.py would pick.  Each game gets a fresh user dir.
 Results go to --out: links.csv, round-N.policy and best.policy.
+
+Fitting a whole game's wealth instead (CMA-ES, tried and dropped) settles on
+never building: one number for a dozen links, most of which lose.
 """
 import argparse
 import csv

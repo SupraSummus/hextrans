@@ -9,7 +9,7 @@ Usage:
     tools/ai_soak.py --policy tools/ai_policies/pak64-goods.policy 2  # a goods AI policy
     tools/ai_soak.py --passenger-policy tools/ai_policies/explore.policy 2
 
-Each seed is one engine run (see AGENTS.md, `-ai_soak`): a generated map with
+Each seed is one engine run (`-ai_soak` in simmain.cc): a generated map with
 cities and industry (square, or with --shape the W x H x D hexagon of
 documentation/map-shape.md), one goods and one passenger AI, stepped flat out
 to the given game month.  A run passes if the engine exits cleanly and its last
@@ -23,6 +23,9 @@ The engine is --exe, else the first of build-headless/ and build/ (cmake) or ./s
 pak64 is fetched into simutrans/pak on first use, as tools/test.py does.
 Seeds run in parallel (--jobs, default one per core), each with its own user dir
 ($XDG_DATA_HOME/simutrans under build/ai-soak-data), so runs leave ~/simutrans alone.
+
+CI's make build defines NDEBUG, so there a failed assert shows up later as a
+null-handle crash; reproduce in a Debug build to get the assert.
 """
 import argparse
 import os

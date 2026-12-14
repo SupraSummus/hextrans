@@ -164,9 +164,12 @@ function lower_hex_tile_pair_S(pl, q, r, z)
 // Raise a 1-tile hex hill at (q, r, z) and surround it with 6 surface
 // tunnel mouths converging underground — one per hex axis.  Recipe:
 // one full S-axis drill creates the (q, r-1)/(q, r+1) mouth pair;
-// the four remaining hex neighbours then drill (no ctrl) and join
-// the buried network as branches via `find_end_pos`'s ist_tunnel
-// path.  See AGENTS.md "Hex test-authoring primer" for the why.
+// the four remaining hex neighbours then drill without ctrl, and
+// `find_end_pos` joins each to the buried tunnel as a branch.
+// Ctrl-flag mouths would lay a way with ribi 0, which fails the
+// single-ribi gates of depots and signals.  A branched network refuses
+// piecemeal removal ("This tunnel branches"), so clean up with
+// set_flags(2) throughout.
 // Returns the 6 mouth coords.
 function raise_hex_hill_with_six_mouths(pl, q, r, z, tunnel_desc)
 {

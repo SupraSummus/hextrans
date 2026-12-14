@@ -10,8 +10,7 @@ below.
 
 One subdirectory per harness: `nettool/`, `pak/`, `command_preauth/`,
 `savegame/` (see "Savegames" below).
-The harnesses themselves are documented in `AGENTS.md` (search
-"fuzz_").
+Each harness documents itself in its file header.
 
 ## Two committed categories
 
@@ -75,7 +74,7 @@ built to stay leak-clean per iteration so a leak in replay is a real
 regression (`fuzz_pak` tears down the descriptor DAG;
 `fuzz_command_preauth` resets `socket_list_t`, and its fatal hook throws
 into an exception-safe `read_from_packet` so a rejected input unwinds
-leak-clean — see `AGENTS.md`).  Active mutation
+leak-clean — see the harness headers).  Active mutation
 campaigns run with `detect_leaks=1` too, except `fuzz_command` (the
 in-process world harness), whose per-rebuild freelist retention is
 reachable, not a pluggable leak, so it runs `detect_leaks=0` — the
@@ -90,7 +89,7 @@ and with one input per process there is no per-input leak to find.
 which `fuzz_savegame` reads the way the game does.
 The seed `ai_soak.sve` is a 32×32 world
 with cities, industry and both AIs' lines and convoys,
-saved by `-ai_soak 32 1 -until 1931.3` (see `AGENTS.md`);
+saved by `-ai_soak 32 1 -until 1931.3` (see `tools/ai_soak.py`);
 CI also replays the `tests/*.sve` fixtures.
 A reproducer is the shortest prefix of the crashing save
 that still crashes at the same place, gzipped.
