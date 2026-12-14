@@ -1366,15 +1366,18 @@ retention gone because each child reclaims its pages on exit).
 
 So a real campaign wants **fork-after-init** (AFL++ fork mode or
 Centipede); the in-process libFuzzer build is the structured-input dev
-surface.  It is *not* wired into CI yet (unlike `fuzz_nettool` / `fuzz_pak`
-/ `fuzz_command_preauth`): a `-runs=0` replay gate is feasible and would
-lock in the handler fixes below, but it needs more plumbing than the
-others — the `fuzz_command` target added to the "Replay fuzz corpora"
-step, pak64 + base files on disk in that job (the parser-only fuzzers
-need neither), `detect_leaks=0` (per the incomplete per-world teardown
-above, vs the others' `detect_leaks=1`), an absolute `SIMUTRANS_FUZZ_BASE`,
-and a committed seed corpus under `src/fuzz/corpus/command/` (a generator
-hitting each fixed tool + the minimized repros).  Concrete next steps:
+surface.
+It is *not* wired into CI yet,
+though a `-runs=0` replay gate would lock in the handler fixes below.
+The `replay-fuzz-corpora` job already sets up what it needs for `fuzz_savegame`:
+pak64 and base files under an absolute `SIMUTRANS_FUZZ_BASE`,
+run with `detect_leaks=0`
+(here because of the incomplete per-world teardown above).
+What is left is `fuzz_command` in the job's build step,
+a replay line,
+and a committed seed corpus under `src/fuzz/corpus/command/`
+(a generator hitting each fixed tool, plus the minimized repros).
+Concrete next steps:
 (1) build it with `afl-clang-fast` and run it with `AFL_FUZZER_LOOPCOUNT=1`,
 as `fuzz_savegame` already does (recipe in `documentation/fuzz-corpora.md`),
 which forks a child per input after standup,
