@@ -142,16 +142,21 @@ so sparse hex slope indices round-trip into `.pak`.
 6-bit hex ribi (keys `Image[se]`, `Image[se_nw]`, …; `_` separator
 because `tabfile_t::find_parameter_expansion` treats `,` and `-`
 inside `[…]` as parameter-list mode).  The legacy 4-bit `Image[N]`
-/ `Image[NSE]` / `Image[NSE1]` keys are gone.  Only
-`rail_060_tracks` is migrated on the pakset side as a worked
-example — every other way .dat (rail_080..rail_400, roads, trams,
-runways, kanals, narrowgauge, monorail, maglev, plus catenary /
-elevated variants) compiles cleanly but draws blank for every
-connectivity except `Image[-]`.  Migrate per family, repointing
-existing pak cells onto the matching hex direction by onscreen
-heading (pak `N` = upper-right = hex NE; pak `E` = lower-right =
-hex SE; pak `S` = lower-left = hex SW; pak `W` = upper-left = hex
-NW).
+/ `Image[NSE]` / `Image[NSE1]` keys are gone.
+A way .dat still on them compiles
+but draws blank for most connectivities.
+Keys are read lowercased,
+so its `Image[N]`, `Image[NE]` and other one- and two-letter keys
+land on the hex single-edge slots `n`, `ne`, …
+and draw square art there.
+Paksets migrate per family,
+by a hex bake or by repointing existing pak cells
+onto the matching hex direction by onscreen heading
+(pak `N` = upper-right = hex NE; pak `E` = lower-right = hex SE;
+pak `S` = lower-left = hex SW; pak `W` = upper-left = hex NW).
+Which families hextrans-pak128 has migrated,
+and the powerline axis cells it still has to repoint,
+is its own `TODO.md` → "Way .dat migration to hex ribi keys".
 
 River ways have a narrow engine-side visibility fallback:
 `way_desc_t::get_image_id` maps missing `type_river` multi-ribi slots
@@ -186,25 +191,8 @@ now expects 54 keys: 18 full-axis crossings (`ImageUp[n]` …
 `way_desc_t::get_slope_half_image_id` — picked when a way's
 single-bit ribi terminates on a ramp's low or high edge.  The
 legacy `ImageUp[3/6/9/12]` and `imageup2[*]` keys are gone.
-`rail_060_tracks` and the eight hex-migrated road tiers
-(cityroad_030, highway_110, road_030..road_090) ship the full set
-including half-slope cells via `road_params.make_tier()`'s
-`bake_pakset`; every other way .dat (rail_080..rail_400, trams,
-runways, kanals, narrowgauge, monorail, maglev, plus
-catenary / elevated variants) compiles cleanly but draws blank
-for slope and half-slope sprites.  Migrate per family alongside
-the flat-image migration above.
-
-Powerlines read two more keys per hex axis,
-`crossing[<axis>]` over a way and `nomast[<axis>]` for a span without a mast,
-e.g. `crossing[s_n]`.
-They replace `diagonal[NE]` and `diagonal[SE]`,
-the crossings of the pak N-S and E-W lines,
-and `diagonal[NW]` and `diagonal[SW]`, their spans without a mast.
-By the heading map above the pak N-S line is hex `sw_ne`
-and the pak E-W line is hex `se_nw`;
-hex `s_n` has no square art.
-Next move: repoint the powerline .dat's four diagonal cells to those keys.
+A way .dat without them draws blank on slopes;
+families migrate their slope cells together with the flat ones.
 
 ## Climate generator wind direction
 
@@ -616,13 +604,6 @@ coverage, or move the realisability check to a tripwire in
 condition.
 Deep water still pairs with the pakset `Water` animation block as
 below; on-slope water and snow now use LightTexture-derived shapes.
-
-Cliff back-wall middle-slope indices 9 / 10 are baked as single-step
-half-cliffs (one corner at 0, one at 1) — placeholder for the legacy
-double-height notch shape that the pakset renderer at
-`hextrans-pak128/landscape/grounds/back_wall/render.py` doesn't yet
-model.  Next move (pakset side): model the notch in `render.py`
-and rebake indices 9 and 10.
 
 Way-ground on bend / junction ribis returns early in
 `display_way_ground` (any ribi where `straight_axis` is `none`),
