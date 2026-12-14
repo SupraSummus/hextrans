@@ -320,7 +320,8 @@ still needs doing". A growing TODO file is fine; a stale one is not.
 
 Work that spans several PRs, or waits on a decision,
 also gets a GitHub issue labelled `epic` or `decision`.
-The issue copies the goal and the next moves from `TODO.md`
+The issue copies the goal and the next moves from `TODO.md`,
+says when it is done,
 and adds what a file can't hold:
 discussion, decisions and progress across PRs.
 `TODO.md` stays complete and wins when the two disagree.

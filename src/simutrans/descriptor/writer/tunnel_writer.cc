@@ -33,7 +33,9 @@ void tunnel_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj)
 	uint16 retire_date  = obj.get_int("retire_year", DEFAULT_RETIRE_YEAR) * 12;
 	retire_date += obj.get_int("retire_month", 1) - 1;
 
-	// 6 hex edges from `hex_keys::edge_names` for portal direction;
+	// 6 hex edges from `hex_keys::edge_names` for portal direction,
+	// named by the low edge as bridge ramps are; upstream named the
+	// high edge, so a square-era pak draws its portals turned.  The
 	// broad-portal `add[]` (left / right / middle neighbour) is
 	// orthogonal.  Order must stay in sync with
 	// `tunnel_desc_t::slope_index`.
