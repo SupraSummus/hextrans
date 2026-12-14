@@ -37,8 +37,9 @@
  * (row-step-y = 2·column-step-y), so vertical motion and z-elevation
  * keep the angles vehicles already expect; (3) all multipliers being
  * integer fractions of `W`, so the math stays in fixed-point like
- * the rest of the renderer.  See `TODO.md` → "Renderer port" for
- * the alternatives considered and why this one was picked.
+ * the rest of the renderer.  Rejected: true √3 hex widths (irrational,
+ * breaks fixed-point) and a row step of `(0, u)` that keeps square
+ * row spacing (halves the hex height, so sprites overlap massively).
  *
  * All helpers here take a tile `(q, r)` delta from a reference tile
  * and return screen pixel offsets; callers add fine scrolling,

@@ -22,8 +22,8 @@ the rim flips double→single on the deep fill and never returns, and the
 floor ends at `-1` not `-2`.  Candidate fix: write the floor `h0[c]`,
 not `hn[c]` (`hn==h0` for shallow/drain, so only deep water changes).
 Blocking a blind fix: whether the flooded tile's own slope is stored
-(`set_grund_hang`) or derived from the grid under the partially-landed
-per-vertex model (see "Per-vertex height storage"), and whether deep
+(`set_grund_hang`) or derived from the vertex grid
+(`documentation/hex-vertex-storage.md`), and whether deep
 water still renders flat with the floor left in the grid — not
 verifiable headless.  When fixed, add the deep-water subcase to
 `test_terraform_raise_lower_water_level`: 2-deep pit, assert rim is
@@ -48,6 +48,27 @@ It runs near the end of `tests/all_tests.nut` until that is found.
 Next move: diff the world (cities, ground objects, ownership) before and after the test,
 fix its cleanup, and move it back beside the other city tests.
 
+## Rotation-equivariance harness
+
+The scenario tests assert hand-picked coordinates and directions,
+and `tools/test.py --rotate` checks one rotation, by 180°, against them.
+No test compares one action across the six rotations of a scene,
+so each "4 of 6 directions" bug is found by hand, one at a time.
+Next move: a C++ harness that builds a scene six times
+on flat terrain,
+each turned by `hex_axial_rotate` about the centre of a W×H×D hexagon map
+so that every rotation stays on the map,
+performs one tool action in each,
+and checks that the results are rotations of each other
+(ways, objects, slopes, halts, the tool's error string)
+with no hand-computed expectation.
+It turns the scene, not the world,
+so it does not wait for the 60° world step.
+Start with building a way, then a stop at its end, then a depot.
+Then feed the structured input of `fuzz_command`
+(see "Command-handling fuzzer") through the same check,
+a fuzzer that checks rotations.
+
 ## Lower_to water-tile NW-only gate
 
 `terraformer_t::lower_to` short-circuits water tiles unless the NW
@@ -57,8 +78,7 @@ that role.  In practice the gate decides "did the corner the water
 table is keyed off of drop", and the answer probably wants to be
 "did `min_corner` drop" or "did any corner that touches a
 neighbour-with-higher-water drop".  Real semantic choice, not a
-mechanical refactor; lands together with the wider hex-aware
-water-table propagation pass when that gets scheduled.
+mechanical refactor: #383.
 `can_lower_tile_to` mirrors the same gate so its noop short-circuit
 matches `lower_to` exactly; both retire together.  `raise_to`
 already migrated to a corner-neutral `!any_up` short-circuit — the
@@ -191,7 +211,7 @@ and the pak E-W line is hex `se_nw`;
 hex `s_n` has no square art.
 Next move: repoint the powerline .dat's four diagonal cells to those keys.
 
-## Per-vertex height storage — remaining writer-side ports
+## Climate generator wind direction
 
 `karte_t::calc_humidity_map_region` branches on `ribi_t::northwest`
 / `southeast` / `north` for wind direction, leaving NE, SW and
@@ -259,40 +279,12 @@ or a `debug` hook that reads a vertex slot, in a test.
 
 ## Engine → pakset descriptor boundary
 
-The simulation should speak full 6-way hex directions everywhere
-(the 6-bit `ribi_t`), without narrowing for the benefit of legacy
-4-direction art.  Sim-side code bound-checking with `ribi < 16`
-(`way_obj_desc.h` crossings) is
-residual square-grid assumption to clean up, not a sim/art
-compromise to ratify.
+Code above the descriptors passes a full 6-bit ribi,
+and each descriptor maps it onto the art it has;
+a `ribi < 16` check on the simulation side is square-grid residue.
+Ported writers take their key names from `descriptor/writer/hex_keys.h`.
 
-The current working hypothesis for where the seam between hex-aware
-sim and 4-direction pakset art lives is the descriptor API
-(`way_desc::get_image_id`, `vehicle_desc` sprite lookup, the
-`ribi_t::_dir` enum and `sprite_dir_of_heading()`):
-sim above the boundary always passes a full 6-bit ribi in, descriptor below the boundary owns the
-projection onto whatever sprite table its art actually has, with the
-lossy mappings named and centralised.  This is a hypothesis to test
-as the audit-surface entries below get cleaned up, not a committed
-design — the seam may move once we see what stays clean.  The
-principle (sim is fully hex) is firm; the location of the projection
-layer is not.
-
-Three writers prototype the new convention —
-`way` (64-slot ribi protocol, `Image[se]` / `Image[se_nw]` / … keys),
-`bridge` (3 hex-axis segments + 6 hex-edge starts/ramps,
-hex-aware enum; commit `1e21a2a`),
-and `tunnel` (6 hex-edge portals via `hex_keys::edge_names`,
-low-edge naming matching bridge —
-inverting the upstream high-edge convention so legacy paks render permuted,
-same "loads without fatal but renders wrong" breakage as
-the way ribi key change;
-broad-portal `l/r/m` neighbours orthogonal to direction).
-Shared key vocabulary lives in `descriptor/writer/hex_keys.h`
-(`axis_names[3]`, `edge_names[6]`);
-subsequent writers consume the constants on port rather than reinvent.
-
-Four direction-keyed writers still embed their own square-era
+Three direction-keyed writers still embed their own square-era
 tables.  Each is gated on its first hex pakset asset — mechanical
 key renames without matching art are an invisible no-op, so
 migrations land per-family with the asset that uses them.
@@ -312,8 +304,8 @@ both retire alongside the first hex wayobj asset.
 a 2-axis loop.  Hex has 3 axes, so the keying widens to
 `hex_keys::axis_names`; the harder question is gameplay — a
 road-rail crossing on the NE-SW axis needs art that doesn't exist in
-pak128 today.  Engine port and pakset port land together; flag for
-design conversation before mechanical work.
+pak128 today.  Engine port and pakset port land together,
+after the choice in #382.
 
 **`roadsign_writer.cc`** has three hardcoded direction tables
 (2/4/8 entries) and only 4 image slots for traffic lights
@@ -327,7 +319,7 @@ Plain signs, signals and private way signs take NE and SW art from
 `image_ne_sw[n]` already (see `roadsign_desc_t::direction_slot`);
 a light cannot, because its 8 images per phase name arms and arm
 pairs, and two image layers cannot show six arms.
-Next move: decide the NE and SW arm layout of a traffic light,
+Next move: decide the NE and SW arm layout of a traffic light (#381),
 read it from a list of its own like `image_ne_sw`,
 add a dummy light to `tests/test-pak/test_sign_ne_sw.dat`,
 and delete the arm folding and `state_to_direction` in the same change.
@@ -340,11 +332,6 @@ a script can read the drive-on-left setting
 (`settings.get_drive_on_left`) but not set it.
 Next move: a setter in `api_settings.cc`, then a drive-on-left variant
 of `test_sign_oneway_ne_sw_art` with `image_ne_sw[n][1]` entries.
-
-**`vehicle_writer.cc:178-180`** has `dir_codes[8]` for sprite-facing
-direction; tied to the `ribi_t::_dir` widening tracked in "Vehicle
-direction enum — compound 2-step displacements" below.  Holds with
-the viewport / sprite port.
 
 ## ribi_t — audit surfaces
 
@@ -372,8 +359,7 @@ The rotate-until-saveable retry loops in `fabrikbauer` and
 `karte_t::destroy` / `save` stay gated dead;
 next move (#281 step 4) is to revive them as half-turn retries
 or delete them, per site.
-Next move for the single step: populated W×H×D maps (map-shape step 4+),
-then give layouts and offsets a 60° body
+Next move for the single step: give layouts and offsets a 60° body
 and widen `can_rotate90` to any step count;
 `perlin_hoehe`, `enlarge_map`'s origin shift, `enlarge_map_frame`,
 the compass and the script's footprint and layout transform
@@ -493,8 +479,10 @@ the caveat that wider detection may over-fire when the user wants
 to join into an existing network 2 steps away), or restructure
 the cost so prefer_parallel detection isn't load-bearing (e.g.
 always treat fresh-with-way-neighbour as cheap and let curve cost
-break ties).  Move when the 60°-family pattern actually surfaces
-in gameplay or AI grids.
+break ties).  Next move: a 60°-family case beside
+`test_way_road_build_parallel_routefinder` that builds a parallel road
+incrementally and asserts the rows stay apart,
+then the candidate fix that passes it without breaking the 120° case.
 
 **`ribi_t::is_perpendicular` 2-axis vs 3-axis.**
 Hex has no 90° relation between axes;
@@ -538,8 +526,8 @@ whose square screen heading is nearest
 (`sprite_dir_of_heading` in `descriptor/sprite_dir.h`):
 at most 8° off on an edge,
 27° on a bend chord stored as NE or SW.
-Hex art with more directions would widen `ribi_t::_dir`
-and that table together.
+Hex art with more directions would widen `ribi_t::_dir`,
+that table and `vehicle_writer.cc`'s `dir_codes[8]` together.
 
 **Aircraft landing-circle 4-of-6 runways.**
 `air_vehicle_t::calc_route` in `air_vehicle.cc:418` switches on the
@@ -638,7 +626,8 @@ Cliff back-wall middle-slope indices 9 / 10 are baked as single-step
 half-cliffs (one corner at 0, one at 1) — placeholder for the legacy
 double-height notch shape that the pakset renderer at
 `hextrans-pak128/landscape/grounds/back_wall/render.py` doesn't yet
-model; revisit if stacked terraforming reads wrong.
+model.  Next move (pakset side): model the notch in `render.py`
+and rebake indices 9 and 10.
 
 Way-ground on bend / junction ribis returns early in
 `display_way_ground` (any ribi where `straight_axis` is `none`),
@@ -676,9 +665,7 @@ the cells for masks 1, 2 and 4 already exist,
 and the combined cells become an optimisation for edges at one height.
 
 **Phase C — flow-on.**  Label / halt screen-anchor positions ride
-along on `get_screen_coord` so positions become hex-correct
-automatically; per-tile drawing under each anchor still assumes
-square geometry until phase B lands.
+along on `get_screen_coord`.
 Moving objects cross a tile on the chord between the middles of its
 entry and exit edges (`vehicle/screen_chord.h`),
 but a loaded game restores `dx, dy` from the saved `direction` alone,
@@ -718,70 +705,6 @@ Upstream 125's zoom table (`zoom_num` / `zoom_den` in `simgraph16.cc`,
 e.g. 170 px for a 128 pak (85 px for pak64).
 Next move: make `set_zoom_factor` skip a level whose
 `base_tile_raster_width * num / den` is not divisible by 4.
-
-**Sprite raster choice (pinned design decision).**  The lattice
-the projection runs on is a *clean integer approximation* of hex
-iso, not a regular hex tiling.  With unit `u = IMG_SIZE/4`:
-
-* column step (axial `+q`): `(3·u,  u)`
-* row step    (axial `+r`): `(  0, 2·u)`
-
-Adjacent +q tiles are at screen distance `u·√10` while adjacent +r
-tiles are at `2·u`, a ratio of √10/2 ≈ 1.58.
-In world space the lattice is still a regular flat-top hex,
-seen in orthographic projection from 35.26° elevation:
-sin = 1/√3, so y compresses by 1/√3.
-That is the elevation of true isometric, without its 45° yaw.
-What the lattice *does* preserve: (1) the existing
-`IMG_SIZE × IMG_SIZE/2` ground footprint, so legacy diamond sprites
-overlay on the right footprint until pakset art lands; (2) the iso
-2:1 row/column y-ratio, so vehicle motion and z-elevation keep the
-angles they expect; (3) integer fractions of `IMG_SIZE`, so the
-projection stays in fixed-point.  Two alternatives were rejected:
-*hex-width-preserving with true √3 geometry* (irrational, breaks
-fixed-point) and *square-row-spacing-preserving* with row step
-`(0, u)` (halves the hex height, sprites overlap massively).
-Revisit when sprite art enters scope.
-
-**Square-art-as-placeholder strategy.**  Real hex pakset art —
-sprite redraws, animator work, per-direction vehicle frames — is
-out of scope.  Reusing the square-iso pakset on the hex lattice
-breaks down into graded levels.  *Free*: existing diamond sprites
-already overlay on the right footprint because the lattice was
-picked to keep the W × W/2 bounding box (see "Sprite raster
-choice" above) — ground textures, single-tile buildings, station
-sprites land on roughly correct pixels with adjacency artefacts
-where neighbouring diamonds overlap.  *Already landed*: base ground
-tiles are now driven by pakset-provided `LightTexture` lightmaps,
-so the synthetic colour-lightmap path no longer masks real hex art.
-An alternative that wasn't taken — a flat-top hex alpha mask applied
-at the blit (vertices at `(0, W/4)`, `(W/4, 0)`, `(3W/4, 0)`,
-`(W, W/4)`, `(3W/4, W/2)`, `(W/4, W/2)`) — would have kept pakset
-texture fidelity at the cost of still collapsing 6→4 slopes.  *Rough
-but functional*: the 3rd hex axis (NE-SW) has no
-square-pakset equivalent — way sprites, powerline crossings, and
-several other tile decorations are missing 1/3 of the directions
-outright.  60° pixel-art rotation of the N-S sprites is the
-dumb-transform answer: visually jaggy because axis-aligned shading
-breaks under rotation, but geometrically right.  For the 6 hex
-bend variants vs. 4 square ones, ±60° rotation of two existing
-bends fills the gap.  *Doesn't transform cleanly*: vehicles need
-~18 distinct hex direction states (see "Vehicle direction enum"
-above) vs. typically 4 sprite slots with ~8 rotation frames in
-square pakset art — pixel rotation of vehicles breaks silhouette
-and shading.
-`sprite_dir_of_heading` gives each hex heading the 8-direction sprite
-nearest to it on screen, at most 8° off on an edge,
-so 8-direction vehicle art serves as is.
-Recommended order if a "playable but visibly stubby" demo is wanted before
-real art lands: base ground now comes from LightTexture.
-Skip the 60° way-bend rotations — that's where the cost-quality
-curve gets bad and where pakset replacement most likely lands
-first, so the transform code becomes pure dead weight.
-
-**Out of scope.**  Real hex pakset art (see "Square-art-as-placeholder"
-above for the placeholder roadmap).  Map rotation (currently fatal,
-gated as unreachable) — orthogonal to the projection port.
 
 ## Depth-clip plane spec sits partially used
 
@@ -1351,7 +1274,8 @@ so `"1!1024,TANKE"` gives a negative rotation
 and `building_tile_desc_t::get_tile` aborts;
 `tool_build_station_t::get_desc` already range-checks its rotation.
 `tool_plant_groundobj_t::work` dereferences `desc` before checking it,
-so `"00,nonexistent"` is a NULL dereference.
+so `"00,nonexistent"` is a NULL dereference
+(#363 exports this one for upstream).
 `tool_add_city_t::work` writes through the NULL result of its second `strchr`,
 so a parameter with exactly one comma (`"5,nonexistent"`) writes to address 0.
 Next move: make the three `init()`s reject a rotation byte that is neither
@@ -1360,7 +1284,7 @@ add `if (!desc) return "";` after the groundobj lookup,
 move the stray `*p = 0;` into the `if` that assigns `p`,
 and add an invalid-parameter test for each.
 
-*World-lifecycle tools over the wire (unverified, read from the code).*
+*World-lifecycle tools over the wire.*
 `tool_quit_t`, `tool_load_scenario_t` and `tool_work_world_t`
 set `WFL_LOCAL | WFL_NO_CHK`,
 and `simmenu.h` says such calls never go to the server.
@@ -1370,9 +1294,11 @@ and `do_command` then calls `init()`,
 so a connected client may make the server quit, load or save.
 `tools/nwc_protocol_test` sends tools with `exec=True`,
 which the server rejects before `clone()`, so it never covers this.
-Next move: a wire test that joins and sends `TOOL_QUIT`
-with `exec=False` and `player_nr=15`;
-if the server quits, have `clone()` drop `WFL_LOCAL` tools from non-server senders.
+#359 exports the fix for upstream
+(`tool_t::is_local_only()`, read by `set_tool_api()` and `clone()`)
+with a wire test, `test_tool_local.py`, that fails without it.
+Next move: take it into `main` at the next upstream merge,
+or cherry-pick it if upstream declines it.
 
 ## Descriptor-driven allocation OOM in pak readers
 
@@ -1509,25 +1435,3 @@ where the mirror supports it closes the swap itself. Deferred:
 needs a per-mirror TLS check (sourceforge / github / codeberg do;
 some of the smaller hosts may not) so it can't be a blind
 find-replace.
-
-## Pakset colour-load hot spots
-
-Profiling a colour build with `tools/bench_pak.py` (default sdl2 backend),
-after the image-pixel-read vectorise,
-two passes still dominate the load.
-`simgraph16_register_image` re-walks every pixel run at load
-only to set `FLAG_HAS_PLAYER_COLOR` / `FLAG_HAS_TRANSPARENT_COLOR`
-(~25% of load);
-those flags are read at draw, not load,
-so they could move to a lazy first `recode_img`
-and drop from the load path —
-next move: relocate the scan
-and confirm no draw path reads the flags before the first recode.
-
-image_reader's per-image `adler32` dedup hash (~27% of load)
-catches only 6–20% of images as duplicates on pak64/128/192,
-so most of it is spent hashing uniques.
-Next move: prototype a cheap pre-key
-(len + a few sampled bytes) gating the full hash, or an opt-out,
-and measure hit rate vs cost
-against the memory/image-count it trades.
