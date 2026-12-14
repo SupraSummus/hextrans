@@ -912,6 +912,17 @@ SE-NW), which compiles and produces something playable but is not
 a real hex airport.
 Next move: lay the runway and taxiways out on all three axes.
 
+*Powerline junction over a way.*
+A powerline connects to every neighbouring powerline
+in the directions its tile allows (`get_powerline_ribi`),
+and over a way those are the two axes the way does not take.
+A line passing a crossing on the third axis therefore branches over the way,
+where no mast can stand
+and `leitung_t::calc_image` finds no axis image, so it draws nothing.
+Next move: over a way, have `get_powerline_ribi` allow only the axis
+with a powerline on both sides
+(the builder never ends a line over a way).
+
 ## AI players — site selection still square
 
 The C++ AIs (`player/ai*.cc`) run on hex engine pieces

@@ -53,6 +53,13 @@ ribi_t::ribi get_powerline_ribi(grund_t *gr)
 	else {
 		ribi = ribi_t::doubles( ribi_type(slope) );
 	}
+	// never along a way, as the way builders lay powerlines,
+	// so one over a way keeps the axis of its crossing image
+	for (int i = 0; i < 2; i++) {
+		if (const weg_t *w = gr->get_weg_nr(i)) {
+			ribi &= ~ribi_t::doubles(w->get_ribi_unmasked());
+		}
+	}
 	return ribi;
 }
 
