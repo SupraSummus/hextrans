@@ -196,16 +196,6 @@ public:
 	void correct_water();
 
 	/**
-	* konvertiert Land zu Water wenn unter Grundwasserniveau abgesenkt
-	*/
-	void abgesenkt();
-
-	/**
-	* Converts water to land when raised above the ground water level
-	*/
-	void angehoben();
-
-	/**
 	* returns halthandle belonging to player if present
 	*/
 	halthandle_t get_halt(player_t *player) const;

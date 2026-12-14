@@ -14,28 +14,6 @@
 namespace {
 	constexpr uint8 HEX_N = hex_corner_t::count; // 6
 
-	// Read the 6 current corner heights of tile (x, y).  For water
-	// tiles the vertex storage may hold a below-water terrain value;
-	// clamp each against the water height to match the terrain surface
-	// the terraformer reasons about.
-	void read_corners(const karte_t *welt, sint16 x, sint16 y, sint8 out[HEX_N])
-	{
-		const grund_t *gr = welt->lookup_kartenboden_nocheck(x, y);
-		const koord k(x, y);
-		const sint8 water_hgt = welt->get_water_hgt_nocheck(x, y);
-		if (gr->is_water()) {
-			for (uint8 c = 0; c < HEX_N; c++) {
-				const sint8 vh = welt->lookup_hgt_nocheck(k, (hex_corner_t::type)c);
-				out[c] = min(water_hgt, vh);
-			}
-		}
-		else {
-			for (uint8 c = 0; c < HEX_N; c++) {
-				out[c] = gr->get_hoehe((hex_corner_t::type)c);
-			}
-		}
-	}
-
 	// Min and max of a 6-corner height array.
 	void min_max_corners(const sint8 h[HEX_N], sint8 &h_min, sint8 &h_max)
 	{
@@ -45,17 +23,6 @@ namespace {
 			h_min = min(h_min, h[c]);
 			h_max = max(h_max, h[c]);
 		}
-	}
-
-	// Slope and displayed base of a tile whose 6 corner heights are
-	// hn[], with the corners below water_hgt shown at the water level.
-	slope_t::type slope_from_corners(const sint8 hn[HEX_N], sint8 water_hgt, sint8 &disp_hneu)
-	{
-		sint8 shown[HEX_N];
-		for (uint8 c = 0; c < HEX_N; c++) {
-			shown[c] = max(hn[c], water_hgt);
-		}
-		return slope_t::from_corners(shown, disp_hneu);
 	}
 }
 
@@ -218,17 +185,28 @@ const char *terraformer_t::can_lower_all(const player_t *player) const
 int terraformer_t::apply()
 {
 	assert(ready);
-	int n = 0;
 
-	if (op == terraformer_t::raise) {
-		for(node_t const& i : list) {
-			n += raise_to(i);
+	// The nodes share vertices, so each reads the ground before any of them writes it.
+	vector_tpl<move_t> moves(list.get_count());
+	for(node_t const& i : list) {
+		move_t m;
+		if (node_corners(i, m.h0, m.hn)) {
+			m.k = koord(i.x, i.y);
+			moves.append(m);
 		}
 	}
-	else {
-		for(node_t const& i : list) {
-			n += lower_to(i);
+
+	const sint8 factor = (op == terraformer_t::raise) ? +1 : -1;
+	int n = 0;
+	for(move_t const& m : moves) {
+		for (uint8 c = 0; c < HEX_N; c++) {
+			welt->set_grid_hgt_nocheck(m.k, (hex_corner_t::type)c, m.hn[c]);
+			n += factor * (m.hn[c] - m.h0[c]);
 		}
+	}
+
+	for(move_t const& m : moves) {
+		settle_tile(m);
 	}
 
 	return n;
@@ -241,7 +219,9 @@ int terraformer_t::apply()
 // propagates, nor is vetoed by what stands on its tile, nor is applied.
 bool terraformer_t::node_corners(const node_t &node, sint8 h0[HEX_N], sint8 hn[HEX_N]) const
 {
-	read_corners(welt, node.x, node.y, h0);
+	for (uint8 c = 0; c < HEX_N; c++) {
+		h0[c] = welt->lookup_hgt_nocheck(koord(node.x, node.y), (hex_corner_t::type)c);
+	}
 
 	const sint8 factor = (op == terraformer_t::raise) ? +1 : -1;
 	bool moves = false;
@@ -327,9 +307,10 @@ const char* terraformer_t::can_lower_tile_to(const node_t &node, const player_t 
 	}
 
 	// check if need to lower water height for higher neighbouring tiles
+	const sint8 surface_min = max( hneu, welt->get_water_hgt_nocheck(node.x, node.y) );
 	for(  size_t i = 0 ;  i < lengthof(koord::neighbours) ;  i++  ) {
 		const koord neighbour = koord( node.x, node.y ) + koord::neighbours[i];
-		if(  welt->is_within_limits(neighbour)  &&  welt->get_water_hgt_nocheck(neighbour) > hneu  ) {
+		if(  welt->is_within_limits(neighbour)  &&  welt->get_water_hgt_nocheck(neighbour) > surface_min  ) {
 			if (!welt->is_plan_height_changeable( neighbour.x, neighbour.y )) {
 				return "";
 			}
@@ -340,175 +321,44 @@ const char* terraformer_t::can_lower_tile_to(const node_t &node, const player_t 
 }
 
 
-int terraformer_t::raise_to(const node_t &node)
+void terraformer_t::settle_tile(const move_t &m)
 {
-	assert(welt->is_within_limits(node.x,node.y));
+	const koord k = m.k;
+	sint8 hneu, hmax_ignored;
+	min_max_corners(m.hn, hneu, hmax_ignored);
 
-	int n = 0;
-	grund_t *gr = welt->lookup_kartenboden_nocheck(node.x,node.y);
-	const sint8 water_hgt = welt->get_water_hgt_nocheck(node.x,node.y);
-	const koord k(node.x, node.y);
-
-	sint8 h0[HEX_N], hn[HEX_N];
-	if (!node_corners(node, h0, hn)) {
-		return 0;
+	// With no ground left under its water, a raised tile loses the water,
+	// and a lowered one takes its water table from its neighbours.
+	sint8 water = welt->get_water_hgt_nocheck(k);
+	if(  hneu >= water  ) {
+		water = (op == terraformer_t::raise) ? welt->get_groundwater() - 4 : lowered_water_table(m, water);
 	}
 
-	sint8 hneu, hmaxneu;
-	min_max_corners(hn, hneu, hmaxneu);
+	grund_t *gr = welt->lookup_kartenboden_nocheck(k);
+	const bool was_water = gr->is_water();
+	gr->obj_loesche_alle(NULL);
+	welt->set_water_over_ground_nocheck(k, water);
 
-	sint8 disp_hneu;
-	const slope_t::type sneu = slope_from_corners(hn, water_hgt, disp_hneu);
+	bool recalc_climate = welt->get_settings().get_climate_generator() == settings_t::HEIGHT_BASED  ||
+		was_water != welt->lookup_kartenboden_nocheck(k)->is_water();
 
-	bool recalc_climate = gr->is_water()  ||  welt->get_settings().get_climate_generator() == settings_t::HEIGHT_BASED;
-
-	// change height and slope, for water tiles only if they will become land
-	if(  !gr->is_water()  ||  (hmaxneu > water_hgt  ||  (hneu == water_hgt  &&  hmaxneu == water_hgt)  )  ) {
-		gr->set_pos( koord3d( node.x, node.y, disp_hneu ) );
-		gr->set_grund_hang( sneu );
-		welt->access_nocheck(node.x,node.y)->angehoben();
-		welt->set_water_hgt_nocheck(node.x, node.y, welt->get_groundwater()-4);
-	}
-
-	// write all 6 hex corners.  Canonical per-vertex storage means no
-	// map-edge special cases: each corner resolves to a slot that the
-	// allocator sized for it (south/east phantom rows).
-	for (uint8 c = 0; c < HEX_N; c++) {
-		welt->set_grid_hgt_nocheck(k, (hex_corner_t::type)c, hn[c]);
-	}
-	if (recalc_climate) {
-		welt->calc_climate(k, true);
-	}
-
-	for (uint8 c = 0; c < HEX_N; c++) {
-		n += hn[c] - h0[c];
-	}
-
-	welt->lookup_kartenboden_nocheck(node.x,node.y)->calc_image();
-	grund_t::recalc_back_wall_dependants(k);
-
-	return n;
-}
-
-
-int terraformer_t::lower_to(const node_t &node)
-{
-	assert(welt->is_within_limits(node.x,node.y));
-
-	int n = 0;
-	grund_t *gr = welt->lookup_kartenboden_nocheck(node.x,node.y);
-	sint8 water_hgt = welt->get_water_hgt_nocheck(node.x,node.y);
-	const koord k(node.x, node.y);
-
-	sint8 h0[HEX_N], hn[HEX_N];
-	if (!node_corners(node, h0, hn)) {
-		return 0;
-	}
-
-	sint8 hneu, hmaxneu;
-	min_max_corners(hn, hneu, hmaxneu);
-
-	if(  hneu >= water_hgt  ) {
-		// calculate water table from surrounding tiles - start off with height on this tile
-		sint8 water_table = water_hgt >= gr->get_hoehe() ? water_hgt : welt->get_groundwater() - 4;
-
-		// For each corner that bottoms out at the new tile minimum
-		// height, the 2 neighbours sharing that corner are candidates
-		// for water-table propagation: corner c is shared with
-		// neighbours at edges (c+5)%6 and c.
-		uint8 neighbour_flags = 0; // 6 bits, one per neighbour
-		for (uint8 c = 0; c < HEX_N; c++) {
-			if (hn[c] == hneu) {
-				neighbour_flags |= (uint8)(1 << ((c + HEX_N - 1) % HEX_N));
-				neighbour_flags |= (uint8)(1 << c);
-			}
-		}
-
-		for(  size_t i = 0;  i < lengthof(koord::neighbours) ;  i++  ) {
-			const koord neighbour = k + koord::neighbours[i];
-			if(  welt->is_within_limits( neighbour )  &&  ((neighbour_flags >> i) & 1)  ) {
-				grund_t *gr2 = welt->lookup_kartenboden_nocheck( neighbour );
-				const sint8 water_hgt_neighbour = welt->get_water_hgt_nocheck( neighbour );
-				if(  gr2  &&  (water_hgt_neighbour >= gr2->get_hoehe())  &&  water_hgt_neighbour <= hneu  ) {
-					water_table = max( water_table, water_hgt_neighbour );
-				}
-			}
-		}
-
-		for(  size_t i = 0;  i < lengthof(koord::neighbours) ;  i++  ) {
-			const koord neighbour = k + koord::neighbours[i];
-			if(  welt->is_within_limits( neighbour )  ) {
-				grund_t *gr2 = welt->lookup_kartenboden_nocheck( neighbour );
-				if(  gr2  &&  gr2->get_hoehe() < water_table  ) {
-					water_table = welt->get_groundwater() - 4;
-					break;
-				}
-			}
-		}
-
-		// only allow water table to be lowered (except for case of sea level)
-		// this prevents severe (errors!
-		if(  water_table < welt->get_water_hgt_nocheck(node.x,node.y)  ) {
-			water_hgt = water_table;
-			welt->set_water_hgt_nocheck(node.x, node.y, water_table );
-		}
-	}
-
-	sint8 disp_hneu;
-	const slope_t::type sneu = slope_from_corners(hn, water_hgt, disp_hneu);
-
-	bool recalc_climate = welt->get_settings().get_climate_generator() == settings_t::HEIGHT_BASED;
-
-	// change height and slope for land tiles only
-	if(  !gr->is_water()  ||  (hmaxneu > water_hgt)  ) {
-		gr->set_pos( koord3d( node.x, node.y, disp_hneu ) );
-		gr->set_grund_hang( (slope_t::type)sneu );
-		welt->access_nocheck(node.x,node.y)->abgesenkt();
-	}
-
-	for (uint8 c = 0; c < HEX_N; c++) {
-		welt->set_grid_hgt_nocheck(k, (hex_corner_t::type)c, hn[c]);
-	}
-
-	// water heights
-	// lower water height for higher neighbouring tiles
-	for(  size_t i = 0;  i < lengthof(koord::neighbours);  i++  ) {
-		const koord neighbour = k + koord::neighbours[i];
-		if(  welt->is_within_limits( neighbour )  ) {
-			const sint8 water_hgt_neighbour = welt->get_water_hgt_nocheck( neighbour );
-			if(water_hgt_neighbour > hneu  ) {
-				if(  welt->min_hgt_nocheck( neighbour ) < water_hgt_neighbour  ) {
-					// Raise every corner of the neighbour to at least
-					// the neighbour's water level so the tile stays a
-					// water tile after the water-height change.  The
-					// square version recursed through raise_grid_to to
-					// maintain max_hdiff across grid points; that
-					// recursion was square-shaped (8-neighbour stencil)
-					// and is deliberately dropped here — the wider
-					// max_hdiff invariant across the affected area is
-					// already maintained by the terraformer's own
-					// propagation (add_node_internal) on the tiles we
-					// touch.
-					for (uint8 c = 0; c < HEX_N; c++) {
-						const hex_corner_t::type cc = (hex_corner_t::type)c;
-						if (welt->lookup_hgt_nocheck(neighbour, cc) < water_hgt_neighbour) {
-							welt->set_grid_hgt_nocheck(neighbour, cc, water_hgt_neighbour);
-						}
-					}
-				}
-
-				welt->set_water_hgt_nocheck( neighbour, hneu );
-				welt->access_nocheck(neighbour)->correct_water();
+	// Lowering opens a way onto this tile for a neighbour's water above its lowest shown corner,
+	// so that water drops to the corner (TODO.md, "Lowering land beside water drains one ring of it").
+	if(  op == terraformer_t::lower  ) {
+		const sint8 surface_min = max( hneu, water );
+		for(  koord d : koord::neighbours  ) {
+			const koord neighbour = k + d;
+			if(  welt->is_within_limits( neighbour )  &&  welt->get_water_hgt_nocheck( neighbour ) > surface_min  ) {
+				welt->set_water_over_ground_nocheck( neighbour, surface_min );
 				recalc_climate = true;
 			}
 		}
 	}
 
-	if (recalc_climate) {
+	if(  recalc_climate  ) {
 		welt->calc_climate( k, false );
-		for(  size_t i = 0;  i < lengthof(koord::neighbours);  i++  ) {
-			const koord neighbour = k + koord::neighbours[i];
-			welt->calc_climate( neighbour, false );
+		for(  koord d : koord::neighbours  ) {
+			welt->calc_climate( k + d, false );
 		}
 	}
 
@@ -519,15 +369,57 @@ int terraformer_t::lower_to(const node_t &node)
 			welt->recalc_transitions( k + d );
 		}
 	}
+	grund_t::recalc_back_wall_dependants(k);
+}
 
+
+sint8 terraformer_t::lowered_water_table(const move_t &m, sint8 water_hgt) const
+{
+	const koord k = m.k;
+	sint8 h0_min, hneu, h_ignored;
+	min_max_corners(m.h0, h0_min, h_ignored);
+	min_max_corners(m.hn, hneu, h_ignored);
+
+	// calculate water table from surrounding tiles - start off with the water the tile stood in
+	sint8 water_table = h0_min <= water_hgt ? water_hgt : welt->get_groundwater() - 4;
+
+	// For each corner that bottoms out at the new tile minimum
+	// height, the 2 neighbours sharing that corner are candidates
+	// for water-table propagation: corner c is shared with
+	// neighbours at edges (c+5)%6 and c.
+	uint8 neighbour_flags = 0; // 6 bits, one per neighbour
 	for (uint8 c = 0; c < HEX_N; c++) {
-		n += h0[c] - hn[c];
+		if (m.hn[c] == hneu) {
+			neighbour_flags |= (uint8)(1 << ((c + HEX_N - 1) % HEX_N));
+			neighbour_flags |= (uint8)(1 << c);
+		}
 	}
 
-	welt->lookup_kartenboden_nocheck(node.x,node.y)->calc_image();
-	grund_t::recalc_back_wall_dependants(k);
+	for(  size_t i = 0;  i < lengthof(koord::neighbours) ;  i++  ) {
+		const koord neighbour = k + koord::neighbours[i];
+		if(  welt->is_within_limits( neighbour )  &&  ((neighbour_flags >> i) & 1)  ) {
+			grund_t *gr2 = welt->lookup_kartenboden_nocheck( neighbour );
+			const sint8 water_hgt_neighbour = welt->get_water_hgt_nocheck( neighbour );
+			if(  gr2  &&  (water_hgt_neighbour >= gr2->get_hoehe())  &&  water_hgt_neighbour <= hneu  ) {
+				water_table = max( water_table, water_hgt_neighbour );
+			}
+		}
+	}
 
-	return n;
+	for(  size_t i = 0;  i < lengthof(koord::neighbours) ;  i++  ) {
+		const koord neighbour = k + koord::neighbours[i];
+		if(  welt->is_within_limits( neighbour )  ) {
+			grund_t *gr2 = welt->lookup_kartenboden_nocheck( neighbour );
+			if(  gr2  &&  gr2->get_hoehe() < water_table  ) {
+				water_table = welt->get_groundwater() - 4;
+				break;
+			}
+		}
+	}
+
+	// only allow water table to be lowered (except for case of sea level)
+	// this prevents severe (errors!
+	return min( water_table, water_hgt );
 }
 
 

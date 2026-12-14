@@ -106,12 +106,10 @@ underneath it.
 ## Under water
 
 The vertex grid holds the ground, the floor under water included.
-A tile's height and slope show what is drawn:
-the water surface on a water tile,
-and on a shore tile its corners under water lifted to the water level.
+A tile shows its ground,
+lifted to the water level where the ground lies under the water.
 So a tile under water does not match the grid,
 and changing the water changes only the tile.
-`tool_change_water_height_t` reads a corner below the old water level
-from the grid and any other corner from the tile.
-The terraformer still reads a shore tile from the tile alone
-(`TODO.md` → "Terraformer overwrites the floor under shore tiles").
+`surface_t::set_water_over_ground_nocheck` shows a tile that way,
+for `tool_change_water_height_t` and for the terraformer,
+which reads and writes the ground in the grid alone.

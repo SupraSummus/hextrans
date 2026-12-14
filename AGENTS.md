@@ -417,6 +417,8 @@ Hex terrain for a test comes from the scaffolds in `tests/test_helpers.nut`.
 For an edge-narrow slope on one tile without lifting it,
 `grid_lower` the two corners of that edge
 (`test_powerline_build_underground_transformer_on_powerline`).
+A test that changes terrain checks it with `aitest_terrain_faults`,
+which compares each tile with the vertex grid.
 
 ## Longer docs
 

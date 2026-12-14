@@ -2348,28 +2348,10 @@ const char *tool_change_water_height_t::work( player_t *, koord3d pos )
 	for(  int y = 1;  y<welt->get_size().y - 1;  y++  ) {
 		for(  int x = 1;  x<welt->get_size().x - 1;  x++  ) {
 			if(  stage[array_koord(x,y)] > -1  ) {
-				// calculate new height, slope and water height
-				grund_t *gr2 =welt->lookup_kartenboden(x, y);
-
 				// remove any objects on this tile
-				gr2->obj_loesche_alle( NULL );
+				welt->lookup_kartenboden(x, y)->obj_loesche_alle( NULL );
 
-				// the grid keeps the floor (hex-vertex-storage.md, "Under water")
-				const koord kt(x, y);
-				const sint8 water_before = welt->get_water_hgt(kt);
-				sint8 hn[hex_corner_t::count];
-				for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-					const hex_corner_t::type corner = (hex_corner_t::type)c;
-					const sint8 grid = welt->lookup_hgt_nocheck(kt, corner);
-					hn[c] = max(new_water_height, grid < water_before ? grid : gr2->get_hoehe(corner));
-				}
-				sint8 hneu;
-				const slope_t::type sneu = slope_t::from_corners(hn, hneu);
-				gr2->set_hoehe(hneu);
-				gr2->set_grund_hang(sneu);
-
-				welt->set_water_hgt_nocheck(x, y, new_water_height );
-				welt->access(x, y)->correct_water();
+				welt->set_water_over_ground_nocheck( koord( x, y ), new_water_height );
 			}
 		}
 	}
