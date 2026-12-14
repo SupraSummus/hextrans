@@ -230,6 +230,34 @@ function test_terraform_raise_lower_land_at_water_edge()
 }
 
 
+// Flattening a tile three levels down, as the AIs, towns and the way builder
+// do, drags down vertices whose three tiles are all water.  The ten tiles
+// around the block of `check_water_block_raise` come at it from every side:
+// a rule that singles out one corner fails on some sides only.
+function test_terraform_flatten_beside_water()
+{
+	local clim = command_x(tool_set_climate)
+	local pl   = player_x(0)
+	local terrain0 = terrain_at(0, 0, 6, 6)
+
+	foreach (t in [[1, 2], [1, 3], [2, 1], [3, 1], [4, 1], [4, 2], [4, 3], [3, 4], [2, 4], [1, 4]]) {
+		clim.work(pl, coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_water)
+		ASSERT_TRUE(aitest_flatten_tile(coord(t[0], t[1]), -3))
+		ASSERT_EQUAL(aitest_terrain_faults(coord(0, 0), coord(6, 6)), "")
+
+		clim.work(pl, coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_mediterran)
+		for (local r = 0; r <= 6; r++) {
+			for (local q = 0; q <= 6; q++) {
+				ASSERT_TRUE(aitest_flatten_tile(coord(q, r), 0))
+			}
+		}
+		ASSERT_EQUAL(terrain_at(0, 0, 6, 6), terrain0)
+	}
+
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_terraform_raise_lower_land_below_way()
 {
 	local pl = player_x(0)
