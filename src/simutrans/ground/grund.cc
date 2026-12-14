@@ -1667,6 +1667,14 @@ void grund_t::display_obj_all(const sint16 xpos, const sint16 ypos, const sint16
 			gr->display_obj_bg( xpos, ypos + raster_tile_width / 2 - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), is_global, draw_other_ways, true CLIP_NUM_PAR );
 		}
 	}
+	if(  ribi & ribi_t::southwest  ) {
+		grund_t *gr;
+		if(  get_neighbour( gr, invalid_wt, ribi_t::southwest )  ) {
+			const bool draw_other_ways = (flags&draw_as_obj)  ||  (gr->flags&draw_as_obj)  ||  !gr->ist_karten_boden();
+			gfx->activate_ribi_clip( ribi_t::southwest|64 CLIP_NUM_PAR );
+			gr->display_obj_bg( xpos - 3 * raster_tile_width / 4, ypos + raster_tile_width / 4 - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), is_global, draw_other_ways, true CLIP_NUM_PAR );
+		}
+	}
 	// display our vehicles
 	const uint8 offset_fg = display_obj_vh( xpos, ypos, offset_vh, ribi, true CLIP_NUM_PAR );
 
