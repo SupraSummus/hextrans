@@ -416,6 +416,7 @@ In `documentation/`:
   - `libcurl-port.md` — the HTTP call sites routed through libcurl.
   - `hex-vertex-storage.md` — per-vertex heights on the hex grid.
   - `map-shape.md` — the W×H×D hexagon world (#280).
+  - `hex-junctions.md` — what blocks a road vehicle at a hex junction (#286).
   - `world-mutation-deferral.md` — why GUI handlers defer `welt->init()` / `load()` / `destroy()`.
   - `city-anisotropy.md` — measured shape of hex city growth.
   - `perf-testing.md` — measuring what an upstream patch costs in speed.

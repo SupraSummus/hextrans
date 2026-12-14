@@ -496,16 +496,17 @@ the same scenario test covers its cleanup.
 and read off-map heights at the far edges, which the rotated run exposed;
 the other sites want the same review against `is_within_limits`.
 
-**`ribi_t::rotate_perpendicular` / `_l` sweep.**  Square-era "90°
-off this direction" sites — crossroads collision avoidance
-(`road_vehicle.cc`, `pedestrian.cc`, `vehicle_base.cc`),
-broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`), canal
-orthogonality (`wasser.cc`), parallel-way and shore-perpendicular
-build heuristics (`simtool.cc`).  Also stubbed to
-`rotate60` (the "one step over" axis).  Triggered by the
-crossing-cluster port: per-site review, some may want both 60°
-and 120° (test both adjacent axes), some may redesign the check
-entirely for hex 3-axis geometry.
+**`ribi_t::rotate_perpendicular` / `_l` sweep.**
+Square-era "90° off this direction" sites, stubbed to `rotate60`.
+The collision sites (`road_vehicle.cc`, `pedestrian.cc`, `vehicle_base.cc`)
+go with the junction port (see "Crossroads collision FSM").
+The rest are build geometry:
+broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`),
+canal orthogonality (`wasser.cc`),
+and the parallel-way and shore-perpendicular heuristics in `simtool.cc`.
+Next move: per site, decide whether it wants
+the 60° or the 120° neighbour axis, or both,
+or a check redesigned for three axes.
 
 **Growing-chord overhang in 60°-pair parallel builds.**
 `tool_build_way_t::calc_route` flips `prefer_parallel` when both
@@ -758,28 +759,15 @@ once hex road art fixes where its lanes lie,
 derive them from `chord_left_offset` like the pedestrians' far sidewalk.
 
 **Chord direction of vehicles.**
-`vehicle_base_t::direction` and `calc_direction` both hold
-`calc_chord_direction` of the tiles before and after a tile,
-which sorts the off-axis chords of 60 degree bends into NE / SW or none.
-One bit names only one of the two edges an off-axis chord lies between
-(SE then NE lies between SE and NE and is filed as NE),
-so a "does this chord lead back over that edge" test can miss.
-`can_go_alte_richtung`'s going-backwards test therefore uses
-`calc_chord_direction` and adds the route's first step,
-which is always an edge.
-`no_cars_blocking` has the same gap:
-it rebuilds the edge it enters by (`current_90direction`) from the chord
-with the square identity `~(next_direction | backward(next_90direction))`,
-which on a hex bend gives three or four bits,
-and its `current_90direction == none` case can no longer happen
-now that `backward(none)` is none.
-Next move: pass the step into the tile
-(`curr_90direction` in `road_vehicle_t::can_enter_tile`
-and the same step in `private_car_t`)
-into `no_cars_blocking` and take `current_90direction` as its backward;
-`test_vehicle_buses_meet_on_bend` passes before and after,
-so the change wants a scenario where a bus turns across oncoming traffic
-at a hex junction.
+`vehicle_base_t::direction` holds `calc_chord_direction`
+of the tiles before and after a tile,
+which files the off-axis chords of 60° bends as NE, SW or none,
+so it names only one of the two edges such a chord lies between.
+`can_go_alte_richtung` works around it by adding the route's first step,
+and `no_cars_blocking` reads the entry edge from it.
+Next move: once the junction port keeps the entry edge in `vehicle_base_t`
+(see "Crossroads collision FSM"),
+test the going-backwards against it and drop the added step.
 
 Zoom levels where the tile raster width is not a multiple of 4
 break the hex lattice: `u = W/4` truncates,
@@ -1006,22 +994,29 @@ read it first in `get_facing_ribi`,
 then drop the way-derived path and the fallback.
 
 *Crossroads collision FSM.*
-`vehicle_base_t::no_cars_blocking` (`vehicle_base.cc:491`)
-and the related branches in `road_vehicle.cc::can_enter_tile`
-were written against 4-way crossroads —
-"across" = rotate90, "perpendicular" = rotate90,
-and the right-of-way table assumes two axes meeting at 90°.
-The `rotate_perpendicular` sweep makes them compile under hex
-(one 60° step instead of one 90° step),
-but a real 3- or 6-arm hex crossroads needs the FSM redesigned:
-which arms have priority,
-how is "across" defined when two arms meet at 60° vs. 120°,
-what does the "exit same side" predicate mean with three axes.
-Lights now signal Y-junctions correctly
-while vehicles still resolve right-of-way against a 2-axis model,
-so Y-junctions are a half-built case until this FSM is ported too —
-visible as unpredictable collisions
-when both axes go green-yellow on a real Y.
+`vehicle_base_t::no_cars_blocking` and the "do not block intersections" test
+in `road_vehicle_t::can_enter_tile` still run upstream's square rules
+with `rotate60` in place of `rotate45` and `rotate90`.
+Transcribed and enumerated over a 6-way junction,
+they miss 158 of the 360 crossing pairs of moving cars,
+block 66 pairs that do not cross,
+and give 136 different answers once the scene turns by 60°;
+the side-arm test checks the arm 120° to the right
+but the one 60° to the left when driving on the left.
+`documentation/hex-junctions.md` has the rule that replaces them.
+Next move, one PR:
+the rule as grid-neutral functions,
+checked by `tools/hex_junction_test/`
+against upstream's five rules, transcribed, on the square;
+the entry edge in `vehicle_base_t`;
+`no_cars_blocking` taking the entry and exit edge,
+its callers in `road_vehicle.cc` and `simroadtraffic.cc`,
+the junction test as `is_threeway` and the pedestrian turn,
+dropping their `rotate_perpendicular` calls;
+a scenario with bus lines through a Y and a 6-way junction from every arm,
+each reaching its trips in time, in the rotated suite too.
+A drive-on-left variant waits for the setter
+named in "Drive-on-left NE and SW sign images".
 
 *Airport layout.*  `ai_passenger.cc:499` builds a hex diamond
 using 4 of 6 hex edges (taxiway crosses on N-S and old-E-W = hex
