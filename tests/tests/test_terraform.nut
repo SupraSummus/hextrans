@@ -348,6 +348,19 @@ function assert_water_exactly(qa, ra, qb, rb, water)
 	}
 }
 
+// "z/slope" of each ground tile in the axial rectangle, row by row.
+function terrain_at(qa, ra, qb, rb)
+{
+	local t = ""
+	for (local r = ra; r <= rb; r++) {
+		for (local q = qa; q <= qb; q++) {
+			local gr = square_x(q, r).get_ground_tile()
+			t += " " + gr.z + "/" + gr.get_slope()
+		}
+	}
+	return t
+}
+
 // The water-height tool rejects a non-integer default_param at init;
 // work() then throws "Error during initializing tool".  `no_param` runs
 // the zero-argument work() overload (NULL default_param).
@@ -370,8 +383,8 @@ function assert_water_init_fails(pl, param, no_param = false)
 // raised corner is one of them must still set the level: 0, the rim
 // height.  The tool then floods the floor and its 6 rim tiles (ctrl
 // keeps it off the level ground around them); with the E / W corner
-// ignored it picks -1 and floods nothing.  Flooding also lifts the dug
-// floor to the surface, so draining leaves flat land again.
+// ignored it picks -1 and floods nothing.  The water keeps the dug floor
+// under it, so draining leaves the pit as it was.
 function test_terraform_raise_water_at_e_w_corner()
 {
 	local pl = player_x(0)
@@ -383,6 +396,7 @@ function test_terraform_raise_water_at_e_w_corner()
 		lower_hex_tile(pl, 6, 6, -1)
 		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6, 6, -1), corner), null)
 		ASSERT_EQUAL(tile_x(6, 6, -1).get_slope(), raised)
+		local dug = terrain_at(4, 4, 8, 8)
 
 		local chg_water = command_x(tool_change_water_height)
 		chg_water.set_flags(2) // ctrl
@@ -393,12 +407,10 @@ function test_terraform_raise_water_at_e_w_corner()
 		chg_water.set_flags(0)
 		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "0"), null)
 		assert_water_exactly(4, 4, 8, 8, [])
-		for (local r = 4; r <= 8; r++) {
-			for (local q = 4; q <= 8; q++) {
-				ASSERT_EQUAL(tile_x(q, r, 0).get_slope(), slope.flat)
-				ASSERT_EQUAL(square_x(q, r).get_ground_tile().z, 0)
-			}
-		}
+		ASSERT_EQUAL(terrain_at(4, 4, 8, 8), dug)
+
+		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(6, 6, 0), corner), null)
+		raise_hex_tile(pl, 6, 6, -1)
 	}
 
 	RESET_ALL_PLAYER_FUNDS()
@@ -458,6 +470,27 @@ function test_terraform_raise_lower_water_level()
 		assert_water_exactly(4, 4, 8, 8, [])
 
 		raise_hex_tile(pl, 6, 6, -1)
+	}
+
+	// 2-deep hex pit, filled until the water stands above the floor and
+	// the rim's lowest corners: the floor stays in the vertex grid, so
+	// draining step by step brings back the pit and its rim.
+	{
+		lower_hex_tile_by_2(pl, 6, 6, -2)
+		local dug = terrain_at(4, 4, 8, 8)
+		local chg_water = command_x(tool_change_water_height)
+
+		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "1"), null) // shallow at -2
+		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "1"), null) // deep at -1
+		assert_water_exactly(4, 4, 8, 8, [[6, 6]])
+		ASSERT_TRUE(square_x(6, 6).get_tile_at_height(-1) != null)
+
+		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -1), "0"), null) // shallow at -2
+		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "0"), null) // dry
+		assert_water_exactly(4, 4, 8, 8, [])
+		ASSERT_EQUAL(terrain_at(4, 4, 8, 8), dug)
+
+		raise_hex_tile_by_2(pl, 6, 6, -2)
 	}
 
 	// S-axis pair pit: water poured into one floor tile spills across the

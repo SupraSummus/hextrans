@@ -2348,56 +2348,25 @@ const char *tool_change_water_height_t::work( player_t *, koord3d pos )
 	for(  int y = 1;  y<welt->get_size().y - 1;  y++  ) {
 		for(  int x = 1;  x<welt->get_size().x - 1;  x++  ) {
 			if(  stage[array_koord(x,y)] > -1  ) {
-				// calculate new height, slope and climate and set water height
+				// calculate new height, slope and water height
 				grund_t *gr2 =welt->lookup_kartenboden(x, y);
 
 				// remove any objects on this tile
 				gr2->obj_loesche_alle( NULL );
 
+				// the grid keeps the floor (hex-vertex-storage.md, "Under water")
 				const koord kt(x, y);
 				const sint8 water_before = welt->get_water_hgt(kt);
-				sint8 h0[hex_corner_t::count];
-				if(  gr2->is_water()  ) {
-					for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-						h0[c] = min(water_before, welt->lookup_hgt_nocheck(kt, (hex_corner_t::type)c));
-					}
-				}
-				else {
-					const sint8 z = gr2->get_hoehe();
-					const slope_t::type sl = gr2->get_grund_hang();
-					h0[hex_corner_t::E ] = z + corner_e (sl);
-					h0[hex_corner_t::SE] = z + corner_se(sl);
-					h0[hex_corner_t::SW] = z + corner_sw(sl);
-					h0[hex_corner_t::W ] = z + corner_w (sl);
-					h0[hex_corner_t::NW] = z + corner_nw(sl);
-					h0[hex_corner_t::NE] = z + corner_ne(sl);
-				}
-
 				sint8 hn[hex_corner_t::count];
 				for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-					hn[c] = max(new_water_height, h0[c]);
+					const hex_corner_t::type corner = (hex_corner_t::type)c;
+					const sint8 grid = welt->lookup_hgt_nocheck(kt, corner);
+					hn[c] = max(new_water_height, grid < water_before ? grid : gr2->get_hoehe(corner));
 				}
-
-				sint8 h_min = hn[0];
-				for(  uint8 c = 1;  c < hex_corner_t::count;  c++  ) {
-					h_min = min(h_min, hn[c]);
-				}
-				const sint8 disp_hneu = max(h_min, new_water_height);
-				sint8 d[hex_corner_t::count];
-				for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-					const sint8 raw = max(hn[c], new_water_height) - disp_hneu;
-					d[c] = (sint8)(raw > 2 ? 2 : raw);
-				}
-				const slope_t::type sneu = encode_corners_hex(
-					d[hex_corner_t::E], d[hex_corner_t::SE], d[hex_corner_t::SW],
-					d[hex_corner_t::W], d[hex_corner_t::NW], d[hex_corner_t::NE]);
-
-				gr2->set_hoehe(disp_hneu);
+				sint8 hneu;
+				const slope_t::type sneu = slope_t::from_corners(hn, hneu);
+				gr2->set_hoehe(hneu);
 				gr2->set_grund_hang(sneu);
-
-				for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-					welt->set_grid_hgt_nocheck(kt, (hex_corner_t::type)c, hn[c]);
-				}
 
 				welt->set_water_hgt_nocheck(x, y, new_water_height );
 				welt->access(x, y)->correct_water();

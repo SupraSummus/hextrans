@@ -161,6 +161,29 @@ function lower_hex_tile_pair_S(pl, q, r, z)
 }
 
 
+// Tile (q, r), flat at z+2, goes down to flat at z.
+function lower_hex_tile_by_2(pl, q, r, z)
+{
+	lower_hex_tile(pl, q, r, z+1)
+	lower_hex_tile(pl, q, r, z)
+}
+
+
+// Inverse of lower_hex_tile_by_2.  Its second step also took the vertex
+// beyond each corner of (q, r) down to z+1; raising those lifts the
+// corners of (q, r) with them.
+function raise_hex_tile_by_2(pl, q, r, z)
+{
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(q-1, r-1, z+1), 1), null) // (q-1,r-1).SE
+	ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(q+1, r-1, z+1)), null)              // (q,r-1).E
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(q+1, r-1, z+1), 1), null) // (q+1,r-1).SE
+	ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(q+1, r+1, z+1)), null)              // (q,r+1).E
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(q-1, r+1, z+1), 1), null) // (q-1,r+1).SE
+	ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(q-1, r+1, z+1)), null)              // (q-2,r+1).E
+	raise_hex_tile(pl, q, r, z+1)
+}
+
+
 // Raise a 1-tile hex hill at (q, r, z) and surround it with 6 surface
 // tunnel mouths converging underground — one per hex axis.  Recipe:
 // one full S-axis drill creates the (q, r-1)/(q, r+1) mouth pair;

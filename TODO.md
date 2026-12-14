@@ -7,28 +7,6 @@ NOT a changelog — describing finished work, current status, or
 recent progress belongs in git history or the code itself, not here.
 If an entry becomes outdated, delete it.
 
-## Deep-water grid-height clobber in `tool_change_water_height_t`
-
-The hex apply loop ends with `set_grid_hgt_nocheck(kt, c, hn[c])` for
-all six corners, `hn[c] = max(new_water_height, h0[c])`.  Upstream
-square (`origin/simutrans`) never writes the grid array here — it keeps
-`grid_hgts` at the sea floor and tracks the surface only via
-`set_hoehe` / `set_water_hgt_nocheck`, so terrain survives a fill/drain
-cycle.  The hex version raises the shared vertices to the water surface
-once water goes deep, which loses the floor (drain can't restore it)
-and reshapes the dry neighbours that derive slopes from those vertices.
-Observable by digging a 2-deep hex pit, pouring twice, then draining:
-the rim flips double→single on the deep fill and never returns, and the
-floor ends at `-1` not `-2`.  Candidate fix: write the floor `h0[c]`,
-not `hn[c]` (`hn==h0` for shallow/drain, so only deep water changes).
-Blocking a blind fix: whether the flooded tile's own slope is stored
-(`set_grund_hang`) or derived from the vertex grid
-(`documentation/hex-vertex-storage.md`), and whether deep
-water still renders flat with the floor left in the grid — not
-verifiable headless.  When fixed, add the deep-water subcase to
-`test_terraform_raise_lower_water_level`: 2-deep pit, assert rim is
-`*_double` shallow / `*_narrow` deep, drain, assert full restore.
-
 ## Test leftovers
 
 **`ASSERT_THROWS` helper for scenario tests.**
@@ -85,6 +63,25 @@ already migrated to a corner-neutral `!any_up` short-circuit — the
 "flat-at-water-level → land" reconciliation that used to keep the
 water-side gate open is now driven by the targeted-corner lift in
 `surface_t::grid_raise`.
+
+## Terraformer overwrites the floor under shore tiles
+
+`read_corners` in `terraformer.cc` gives a land tile's corners from its surface,
+so a corner of a shore tile that lies under water reads at the water level.
+`raise_to` and `lower_to` write all six `hn[c]` back into the vertex grid,
+and touching such a tile replaces its floor with the water level.
+Upstream does the same through the NW grid point.
+The terraformer should read corners as `tool_change_water_height_t` does
+(`documentation/hex-vertex-storage.md`, "Under water"),
+through one helper both call.
+First rework `lower_to`:
+its water-table recalculation and its lowering of the neighbours' water
+key on `hneu`, the lowest corner,
+so with the floor read, lowering a dry corner of a shore tile
+would set the neighbouring water to the floor and drain the lake.
+Test: raise and lower a dry corner of a shore tile,
+then check the neighbours' water and, by draining, the floor.
+Epic: #378.
 
 ## Bridge double-height policy: art-permissive
 
