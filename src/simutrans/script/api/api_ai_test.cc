@@ -369,7 +369,8 @@ static SQInteger aitest_flatten_tile(HSQUIRRELVM vm)
 /**
  * The faults of the ground on the tiles between @p a and @p b, "" if there are
  * none: two corners of a tile more than one level apart, which the terraformer
- * never leaves, and a water tile with its floor above the water.
+ * never leaves, a water tile with its floor above the water, and a tile that
+ * does not show its ground, lifted to the water where it lies under it.
  */
 static SQInteger aitest_terrain_faults(HSQUIRRELVM vm)
 {
@@ -393,6 +394,10 @@ static SQInteger aitest_terrain_faults(HSQUIRRELVM vm)
 				}
 				if (gr->is_water() && h > welt->get_water_hgt(k)) {
 					out.printf(" (%d,%d): floor %d above water %d;", sq.x, sq.y, h, welt->get_water_hgt(k));
+				}
+				const sint8 shown = gr->get_hoehe((hex_corner_t::type)c);
+				if (shown != max(h, welt->get_water_hgt(k))) {
+					out.printf(" (%d,%d): corner %d shows %d over ground %d;", sq.x, sq.y, c, shown, h);
 				}
 			}
 		}

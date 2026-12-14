@@ -11,6 +11,7 @@
 #include "../simdebug.h"
 #include "../descriptor/ground_desc.h"
 #include "../ground/grund.h"
+#include "../gui/minimap.h"
 #include "../player/simplay.h"
 #include "../tpl/vector_tpl.h"
 
@@ -247,6 +248,24 @@ bool surface_t::disc_is_free(koord centre, sint16 radius, climate_bits cl) const
 	}
 
 	return true;
+}
+
+
+void surface_t::set_water_over_ground_nocheck(koord k, sint8 hgt)
+{
+	sint8 hn[hex_corner_t::count];
+	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+		hn[c] = max(lookup_hgt_nocheck(k, (hex_corner_t::type)c), hgt);
+	}
+	sint8 hneu;
+	const slope_t::type sneu = slope_t::from_corners(hn, hneu);
+	grund_t *gr = lookup_kartenboden_nocheck(k);
+	gr->set_hoehe(hneu);
+	gr->set_grund_hang(sneu);
+
+	set_water_hgt_nocheck(k, hgt);
+	access_nocheck(k)->correct_water();
+	minimap_t::get_instance()->calc_map_pixel(k);
 }
 
 

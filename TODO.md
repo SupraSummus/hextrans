@@ -47,38 +47,21 @@ Then feed the structured input of `fuzz_command`
 (see "Command-handling fuzzer") through the same check,
 a fuzzer that checks rotations.
 
-## Terraformer overwrites the floor under shore tiles
+## Lowering land beside water drains one ring of it
 
-`read_corners` in `terraformer.cc` gives a land tile's corners from its surface,
-so a corner of a shore tile that lies under water reads at the water level.
-`raise_to` and `lower_to` write all six `hn[c]` back into the vertex grid,
-and touching such a tile replaces its floor with the water level.
-Upstream does the same through the NW grid point.
-The terraformer should read corners as `tool_change_water_height_t` does
-(`documentation/hex-vertex-storage.md`, "Under water"),
-through one helper both call.
-First rework `lower_to`:
-its water-table recalculation and its lowering of the neighbours' water
-key on `hneu`, the lowest corner,
-so with the floor read, lowering a dry corner of a shore tile
-would set the neighbouring water to the floor and drain the lake.
-Test: raise and lower a dry corner of a shore tile,
-then check the neighbours' water and, by draining, the floor.
-
-`lower_to` also writes the floor when it lowers a neighbour's water:
-it raises the neighbour's corners under water to the old water level,
-as upstream does to leave flat ground behind.
-Those corners can be vertices this lowering has just written,
-so the result depends on the order of the tiles,
-and a tile lowered while still water keeps its old surface
-over a grid that no longer matches it.
-Next move: lower the neighbour's water
-the way `tool_change_water_height_t` does,
-its loop body moved into a `surface_t` method both call,
-and drop the raise.
-Rework the water table first,
-or a drained tile stays water and gets its water set below its floor.
-Test: a tile-against-grid check in `aitest_terrain_faults`.
+When lowering takes a tile below the water of a neighbour,
+`terraformer_t::settle_tile` lowers that neighbour's water to the tile,
+over the neighbour's floor.
+Only the six neighbours change,
+so where the lake floor lies deeper than the new level,
+they stay water below the rest of the lake: a step in the water.
+Upstream raised their floor to the old water instead,
+leaving a dam of flat ground,
+but that overwrote vertices the same lowering moves.
+Next move: pick one rule, either the lowered tile floods at the lake's level,
+or the dam is built from vertices no node moves;
+test by digging beside a lake two levels deep
+and checking that water tiles side by side share their level.
 Epic: #378.
 
 ## Bridge double-height policy: art-permissive

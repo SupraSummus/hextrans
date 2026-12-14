@@ -445,6 +445,39 @@ function test_terraform_raise_water_at_e_w_corner()
 }
 
 
+// Around a 2-deep pit filled one level above its floor,
+// each rim tile is a shore tile with its two outer corners dry.
+// Lowering one of them to the water and raising it back from the tile beyond
+// leaves the water as it was, and the floor, which draining shows.
+function test_terraform_shore_keeps_floor()
+{
+	local pl = player_x(0)
+	lower_hex_tile_by_2(pl, 6, 6, -2)
+	local dug = terrain_at(4, 4, 8, 8)
+	local chg_water = command_x(tool_change_water_height)
+	ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "1"), null)
+	ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "1"), null)
+	local filled = terrain_at(4, 4, 8, 8)
+
+	// Rim tile i lies across edge i of the pit, in koord::neighbours order;
+	// its outer corner i is corner i+4 of the tile beyond it.
+	foreach (i, d in [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]) {
+		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(6 + d[0], 6 + d[1], 0), i), null)
+		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6 + 2*d[0], 6 + 2*d[1], 0), (i + 4) % 6), null)
+		ASSERT_EQUAL(terrain_at(4, 4, 8, 8), filled)
+		ASSERT_EQUAL(aitest_terrain_faults(coord(4, 4), coord(8, 8)), "")
+	}
+
+	ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -1), "0"), null)
+	ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "0"), null)
+	assert_water_exactly(4, 4, 8, 8, [])
+	ASSERT_EQUAL(terrain_at(4, 4, 8, 8), dug)
+
+	raise_hex_tile_by_2(pl, 6, 6, -2)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_terraform_raise_lower_water_level()
 {
 	local pl = player_x(0)

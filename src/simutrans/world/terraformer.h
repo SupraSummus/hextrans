@@ -66,6 +66,14 @@ private:
 		uint8 changed;
 	};
 
+	/// The corners of a node's tile before and after it moves them.
+	struct move_t
+	{
+		koord k;
+		sint8 h0[hex_corner_t::count];
+		sint8 hn[hex_corner_t::count];
+	};
+
 public:
 	terraformer_t(terraformer_t::operation_t op, karte_t *welt);
 
@@ -110,7 +118,7 @@ private:
 	 * @param node
 	 * @param player player who wants to lower
 	 * @param keep_water returns false if water tiles would be raised above water
-	 * @returns NULL if raise_to operation can be performed, an error message otherwise
+	 * @returns NULL if the raise can be performed, an error message otherwise
 	 */
 	const char *can_raise_tile_to(const node_t &node, const player_t *player, bool keep_water) const;
 
@@ -120,31 +128,20 @@ private:
 	 *
 	 * @param node
 	 * @param player player who wants to lower
-	 * @returns NULL if lower_to operation can be performed, an error message otherwise
+	 * @returns NULL if the lowering can be performed, an error message otherwise
 	 */
 	const char *can_lower_tile_to(const node_t &node, const player_t *player) const;
 
 	/**
-	 * Raises heights of the corners of the tile at (@p x, @p y).
-	 * New heights for each corner given.
-	 *
-	 * @pre can_raise_to should be called before this method.
-	 * @see can_raise_to
-	 * @returns sum of per-corner height deltas across the 6 hex corners
-	 *          (one raise of one corner by one unit contributes 1).
-	 * @note Clear tile, reset water/land type, calc minimap pixel.
+	 * Once the ground in the grid has moved:
+	 * sets the water of the tile, shows it over the ground,
+	 * lowers the water of neighbours that would run onto it,
+	 * and recalculates climates and images.
 	 */
-	int raise_to(const node_t &node);
+	void settle_tile(const move_t &m);
 
-	/**
-	 * Lowers heights of the corners of the tile at (@p x, @p y).
-	 * New heights for each corner given.
-	 * @pre can_lower_to should be called before this method.
-	 * @see can_lower_to
-	 * @returns sum of per-corner height deltas across the 6 hex corners.
-	 * @note Clear tile, reset water/land type, calc minimap pixel.
-	 */
-	int lower_to(const node_t &node);
+	/// The water of a lowered tile with no ground left under its water.
+	sint8 lowered_water_table(const move_t &m, sint8 water_hgt) const;
 
 	/**
 	 * Checks if the planquadrat (tile) at coordinate (x,y)

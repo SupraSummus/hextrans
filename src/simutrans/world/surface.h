@@ -489,6 +489,11 @@ public:
 
 	inline void set_water_hgt_nocheck(koord k, sint8 hgt) { water_hgts[k.x + k.y * cached_grid_size.x] = hgt; }
 
+	/// Sets the water of the tile at @p k to @p hgt
+	/// and shows the tile over its ground in the vertex grid, lifted to the water where it lies under it
+	/// (documentation/hex-vertex-storage.md, "Under water").
+	void set_water_over_ground_nocheck(koord k, sint8 hgt);
+
 public:
 	/**
 	 * Returns the current waterline height.
