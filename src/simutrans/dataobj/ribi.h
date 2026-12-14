@@ -463,6 +463,7 @@ public:
 		/// square-era "pick one end" idiom used the 4-bit combo
 		/// constants `northeast` (N|E) and `southwest` (S|W) — under
 		/// hex those are single edges and drop 2 of 3 bridge axes.
+		/// On screen they are the back half of a tile, the lower half the front.
 		upper_half = north | northeast | northwest,
 		lower_half = south | southeast | southwest
 	};
