@@ -615,29 +615,12 @@ slope_t::type surface_t::calc_natural_slope( const koord k ) const
 		return slope_t::flat;
 	}
 
-	// Read the 6 hex corner heights for tile k via the per-vertex
-	// accessor; derive the slope from the deltas above the minimum
-	// corner.  Deltas are clamped to 3 (the max corner height under
-	// the 6-corner base-4 encoding) so pathological terrain can't
-	// overflow into an unrelated slope value.
-	const int hE  = lookup_hgt_nocheck(k, hex_corner_t::E);
-	const int hSE = lookup_hgt_nocheck(k, hex_corner_t::SE);
-	const int hSW = lookup_hgt_nocheck(k, hex_corner_t::SW);
-	const int hW  = lookup_hgt_nocheck(k, hex_corner_t::W);
-	const int hNW = lookup_hgt_nocheck(k, hex_corner_t::NW);
-	const int hNE = lookup_hgt_nocheck(k, hex_corner_t::NE);
-
-	const int mini = min( min( min(hE, hSE), min(hSW, hW) ),
-	                      min(hNW, hNE) );
-
-	const int dE  = min(hE  - mini, 3);
-	const int dSE = min(hSE - mini, 3);
-	const int dSW = min(hSW - mini, 3);
-	const int dW  = min(hW  - mini, 3);
-	const int dNW = min(hNW - mini, 3);
-	const int dNE = min(hNE - mini, 3);
-
-	return encode_corners_hex(dE, dSE, dSW, dW, dNW, dNE);
+	sint8 h[hex_corner_t::count];
+	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+		h[c] = lookup_hgt_nocheck(k, (hex_corner_t::type)c);
+	}
+	sint8 base;
+	return slope_t::from_corners(h, base);
 }
 
 

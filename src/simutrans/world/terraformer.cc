@@ -30,14 +30,9 @@ namespace {
 			}
 		}
 		else {
-			const sint8 h0 = gr->get_hoehe();
-			const slope_t::type sl = gr->get_grund_hang();
-			out[hex_corner_t::E ] = h0 + corner_e (sl);
-			out[hex_corner_t::SE] = h0 + corner_se(sl);
-			out[hex_corner_t::SW] = h0 + corner_sw(sl);
-			out[hex_corner_t::W ] = h0 + corner_w (sl);
-			out[hex_corner_t::NW] = h0 + corner_nw(sl);
-			out[hex_corner_t::NE] = h0 + corner_ne(sl);
+			for (uint8 c = 0; c < HEX_N; c++) {
+				out[c] = gr->get_hoehe((hex_corner_t::type)c);
+			}
 		}
 	}
 
@@ -87,22 +82,15 @@ namespace {
 		return any_down;
 	}
 
-	// Slope of a tile whose 6 corner heights are hn[], seen from a
-	// displayed base of disp_hneu.  Under the 6-corner base-4 encoding
-	// the per-corner deltas are in [0, 3]; callers clamp against
-	// water_hgt before calling.
+	// Slope and displayed base of a tile whose 6 corner heights are
+	// hn[], with the corners below water_hgt shown at the water level.
 	slope_t::type slope_from_corners(const sint8 hn[HEX_N], sint8 water_hgt, sint8 &disp_hneu)
 	{
-		sint8 h_min, h_max_ignored;
-		min_max_corners(hn, h_min, h_max_ignored);
-		disp_hneu = max(h_min, water_hgt);
-		const sint8 dE  = max(hn[hex_corner_t::E ], water_hgt) - disp_hneu;
-		const sint8 dSE = max(hn[hex_corner_t::SE], water_hgt) - disp_hneu;
-		const sint8 dSW = max(hn[hex_corner_t::SW], water_hgt) - disp_hneu;
-		const sint8 dW  = max(hn[hex_corner_t::W ], water_hgt) - disp_hneu;
-		const sint8 dNW = max(hn[hex_corner_t::NW], water_hgt) - disp_hneu;
-		const sint8 dNE = max(hn[hex_corner_t::NE], water_hgt) - disp_hneu;
-		return encode_corners_hex(dE, dSE, dSW, dW, dNW, dNE);
+		sint8 shown[HEX_N];
+		for (uint8 c = 0; c < HEX_N; c++) {
+			shown[c] = max(hn[c], water_hgt);
+		}
+		return slope_t::from_corners(shown, disp_hneu);
 	}
 }
 
