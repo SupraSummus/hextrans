@@ -193,13 +193,20 @@ function test_slope_max_height_diff_on_field()
 	local public_pl = player_x(1)
 	local setslope  = command_x.set_slope
 
-	// the pak64 factory that owns fields
-	ASSERT_EQUAL(command_x(tool_build_factory).work(pl, coord3d(3, 4, 0), "011024,PVkraftwerk"), null)
-
-	local fab = factory_x(3, 4)
-	ASSERT_TRUE(fab != null)
-	// with only the minimum number of fields left, the tool stops earlier - at
-	// the check that the tile could be cleared - and never reaches this one
+	// the pak64 factory that owns fields; with only the minimum number of
+	// fields left, the tool stops earlier - at the check that the tile could
+	// be cleared - and never reaches this one.  The number of fields a new
+	// factory spawns is random, so build again until there is one to spare.
+	local fab = null
+	for (local i = 0; i < 8; i++) {
+		ASSERT_EQUAL(command_x(tool_build_factory).work(pl, coord3d(3, 4, 0), "011024,PVkraftwerk"), null)
+		fab = factory_x(3, 4)
+		ASSERT_TRUE(fab != null)
+		if (fab.get_field_count() > fab.get_min_field_count()) {
+			break
+		}
+		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(3, 4, 0)), null)
+	}
 	ASSERT_TRUE(fab.get_field_count() > fab.get_min_field_count())
 
 	// a field away from the map border whose four neighbours are flat
