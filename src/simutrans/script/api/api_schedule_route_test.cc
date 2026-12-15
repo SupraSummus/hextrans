@@ -25,6 +25,7 @@
 #include "../../player/simplay.h"
 #include "../../simconvoi.h"
 #include "../../simline.h"
+#include "../../tool/simmenu.h"
 #include "../../world/simworld.h"
 
 using namespace script_api;
@@ -129,6 +130,38 @@ static SQInteger sroute_close(HSQUIRRELVM vm) // slot
 	delete sroute_gui[slot];
 	sroute_gui[slot] = NULL;
 	return 0;
+}
+
+
+static SQInteger sroute_entries(HSQUIRRELVM vm) // slot -> number of stops in the editor
+{
+	gui_schedule_t *gui = sroute_slot(vm, 2);
+	if(  gui == NULL  ) {
+		return sq_raise_error(vm, "sroute_entries: empty slot");
+	}
+	return param<uint32>::push( vm, gui->get_schedule()->get_count() );
+}
+
+
+static SQInteger sroute_click(HSQUIRRELVM vm) // coord3d -> error message or null
+{
+	// what interaction_t::interactive_event() does on a left click
+	const koord3d pos = param<koord3d>::get(vm, 2);
+	player_t *player = welt->get_active_player();
+	tool_t *tool = welt->get_tool( player->get_player_nr() );
+	tool->flags = 0;
+	const char *err = tool->check_pos( player, pos );
+	if(  err == NULL  ) {
+		bool suspended;
+		err = welt->call_work_api( tool, player, pos, suspended );
+	}
+	return param<const char *>::push( vm, err );
+}
+
+
+static SQInteger sroute_tool_is_query(HSQUIRRELVM vm)
+{
+	return param<bool>::push( vm, welt->get_tool( welt->get_active_player_nr() ) == tool_t::general_tool[TOOL_QUERY] );
 }
 
 
@@ -273,6 +306,9 @@ void export_schedule_route_test(HSQUIRRELVM vm)
 	register_function(vm, sroute_mark,        "sroute_mark",        3, ".ib");
 	register_function(vm, sroute_reinit,      "sroute_reinit",      3, ".ix");
 	register_function(vm, sroute_close,       "sroute_close",       2, ".i");
+	register_function(vm, sroute_entries,     "sroute_entries",     2, ".i");
+	register_function(vm, sroute_click,       "sroute_click",       2, ".x");
+	register_function(vm, sroute_tool_is_query, "sroute_tool_is_query", 1, ".");
 	register_function(vm, sroute_step,        "sroute_step",        1, ".");
 	register_function(vm, sroute_rotate,      "sroute_rotate",      1, ".");
 	register_function(vm, sroute_len,         "sroute_len",         1, ".");

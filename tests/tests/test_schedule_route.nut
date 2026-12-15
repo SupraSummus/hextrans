@@ -159,6 +159,30 @@ function test_schedule_route_open_and_close()
 
 
 //
+// a click with the editor open adds a stop to the edited schedule;
+// closing the editor resets the tool
+//
+function test_schedule_route_click_adds_stop()
+{
+	local pl = player_x(0)
+	sroute_make_road(pl, coord3d(2, 2, 0), coord3d(2, 8, 0))
+
+	local sched = sroute_schedule(wt_road, [coord3d(2, 2, 0), coord3d(2, 8, 0)])
+	sroute_open(0, sched, 0)
+	sroute_mark(0, true)
+
+	ASSERT_EQUAL(sroute_click(coord3d(2, 5, 0)), null)
+	ASSERT_EQUAL(sroute_entries(0), 3)
+
+	sroute_close(0)
+	ASSERT_TRUE(sroute_tool_is_query())
+
+	sroute_remove_way(pl, coord3d(2, 2, 0), coord3d(2, 8, 0))
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+//
 // 3: changing the schedule invalidates the old route and produces a new one
 //
 function test_schedule_route_update_on_change()
