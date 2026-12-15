@@ -414,6 +414,12 @@ check, leftover buildings, raised grid points, etc.). When triaging a
 large failing set, expect most failures to be cascades from a smaller
 number of actual hex regressions. Work the cascade head first, rerun,
 and see what is left before classifying the tail.
+Passing tests leave state too, some of it out of sight:
+the climate tool leaves land it turns back from water
+with its water table at -1,
+and such land floods when lowered.
+Raising a tile resets its water table
+(`cut_beside_lake` in `tests/tests/test_terraform.nut`).
 
 Hex terrain for a test comes from the scaffolds in `tests/test_helpers.nut`.
 For an edge-narrow slope on one tile without lifting it,

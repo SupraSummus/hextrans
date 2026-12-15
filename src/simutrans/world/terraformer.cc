@@ -24,7 +24,234 @@ namespace {
 			h_max = max(h_max, h[c]);
 		}
 	}
+
+	bool same_vertex(hex_vertex_t a, hex_vertex_t b)
+	{
+		a = canonical_vertex(a);
+		b = canonical_vertex(b);
+		return a.tile == b.tile  &&  a.corner == b.corner;
+	}
 }
+
+
+/**
+ * Plans the dam of a lowering (see dam_t) before anything is written.
+ * Reads the ground as the operation leaves it:
+ * a vertex the operation moves at its new height,
+ * a vertex the dam raises at its dam height,
+ * any other from the grid.
+ */
+class terraformer_t::dam_planner_t
+{
+public:
+	dam_planner_t(const karte_t *welt, const vector_tpl<move_t> &moves, dam_t &dam) :
+		welt(welt), moves(moves), dam(dam)
+	{
+		ceiling_level = 127;
+		for(  move_t const& m : moves  ) {
+			for(  uint8 c = 0;  c < HEX_N;  c++  ) {
+				const hex_vertex_t v = { m.k, (hex_corner_t::type)c };
+				if(  m.hn[c] != m.h0[c]  &&  !find(cut, v)  ) {
+					cut.append({ v, m.hn[c] });
+					ceiling_level = min(ceiling_level, (sint8)(m.hn[c] - 1));
+				}
+			}
+		}
+	}
+
+	void plan()
+	{
+		// Tiles whose surface went down: the water beside them may run onto them.
+		vector_tpl<koord> lowered;
+		for(  move_t const& m : moves  ) {
+			lowered.append(m.k);
+		}
+
+		while(  !lowered.empty()  ) {
+			const koord t = lowered.pop_back();
+			for(  uint8 i = 0;  i < HEX_N;  i++  ) {
+				const koord s = t + koord::neighbours[i];
+				if(  !welt->is_within_limits(s)  ) {
+					continue;
+				}
+				// Edge i of t runs between its corners i and i+1.
+				const sint8 water_s = water(s);
+				const sint8 edge = min( hgt({ t, (hex_corner_t::type)i }), hgt({ t, (hex_corner_t::type)((i + 1) % HEX_N) }) );
+				const sint8 level_t = level(t);
+				if(  water_s <= level_t  ||  edge >= water_s  ) {
+					continue;
+				}
+
+				// Where the cut keeps a vertex of s below the water,
+				// the water runs on through it, and the tile beyond becomes a dam in turn.
+				for(  uint8 c = 0;  c < HEX_N;  c++  ) {
+					raise({ s, (hex_corner_t::type)c }, water_s);
+				}
+				set_water(s, level_t);
+				lowered.append(s);
+			}
+		}
+	}
+
+private:
+	static vertex_hgt_t *find(vector_tpl<vertex_hgt_t> &list, hex_vertex_t v)
+	{
+		for(  vertex_hgt_t &r : list  ) {
+			if(  same_vertex(r.v, v)  ) {
+				return &r;
+			}
+		}
+		return NULL;
+	}
+
+	const move_t *find_move(koord k) const
+	{
+		// moves follow the list, which is sorted by node_t::comp
+		uint32 lo = 0, hi = moves.get_count();
+		while(  lo < hi  ) {
+			const uint32 mid = (lo + hi) / 2;
+			const koord km = moves[mid].k;
+			if(  km.x < k.x  ||  (km.x == k.x  &&  km.y < k.y)  ) {
+				lo = mid + 1;
+			}
+			else {
+				hi = mid;
+			}
+		}
+		return lo < moves.get_count()  &&  moves[lo].k == k ? &moves[lo] : NULL;
+	}
+
+	/// Names @p v by a tile on the map, if it has one.
+	bool on_map(hex_vertex_t &v) const
+	{
+		hex_vertex_t owners[3];
+		vertex_owners(v.tile, v.corner, owners);
+		for(  hex_vertex_t const& o : owners  ) {
+			if(  welt->is_within_limits(o.tile)  ) {
+				v = o;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	sint8 hgt(hex_vertex_t v)
+	{
+		if(  const vertex_hgt_t *r = find(dam.raised, v)  ) {
+			return r->h;
+		}
+		if(  const move_t *m = find_move(v.tile)  ) {
+			return m->hn[v.corner];
+		}
+		return welt->lookup_hgt_nocheck(v.tile, v.corner);
+	}
+
+	sint8 water(koord k) const
+	{
+		for(  tile_water_t const& d : dam.drained  ) {
+			if(  d.k == k  ) {
+				return d.water;
+			}
+		}
+		return welt->get_water_hgt_nocheck(k);
+	}
+
+	void set_water(koord k, sint8 w)
+	{
+		for(  tile_water_t &d : dam.drained  ) {
+			if(  d.k == k  ) {
+				d.water = w;
+				return;
+			}
+		}
+		dam.drained.append({ k, w });
+	}
+
+	/// The lowest surface the tile shows: its water or its lowest corner.
+	sint8 level(koord k)
+	{
+		sint8 lowest = hgt({ k, (hex_corner_t::type)0 });
+		for(  uint8 c = 1;  c < HEX_N;  c++  ) {
+			lowest = min(lowest, hgt({ k, (hex_corner_t::type)c }));
+		}
+		return max(water(k), lowest);
+	}
+
+	/**
+	 * The lower of @p h and the highest @p v may rise:
+	 * a level above the cut per step away from it,
+	 * the bound the lowering kept between the cut and the ground around it.
+	 * Grows a level at a time from the cut, as far as a question needs.
+	 */
+	sint8 ceiling(hex_vertex_t v, sint8 h)
+	{
+		while(  ceiling_level < h - 1  ) {
+			ceiling_level++;
+			vector_tpl<hex_vertex_t> ring;
+			for(  vertex_hgt_t const& r : cut  ) {
+				if(  r.h == ceiling_level  ) {
+					ring.append(r.v);
+				}
+			}
+			for(  vertex_hgt_t const& r : ceilings  ) {
+				if(  r.h == ceiling_level - 1  ) {
+					hex_vertex_t nb[3];
+					vertex_neighbours(r.v, nb);
+					for(  hex_vertex_t n : nb  ) {
+						if(  on_map(n)  ) {
+							ring.append(n);
+						}
+					}
+				}
+			}
+			for(  hex_vertex_t const& u : ring  ) {
+				if(  !find(ceilings, u)  ) {
+					ceilings.append({ u, ceiling_level });
+				}
+			}
+		}
+		const vertex_hgt_t *r = find(ceilings, v);
+		return r ? min(h, r->h) : h;
+	}
+
+	/// Raises @p v towards @p h, and the vertices around it to keep one level between neighbours.
+	void raise(hex_vertex_t v, sint8 h)
+	{
+		vector_tpl<vertex_hgt_t> todo;
+		todo.append({ v, h });
+		while(  !todo.empty()  ) {
+			vertex_hgt_t r = todo.pop_back();
+			if(  !on_map(r.v)  ) {
+				continue;
+			}
+			r.h = ceiling(r.v, r.h);
+			if(  hgt(r.v) >= r.h  ) {
+				continue;
+			}
+
+			if(  vertex_hgt_t *d = find(dam.raised, r.v)  ) {
+				d->h = r.h;
+			}
+			else {
+				dam.raised.append(r);
+			}
+
+			hex_vertex_t nb[3];
+			vertex_neighbours(r.v, nb);
+			for(  hex_vertex_t const& n : nb  ) {
+				todo.append({ n, (sint8)(r.h - 1) });
+			}
+		}
+	}
+
+	const karte_t *welt;
+	const vector_tpl<move_t> &moves;
+	dam_t &dam;
+
+	vector_tpl<vertex_hgt_t> cut;      ///< the vertices the operation moves, at their new height
+	vector_tpl<vertex_hgt_t> ceilings; ///< the vertices whose ceiling is at most ceiling_level
+	sint8 ceiling_level;
+};
 
 
 terraformer_t::node_t::node_t() :
@@ -178,7 +405,38 @@ const char *terraformer_t::can_lower_all(const player_t *player) const
 		}
 	}
 
+	vector_tpl<move_t> moves;
+	collect_moves(moves);
+	dam_t dam;
+	dam_planner_t(welt, moves, dam).plan();
+	for(  tile_water_t const& d : dam.drained  ) {
+		if(  !welt->is_plan_height_changeable(d.k.x, d.k.y)  ) {
+			return "";
+		}
+	}
+	for(  vertex_hgt_t const& r : dam.raised  ) {
+		hex_vertex_t owners[3];
+		vertex_owners(r.v.tile, r.v.corner, owners);
+		for(  hex_vertex_t const& o : owners  ) {
+			if(  welt->is_within_limits(o.tile)  &&  !welt->is_plan_height_changeable(o.tile.x, o.tile.y)  ) {
+				return "";
+			}
+		}
+	}
+
 	return NULL;
+}
+
+
+void terraformer_t::collect_moves(vector_tpl<move_t> &moves) const
+{
+	for(node_t const& i : list) {
+		move_t m;
+		if (node_corners(i, m.h0, m.hn)) {
+			m.k = koord(i.x, i.y);
+			moves.append(m);
+		}
+	}
 }
 
 
@@ -188,12 +446,11 @@ int terraformer_t::apply()
 
 	// The nodes share vertices, so each reads the ground before any of them writes it.
 	vector_tpl<move_t> moves(list.get_count());
-	for(node_t const& i : list) {
-		move_t m;
-		if (node_corners(i, m.h0, m.hn)) {
-			m.k = koord(i.x, i.y);
-			moves.append(m);
-		}
+	collect_moves(moves);
+
+	dam_t dam;
+	if(  op == terraformer_t::lower  ) {
+		dam_planner_t(welt, moves, dam).plan();
 	}
 
 	const sint8 factor = (op == terraformer_t::raise) ? +1 : -1;
@@ -205,8 +462,35 @@ int terraformer_t::apply()
 		}
 	}
 
-	for(move_t const& m : moves) {
+	// The tiles whose ground or water the dam changes.  The dam is free, as upstream.
+	vector_tpl<koord> dam_tiles;
+	for(  vertex_hgt_t const& r : dam.raised  ) {
+		welt->set_grid_hgt_nocheck(r.v.tile, r.v.corner, r.h);
+		hex_vertex_t owners[3];
+		vertex_owners(r.v.tile, r.v.corner, owners);
+		for(  hex_vertex_t const& o : owners  ) {
+			if(  welt->is_within_limits(o.tile)  ) {
+				dam_tiles.append_unique(o.tile);
+			}
+		}
+	}
+	for(  tile_water_t const& d : dam.drained  ) {
+		dam_tiles.append_unique(d.k);
+	}
+
+	// The dam raises no vertex the nodes move, but it may raise one of their other corners.
+	for(move_t &m : moves) {
+		for (uint8 c = 0; c < HEX_N; c++) {
+			m.hn[c] = welt->lookup_hgt_nocheck(m.k, (hex_corner_t::type)c);
+		}
 		settle_tile(m);
+	}
+
+	for(  tile_water_t const& d : dam.drained  ) {
+		welt->set_water_hgt_nocheck(d.k, d.water);
+	}
+	for(  koord k : dam_tiles  ) {
+		show_tile(k, welt->get_water_hgt_nocheck(k));
 	}
 
 	return n;
@@ -306,17 +590,6 @@ const char* terraformer_t::can_lower_tile_to(const node_t &node, const player_t 
 		return "Maximum tile height difference reached.";
 	}
 
-	// check if need to lower water height for higher neighbouring tiles
-	const sint8 surface_min = max( hneu, welt->get_water_hgt_nocheck(node.x, node.y) );
-	for(  size_t i = 0 ;  i < lengthof(koord::neighbours) ;  i++  ) {
-		const koord neighbour = koord( node.x, node.y ) + koord::neighbours[i];
-		if(  welt->is_within_limits(neighbour)  &&  welt->get_water_hgt_nocheck(neighbour) > surface_min  ) {
-			if (!welt->is_plan_height_changeable( neighbour.x, neighbour.y )) {
-				return "";
-			}
-		}
-	}
-
 	return can_lower_plan_to(player, node.x, node.y, hneu );
 }
 
@@ -334,26 +607,18 @@ void terraformer_t::settle_tile(const move_t &m)
 		water = (op == terraformer_t::raise) ? welt->get_groundwater() - 4 : lowered_water_table(m, water);
 	}
 
-	grund_t *gr = welt->lookup_kartenboden_nocheck(k);
-	const bool was_water = gr->is_water();
-	gr->obj_loesche_alle(NULL);
+	welt->lookup_kartenboden_nocheck(k)->obj_loesche_alle(NULL);
+	show_tile(k, water);
+}
+
+
+void terraformer_t::show_tile(koord k, sint8 water)
+{
+	const bool was_water = welt->lookup_kartenboden_nocheck(k)->is_water();
 	welt->set_water_over_ground_nocheck(k, water);
 
-	bool recalc_climate = welt->get_settings().get_climate_generator() == settings_t::HEIGHT_BASED  ||
+	const bool recalc_climate = welt->get_settings().get_climate_generator() == settings_t::HEIGHT_BASED  ||
 		was_water != welt->lookup_kartenboden_nocheck(k)->is_water();
-
-	// Lowering opens a way onto this tile for a neighbour's water above its lowest shown corner,
-	// so that water drops to the corner (TODO.md, "Lowering land beside water drains one ring of it").
-	if(  op == terraformer_t::lower  ) {
-		const sint8 surface_min = max( hneu, water );
-		for(  koord d : koord::neighbours  ) {
-			const koord neighbour = k + d;
-			if(  welt->is_within_limits( neighbour )  &&  welt->get_water_hgt_nocheck( neighbour ) > surface_min  ) {
-				welt->set_water_over_ground_nocheck( neighbour, surface_min );
-				recalc_climate = true;
-			}
-		}
-	}
 
 	if(  recalc_climate  ) {
 		welt->calc_climate( k, false );
