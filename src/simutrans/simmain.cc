@@ -2212,7 +2212,8 @@ int simu_main(int argc, char** argv)
 	if(  args.has_arg("-until")  ) {
 		const char *until = args.gimme_arg("-until", 1);
 		int year = -1, month = -1;
-		if ( sscanf(until, "%i.%i", &year, &month) == 2) {
+		// %d, as %i would read the month 08 as octal
+		if ( sscanf(until, "%d.%d", &year, &month) == 2) {
 			quit_month = month+year*12-1;
 		}
 		else {
