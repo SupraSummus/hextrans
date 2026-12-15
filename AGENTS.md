@@ -432,6 +432,7 @@ In `documentation/`:
   - `hex-junctions.md` — what blocks a road vehicle at a hex junction (#286).
   - `world-mutation-deferral.md` — why GUI handlers defer `welt->init()` / `load()` / `destroy()`.
   - `city-anisotropy.md` — measured shape of hex city growth.
+  - `hex-city-frontage.md` — how town houses and streets can look on hexes.
   - `perf-testing.md` — measuring what an upstream patch costs in speed.
   - `agent-sessions.md` — how a session runs parallel agents.
   - `fuzz-corpora.md` — what goes in `src/fuzz/corpus/` and what stays out.

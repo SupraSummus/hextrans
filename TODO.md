@@ -756,6 +756,31 @@ a building removed without its foundation
 or a foundation laid before its building,
 and whether `bewerte_loc` should treat such a tile as empty.
 
+## City frontage
+
+`documentation/hex-city-frontage.md` is the design.
+
+City houses facing a run of road edges.
+A facade on the chord across the road edges of a house
+faces one of 18 ways, set when the house is built,
+and city-building layouts give six.
+Next move: extend the `tools/city_anisotropy.py` dump
+with the road edges around each city building,
+count the run shapes in grown towns,
+and if single runs dominate,
+widen city-building layouts to the 18 facings,
+with `orient_city_building` taking the longest run
+and a dummy description in `tests/test-pak/`.
+
+House annex on a chord street.
+A house meeting a chord street with one edge
+stands 1.3 from the carriageway centre, against 1.0 on an axis street.
+Next move, after the 18 facings:
+let such a house put a second object on the road tile in front,
+drawn as a stop on a way is, with back and front images
+from the house's own description,
+removed with the house or the road.
+
 ## Building / crossing cluster
 
 Buildings and intersections that bake the square 4-axis crossroads
