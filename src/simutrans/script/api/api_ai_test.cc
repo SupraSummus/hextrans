@@ -29,18 +29,21 @@
 
 #include "../api_function.h"
 
+#include "../../builder/goods_manager.h"
 #include "../../builder/hausbauer.h"
 #include "../../dataobj/environment.h"
 #include "../../dataobj/scenario.h"
 #include "../../descriptor/building_desc.h"
 #include "../../ground/grund.h"
 #include "../../player/ai.h"
+#include "../../player/ai_passenger.h"
 #include "../../player/ai_scripted.h"
 #include "../../player/simplay.h"
 #include "../../simconst.h"
 #include "../../simhalt.h"
 #include "../../utils/cbuffer.h"
 #include "../../utils/plainstring.h"
+#include "../../world/simcity.h"
 #include "../../world/simworld.h"
 
 /// env_t::server is a read-only reference onto this
@@ -406,6 +409,50 @@ static SQInteger aitest_terrain_faults(HSQUIRRELVM vm)
 }
 
 
+/**
+ * Test access to ai_passenger_t, whose airport builder is private.  It builds
+ * its road to town for the bus the AI picks when it starts its first route.
+ */
+struct aitest_passenger_t
+{
+	static halthandle_t build_airport(ai_passenger_t* ai, const stadt_t* city, koord center)
+	{
+		if (ai->road_vehicle == NULL) {
+			ai->road_vehicle = ai->vehicle_search(road_wt, 1, 50, goods_manager_t::passengers, false);
+		}
+		return ai->build_airport(city, center);
+	}
+};
+
+
+/**
+ * ai_passenger_t::build_airport(): the airport the passenger AI in slot
+ * @p nr builds around @p center for the city nearest @p town.  Arguments:
+ * slot, town, center.
+ * @returns the position of its bus stop to town, or (-1,-1) if it built none
+ */
+static SQInteger aitest_build_airport(HSQUIRRELVM vm)
+{
+	const uint8 nr = param<uint8>::get(vm, 2);
+	ai_passenger_t* ai = nr < MAX_PLAYER_COUNT ? dynamic_cast<ai_passenger_t*>(welt->get_player(nr)) : NULL;
+	const stadt_t* city = welt->find_nearest_city(param<koord>::get(vm, 3));
+	const koord center = param<koord>::get(vm, 4);
+
+	koord bus_stop = koord::invalid;
+	if (ai != NULL  &&  city != NULL) {
+		const halthandle_t halt = aitest_passenger_t::build_airport(ai, city, center);
+		if (halt.is_bound()) {
+			for (haltestelle_t::tile_t const& tile : halt->get_tiles()) {
+				if (tile.grund->hat_weg(road_wt)) {
+					bus_stop = tile.grund->get_pos().get_2d();
+				}
+			}
+		}
+	}
+	return param<koord>::push(vm, bus_stop);
+}
+
+
 /// the name of the dock the goods AI draws, "" if there is none; see hausbauer_t::get_random_station
 static SQInteger aitest_random_dock(HSQUIRRELVM vm)
 {
@@ -436,6 +483,7 @@ void export_ai_test(HSQUIRRELVM vm, bool scenario)
 	register_function(vm, aitest_suche_platz,       "aitest_suche_platz",       6, ".i...i");
 	register_function(vm, aitest_find_harbour,      "aitest_find_harbour",      5, ".i..i");
 	register_function(vm, aitest_random_dock,       "aitest_random_dock",       2, ".i");
+	register_function(vm, aitest_build_airport,     "aitest_build_airport",     4, ".i..");
 	register_function(vm, aitest_get_water_hgt,     "aitest_get_water_hgt",     3, ".ii");
 	register_function(vm, aitest_set_water_hgt,     "aitest_set_water_hgt",     4, ".iii");
 	register_function(vm, aitest_flatten_tile,      "aitest_flatten_tile",      3, "..i");

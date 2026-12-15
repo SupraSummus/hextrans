@@ -14,6 +14,8 @@ class marker_t;
 /// Simple passenger transport AI
 class ai_passenger_t : public ai_t
 {
+	friend struct aitest_passenger_t; // script/api/api_ai_test.cc
+
 private:
 	enum state {
 		NR_INIT,
@@ -64,8 +66,8 @@ private:
 	koord find_harbour_pos(karte_t* welt, const stadt_t *s );
 	bool create_water_transport_vehicle(const stadt_t* start_stadt, const koord target_pos);
 
-	// builds a simple 3x3 three stop airport with town connection road
-	halthandle_t build_airport(const stadt_t* city, koord pos, int rotate);
+	// builds a simple three stop airport around center with town connection road
+	halthandle_t build_airport(const stadt_t* city, koord center);
 
 	/** build airports and planes
 	 */

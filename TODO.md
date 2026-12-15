@@ -736,15 +736,9 @@ sweep in "ribi_t — audit surfaces".  Shared trigger is "hex
 crossroads have a real design" — the design choice is **full
 3-axis** (Y- and 6-way intersections are first-class, not
 forbidden or projected onto 2 axes).  The traffic-light FSM has
-landed under that policy, and so has collision avoidance
-(`documentation/hex-junctions.md`);
-the airport layout still needs porting against the same choice.
-
-*Airport layout.*  `ai_passenger.cc:499` builds a hex diamond
-using 4 of 6 hex edges (taxiway crosses on N-S and old-E-W = hex
-SE-NW), which compiles and produces something playable but is not
-a real hex airport.
-Next move: lay the runway and taxiways out on all three axes.
+landed under that policy, and so have collision avoidance
+(`documentation/hex-junctions.md`)
+and the airport the passenger AI lays out.
 
 *Powerline junction over a way.*
 A powerline connects to every neighbouring powerline
@@ -841,6 +835,16 @@ where it means `end_hub`, as upstream does.
 Next move: take the dock tile from the halt's tiles by station type,
 assign `end_hub`,
 and soak a map where one town gets a second route.
+
+When the second airport of a new air link cannot be built,
+`create_air_transport_vehicle` removes the first one
+by clearing air ways in the axial 3×3 box
+around the halt's `get_basis_pos()`,
+a tile of the halt, not the airport's centre,
+so the box misses part of the taxiways and the runway,
+and the leftovers cost the AI upkeep.
+Next move: remove the air ways connected to the halt's air stops,
+walking the taxiways from them as a flood fill over `air_wt`.
 
 ## AI policy learning
 

@@ -471,6 +471,7 @@ all_tests <- [
 	test_ai_site_harbour_second_direction,
 	test_ai_site_random_dock_length_limit,
 	test_ai_site_extends_own_station_on_all_sides,
+	test_ai_site_airport_turns_to_town,
 	test_world_rotate_roundtrip,
 	test_city_building_3x2_faces_road, // leaves state, see TODO.md "Test leftovers"
 	test_city_population_ledger, // keep last but for the enlarge tests: grows a city across the whole map
