@@ -88,6 +88,23 @@ static void write_bridge_images(FILE* outfp, obj_node_t& node, tabfileobj_t& obj
 }
 
 
+/// True if @p season has a straight image on any axis, back or front:
+/// a pak may have no art for some.
+static bool has_season(tabfileobj_t& obj, int season)
+{
+	char keybuf[40];
+	for(  int axis = 0;  axis < 3;  axis++  ) {
+		for(  int pos = 0;  pos < 2;  pos++  ) {
+			sprintf( keybuf, "%simage[%s][%d]", pos ? "front" : "back", hex_keys::axis_names[axis], season );
+			if(  *obj.get( keybuf )  ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+
 void bridge_writer_t::write_obj(FILE *outfp, obj_node_t &parent, tabfileobj_t &obj)
 {
 	const waytype_t waytype        = get_waytype(obj.get("waytype"));
@@ -122,25 +139,16 @@ void bridge_writer_t::write_obj(FILE *outfp, obj_node_t &parent, tabfileobj_t &o
 	node.write_uint8 (outfp, max_height);
 	node.write_uint8 (outfp, clip_below);
 
-	char keybuf[40];
-	std::string str = obj.get("backimage[n_s][0]");
 	sint8 number_of_seasons = 0;
 
-	if (str.empty()) {
+	if (!has_season(obj, 0)) {
 		node.write_uint8(outfp, number_of_seasons);
 		write_name_and_copyright(outfp, node, obj);
 		write_bridge_images( outfp, node, obj, -1 );
 	}
 	else {
-		while(number_of_seasons < 2) {
-			sprintf(keybuf, "backimage[n_s][%d]", number_of_seasons+1);
-			std::string str = obj.get(keybuf);
-			if (!str.empty()) {
-				number_of_seasons++;
-			}
-			else {
-				break;
-			}
+		while(number_of_seasons < 2  &&  has_season(obj, number_of_seasons+1)) {
+			number_of_seasons++;
 		}
 
 		node.write_uint8(outfp, number_of_seasons);
