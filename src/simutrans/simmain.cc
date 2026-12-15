@@ -34,6 +34,7 @@
 #include "simconst.h"
 #include "ground/boden.h"
 #include "ground/wasser.h"
+#include "world/rotation_check.h"
 #include "world/simcity.h"
 #include "player/simplay.h"
 #include "player/ai_scripted.h"
@@ -2226,6 +2227,9 @@ int simu_main(int argc, char** argv)
 			welt->save( pak_save.c_str(), true, false );
 			if(  args.has_arg("-saveroundtrip")  ) {
 				save_roundtrip( welt );
+			}
+			if(  args.has_arg("-rotationcheck")  ) {
+				rotation_check( welt );
 			}
 			env_t::quit_simutrans = true;  // skip the interactive loop below
 		}

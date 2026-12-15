@@ -467,6 +467,7 @@ CI runs these:
   - `tools/hex_*_test/` — standalone self-tests of the hex geometry.
   - `tools/heightfield_import_test.py` — relief-image import against a geometric model.
   - `tools/save_roundtrip_test.py` — terrain unchanged across a save and load.
+  - `tools/rotation_check.py` — tool actions in all six rotations of a scene.
   - `tools/ai_soak.py` — the computer players unattended (`-ai_soak`).
   - `src/fuzz/` — libFuzzer / AFL++ harnesses, replaying `src/fuzz/corpus/`.
 
@@ -481,7 +482,8 @@ These run by hand:
   - `tools/bench_upstream/run.py` — speed of an upstream patch on a heavy pak64 world.
 
 The engine-side hooks they drive
-(`-flatmap`, `-heightfield`, `-mapstats`, `-saveroundtrip`, `-ai_soak`)
+(`-flatmap`, `-heightfield`, `-mapstats`, `-saveroundtrip`, `-ai_soak`,
+`-rotationcheck`)
 sit together in `simmain.cc`.
 
 The `hex_*_test` programs compile the production sources they check,
