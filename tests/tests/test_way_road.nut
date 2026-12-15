@@ -635,6 +635,46 @@ function test_way_road_build_crossing()
 }
 
 
+// A crossing with hex art (test_crossing_hex in the test pak) draws the
+// image of the ordered pair of axes its ways lie on: six pairs, six images.
+// Only the first pair has a front image.
+function test_way_road_crossing_hex_images()
+{
+	local pl = player_x(0)
+	local track = way_desc_x("test_narrowgauge")
+	local road = way_desc_x("dirt_road")
+	// S-N, SW-NE and SE-NW, the order of the keys in the test pak
+	local axes = [coord(0, 1), coord(1, -1), coord(1, 0)]
+
+	local backs = []
+	foreach (a0 in axes) {
+		foreach (a1 in axes) {
+			if (a0 == a1) {
+				continue
+			}
+			local ways = [[track, wt_narrowgauge, a0], [road, wt_road, a1]]
+			foreach (w in ways) {
+				local d = w[2]
+				w.extend([coord3d(3 - 2*d.x, 3 - 2*d.y, 0), coord3d(3 + 2*d.x, 3 + 2*d.y, 0)])
+				ASSERT_EQUAL(command_x.build_way(pl, w[3], w[4], w[0], true), null)
+			}
+			local cr = tile_x(3, 3, 0).find_object(mo_crossing)
+			ASSERT_EQUAL(cr.get_front_image() != -1, backs.len() == 0)
+			backs.append(cr.get_image())
+			foreach (w in ways) {
+				ASSERT_EQUAL(command_x(tool_remove_way).work(pl, w[3], w[4], "" + w[1]), null)
+			}
+		}
+	}
+	foreach (i, b in backs) {
+		ASSERT_TRUE(b != -1)
+		ASSERT_EQUAL(backs.find(b), i)
+	}
+
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_way_road_upgrade_crossing()
 {
 	local pl = player_x(0)

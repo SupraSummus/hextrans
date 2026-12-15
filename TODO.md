@@ -237,12 +237,23 @@ or a `debug` hook that reads a vertex slot, in a test.
 Code above the descriptors passes a full 6-bit ribi,
 and each descriptor maps it onto the art it has;
 a `ribi < 16` check on the simulation side is square-grid residue.
-Ported writers take their key names from `descriptor/writer/hex_keys.h`.
+Writers name directions with `descriptor/way_image_keys.h`:
+a set of edges by `ribi_key`, an axis by `axis_key`.
 
-Two direction-keyed writers still embed their own square-era
-tables.  Each is gated on its first hex pakset asset — mechanical
-key renames without matching art are an invisible no-op, so
-migrations land per-family with the asset that uses them.
+**Bridge axis keys** are the one other vocabulary:
+`bridge_writer.cc` names segments and pillars `n_s`, `ne_sw` and `nw_se`
+(`hex_keys::axis_names`),
+where ways, powerlines and crossings name the same axes
+`s_n`, `sw_ne` and `se_nw` (`way_image_keys::axis_key`).
+Next move: key each axis entry of `bridge_desc_t::img_t`
+by `axis_key(axis_index(<its axis>))`, since the two orders differ,
+and rename the keys in the pakset's `rail_060_bridge.dat`
+and `HEX_AXES` of `tools/threed/bridge.py` in the same change.
+`hex_keys` then keeps only `edge_names`, which `ribi_key` already spells.
+
+One direction-keyed writer still embeds its own square-era table.
+It is gated on its first hex pakset asset:
+mechanical key renames without matching art are an invisible no-op.
 
 **`way_obj_writer.cc`** still iterates the 4-bit ribi space
 (`ribi_codes[26]` covers `0..15` plus 5 crossing variants);
@@ -254,13 +265,6 @@ The 4-cardinal slope-up loop (`slope = 3, 6, 9, 12` for
 `frontimageup` / `backimageup`) is the same square-era pattern
 called out in "Way-object slope-up sprites" above;
 both retire alongside the first hex wayobj asset.
-
-**`crossing_writer.cc`** writes `openimage[ns]` / `openimage[ew]` in
-a 2-axis loop.  Hex has 3 axes, so the keying widens to
-`hex_keys::axis_names`; the harder question is gameplay — a
-road-rail crossing on the NE-SW axis needs art that doesn't exist in
-pak128 today.  Engine port and pakset port land together,
-after the choice in #382.
 
 **Drive on the left** has no test for the NE and SW art of signs:
 a script can read the drive-on-left setting

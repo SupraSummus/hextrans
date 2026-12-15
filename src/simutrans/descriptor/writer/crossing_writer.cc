@@ -18,6 +18,7 @@
 #include "imagelist_writer.h"
 #include "crossing_writer.h"
 #include "xref_writer.h"
+#include "../way_image_keys.h"
 
 using std::string;
 
@@ -72,7 +73,27 @@ void crossing_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	obj_node_t node(this, total_len, &parent);
 	write_name_and_copyright(fp, node, obj);
 
-	node.write_version(fp, 2);
+	// the image keys of crossing_desc_t::get_image's lists, in its order
+	static const char* const list_keys[4] = { "openimage", "front_openimage", "closedimage", "front_closedimage" };
+
+	// hex art, <list>[<axis of way 0>][<axis of way 1>][<phase>]; a pair
+	// of axes without a key has no image
+	using namespace way_image_keys;
+	slist_tpl<string> hex_lists[4][AXES][AXES];
+	bool hex_images = false;
+	for(  int l = 0;  l < 4;  l++  ) {
+		for(  int a0 = 0;  a0 < AXES;  a0++  ) {
+			for(  int a1 = 0;  a1 < AXES;  a1++  ) {
+				if(  a0 != a1  ) {
+					const string key = string(list_keys[l]) + "[" + axis_key(a0) + "][" + axis_key(a1) + "]";
+					make_list(obj, hex_lists[l][a0][a1], key.c_str());
+					hex_images |= !hex_lists[l][a0][a1].empty();
+				}
+			}
+		}
+	}
+
+	node.write_version(fp, hex_images ? 3 : 2);
 
 	// waytypes, waytype 2 will be on top
 	uint8 waytype1 = get_waytype(obj.get("waytype[0]"));
@@ -116,44 +137,29 @@ void crossing_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	node.write_uint16(fp, intro_date);
 	node.write_uint16(fp, retire_date);
 
-	// now the image stuff
-	slist_tpl<string> openkeys_ns;
-	slist_tpl<string> openkeys_ew;
-	slist_tpl<string> front_openkeys_ns;
-	slist_tpl<string> front_openkeys_ew;
-	slist_tpl<string> closekeys_ns;
-	slist_tpl<string> closekeys_ew;
-	slist_tpl<string> front_closekeys_ns;
-	slist_tpl<string> front_closekeys_ew;
-
-	// open crossings ...
-	make_list(obj, openkeys_ns, "openimage[ns]");
-	make_list(obj, openkeys_ew, "openimage[ew]");
-	// these must exists!
-	if (openkeys_ns.empty() || openkeys_ew.empty()) {
-		dbg->fatal( "Crossing", "Missing images (at least one openimage! (but %i and %i found)!)", openkeys_ns.get_count(), openkeys_ew.get_count() );
+	if(  hex_images  ) {
+		for(  int l = 0;  l < 4;  l++  ) {
+			for(  int a0 = 0;  a0 < AXES;  a0++  ) {
+				for(  int a1 = 0;  a1 < AXES;  a1++  ) {
+					write_list(fp, node, hex_lists[l][a0][a1]);
+				}
+			}
+		}
 	}
-	write_list(fp, node, openkeys_ns);
-	write_list(fp, node, openkeys_ew);
-
-	// foreground
-	make_list(obj, front_openkeys_ns, "front_openimage[ns]");
-	make_list(obj, front_openkeys_ew, "front_openimage[ew]");
-	// the following lists are optional
-	write_list(fp, node, front_openkeys_ns);
-	write_list(fp, node, front_openkeys_ew);
-
-	// closed crossings ...
-	make_list(obj, closekeys_ns, "closedimage[ns]");
-	make_list(obj, closekeys_ew, "closedimage[ew]");
-	write_list(fp, node, closekeys_ns);
-	write_list(fp, node, closekeys_ew);
-
-	// foreground
-	make_list(obj, front_closekeys_ns, "front_closedimage[ns]");
-	make_list(obj, front_closekeys_ew, "front_closedimage[ew]");
-	write_list(fp, node, front_closekeys_ns);
-	write_list(fp, node, front_closekeys_ew);
+	else {
+		// square-grid art, <list>[ns][<phase>] and <list>[ew][<phase>]
+		for(  int l = 0;  l < 4;  l++  ) {
+			slist_tpl<string> ns, ew;
+			make_list(obj, ns, (string(list_keys[l]) + "[ns]").c_str());
+			make_list(obj, ew, (string(list_keys[l]) + "[ew]").c_str());
+			// the open images must exist
+			if(  l == 0  &&  (ns.empty()  ||  ew.empty())  ) {
+				dbg->fatal( "Crossing", "Missing images (at least one openimage! (but %i and %i found)!)", ns.get_count(), ew.get_count() );
+			}
+			write_list(fp, node, ns);
+			write_list(fp, node, ew);
+		}
+	}
 
 	node.check_and_write_header(fp);
 }
