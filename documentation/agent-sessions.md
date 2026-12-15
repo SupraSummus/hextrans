@@ -53,8 +53,8 @@ Agents configure `build/` with ccache launchers
 and build with `-j 2` while other agents run.
 `tools/test.py` keeps the engine's user dir under `build/`,
 so worktrees testing at the same time don't repoint each other's links.
-CI builds headless, where no images are registered:
-tests assert on state, not images,
+CI builds headless, where every image has the same id:
+tests tell an image only from none,
 and a CI-only failure is reproduced with `-DSIMUTRANS_BACKEND=none`.
 Agents commit, push the branch and report; they do not open PRs.
 Before reporting, an agent reads its own diff with fresh eyes:
