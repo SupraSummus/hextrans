@@ -137,8 +137,7 @@ by a hex bake or by repointing existing pak cells
 onto the matching hex direction by onscreen heading
 (pak `N` = upper-right = hex NE; pak `E` = lower-right = hex SE;
 pak `S` = lower-left = hex SW; pak `W` = upper-left = hex NW).
-Which families hextrans-pak128 has migrated,
-and the powerline axis cells it still has to repoint,
+Which families hextrans-pak128 has migrated
 is its own `TODO.md` → "Way .dat migration to hex ribi keys".
 
 The hex ribi rework didn't bump the on-disk `way_desc` save version
