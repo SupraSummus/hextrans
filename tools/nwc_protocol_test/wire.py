@@ -90,8 +90,9 @@ class Server:
     Each instance gets its own temp userdir so concurrent runs don't
     collide with each other or with a developer's ~/simutrans tree."""
 
-    def __init__(self, port: int | None = None):
+    def __init__(self, port: int | None = None, save: Path = EMPTY_SAVE):
         self.port = port if port is not None else _free_port()
+        self.save = save
         self.proc: subprocess.Popen | None = None
         self.userdir: Path | None = None
 
@@ -99,7 +100,7 @@ class Server:
         self.userdir = Path(tempfile.mkdtemp(prefix="nwc-e2e-"))
         save_dir = self.userdir / "save"
         save_dir.mkdir(parents=True)
-        shutil.copyfile(EMPTY_SAVE, save_dir / "empty.sve")
+        shutil.copyfile(self.save, save_dir / "start.sve")
 
         sim = find_simutrans()
         require_pakset()
@@ -112,7 +113,7 @@ class Server:
             "-objects", "pak",
             "-nomidi", "-nosound", "-mute",
             "-server", str(self.port),
-            "-load", "empty",
+            "-load", "start",
             "-debug", "2",
         ]
         self.proc = subprocess.Popen(
