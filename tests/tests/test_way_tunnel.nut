@@ -536,6 +536,31 @@ function test_way_tunnel_build_does_not_terraform_double_mouth()
 }
 
 
+// The way builder lays its route before it digs the tunnels on it,
+// so the far mouth already carries the way and cannot be terraformed:
+// a wide ramp there has to be taken as it is, like a narrow one.
+function test_way_tunnel_build_onto_wide_mouth_with_way()
+{
+	local pl = player_x(0)
+	local setslope = command_x.set_slope
+	local tunnel = tunnel_desc_x.get_available_tunnels(wt_road)[0]
+	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+
+	ASSERT_EQUAL(setslope(pl, coord3d(3, 3, 0), slope.north_wide), null)
+	ASSERT_EQUAL(setslope(pl, coord3d(3, 4, 0), slope.south_wide), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(3, 4, 0), coord3d(3, 5, 0), road, true), null)
+
+	ASSERT_EQUAL(command_x(tool_build_tunnel).work(pl, tile_x(3, 3, 0), tunnel.get_name()), null)
+	ASSERT_TRUE(tile_x(3, 4, 0).find_object(mo_tunnel) != null)
+	ASSERT_EQUAL(tile_x(3, 4, 0).get_slope(), slope.south_wide)
+
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(3, 3, 0), coord3d(3, 5, 0), "" + wt_road), null)
+	ASSERT_EQUAL(setslope(pl, coord3d(3, 3, 0), slope.flat), null)
+	ASSERT_EQUAL(setslope(pl, coord3d(3, 4, 0), slope.flat), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // A tunnel mouth on a planar `*_double` ramp has a portal image, as
 // one on a `*_narrow` ramp does.  At the default `way_height_clearance`
 // 2 the tunnel tool only starts a tunnel on a double ramp and the

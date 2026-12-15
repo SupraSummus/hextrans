@@ -100,6 +100,19 @@ short-circuit the auto-extension for those — a `way_builder` is
 overkill when one flat neighbour is the target, a direct
 `neuen_weg_bauen` would do.
 
+## Tunnel mouths and way_height_clearance
+
+Upstream starts a tunnel only on a ramp as high as `way_height_clearance`
+and cuts the far mouth to that height.
+The hex `tunnel_builder_t::build` starts on any axis ramp,
+and `tunnel_mouth_slope` keeps a far mouth that is already a narrow or wide ramp,
+so at the default clearance 2 the way builder digs tunnels with one-step mouths.
+Only the tunnel tool's mouse-over check (`tool_build_tunnel_t::check_pos`)
+still answers "The gradient does not fit a tunnel" for them.
+Next move: decide whether a hex mouth must be as high as the clearance;
+if so, check `slope_t::max_diff` against it in both places,
+else drop the check from `check_pos`.
+
 ## Way-object slope-up sprites — still 4 of 6 hex edges
 
 `way_obj_writer.cc` iterates `slope = 3, 6, 9, 12` for
