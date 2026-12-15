@@ -1834,8 +1834,11 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 				// now add it to the array ...
 				next_gr.append(next_gr_t(to, new_cost, do_terraform ? build_straight | terraform : 0));
 
-				if (!do_bridge && check_for_bridges && !(tmp->count & (build_straight|build_tunnel_bridge)) && gr->get_weg_hang()) {
-					// check if a bridge/tunnel is better when it is a slope
+				if (!do_bridge && check_for_bridges && r == straight_dir && !(tmp->count & (build_straight|build_tunnel_bridge)) && gr->get_weg_hang()) {
+					// check if a bridge/tunnel is better when it is a slope;
+					// only straight on, as everywhere else: a wide slope lets
+					// the route arrive along its flat chord, and a bridge
+					// cannot start from a bend (check_for_bridge)
 					check_for_bridge(gr, zv, ziel, max_bridge_len);
 				}
 			}
@@ -2804,21 +2807,27 @@ void way_builder_t::build_tunnel_and_bridges()
 				continue;
 			}
 
+			// a bridge starts flat or on the ramp, narrow, wide or double,
+			// that bridge_builder_t::check_start_tile takes for this
+			// direction; the opposite ramp is a tunnel mouth
 			const slope_t::type start_slope = start->get_grund_hang();
-			const slope_t::type uphill_narrow = slope_type(zv*(-1));
-			const bool uphill_double = slope_t::is_planar_double_edge(start_slope) && ribi_type(start_slope) == ribi_type(uphill_narrow);
-			if(start_slope==slope_t::flat  ||  start_slope==uphill_narrow  ||  uphill_double) {
+			if(start_slope==slope_t::flat  ||  ribi_type(start_slope) == ribi_t::backward(ribi_type(zv))) {
 				sint8 bridge_height = 0;
 				const char* error = bridge_builder_t::can_build_bridge(player_builder, route[i], route[i + 1], bridge_height, bridge_desc);
 				if (error) {
-					dbg->error("way_builder_t::build_tunnel_and_bridges()", "Cannot build a bridge between %s (n=%i, max_n=%i) and %s", route[i].get_str(), i, get_count() - 1, route[i + 1].get_str());
+					// get_str() writes into one static buffer, so the ends are printed apart
+					dbg->error("way_builder_t::build_tunnel_and_bridges()", "Cannot build a bridge between %d,%d,%d (n=%i, max_n=%i) and %d,%d,%d: %s",
+						route[i].x, route[i].y, route[i].z, i, get_count() - 1, route[i + 1].x, route[i + 1].y, route[i + 1].z, error);
 					continue;
 				}
 				bridge_builder_t::build_bridge( player_builder, route[i], route[i+1], zv, bridge_height, bridge_desc, way_builder_t::weg_search(bridge_desc->get_waytype(), bridge_desc->get_topspeed(), welt->get_timeline_year_month(), type_flat));
 			}
 			else {
 				// tunnel
-				tunnel_builder_t::build( player_builder, route[i].get_2d(), tunnel_desc, true );
+				if(  const char *error = tunnel_builder_t::build( player_builder, route[i].get_2d(), tunnel_desc, true )  ) {
+					dbg->error("way_builder_t::build_tunnel_and_bridges()", "Cannot build a tunnel between %d,%d,%d (n=%i, max_n=%i) and %d,%d,%d: %s",
+						route[i].x, route[i].y, route[i].z, i, get_count() - 1, route[i + 1].x, route[i + 1].y, route[i + 1].z, error);
+				}
 			}
 			INT_CHECK( "wegbauer 1584" );
 		}

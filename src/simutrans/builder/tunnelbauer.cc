@@ -41,15 +41,16 @@ karte_ptr_t tunnel_builder_t::welt;
 static stringhashtable_tpl<tunnel_desc_t *> tunnel_by_name;
 
 
-// Acceptable mouth slope facing @p zv.  An existing axis ramp (narrow
-// always, planar double if the way opts in) needs no terraforming and
-// is preserved; otherwise fall back to a clearance-derived shape.
+// Acceptable mouth slope facing @p zv.  An existing axis ramp (narrow or
+// wide always, as tunnel_builder_t::build takes at the start; planar
+// double if the way opts in) needs no terraforming and is preserved;
+// otherwise fall back to a clearance-derived shape.
 static slope_t::type tunnel_mouth_slope(slope_t::type existing, koord zv, const way_desc_t* way_desc, uint8 height_clearance)
 {
 	const slope_t::type narrow = slope_type(-zv);
 	const slope_t::type planar = slope_t::narrow_to_double(narrow);
-	if (existing == narrow) {
-		return narrow;
+	if (slope_t::is_axis_slope(existing)  &&  ribi_type(existing) == ribi_type(narrow)) {
+		return existing;
 	}
 	if (existing == planar  &&  way_desc  &&  way_desc->has_double_slopes()) {
 		return planar;
