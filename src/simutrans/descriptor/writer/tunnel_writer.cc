@@ -40,29 +40,32 @@ void tunnel_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj)
 	// orthogonal.  Order must stay in sync with
 	// `tunnel_desc_t::slope_index`.
 	static const char* const add[] = { "", "l", "r", "m" };
-	char buf[40];
-
-	// Check for seasons
-	sint8 number_of_seasons = 0;
-	sprintf(buf, "%simage[%s][1]", "front", hex_keys::edge_names[0]);
-	string str = obj.get(buf);
-	if(  str.size() != 0  ) {
-		// Snow images are present.
-		number_of_seasons = 1;
-	}
-
-	// Check for broad portals
-	uint8 number_portals = 1;
-	sprintf(buf, "%simage[%s%s][0]", "front", hex_keys::edge_names[0], add[1]);
-	str = obj.get(buf);
-	if (str.empty()) {
-		// Test short version
-		sprintf(buf, "%simage[%s%s]", "front", hex_keys::edge_names[0], add[1]);
-		str = obj.get(buf);
-	}
-	if(  str.size() != 0  ) {
-		number_portals = 4;
-	}
+	// Image of one portal, `<pos>image[<edge><add>][<season>]`,
+	// or without the season index for season 0.
+	auto portal = [&](uint8 pos, uint8 edge, uint8 j, uint8 season) -> string {
+		char buf[40];
+		sprintf(buf, "%simage[%s%s][%d]", pos ? "back" : "front", hex_keys::edge_names[edge], add[j], season);
+		string str = obj.get(buf);
+		if (str.empty() && season == 0) {
+			sprintf(buf, "%simage[%s%s]", pos ? "back" : "front", hex_keys::edge_names[edge], add[j]);
+			str = obj.get(buf);
+		}
+		return str;
+	};
+	// Snow images and broad portals are there if any portal has them:
+	// a pak may have no art for some edges.
+	auto any_portal = [&](uint8 j, uint8 season) {
+		for(  uint8 pos = 0;  pos < 2;  pos++  ) {
+			for(  uint8 i = 0;  i < 6;  i++  ) {
+				if(  !portal(pos, i, j, season).empty()  ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+	const sint8 number_of_seasons = any_portal(0, 1) ? 1 : 0;
+	const uint8 number_portals = any_portal(1, 0) ? 4 : 1;
 
 	obj_node_t node(this, 32, &parent);
 
@@ -90,14 +93,7 @@ void tunnel_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj)
 		for(  uint8 pos = 0;  pos < 2;  pos++  ) {
 			for(  uint8 j = 0;  j < number_portals;  j++  ) {
 				for(  uint8 i = 0;  i < 6;  i++  ) {
-					sprintf(buf, "%simage[%s%s][%d]", pos ? "back" : "front", hex_keys::edge_names[i], add[j], season);
-					string str = obj.get(buf);
-					if (str.empty() && season == 0) {
-						// Test also the short version.
-						sprintf(buf, "%simage[%s%s]", pos ? "back" : "front", hex_keys::edge_names[i], add[j]);
-						str = obj.get(buf);
-					}
-					(pos ? &backkeys : &frontkeys)->append(str);
+					(pos ? &backkeys : &frontkeys)->append(portal(pos, i, j, season));
 				}
 			}
 		}
@@ -113,7 +109,7 @@ void tunnel_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj)
 		}
 	}
 
-	str = obj.get("way");
+	const string str = obj.get("way");
 	if (!str.empty()) {
 		xref_writer_t::instance()->write_obj(fp, node, obj_way, str.c_str(), false);
 		node.write_sint8(fp, 1);
