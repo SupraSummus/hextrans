@@ -473,6 +473,8 @@ CI runs these:
 These run by hand:
 
   - `tools/ai_learn.py` — fits the AIs' link choices to soak results (`-ai_policy`).
+  - `tools/ai_soak.py --script network_builder --freeplay --shots N`
+    — a railway that grows between towns, photographed every N months.
   - `tools/city_anisotropy.py` — shape of grown cities.
   - `tools/mapgen_metrics.py` — climate shares of generated maps.
   - `tools/bench_pak.py` — pakset load time.
