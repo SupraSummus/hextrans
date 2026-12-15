@@ -36,24 +36,37 @@ and drop the SDL steps from `documentation/claude-code-web-dev.md`.
 
 ## Rotation-equivariance harness
 
-The scenario tests assert hand-picked coordinates and directions,
-and `tools/test.py --rotate` checks one rotation, by 180°, against them.
-No test compares one action across the six rotations of a scene,
-so each "4 of 6 directions" bug is found by hand, one at a time.
-Next move: a C++ harness that builds a scene six times
-on flat terrain,
-each turned by `hex_axial_rotate` about the centre of a W×H×D hexagon map
-so that every rotation stays on the map,
-performs one tool action in each,
-and checks that the results are rotations of each other
-(ways, objects, slopes, halts, the tool's error string)
-with no hand-computed expectation.
-It turns the scene, not the world,
-so it does not wait for the 60° world step.
-Start with building a way, then a stop at its end, then a depot.
-Then feed the structured input of `fuzz_command`
-(see "Command-handling fuzzer") through the same check,
-a fuzzer that checks rotations.
+`tools/rotation_check.py` builds each scene of `world/rotation_check.cc`
+in the six rotations of a flat hexagon, so far ways, a stop and a depot.
+Next move: scenes on terrain made by the set-slope tool,
+a way up a ramp, a bridge and a tunnel,
+then a through stop and a harbour;
+`describe()` turns back the directions of each new kind of object.
+Then feed the input of `fuzz_command` (see "Command-handling fuzzer")
+through the same check.
+Epic: #287.
+
+## Way builder routes depend on the rotation of the map
+
+The pending scene "way off the axes" of `tools/rotation_check.py`
+takes another route in one rotation.
+The A* loops of `way_builder_t` price a bend by `ribi_type` of the chord
+from grandparent to child,
+which is none for all six 60° bends,
+so zig-zags run free and two bends cost less than one.
+Next move, in one change:
+take `ribi_type(parent, node) | ribi_type(node, child)`, as `route.cc` does,
+and `physical_dot_x2(old, new) <= 0` for the v turn;
+try the steps in the order of `get_next_dirs`,
+ties going clockwise of the target,
+so they break the same way in every rotation;
+and close a tile per incoming step, not per tile.
+The first two alone make
+`test_route_heuristics_way_open_ground_shortest` build nine tiles
+from (15, 11) to (12, 7) where eight are cheaper,
+because a tile closed from the wrong direction is not reopened.
+Measure the AI soak and how often long routes hit `route_t::MAX_STEP`.
+Epic: #297.
 
 ## Lowering land beside water drains one ring of it
 
@@ -448,7 +461,8 @@ then the candidate fix that passes it without breaking the 120° case.
 **`ribi_t::is_perpendicular` 2-axis vs 3-axis.**
 Hex has no 90° relation between axes;
 the predicate is true when x and y lie on different axes.
-The pathfinding in `route.cc` and `wegbauer.cc` calls it.
+The pathfinding in `route.cc` and `wegbauer.cc` calls it
+(for `wegbauer.cc` see "Way builder routes depend on the rotation of the map").
 Next move: per caller, decide whether "different axis" fits
 or the check wants one particular pair of the three axes.
 

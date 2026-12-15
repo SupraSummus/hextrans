@@ -195,6 +195,12 @@ jobs:
         export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
         export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
         python3 tools/save_roundtrip_test.py
+    - name: Run rotation check
+      # Tool actions in all six rotations of a scene (tools/rotation_check.py).
+      run: |
+        export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
+        export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
+        python3 tools/rotation_check.py
     - name: Soak the AI players
       # Nothing in the scenario suite runs the C++ AIs.  This plays seeds
       # 1-3 of a generated 128x128 map to January 1933 (the busy phase of

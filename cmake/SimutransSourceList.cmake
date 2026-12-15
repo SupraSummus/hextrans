@@ -337,6 +337,7 @@ target_sources(simutrans PRIVATE
 	src/simutrans/vehicle/vehicle_base.cc
 	src/simutrans/vehicle/water_vehicle.cc
 	src/simutrans/world/placefinder.cc
+	src/simutrans/world/rotation_check.cc
 	src/simutrans/world/simcity.cc
 	src/simutrans/world/simplan.cc
 	src/simutrans/world/simworld.cc

@@ -350,6 +350,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\vehicle\vehicle.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\vehicle\water_vehicle.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\world\placefinder.cc" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\world\rotation_check.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\world\simcity.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\world\simplan.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\world\simworld.cc" />
@@ -742,6 +743,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)src\simutrans\vehicle\water_vehicle.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)src\simutrans\world\building_placefinder.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)src\simutrans\world\placefinder.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)src\simutrans\world\rotation_check.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)src\simutrans\world\simcity.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)src\simutrans\world\simplan.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)src\simutrans\world\simworld.h" />
