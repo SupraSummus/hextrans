@@ -372,8 +372,10 @@ static SQInteger aitest_flatten_tile(HSQUIRRELVM vm)
 /**
  * The faults of the ground on the tiles between @p a and @p b, "" if there are
  * none: two corners of a tile more than one level apart, which the terraformer
- * never leaves, a water tile with its floor above the water, and a tile that
- * does not show its ground, lifted to the water where it lies under it.
+ * never leaves, a water tile with its floor above the water, a tile that
+ * does not show its ground, lifted to the water where it lies under it,
+ * and water that would run onto a neighbour: across an edge below it,
+ * onto a neighbour whose lowest corner and water are both below it.
  */
 static SQInteger aitest_terrain_faults(HSQUIRRELVM vm)
 {
@@ -401,6 +403,21 @@ static SQInteger aitest_terrain_faults(HSQUIRRELVM vm)
 				const sint8 shown = gr->get_hoehe((hex_corner_t::type)c);
 				if (shown != max(h, welt->get_water_hgt(k))) {
 					out.printf(" (%d,%d): corner %d shows %d over ground %d;", sq.x, sq.y, c, shown, h);
+				}
+			}
+			// Edge i of k runs between its corners i and i+1.
+			const sint8 water = welt->get_water_hgt(k);
+			for (uint8 i = 0; i < hex_corner_t::count; i++) {
+				const koord n = k + koord::neighbours[i];
+				const sint8 edge = min(welt->lookup_hgt_nocheck(k, (hex_corner_t::type)i),
+					welt->lookup_hgt_nocheck(k, (hex_corner_t::type)((i + 1) % hex_corner_t::count)));
+				if (!welt->is_within_limits(n) || edge >= water) {
+					continue;
+				}
+				if (max(welt->min_hgt_nocheck(n), welt->get_water_hgt(n)) < water) {
+					koord nsq = n;
+					coordinate_transform_t::koord_w2sq(nsq);
+					out.printf(" (%d,%d): water %d runs onto (%d,%d);", sq.x, sq.y, water, nsq.x, nsq.y);
 				}
 			}
 		}

@@ -68,23 +68,6 @@ because a tile closed from the wrong direction is not reopened.
 Measure the AI soak and how often long routes hit `route_t::MAX_STEP`.
 Epic: #297.
 
-## Lowering land beside water drains one ring of it
-
-When lowering takes a tile below the water of a neighbour,
-`terraformer_t::settle_tile` lowers that neighbour's water to the tile,
-over the neighbour's floor.
-Only the six neighbours change,
-so where the lake floor lies deeper than the new level,
-they stay water below the rest of the lake: a step in the water.
-Upstream raised their floor to the old water instead,
-leaving a dam of flat ground,
-but that overwrote vertices the same lowering moves.
-Next move: pick one rule, either the lowered tile floods at the lake's level,
-or the dam is built from vertices no node moves;
-test by digging beside a lake two levels deep
-and checking that water tiles side by side share their level.
-Epic: #378.
-
 ## Bridge double-height policy: art-permissive
 
 `bridge_desc_t::has_double_start()` and `has_double_ramp()` are

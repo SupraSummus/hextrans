@@ -18,7 +18,8 @@ class player_t;
 
 /**
  * Class to manage terraform operations.
- * Can be used for raise only or lower only operations, but not mixed.
+ * Can be used for raise only or lower only operations, but not mixed;
+ * lowering also raises the floor of the lake beside it into a dam (dam_t).
  *
  * Usual order of calls:
  * 1. add_node()                        (can be repeated)
@@ -74,6 +75,33 @@ private:
 		sint8 hn[hex_corner_t::count];
 	};
 
+	struct vertex_hgt_t
+	{
+		hex_vertex_t v; ///< named by a tile on the map
+		sint8 h;
+	};
+
+	struct tile_water_t
+	{
+		koord k;
+		sint8 water;
+	};
+
+	/**
+	 * What lowering does to the water beside it.
+	 * Where the water of a tile would run onto lowered ground,
+	 * the vertices of that tile rise to its water, as far as the cut allows,
+	 * and its water drops to the ground it would run onto:
+	 * the tile becomes a dam, and the water beyond it stays.
+	 */
+	struct dam_t
+	{
+		vector_tpl<vertex_hgt_t> raised;
+		vector_tpl<tile_water_t> drained;
+	};
+
+	class dam_planner_t;
+
 public:
 	terraformer_t(terraformer_t::operation_t op, karte_t *welt);
 
@@ -111,6 +139,9 @@ private:
 	/// Propagate the corners this node moves along the hex vertex graph.
 	void prepare_node(const node_t node);
 
+	/// The nodes that move a corner, in the order of the list.
+	void collect_moves(vector_tpl<move_t> &moves) const;
+
 	/**
 	 * Checks whether the heights of the corners of the tile at (@p x, @p y) can be raised.
 	 * If the desired height of a corner is lower than its current height, this corner is ignored.
@@ -134,11 +165,12 @@ private:
 
 	/**
 	 * Once the ground in the grid has moved:
-	 * sets the water of the tile, shows it over the ground,
-	 * lowers the water of neighbours that would run onto it,
-	 * and recalculates climates and images.
+	 * sets the water of the tile, clears it and shows it.
 	 */
 	void settle_tile(const move_t &m);
+
+	/// Shows the tile from the grid under @p water, with its climate and images.
+	void show_tile(koord k, sint8 water);
 
 	/// The water of a lowered tile with no ground left under its water.
 	sint8 lowered_water_table(const move_t &m, sint8 water_hgt) const;

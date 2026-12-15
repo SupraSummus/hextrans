@@ -478,6 +478,70 @@ function test_terraform_shore_keeps_floor()
 }
 
 
+// A lake two levels deep, and land beside it lowered below the water.
+// Each lake tile the water would leave becomes a dam: its corners rise to the
+// water as far as the cut allows, and the lake keeps its level.  One cut ends
+// where the same cut made a level at a time ends.
+function test_terraform_lower_beside_lake()
+{
+	ASSERT_EQUAL(cut_beside_lake([-4]), cut_beside_lake([-1, -2, -3, -4]))
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+function cut_beside_lake(cuts)
+{
+	local a = coord(5, 5), b = coord(14, 15)
+	local terrain0 = terrain_at(a.x, a.y, b.x, b.y)
+	// Raising resets the water table, which the climate tool leaves at -1 here.
+	flatten_region(a, b, 1)
+	flatten_region(a, b, 0)
+
+	foreach (t in hex_disc_tiles(9, 9, 1)) {
+		ASSERT_TRUE(aitest_flatten_tile(coord(t[0], t[1]), -3))
+	}
+	local chg_water = command_x(tool_change_water_height)
+	foreach (z in [-3, -3, -2]) {
+		ASSERT_EQUAL(chg_water.work(player_x(0), coord3d(9, 9, z), "1"), null)
+	}
+
+	foreach (h in cuts) {
+		ASSERT_TRUE(aitest_flatten_tile(coord(9, 12), h))
+		ASSERT_EQUAL(aitest_terrain_faults(a, b), "")
+		local far_shore = square_x(9, 7).get_ground_tile()
+		ASSERT_TRUE(far_shore.is_water())
+		ASSERT_EQUAL(far_shore.z, -1)
+	}
+	local cut = terrain_at(a.x, a.y, b.x, b.y)
+
+	flatten_region(a, b, 0)
+	ASSERT_EQUAL(terrain_at(a.x, a.y, b.x, b.y), terrain0)
+	assert_water_exactly(a.x, a.y, b.x, b.y, [])
+	return cut
+}
+
+function flatten_region(a, b, h)
+{
+	for (local r = a.y; r <= b.y; r++) {
+		for (local q = a.x; q <= b.x; q++) {
+			ASSERT_TRUE(aitest_flatten_tile(coord(q, r), h))
+		}
+	}
+}
+
+function hex_disc_tiles(q, r, n)
+{
+	local out = []
+	for (local dq = -n; dq <= n; dq++) {
+		for (local dr = -n; dr <= n; dr++) {
+			if (abs(dq + dr) <= n) {
+				out.append([q + dq, r + dr])
+			}
+		}
+	}
+	return out
+}
+
+
 function test_terraform_raise_lower_water_level()
 {
 	local pl = player_x(0)
