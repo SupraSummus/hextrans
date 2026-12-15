@@ -30,6 +30,10 @@ private:
 public:
 	static const way_desc_t *default_runway;
 
+	/// Hex steps from each runway end to the map edge that a runway keeps:
+	/// the hold pattern of air_vehicle_t::calc_route flies within them.
+	static const sint32 margin = 5;
+
 	runway_t(loadsave_t *file);
 
 	runway_t();
