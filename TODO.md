@@ -367,11 +367,6 @@ The `test_ai_site_*` tests call the test-only probes of
 `script/api/api_ai_test.cc`, which take and return world coordinates;
 next move is to pass their coordinates through the script transform
 like the rest of the API.
-`test_air_takeoff_and_landing_all_runway_axes`:
-`aircraft_t::calc_route`'s landing circle (`circle_koord[16]`, offsets
-for N, NW, S, SE runway ends only) is square-era,
-so a NE-SW runway circles off the map once turned;
-next move is a hex circle over the six edges.
 `test_trees_plant_forest` and `test_way_tunnel_planner_no_exit`
 meet the map edge differently on the far side:
 next move is to read the edge test of `tree_builder_t::plant_forest`
@@ -473,29 +468,6 @@ at most 8° off on an edge,
 27° on a bend chord stored as NE or SW.
 Hex art with more directions would widen `ribi_t::_dir`,
 that table and `vehicle_writer.cc`'s `dir_codes[8]` together.
-
-**Aircraft landing-circle 4-of-6 runways.**
-`air_vehicle_t::calc_route` in `air_vehicle.cc:418` switches on the
-runway end's `get_weg_ribi` to pick an offset into the 16-step
-`circle_koord` hold-pattern table — N=0, NW=4, S=8, SE=12.
-NE and SW runways fall through to the implicit `offset=0` default
-and put aircraft on those runways into the N-approach hold pattern.
-They still take off and land through it
-(`test_air_takeoff_and_landing_all_runway_axes`),
-but the pattern reaches 4 tiles in +q from the landing start,
-past the 5-tile margin `intern_calc_route_runways` checks:
-on the 16×16 test map a NE-SW runway at (9,5)-(6,8) builds
-and every landing fails with "airport too close to the edge".
-The 16-step `circle_koord` table is itself hand-rolled for
-4-direction airports —
-widening the switch alone isn't enough;
-the table needs new step sequences for the NE/SW approach geometries.
-The AI airport builder lays only N-S and SE-NW
-(see "Airport layout" below),
-so the path is reachable from player-built NE/SW runways,
-not from AI gameplay.
-Lands together with a hex-aware hold-pattern geometry —
-likely 6-direction symmetric circles rather than 4.
 
 **Wind direction in the settings window.**
 `settings_climates_stats_t` (`gui/settings_stats.cc`, inherited from upstream)

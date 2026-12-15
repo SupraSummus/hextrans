@@ -15,6 +15,16 @@
 #include "../dataobj/schedule.h"
 
 
+/**
+ * The hold pattern is a hexagon flown to the left, from and back to the
+ * runway axis 3 tiles beyond the touchdown end.  Its corners farthest from
+ * that end lie two sides away across the axis, and 3 tiles and a side along it.
+ */
+static const uint32 hold_pattern_side = 2;
+static const uint32 hold_pattern_steps = 6 * hold_pattern_side;
+static_assert(2 * hold_pattern_side <= runway_t::margin  &&  3 + hold_pattern_side <= runway_t::margin, "the hold pattern leaves the runway margin");
+
+
 #define INVALID_IDX (0x7ffffffful)
 
 // for flying things, everywhere is good ...
@@ -408,32 +418,26 @@ bool air_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, ro
 
 	if(!end_in_air) {
 
-		// find starting direction
-		int offset = 0;
-		switch(welt->lookup(search_end)->get_weg_ribi(air_wt)) {
-			case ribi_t::north: offset = 0; break;
-			case ribi_t::northwest: offset = 4; break;
-			case ribi_t::south: offset = 8; break;
-			case ribi_t::southeast: offset = 12; break;
-		}
-
-		// now make a curve
+		// the hold pattern starts heading for the runway, as the landing does
+		ribi_t::ribi heading = ribi_t::backward( welt->lookup(search_end)->get_weg_ribi(air_wt) );
 		koord circlepos=landing_start.get_2d();
-		static const koord circle_koord[16]={ koord(0,1), koord(0,1), koord(1,0), koord(0,1), koord(1,0), koord(1,0), koord(0,-1), koord(1,0), koord(0,-1), koord(0,-1), koord(-1,0), koord(0,-1), koord(-1,0), koord(-1,0), koord(0,1), koord(-1,0) };
 
 		// circle to the left
-		for(  int  i=0;  i<16;  i++  ) {
-			circlepos += circle_koord[(offset+i+16)%16];
-			if(welt->is_within_limits(circlepos)) {
-				route->append( welt->lookup_kartenboden(circlepos)->get_pos() );
+		for(  int side=0;  side<6;  side++  ) {
+			for(  uint32 i=0;  i<hold_pattern_side;  i++  ) {
+				circlepos += koord(heading);
+				if(welt->is_within_limits(circlepos)) {
+					route->append( welt->lookup_kartenboden(circlepos)->get_pos() );
+				}
+				else {
+					// could only happen during loading old savegames;
+					// in new versions it should not possible to build a runway here
+					route->clear();
+					dbg->error("aircraft_t::calc_route()","airport too close to the edge! (Cannot go to %i,%i!)",circlepos.x,circlepos.y);
+					return false;
+				}
 			}
-			else {
-				// could only happen during loading old savegames;
-				// in new versions it should not possible to build a runway here
-				route->clear();
-				dbg->error("aircraft_t::calc_route()","airport too close to the edge! (Cannot go to %i,%i!)",circlepos.x,circlepos.y);
-				return false;
-			}
+			heading = ribi_t::rotate60l(heading);
 		}
 
 		touchdown = route->get_count()+2;
@@ -669,7 +673,7 @@ bool air_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, uin
 	// if we have to cirle longet ...
 	if (is_flying()) {
 		// check for another circle or proceed to landing?
-		if (!target_halt.is_bound()  &&  (route_index + 3u == touchdown  ||  route_index+16u+3u == touchdown)) {
+		if (!target_halt.is_bound()  &&  (route_index + 3u == touchdown  ||  route_index + hold_pattern_steps + 3u == touchdown)) {
 			grund_t* gr_free = NULL;
 			if (grund_t* gr = welt->lookup(cnv->get_route()->back())) {
 				target_halt = gr->get_halt();
@@ -689,14 +693,14 @@ bool air_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, uin
 				}
 				goto circling;
 			}
-			if (route_index + 16u + 3u == touchdown) {
-				route_index += 16;
+			if (route_index + hold_pattern_steps + 3u == touchdown) {
+				route_index += hold_pattern_steps;
 			}
 			state = landing;
 			return true;
 		circling:
 			if (route_index + 3u == touchdown) {
-				route_index -= 16;
+				route_index -= hold_pattern_steps;
 			}
 			else {
 				cnv->must_recalc_data();
@@ -1021,7 +1025,7 @@ void air_vehicle_t::set_convoi(convoi_t *c)
 			// restore reservation for takeoff
 			else {
 				target_halt = halthandle_t();
-				if (route_index >= takeoff && route_index + 21u < touchdown && state != flying) {
+				if (route_index >= takeoff && route_index + hold_pattern_steps + 5u < touchdown && state != flying) {
 					block_reserver(takeoff, takeoff + 100u, true);
 				}
 				else if (takeoff != INVALID_IDX  &&  route_index < takeoff) {

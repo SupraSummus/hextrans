@@ -13,8 +13,9 @@
 // hex axis (runway ends must be 5 tiles inside the map border), a taxiway crossing
 // the middle of the runway, the stop at one end of the taxiway and the hangar at
 // the other.  The layouts and waypoints assume the default wind from the
-// north-west: planes then take off to the N, NW and SW, and the hold pattern in
-// front of the landing end still fits on the 16x16 map.
+// north-west: planes then take off to the N, NW and SW.  The NE-SW runway ends
+// right at that margin, on the side the hold pattern in front of its landing end
+// turns to.
 //
 // The plane is followed once per script step and has to be seen on every tile it
 // flies over, so these tests rely on the fixed time steps of fast-forward.
@@ -23,7 +24,7 @@
 air_test_airports <- [
 	{ name = "N-S",   rw_a = coord3d(5, 5, 0), rw_b = coord3d(5, 8, 0), stop = coord3d(2, 6, 0), depot = coord3d(8, 6, 0) },
 	{ name = "SE-NW", rw_a = coord3d(5, 7, 0), rw_b = coord3d(8, 7, 0), stop = coord3d(6, 4, 0), depot = coord3d(6, 10, 0) },
-	{ name = "NE-SW", rw_a = coord3d(8, 5, 0), rw_b = coord3d(5, 8, 0), stop = coord3d(4, 6, 0), depot = coord3d(10, 6, 0) },
+	{ name = "NE-SW", rw_a = coord3d(9, 5, 0), rw_b = coord3d(6, 8, 0), stop = coord3d(5, 6, 0), depot = coord3d(11, 6, 0) },
 ]
 
 // The 6 hex neighbour steps clockwise from SE: the order of koord::neighbours and of the ribi bits.
@@ -351,7 +352,7 @@ function test_air_takeoff_sidestep_towards_target()
 	local waypoints = [
 		[ air_test_airports[0], [ coord3d(14, 1, 0), coord3d(1, 14, 0), coord3d(5, 0, 0) ] ],
 		[ air_test_airports[1], [ coord3d(14, 1, 0), coord3d(11, 12, 0), coord3d(0, 7, 0) ] ],
-		[ air_test_airports[2], [ coord3d(14, 1, 0), coord3d(0, 2, 0), coord3d(0, 13, 0) ] ],
+		[ air_test_airports[2], [ coord3d(14, 1, 0), coord3d(0, 2, 0), coord3d(0, 14, 0) ] ],
 	]
 
 	foreach (entry in waypoints) {
