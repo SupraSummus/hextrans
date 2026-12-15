@@ -222,6 +222,14 @@ jobs:
         export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
         python3 tools/ai_soak.py --policy tools/ai_policies/pak64-goods.policy \
           --passenger-policy tools/ai_policies/explore.policy 2 --until 1933.1
+    - name: Soak the scripted network builder
+      # simutrans/ai/network_builder lays rail between towns
+      # with the bridges and tunnels the way builder picks itself,
+      # on terrain no scenario test builds.
+      run: |
+        export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
+        export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
+        python3 tools/ai_soak.py --script network_builder --freeplay 3
     - name: Run NWC protocol e2e suite
       # Black-box wire-protocol tests: spawn a headless server, send
       # one hand-rolled packet, parse the reply.  Pins NWC_AUTH_PLAYER

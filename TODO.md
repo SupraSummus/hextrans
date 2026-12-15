@@ -739,6 +739,15 @@ skip a neighbour that is adjacent to one already connected.
 Limiting a city to two road axes (closed PR #122) is not the fix:
 it stops rule-driven growth along the third axis.
 
+A city crashes pak128 map generation.
+`-objects pak128 -ai_soak 128 2 -until 1930.7` dies in `distribute_cities`,
+in `stadt_t::bewerte_loc` (`world/simcity.cc`, rule `h`),
+reading `obj_bei(0)` of a foundation tile that holds no object.
+Next move: find what leaves the bare foundation there,
+a building removed without its foundation
+or a foundation laid before its building,
+and whether `bewerte_loc` should treat such a tile as empty.
+
 ## Building / crossing cluster
 
 Buildings and intersections that bake the square 4-axis crossroads
@@ -857,6 +866,34 @@ so the box misses part of the taxiways and the runway,
 and the leftovers cost the AI upkeep.
 Next move: remove the air ways connected to the halt's air stops,
 walking the taxiways from them as a flood fill over `air_wt`.
+
+## Scripted network builder
+
+`simutrans/ai/network_builder` grows a railway between towns
+for tests and screenshots
+(`tools/ai_soak.py --script network_builder --freeplay`).
+What its soaks still turn up:
+
+Trains wait for clearance for good.
+On pak64 seed 5 (`--until 1934.1 5`) the trains of Walmouth – Torham
+and Pinecross – Walmouth wait at their Walmouth terminal (19,46,3)
+from their first month on;
+each link has its own platforms and one train,
+so nothing should hold their route for long.
+The script of commit 577c774 showed another case on pak128 seed 5:
+the Newcastle-upon-Tyne – Basingstoke train stopped by a bridge at 123,35,2
+and stayed in state `DRIVING` with its reservation held.
+Next move: run with `--shots`, which photographs the waiting train
+(`aisoak-*-stuck.png`), list the convoy reserving each tile of its route
+(`schiene_t::get_reserved_convoi`), and see why that one never moves on.
+
+The way builder leaves a gap at a field foundation.
+On pak128 seed 4 the route Wells – Lichfield logs
+`Cannot remove fundation at (43,88,3) because Not enough fields would remain`
+and leaves a gap the script logs (`gap in Wells - Lichfield`).
+Next move: have the route search treat a factory field
+the factory cannot spare as an obstacle,
+so it plans around it instead of failing at build time.
 
 ## AI policy learning
 
