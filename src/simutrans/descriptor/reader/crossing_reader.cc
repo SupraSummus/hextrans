@@ -41,6 +41,7 @@ obj_desc_t * crossing_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 	const int version = v & 0x8000 ? v & 0x7FFF : 0;
 
 	crossing_desc_t *desc = new crossing_desc_t();
+	desc->hex_images = version >= 3;
 
 	if(version == 0) {
 		dbg->error("crossing_reader_t::read_node()","Old version of crossings cannot be used!");
@@ -50,7 +51,7 @@ obj_desc_t * crossing_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 		desc->topspeed1 = 0;
 		desc->topspeed2 = 0;
 	}
-	else if(  version==1  ||  version==2  ) {
+	else if(  version >= 1  &&  version <= 3  ) {
 		desc->waytype1 = (waytype_t)decode_uint8(p);
 		desc->waytype2 = (waytype_t)decode_uint8(p);
 		desc->topspeed1 = decode_uint16(p);

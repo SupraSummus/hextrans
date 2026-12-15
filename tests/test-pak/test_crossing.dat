@@ -1,0 +1,27 @@
+# A narrow gauge track, which pak64 does not have, so that the crossing
+# below is the only one with a road.
+obj=way
+name=test_narrowgauge
+copyright=hextrans test
+waytype=narrowgauge_track
+topspeed=100
+image[-]=-
+icon=icon.0.0
+---
+# A crossing with hex art, openimage[<axis of way 0>][<axis of way 1>],
+# for each of the six pairs, and a front image for the first pair only.
+# Identical images load as one, so each pair has a cell of its own.
+obj=crossing
+name=test_crossing_hex
+copyright=hextrans test
+waytype[0]=narrowgauge_track
+waytype[1]=road
+speed[0]=200
+speed[1]=200
+openimage[s_n][sw_ne][0]=test_crossing.0.0
+openimage[s_n][se_nw][0]=test_crossing.0.1
+openimage[sw_ne][s_n][0]=test_crossing.0.2
+openimage[sw_ne][se_nw][0]=test_crossing.0.3
+openimage[se_nw][s_n][0]=test_crossing.0.4
+openimage[se_nw][sw_ne][0]=test_crossing.0.5
+front_openimage[s_n][sw_ne][0]=test_crossing.0.0

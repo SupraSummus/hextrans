@@ -7,16 +7,9 @@
 #define DESCRIPTOR_WRITER_HEX_KEYS_H
 
 /*
- * Shared tabfile-key vocabulary for direction-keyed writer entries
- * (`image[n_s]`, `start[n]`, `ramp[ne]`, …).
- *
- * Pakset .dat files use parameter expansion for these keys.
- * `tabfile_t::find_parameter_expansion` treats `,` and `-` inside
- * `[…]` as parameter-list mode, so axis keys use `_` as separator.
- *
- * Remaining direction-keyed writers should consume these constants
- * on port rather than reinvent the convention.  See TODO.md
- * "Engine → pakset descriptor boundary" for the per-writer status.
+ * Key names of the bridge and tunnel writers (`image[n_s]`, `start[n]`).
+ * Other writers take theirs from `way_image_keys.h`, which spells an
+ * axis from its edges (`s_n`); TODO.md "Bridge axis keys" retires these.
  */
 namespace hex_keys {
 	/// 3 hex way-axes for segment / pillar-style entries.
