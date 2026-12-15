@@ -29,6 +29,7 @@
 #include "../vehicle/vehicle.h"
 
 #include "../obj/gebaeude.h"
+#include "../obj/way/runway.h"
 #include "../descriptor/building_desc.h"
 
 #include "ai_passenger.h"
@@ -491,10 +492,38 @@ bool ai_passenger_t::create_water_transport_vehicle(const stadt_t* start_stadt, 
 }
 
 
-halthandle_t ai_passenger_t::build_airport(const stadt_t* city, koord pos, int rotation)
+/**
+ * The airport the AI builds, laid out around its centre tile and here for
+ * rotation 0; rotation k turns it by k * 60 degrees.  Taxiways cross at the
+ * centre along N-S and NW-SE, the runway runs N-S through their SE end, and
+ * the bus stop to town stands at the origin of the 3x3 footprint, NW of the
+ * N end.  The runway ends lie within 2 tiles of the centre.
+ */
+static const sint32 airport_edge_distance = 2 + runway_t::margin;
+static const koord airport_bus_stop(-1, -1);
+static const koord airport_taxiways[2][2] = { { koord(0, -1), koord(0, 1) }, { koord(-1, 0), koord(1, 0) } };
+static const koord airport_runway[2] = { koord(1, 1), koord(1, -1) };
+
+static koord airport_tile(koord center, int rotation, koord d)
+{
+	return center + hex_axial_rotate(d, rotation);
+}
+
+static footprint_t airport_footprint(int rotation)
+{
+	return footprint_t(koord(3, 3), hex_axial_rotate(koord(1, 0), rotation), hex_axial_rotate(koord(0, 1), rotation));
+}
+
+static bool airport_fits(const karte_t *welt, koord center, int rotation)
+{
+	return welt->footprint_is_free( airport_tile(center, rotation, airport_bus_stop), airport_footprint(rotation), ALL_CLIMATES );
+}
+
+
+halthandle_t ai_passenger_t::build_airport(const stadt_t* city, koord center)
 {
 	// not too close to border?
-	if(  welt->get_edge_distance( pos, koord(4, 4) ) < 6  ) {
+	if(  welt->get_edge_distance( center ) < airport_edge_distance  ) {
 		return halthandle_t();
 	}
 	// ok, not prematurely doomed
@@ -504,110 +533,77 @@ halthandle_t ai_passenger_t::build_airport(const stadt_t* city, koord pos, int r
 	if(taxi_desc==NULL  ||  runway_desc==NULL) {
 		return halthandle_t();
 	}
-	// first, check if at least one tile is within city limits
-	const koord lo = city->get_linksoben();
-	koord size(3-1,3-1);
-	// make sure pos is within city limits!
-	if(pos.x<lo.x) {
-		pos.x += size.x;
-		size.x = -size.x;
-	}
-	if(pos.y<lo.y) {
-		pos.y += size.y;
-		size.y = -size.y;
-	}
 	// find coord to connect in the town
 	const koord town_road = find_place_for_hub( city );
 	if(  town_road==koord::invalid) {
 		return halthandle_t();
 	}
-	// ok, now we could built it => flatten the land
-	sint8 h = max( welt->get_water_hgt(pos) + 1, welt->lookup_kartenboden(pos)->get_hoehe() );
-	const koord dx( size.x/2, size.y/2 );
-	for(  sint16 i=0;  i!=size.y+dx.y;  i+=dx.y  ) {
-		for( sint16 j=0;  j!=size.x+dx.x;  j+=dx.x  ) {
-			climate c = welt->get_climate(pos+koord(j,i));
-			if(!welt->flatten_tile(this,pos+koord(j,i),h)) {
-				return halthandle_t();
-			}
-			// ensure is land
-			grund_t* bd = welt->lookup_kartenboden(pos+koord(j,i));
-			if (bd->get_typ() == grund_t::wasser) {
-				welt->set_water_hgt_nocheck(pos+koord(j,i), bd->get_hoehe()-1);
-				welt->access(pos+koord(j,i))->correct_water();
-				welt->set_climate(pos+koord(j,i), c, true);
-			}
-		}
-	}
-	// now taxiways
-	way_builder_t bauigel(this);
-	// HEX-PORT: 3x3 airport layout was square-era, with a taxiway
-	// cross along N-S and E-W.  Under flat-top hex, those four
-	// displacements are N=(0,-1), S=(0,1), SE=(1,0), NW=(-1,0).  The
-	// N-S cross is still a real hex axis; the old "E-W" cross is now
-	// a NW-SE hex axis.  We keep the 4-corner airport geometry
-	// intact so the builder compiles and produces SOMETHING on a
-	// hex map, but the resulting airport is diamond-shaped rather
-	// than square and the taxiway topology is likely wrong — see
-	// TODO.md → "Runway layout" (test fallout) and "Building /
-	// crossing cluster" (engine-side redesign).
-	const koord hex_N ( 0, -1);  // ribi_t::north
-	const koord hex_S ( 0,  1);  // ribi_t::south
-	const koord hex_SE( 1,  0);  // ribi_t::southeast — old square E
-	const koord hex_NW(-1,  0);  // ribi_t::northwest — old square W
-	koord center=pos+dx;
-	bauigel.init_builder( way_builder_t::luft, taxi_desc, NULL, NULL );
-	bauigel.calc_straight_route( welt->lookup_kartenboden(center+hex_N)->get_pos(), welt->lookup_kartenboden(center+hex_S)->get_pos() );
-	assert(bauigel.get_count()-1 > 1);
-	bauigel.build();
-	bauigel.init_builder( way_builder_t::luft, taxi_desc, NULL, NULL );
-	bauigel.calc_straight_route( welt->lookup_kartenboden(center+hex_NW)->get_pos(), welt->lookup_kartenboden(center+hex_SE)->get_pos() );
-	assert(bauigel.get_count()-1 > 1);
-	bauigel.build();
-	// now try to connect one of the corners with a road
-	koord bushalt = koord::invalid, runwaystart, runwayend;
-	koord trypos[4] = { koord(0,0), koord(size.x,0), koord(0,size.y), koord(size.x,size.y) };
+
+	way_builder_t road(this);
+	road.init_builder( way_builder_t::strasse, way_builder_t::weg_search( road_wt, 25, welt->get_timeline_year_month(), type_flat ), tunnel_builder_t::get_tunnel_desc(road_wt,road_vehicle->get_topspeed(),welt->get_timeline_year_month()), bridge_builder_t::find_bridge(road_wt,road_vehicle->get_topspeed(),welt->get_timeline_year_month()) );
+	road.set_keep_existing_faster_ways(true);
+	road.set_keep_city_roads(true);
+	road.set_maximum(10000);
+
+	// the rotation with its bus stop closest to town by road
 	uint32 length=9999;
-	rotation=-1;
-
-	bauigel.init_builder( way_builder_t::strasse, way_builder_t::weg_search( road_wt, 25, welt->get_timeline_year_month(), type_flat ), tunnel_builder_t::get_tunnel_desc(road_wt,road_vehicle->get_topspeed(),welt->get_timeline_year_month()), bridge_builder_t::find_bridge(road_wt,road_vehicle->get_topspeed(),welt->get_timeline_year_month()) );
-	bauigel.set_keep_existing_faster_ways(true);
-	bauigel.set_keep_city_roads(true);
-	bauigel.set_maximum(10000);
-
-	// find the closest one to town ...
-	for(  int i=0;  i<4;  i++  ) {
-		bushalt = pos+trypos[i];
-		bauigel.calc_route(welt->lookup_kartenboden(bushalt)->get_pos(),welt->lookup_kartenboden(town_road)->get_pos());
+	int rotation=-1;
+	for(  int k=0;  k<6;  k++  ) {
+		if(  !airport_fits( welt, center, k )  ) {
+			continue;
+		}
+		road.calc_route(welt->lookup_kartenboden(airport_tile(center, k, airport_bus_stop))->get_pos(),welt->lookup_kartenboden(town_road)->get_pos());
 		// no road => try next
-		if(  bauigel.get_count() >= 2  &&   bauigel.get_count() < length+1  ) {
-			rotation = i;
-			length = bauigel.get_count()-1;
+		if(  road.get_count() >= 2  &&   road.get_count() < length+1  ) {
+			rotation = k;
+			length = road.get_count()-1;
 		}
 	}
-
 	if(rotation==-1) {
-		// if we every get here that means no connection road => remove airport
-		welt->lookup_kartenboden(center+hex_N )->remove_everything_from_way( this, air_wt, ribi_t::none );
-		welt->lookup_kartenboden(center+hex_S )->remove_everything_from_way( this, air_wt, ribi_t::none );
-		welt->lookup_kartenboden(center+hex_NW)->remove_everything_from_way( this, air_wt, ribi_t::none );
-		welt->lookup_kartenboden(center+hex_SE)->remove_everything_from_way( this, air_wt, ribi_t::none );
-		welt->lookup_kartenboden(center)->remove_everything_from_way( this, air_wt, ribi_t::all );
 		return halthandle_t();
 	}
+	const koord bushalt = airport_tile( center, rotation, airport_bus_stop );
 
-	bushalt = pos+trypos[rotation];
-	bauigel.calc_route(welt->lookup_kartenboden(bushalt)->get_pos(),welt->lookup_kartenboden(town_road)->get_pos());
-	bauigel.build();
-	// now the busstop (our next hub ... )
+	// ok, now we could built it => flatten the land
+	sint8 h = max( welt->get_water_hgt(bushalt) + 1, welt->lookup_kartenboden(bushalt)->get_hoehe() );
+	for(  koord d : airport_footprint(rotation)  ) {
+		const koord k = bushalt + d;
+		climate c = welt->get_climate(k);
+		if(!welt->flatten_tile(this,k,h)) {
+			return halthandle_t();
+		}
+		// ensure is land
+		grund_t* bd = welt->lookup_kartenboden(k);
+		if (bd->get_typ() == grund_t::wasser) {
+			welt->set_water_hgt_nocheck(k, bd->get_hoehe()-1);
+			welt->access(k)->correct_water();
+			welt->set_climate(k, c, true);
+		}
+	}
+	// the air ways as straight lines between two of their tiles
+	way_builder_t bauigel(this);
+	auto build_line = [&](const way_desc_t *desc, const koord (&line)[2]) {
+		bauigel.init_builder( way_builder_t::luft, desc, NULL, NULL );
+		bauigel.calc_straight_route( welt->lookup_kartenboden(airport_tile(center, rotation, line[0]))->get_pos(), welt->lookup_kartenboden(airport_tile(center, rotation, line[1]))->get_pos() );
+		assert(bauigel.get_count()-1 > 1);
+		bauigel.build();
+	};
+	for(  auto const& line : airport_taxiways  ) {
+		build_line( taxi_desc, line );
+	}
+
+	// now the road to town and the busstop (our next hub ... )
+	road.calc_route(welt->lookup_kartenboden(bushalt)->get_pos(),welt->lookup_kartenboden(town_road)->get_pos());
+	road.build();
 	const building_desc_t* busstop_desc = hausbauer_t::get_random_station(building_desc_t::generic_stop, road_wt, welt->get_timeline_year_month(), haltestelle_t::PAX );
 	// get an airport name (even though the hub is the bus stop ... )
 	// now built the bus stop
 	if(!call_general_tool( TOOL_BUILD_STATION, bushalt, busstop_desc->get_name() )) {
-		welt->lookup_kartenboden(center+hex_N )->remove_everything_from_way( this, air_wt, ribi_t::none );
-		welt->lookup_kartenboden(center+hex_S )->remove_everything_from_way( this, air_wt, ribi_t::none );
-		welt->lookup_kartenboden(center+hex_NW)->remove_everything_from_way( this, air_wt, ribi_t::none );
-		welt->lookup_kartenboden(center+hex_SE)->remove_everything_from_way( this, air_wt, ribi_t::none );
+		for(  auto const& line : airport_taxiways  ) {
+			for(  koord d : line  ) {
+				welt->lookup_kartenboden(airport_tile(center, rotation, d))->remove_everything_from_way( this, air_wt, ribi_t::none );
+			}
+		}
 		welt->lookup_kartenboden(center)->remove_everything_from_way( this, air_wt, ribi_t::all );
 		return halthandle_t();
 	}
@@ -620,25 +616,15 @@ halthandle_t ai_passenger_t::build_airport(const stadt_t* city, koord pos, int r
 		free(name);
 	}
 	// built also runway now ...
-	bauigel.init_builder( way_builder_t::luft, runway_desc, NULL, NULL );
-	bauigel.calc_straight_route( welt->lookup_kartenboden(pos+trypos[rotation==0?3:0])->get_pos(), welt->lookup_kartenboden(pos+trypos[1+(rotation&1)])->get_pos() );
-	assert(bauigel.get_count()-1 > 1);
-	bauigel.build();
-	// now the airstops (only on single tiles, this will always work
+	build_line( runway_desc, airport_runway );
+	// now the airstops on the dead ends of the taxiways (this will always work)
 	const building_desc_t* airstop_desc = hausbauer_t::get_random_station(building_desc_t::generic_stop, air_wt, welt->get_timeline_year_month(), 0 );
-	// HEX-PORT: was `koord::nesw[0..3]` = N, E, S, W; use the same 4
-	// displacements under hex naming (N, SE, S, NW) — the 4 taxiway
-	// ends of the 3x3 diamond-layout airport.
-	const koord airport_ends[4] = { hex_N, hex_SE, hex_S, hex_NW };
-	for(  int i=0;  i<4;  i++  ) {
-		if(  koord_distance(center+airport_ends[i],bushalt)==1  &&  ribi_t::is_single( welt->lookup_kartenboden(center+airport_ends[i])->get_weg_ribi_unmasked(air_wt) )  ) {
-			call_general_tool( TOOL_BUILD_STATION, center+airport_ends[i], airstop_desc->get_name() );
-		}
-	}
-	// and now the one far away ...
-	for(  int i=0;  i<4;  i++  ) {
-		if(  koord_distance(center+airport_ends[i],bushalt)>1  &&  ribi_t::is_single( welt->lookup_kartenboden(center+airport_ends[i])->get_weg_ribi_unmasked(air_wt) )  ) {
-			call_general_tool( TOOL_BUILD_STATION, center+airport_ends[i], airstop_desc->get_name() );
+	for(  auto const& line : airport_taxiways  ) {
+		for(  koord d : line  ) {
+			const koord k = airport_tile( center, rotation, d );
+			if(  ribi_t::is_single( welt->lookup_kartenboden(k)->get_weg_ribi_unmasked(air_wt) )  ) {
+				call_general_tool( TOOL_BUILD_STATION, k, airstop_desc->get_name() );
+			}
 		}
 	}
 	// success
@@ -648,24 +634,29 @@ halthandle_t ai_passenger_t::build_airport(const stadt_t* city, koord pos, int r
 
 static koord find_airport_pos(karte_t* welt, const stadt_t *s )
 {
-	koord bestpos = koord::invalid, k;
+	koord bestpos = koord::invalid, center;
 	sint32 bestdist = 999999;
 
 	// try to find an airport place as close to the city as possible
-	for(  k.y=max(6,s->get_linksoben().y-10); k.y<=min(welt->get_size().y-3-6,s->get_rechtsunten().y+10); k.y++  ) {
-		for(  k.x=max(6,s->get_linksoben().x-25); k.x<=min(welt->get_size().x-3-6,s->get_rechtsunten().x+10); k.x++  ) {
-			if(  welt->get_edge_distance( k, koord(3, 3) ) < 6  ) {
-				continue; // the cut corners of the hexagon
+	for(  center.y=max(0,s->get_linksoben().y-9); center.y<=min(welt->get_size().y-1,s->get_rechtsunten().y+11); center.y++  ) {
+		for(  center.x=max(0,s->get_linksoben().x-24); center.x<=min(welt->get_size().x-1,s->get_rechtsunten().x+11); center.x++  ) {
+			if(  welt->get_edge_distance( center ) < airport_edge_distance  ) {
+				continue;
 			}
-			sint32 testdist = koord_distance( k, s->get_pos() );
+			sint32 testdist = koord_distance( center, s->get_pos() );
 			if(  testdist<bestdist  ) {
-				if(  k.x+2<s->get_linksoben().x  ||  k.y+2<s->get_linksoben().y  ||  k.x>=s->get_rechtsunten().x  ||  k.y>=s->get_rechtsunten().y  ) {
+				if(  center.x+1<s->get_linksoben().x  ||  center.y+1<s->get_linksoben().y  ||  center.x-1>=s->get_rechtsunten().x  ||  center.y-1>=s->get_rechtsunten().y  ) {
 					// malus for out of town
 					testdist += 5;
 				}
-				if(  testdist<bestdist  &&  welt->footprint_is_free( k, footprint_t(koord(3, 3)), ALL_CLIMATES )  ) {
-					bestpos = k;
-					bestdist = testdist;
+				if(  testdist<bestdist  ) {
+					for(  int rotation=0;  rotation<6;  rotation++  ) {
+						if(  airport_fits( welt, center, rotation )  ) {
+							bestpos = center;
+							bestdist = testdist;
+							break;
+						}
+					}
 				}
 			}
 		}
@@ -750,7 +741,7 @@ bool ai_passenger_t::create_air_transport_vehicle(const stadt_t *start_stadt, co
 	if(start_airport!=koord::invalid  &&  end_airport!=koord::invalid) {
 		// build the airport if necessary
 		if(!start_hub.is_bound()) {
-			start_hub = build_airport(start_stadt, start_airport, true);
+			start_hub = build_airport(start_stadt, start_airport);
 			if(!start_hub.is_bound()) {
 				return false;
 			}
@@ -768,7 +759,7 @@ bool ai_passenger_t::create_air_transport_vehicle(const stadt_t *start_stadt, co
 			}
 		}
 		if(!end_hub.is_bound()) {
-			end_hub = build_airport(end_stadt, end_airport, true);
+			end_hub = build_airport(end_stadt, end_airport);
 			if(!end_hub.is_bound()) {
 				if (start_hub->get_pax_connections().empty()) {
 					// remove airport busstop

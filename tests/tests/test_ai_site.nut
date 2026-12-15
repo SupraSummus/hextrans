@@ -16,7 +16,7 @@
 // times a length.
 //
 
-function ai_site_make_ai()
+function ai_site_make_ai(type = 2) // 2 == player_t::AI_GOODS
 {
 	local slot = -1
 	for (local i = 2; i < 8; i++) {
@@ -26,7 +26,7 @@ function ai_site_make_ai()
 		}
 	}
 	ASSERT_TRUE(slot >= 2)
-	ASSERT_TRUE(world.create_player(slot, 2)) // 2 == player_t::AI_GOODS
+	ASSERT_TRUE(world.create_player(slot, type))
 	return slot
 }
 
@@ -66,20 +66,17 @@ function ai_site_dist_to_rect(x, y, fx, fy, w, h)
 }
 
 
-// The hex directions in clockwise order, from SE.
-ai_site_ring <- [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]
-
-
-// `d` turned `steps` times by 60 degrees clockwise.
+// `d` turned `steps` times by 60 degrees clockwise, as hex_axial_rotate.
 function ai_site_rotate(d, steps)
 {
-	for (local i = 0; i < 6; i++) {
-		if (ai_site_ring[i][0] == d.x && ai_site_ring[i][1] == d.y) {
-			local r = ai_site_ring[(i + steps + 6) % 6]
-			return coord(r[0], r[1])
-		}
+	local q = d.x
+	local r = d.y
+	for (local i = 0; i < (steps % 6 + 6) % 6; i++) {
+		local t = q
+		q = -r
+		r = t + r
 	}
-	ASSERT_TRUE(false)
+	return coord(q, r)
 }
 
 
@@ -305,4 +302,54 @@ function test_ai_site_extends_own_station_on_all_sides()
 	ASSERT_EQUAL(command_x(tool_remove_way).work(ai, stop, behind, "" + wt_road), null)
 	ai_site_drop_ai(slot)
 	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// The passenger AI turns its airport in 60 degree steps
+// so that its bus stop has the shortest road to the AI's stop in town.
+// That stop is two tiles straight out from the bus stop of one turn,
+// and the others reach it only with a bend,
+// so each turn gets built, and the runway takes each hex axis.
+function test_ai_site_airport_turns_to_town()
+{
+	local public_pl = player_x(1)
+	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0].get_name()
+	local c = coord(8, 8)
+
+	for (local k = 0; k < 6; k++) {
+		local tip = ai_site_rotate(coord(-1, -1), k)
+		local out = ai_site_rotate(coord(0, -1), k)
+		local side = ai_site_rotate(coord(-1, 0), k)
+		local bus = coord3d(c.x + tip.x, c.y + tip.y, 0)
+		local hub = coord3d(bus.x + 2 * out.x, bus.y + 2 * out.y, 0)
+		local behind = coord3d(hub.x + out.x, hub.y + out.y, 0)
+		local town = coord3d(hub.x + 2 * side.x, hub.y + 2 * side.y, 0)
+
+		ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, town, "0"), null)
+		local slot = ai_site_make_ai(3) // 3 == player_t::AI_PASSENGER
+		local ai = player_x(slot)
+		ASSERT_EQUAL(command_x(tool_build_way).work(ai, hub, behind, road), null)
+		ASSERT_EQUAL(command_x(tool_build_station).work(ai, hub, "BusStop"), null)
+
+		ASSERT_EQUAL(aitest_build_airport(slot, town, c).tostring(), coord(bus.x, bus.y).tostring())
+		foreach (d in [coord(1, 1), coord(1, 0), coord(1, -1)]) {
+			local t = ai_site_rotate(d, k)
+			ASSERT_EQUAL(tile_x(c.x + t.x, c.y + t.y, 0).get_way(wt_air).get_desc().get_system_type(), st_runway)
+		}
+
+		// Stops first: a dropped AI hands the ways under its stops to the public
+		// player.  Of its other ways it leaves only the road.
+		for (local y = 0; y < 16; y++) {
+			for (local x = 0; x < 16; x++) {
+				local halt = tile_x(x, y, 0).get_halt()
+				if (halt != null  &&  halt.get_owner().nr == slot) {
+					ASSERT_EQUAL(command_x(tool_remover).work(ai, coord3d(x, y, 0)), null)
+				}
+			}
+		}
+		ai_site_drop_ai(slot)
+		ASSERT_EQUAL(command_x(tool_remove_way).work(public_pl, bus, behind, "" + wt_road), null)
+		clear_townhall_and_roads(public_pl, town.x, town.y)
+		RESET_ALL_PLAYER_FUNDS()
+	}
 }
