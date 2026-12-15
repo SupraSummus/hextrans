@@ -713,6 +713,67 @@ static void ai_soak_view_snapshots(karte_t *welt, const halthandle_t *newest)
 }
 
 
+// -ai_snapshot: the main view centred on @p pos, as ...-WHAT.png.
+static void ai_soak_shoot_at(karte_t *welt, const koord3d &pos, const char *what)
+{
+	welt->get_viewport()->change_world_position( pos );
+	intr_refresh_display( true );
+	ai_soak_screenshot( welt, what, pos.get_str() );
+}
+
+
+// -ai_snapshot: the busiest part of the AIs' network, zoomed out round the
+// AI halt with the most AI halts near it, as ...-overview.png.  The middle
+// of the box the halts span would often be sea or empty land between towns.
+static void ai_soak_overview(karte_t *welt)
+{
+	const uint32 near = 16; // about half the zoomed-out view
+	vector_tpl<koord3d> halts;
+	for(  const halthandle_t &h : haltestelle_t::get_alle_haltestellen()  ) {
+		if(  h->get_owners() & ~3  ) { // an AI owns it
+			halts.append( h->get_basis_pos3d() );
+		}
+	}
+	const koord3d *busiest = NULL;
+	uint32 most = 0;
+	for(  const koord3d &k : halts  ) {
+		uint32 count = 0;
+		for(  const koord3d &n : halts  ) {
+			count += koord_distance( k, n ) <= near;
+		}
+		if(  count > most  ) {
+			busiest = &k;
+			most = count;
+		}
+	}
+	if(  busiest  ) {
+		int steps = 0;
+		while(  steps < 2  &&  win_change_zoom_factor( false )  ) {
+			steps++;
+		}
+		ai_soak_shoot_at( welt, *busiest, "overview" );
+		while(  steps-- > 0  ) {
+			win_change_zoom_factor( true );
+		}
+	}
+}
+
+
+// -ai_snapshot: the main view centred on the first AI convoy that has stood
+// blocked for two months, as ...-stuck.png, to see what blocks it.
+static void ai_soak_stuck(karte_t *welt)
+{
+	for(  const convoihandle_t &cnv : welt->convoys()  ) {
+		const convoi_t::states state = (convoi_t::states)cnv->get_state();
+		if(  cnv->get_owner()->get_player_nr() >= 2  &&  !cnv->in_depot()
+			&&  (state == convoi_t::WAITING_FOR_CLEARANCE_TWO_MONTHS  ||  state == convoi_t::CAN_START_TWO_MONTHS)  ) {
+			ai_soak_shoot_at( welt, cnv->front()->get_pos(), "stuck" );
+			return;
+		}
+	}
+}
+
+
 static void ai_soak_snapshot(karte_t *welt)
 {
 	const halthandle_t *newest = NULL;
@@ -732,6 +793,8 @@ static void ai_soak_snapshot(karte_t *welt)
 		intr_refresh_display( true );
 	}
 	ai_soak_screenshot( welt, "map", where );
+	ai_soak_overview( welt );
+	ai_soak_stuck( welt );
 	ai_soak_view_snapshots( welt, newest );
 }
 
@@ -782,12 +845,15 @@ static void ai_soak_signal(int)
 // the same steps as interactive() in fast forward, without its clock.
 // That loop reads no events, so it takes SIGTERM and SIGINT itself.
 // The world it ends with goes to ai_soak.sve in the user dir.
-static void ai_soak_run(karte_t *welt, uint32 quit_month, bool snapshots)
+// -ai_snapshot takes screenshots every @p snapshot_months months (0: never)
+// and in the last month.
+static void ai_soak_run(karte_t *welt, uint32 quit_month, uint32 snapshot_months)
 {
-	if(  snapshots  ) {
-		// no night in the pictures
+	if(  snapshot_months  ) {
+		// no night and no cost labels in the pictures
 		env_t::night_shift = false;
 		env_t::daynight_level = 0;
+		env_t::show_money_message = 2;
 	}
 	else {
 		signal( SIGTERM, ai_soak_signal );
@@ -798,7 +864,7 @@ static void ai_soak_run(karte_t *welt, uint32 quit_month, bool snapshots)
 	ai_soak_status( welt );
 	while(  !env_t::quit_simutrans  &&  welt->get_current_month() < quit_month  ) {
 		const uint32 next_month = welt->get_current_month() + 1;
-		if(  snapshots  ) {
+		if(  snapshot_months  ) {
 			if(  welt->interactive( next_month )  ) {
 				break; // stopped from outside, e.g. by SIGTERM
 			}
@@ -818,9 +884,9 @@ static void ai_soak_run(karte_t *welt, uint32 quit_month, bool snapshots)
 		const bool last = month >= quit_month;
 		if(  month % 12 == 0  ||  last  ) {
 			ai_soak_players( welt );
-			if(  snapshots  ) {
-				ai_soak_snapshot( welt );
-			}
+		}
+		if(  snapshot_months  &&  (month % snapshot_months == 0  ||  last)  ) {
+			ai_soak_snapshot( welt );
 		}
 		env_t::quit_simutrans = false;
 	}
@@ -2036,7 +2102,8 @@ int simu_main(int argc, char** argv)
 		// world at normal speed).  A fatal error aborts instead of
 		// waiting for a key, and every game month logs a status line
 		// to stderr.  Every January each AI logs what it owns, and
-		// -ai_snapshot also takes a screenshot.
+		// -ai_snapshot [MONTHS] also takes screenshots then, or every
+		// MONTHS months.
 		if(  ai_soak  ) {
 			const char *size = args.gimme_arg("-ai_soak", 1);
 			int w = 0, h = 0, d = 1;
@@ -2055,6 +2122,9 @@ int simu_main(int argc, char** argv)
 			sets.set_city_count(n/16);
 			sets.set_factory_count(n/8);
 			sets.set_tourist_attractions(n/32);
+			// -startyear and -freeplay, as a new game from the menu takes them
+			sets.set_starting_year( env_t::default_settings.get_starting_year() );
+			sets.set_freeplay( env_t::default_settings.is_freeplay() );
 			const char *seed = args.gimme_arg("-ai_soak", 2);
 			if(  seed  &&  *seed >= '0'  &&  *seed <= '9'  ) {
 				sets.set_map_number(atoi(seed));
@@ -2308,7 +2378,12 @@ int simu_main(int argc, char** argv)
 
 		// run the loop
 		if(  ai_soak  ) {
-			ai_soak_run(welt, quit_month, args.has_arg("-ai_snapshot"));
+			uint32 snapshot_months = 0;
+			if(  args.has_arg("-ai_snapshot")  ) {
+				const char *every = args.gimme_arg("-ai_snapshot", 1);
+				snapshot_months = every  &&  atoi(every) > 0 ? atoi(every) : 12;
+			}
+			ai_soak_run(welt, quit_month, snapshot_months);
 		}
 		else {
 			welt->interactive(quit_month);
