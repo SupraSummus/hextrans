@@ -150,47 +150,40 @@ void gebaeude_t::rotate90()
 {
 	obj_t::rotate90();
 
-	// set_tile starts a construction and takes the folded facing of the
-	// new tile: the turned building keeps its age and its own facing
+	// set_tile starts a construction and takes the facing of the new tile:
+	// the turned building keeps its age and its own facing
 	const uint32 old_insta_zeit = insta_zeit;
-	ribi_t::ribi turned_facing = facing;
 	const building_desc_t* const building_desc = tile->get_desc();
-	if(  building_desc->turns_by_steps()  ) {
-		turned_facing = ribi_t::rotate_for_map_rotate90(facing);
-		set_tile( building_desc->get_tile( building_desc->get_step_turned_layout( tile->get_layout(), facing ), 0, 0 ), false );
-	}
-	else if(  welt->get_settings().is_half_turn_rotation()  ) {
-		// The footprint of the turned facing exists, but a building with fewer
-		// than six layouts has no layout for it: layout and footprint stay put
-		// on the two steps before a half turn.
-		turned_facing = ribi_t::backward(facing);
-		const uint8 layout = building_desc->get_half_turn_layout( tile->get_layout() );
-		const footprint_t fp = building_desc->get_footprint(layout);
-		// the half turn maps the footprint onto itself, entered from the far corner
-		const koord new_offset = fp.far_corner() - tile->get_offset();
-
-		// such a tile exist?
-		if(  fp.contains(new_offset)  ) {
-			const koord t = fp.tile_at(new_offset);
-			set_tile( building_desc->get_tile(layout, t.x, t.y), false );
-			if(  building_desc->get_type() != building_desc_t::dock  &&  !tile->has_image()  ) {
-				// may have a rotation, that is not recoverable
-				if(  !is_factory  &&  new_offset!=koord(0,0)  ) {
-					welt->set_nosave_warning();
-				}
-				if(  is_factory  ) {
-					// there are factories with a broken tile
-					// => this map rotation cannot be reloaded!
-					welt->set_nosave();
-				}
-			}
-		}
-		else {
-			welt->set_nosave();
-		}
-	}
+	uint8 layout = tile->get_layout();
+	ribi_t::ribi turned_facing = facing;
+	const koord t = building_desc->turn_tile( layout, turned_facing, get_footprint().tile_at( get_offset() ) );
+	set_tile( building_desc->get_tile( layout, t.x, t.y ), false );
 	insta_zeit = old_insta_zeit;
 	facing = turned_facing;
+}
+
+
+ribi_t::ribi gebaeude_t::get_known_facing() const
+{
+	return facing != ribi_t::none ? facing : tile->get_facing();
+}
+
+
+uint8 gebaeude_t::get_layout() const
+{
+	return tile->get_desc()->layout_is_side() ? ribi_t::ribi_to_layout( get_known_facing() ) : tile->get_layout();
+}
+
+
+footprint_t gebaeude_t::get_footprint() const
+{
+	return tile->get_desc()->get_footprint( tile->get_layout(), get_known_facing() );
+}
+
+
+koord gebaeude_t::get_offset() const
+{
+	return get_footprint().at( (uint32)(tile->get_index() % tile->get_desc()->get_area()) );
 }
 
 
@@ -543,7 +536,7 @@ image_id gebaeude_t::get_front_image() const
  */
 int gebaeude_t::get_passagier_level() const
 {
-	const sint32 tiles = tile->get_desc()->get_footprint(tile->get_layout()).count();
+	const sint32 tiles = get_footprint().count();
 	sint32 pax = tile->get_desc()->get_level();
 	if(  !is_factory  &&  ptr.stadt != NULL  ) {
 		// belongs to a city ...
@@ -555,7 +548,7 @@ int gebaeude_t::get_passagier_level() const
 
 int gebaeude_t::get_mail_level() const
 {
-	const sint32 tiles = tile->get_desc()->get_footprint(tile->get_layout()).count();
+	const sint32 tiles = get_footprint().count();
 	sint32 mail = tile->get_desc()->get_mail_level();
 	if(  !is_factory  &&  ptr.stadt != NULL  ) {
 		return ((mail + 5) >> 2) * welt->get_settings().get_passenger_factor() / 16;
@@ -625,11 +618,11 @@ bool gebaeude_t::is_city_building() const
 
 uint32 gebaeude_t::get_tile_list( vector_tpl<grund_t *> &list ) const
 {
-	const koord3d pos0 = get_pos() - get_tile()->get_offset(); // get origin
+	const koord3d pos0 = get_pos() - get_offset(); // get origin
 
 	list.clear();
 	// add all tiles
-	for( koord d : get_tile()->get_desc()->get_footprint( get_tile()->get_layout() ) ) {
+	for( koord d : get_footprint() ) {
 		if( grund_t* gr = welt->lookup( pos0+d ) ) {
 			if( gebaeude_t* const add_gb = gr->find<gebaeude_t>() ) {
 				if( is_same_building( add_gb ) ) {
@@ -725,7 +718,7 @@ bool gebaeude_t::is_same_building(const gebaeude_t* other) const
 		// same descriptor and house tile
 		if (get_tile()->get_desc() == otile->get_desc()  &&  get_tile()->get_layout() == otile->get_layout()
 			// same position of (0,0) tile
-			&&  (get_pos() - get_tile()->get_offset()  == other->get_pos() - otile->get_offset())) {
+			&&  (get_pos() - get_offset()  == other->get_pos() - other->get_offset())) {
 			return true;
 		}
 	}
@@ -735,10 +728,10 @@ bool gebaeude_t::is_same_building(const gebaeude_t* other) const
 
 gebaeude_t* gebaeude_t::get_first_tile()
 {
-	const koord3d pos0 = get_pos() - get_tile()->get_offset(); // get origin
+	const koord3d pos0 = get_pos() - get_offset(); // get origin
 
 	// add all tiles
-	for( koord d : get_tile()->get_desc()->get_footprint( get_tile()->get_layout() ) ) {
+	for( koord d : get_footprint() ) {
 		if( grund_t* gr = welt->lookup( pos0+d ) ) {
 			if( gebaeude_t* const add_gb = obj_cast<gebaeude_t>(gr->first_no_way_obj()) ) {
 				if( is_same_building( add_gb ) ) {
@@ -1044,7 +1037,7 @@ bool gebaeude_t::finish_rd()
 	}
 
 	// citybuilding, but no town?
-	if(  tile->get_offset()==koord(0,0)  ) {
+	if(  get_offset()==koord(0,0)  ) {
 		if(  tile->get_desc()->is_connected_with_town()  ) {
 			stadt_t *city = (ptr.stadt==NULL) ? welt->find_nearest_city( get_pos().get_2d() ) : ptr.stadt;
 			if(city) {
@@ -1131,7 +1124,7 @@ void gebaeude_t::cleanup(player_t *player)
 			if(gr) {
 				gebaeude_t* gb = gr->find<gebaeude_t>();
 				if(gb  &&  gb->get_tile()->get_desc()->has_platform_ends()) {
-					koord xy = gb->get_tile()->get_offset();
+					koord xy = gb->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
 					if(ribi_t::doubles(gb->get_facing()) == axis) {
 						// the S, SE or SW neighbour's N, NW or NE end
@@ -1154,7 +1147,7 @@ void gebaeude_t::cleanup(player_t *player)
 			if(gr) {
 				gebaeude_t* gb = gr->find<gebaeude_t>();
 				if(gb  &&  gb->get_tile()->get_desc()->has_platform_ends()) {
-					koord xy = gb->get_tile()->get_offset();
+					koord xy = gb->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
 					if(ribi_t::doubles(gb->get_facing()) == axis) {
 						// the N, NW or NE neighbour's S, SE or SW end

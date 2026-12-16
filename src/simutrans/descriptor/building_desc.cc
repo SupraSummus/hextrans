@@ -109,29 +109,17 @@ ribi_t::ribi building_tile_desc_t::get_facing() const
 
 
 
-/**
- * Return the relative position of an image in the whole building image
- */
-koord building_tile_desc_t::get_offset() const
-{
-	const building_desc_t *desc = get_desc();
-	return desc->get_footprint(get_layout()).at((uint32)(index % desc->get_area()));
-}
-
-
 ribi_t::ribi building_desc_t::get_facing(uint8 layout) const
 {
-	layout = adjust_layout(layout);
-	return is_transport_building()  &&  !is_terminal()
-		? get_through_axis(layout)
-		: ribi_t::layout_to_ribi[layout < 6 ? layout : layout & 1];
+	// layouts 6 and 7 of an eight-layout city building are square-era
+	// corner variants of 0 and 1
+	return layout_is_side() ? ribi_t::layout_to_ribi[layout % 6] : get_through_axis(adjust_layout(layout));
 }
 
 
-footprint_t building_desc_t::get_footprint(uint8 layout) const
+footprint_t building_desc_t::get_footprint(uint8 layout, ribi_t::ribi facing) const
 {
 	layout = adjust_layout(layout);
-	const ribi_t::ribi facing = get_facing(layout);
 	uint8 edge = 0;
 	while(  !(facing & (1 << edge))  ) {
 		edge++;
@@ -168,14 +156,28 @@ void building_desc_t::init_cells()
 		if(  fp.count() == 0  ||  !fp.is_convex()  ) {
 			dbg->fatal("building_desc_t::init_cells()", "%s: the tiles of layout %d are not a convex set", get_name(), l);
 		}
-		// gebaeude_t::rotate90 takes offset d to the far corner minus d
-		const footprint_t turned = get_footprint(get_half_turn_layout(l));
-		for(  koord d : fp  ) {
-			if(  !turned.contains(turned.far_corner() - d)  ) {
-				dbg->fatal("building_desc_t::init_cells()", "%s: the half turn of layout %d is not the tiles of its turned layout", get_name(), l);
+	}
+	if(  !cells_take_steps()  ) {
+		dbg->fatal("building_desc_t::init_cells()", "%s: a 60 degree step of a layout is not the tiles of its turned layout", get_name());
+	}
+}
+
+
+bool building_desc_t::cells_take_steps() const
+{
+	for(  uint8 l = 0;  l < 6;  l++  ) {
+		const footprint_t fp = get_footprint(l);
+		for(  uint32 i = 0;  i < fp.area();  i++  ) {
+			uint8 layout = l;
+			ribi_t::ribi facing = get_facing(l);
+			koord t((sint16)(i % fp.size.x), (sint16)(i / fp.size.x));
+			t = turn_tile(layout, facing, t);
+			if(  fp.has(i) != get_footprint(layout, facing).has(t.x, t.y)  ) {
+				return false;
 			}
 		}
 	}
+	return true;
 }
 
 
@@ -292,57 +294,25 @@ uint8 building_desc_t::adjust_layout(uint8 layout) const
 		layout -= 2;
 	}
 	if(layout > 0 && layouts <= 1) {
-		// if layout B is not defined and the building is squared, we us A as substitute
-		if(size.x == size.y) {
-			layout--;
-		}
+		// the images of A; the footprint follows the facing, not these
+		layout = 0;
 	}
 	return layout;
 }
 
 
-// upstream's 90° layout step, see get_half_turn_layout()
-static uint8 quarter_turn_layout(const building_desc_t *desc, uint8 layout)
+uint8 building_desc_t::get_turned_layout(uint8 layout, uint8 steps) const
 {
-	const uint8 layouts = desc->get_all_layouts();
-	if(  desc->get_type() == building_desc_t::unknown  ||  layouts <= 4  ) {
-		return ((layout+3) % layouts) & 3;
-	}
-	if(  layouts == 8  &&  desc->get_type() >= building_desc_t::city_res  ) {
-		// eight layout city building
-		return (layout & 4) + ((layout+3) & 3);
-	}
-	// 8 & 16 tile layout for stations
-	static const uint8 layout_rotate[16] = { 1, 8, 5, 10, 3, 12, 7, 14, 9, 0, 13, 2, 11, 4, 15, 6 };
-	return layout_rotate[layout & 15] % layouts;
-}
-
-
-uint8 building_desc_t::get_half_turn_layout(uint8 layout) const
-{
-	if(  layouts == 3  ) {
-		// an axis is its own half turn
-		return layout;
-	}
-	if(  layouts == 12  ||  layouts == 24  ) {
-		// the axis stays, the near and far ends swap, and so do the sides
-		const uint8 turned = (layout & ~3) | ((layout & 1) << 1) | ((layout & 2) >> 1);
-		return layouts == 24 ? (turned + 12) % 24 : turned;
-	}
-	if(  layouts == 6  ||  (layouts == 8  &&  type >= city_res)  ) {
-		// layouts 0..5 face S, SE, N, NW, NE, SW (ribi_t::layout_to_ribi);
-		// eight-layout city buildings use those six, see orient_city_building()
-		static const uint8 opposite[8] = { 2, 3, 0, 1, 5, 4, 7, 6 };
-		return opposite[layout % layouts];
-	}
-	return quarter_turn_layout( this, quarter_turn_layout( this, layout ) );
+	ribi_t::ribi facing = get_facing(layout);
+	turn_tile(layout, facing, koord(0, 0), steps);
+	return layout;
 }
 
 
 uint8 building_desc_t::get_step_turned_layout(uint8 layout, ribi_t::ribi facing) const
 {
 	const ribi_t::ribi turned = ribi_t::rotate60(facing);
-	if(  !is_transport_building()  ||  is_terminal()  ) {
+	if(  layout_is_side()  ) {
 		return ribi_t::ribi_to_layout(turned);
 	}
 	uint8 ends = get_platform_ends(layout);
@@ -355,7 +325,44 @@ uint8 building_desc_t::get_step_turned_layout(uint8 layout, ribi_t::ribi facing)
 	if(  has_platform_ends()  ) {
 		turned_layout = with_platform_ends(turned_layout, ends);
 	}
-	return with_platform_side(turned_layout, side);
+	// folded as the builder folds a through layout
+	return adjust_layout(with_platform_side(turned_layout, side));
+}
+
+
+koord building_desc_t::turn_tile(uint8 &layout, ribi_t::ribi &facing, koord t, uint8 steps) const
+{
+	for(  uint8 s = 0;  s < steps;  s++  ) {
+		const footprint_t fp = get_footprint(layout, facing);
+		layout = get_step_turned_layout(layout, facing);
+		facing = ribi_t::rotate60(facing);
+		const footprint_t turned = get_footprint(layout, facing);
+		// the offsets turn with the map; the corner that lands lowest in the
+		// tiles of the turned footprint is its origin
+		koord lo = turned.tile_at(hex_axial_rotate(fp.at(0, 0), 1));
+		for(  koord c : { fp.at((sint16)(fp.size.x - 1), 0), fp.at(0, (sint16)(fp.size.y - 1)), fp.far_corner() }  ) {
+			const koord tc = turned.tile_at(hex_axial_rotate(c, 1));
+			lo = koord(min(lo.x, tc.x), min(lo.y, tc.y));
+		}
+		t = turned.tile_at(hex_axial_rotate(fp.at(t.x, t.y), 1)) - lo;
+	}
+	return t;
+}
+
+
+koord building_desc_t::get_turned_offset(uint8 layout, koord t, uint8 steps) const
+{
+	ribi_t::ribi facing = get_facing(layout);
+	t = turn_tile(layout, facing, t, steps);
+	return get_footprint(layout, facing).at(t.x, t.y);
+}
+
+
+koord building_desc_t::get_origin(koord corner, uint8 layout, uint8 steps) const
+{
+	// the frame's layout, on round to six steps, has its origin at the corner
+	steps %= 6;
+	return corner - get_turned_offset(get_turned_layout(layout, (6 - steps) % 6), koord(0, 0), steps);
 }
 
 

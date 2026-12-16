@@ -10,6 +10,7 @@
 #include "simobj.h"
 #include "../simcolor.h"
 #include "../dataobj/ribi.h"
+#include "../dataobj/koord.h"
 
 class building_tile_desc_t;
 class fabrik_t;
@@ -30,6 +31,9 @@ private:
 	 * folds the NE and SW layouts a building lacks onto N and S.
 	 */
 	ribi_t::ribi facing;
+
+	/// facing, or the tile's until finish_rd() reads it for an old save
+	ribi_t::ribi get_known_facing() const;
 
 	/**
 	 * Time control for animation progress.
@@ -161,6 +165,18 @@ public:
 
 	ribi_t::ribi get_facing() const { return facing; }
 	void set_facing(ribi_t::ribi f) { facing = f; }
+
+	/// The layout the building stands in: the side it faces where a layout
+	/// names one (building_desc_t::layout_is_side), else its tile's.  The
+	/// tile shows the images that layout folds onto.
+	uint8 get_layout() const;
+
+	/// The tiles of the building this tile is part of, laid out for its
+	/// facing (building_desc_t::get_footprint).
+	footprint_t get_footprint() const;
+
+	/// Where this tile stands in get_footprint(), from its origin.
+	koord get_offset() const;
 
 	bool is_within_players_network(const player_t* player) const;
 

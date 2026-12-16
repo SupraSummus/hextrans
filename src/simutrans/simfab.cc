@@ -3181,13 +3181,10 @@ void fabrik_t::rotate90( const map_shape_t &from )
 {
 	pos_origin.rotate90( from );
 	pos.rotate90( from );
-	if(  welt->get_settings().is_half_turn_rotation()  ) {
-		// A factory turns by 180° only (see gebaeude_t::rotate90):
-		// on the half turn the old origin corner is the far corner.
-		const building_desc_t *bdesc = desc->get_building();
-		rotate = bdesc->get_half_turn_layout( rotate );
-		pos_origin -= bdesc->get_footprint(rotate).far_corner();
-	}
+	// the old origin is another tile of the turned footprint (gebaeude_t::rotate90)
+	const building_desc_t *bdesc = desc->get_building();
+	pos_origin -= bdesc->get_turned_offset( rotate, koord(0, 0), 1 );
+	rotate = bdesc->get_turned_layout( rotate, 1 );
 
 	for(koord & i : consumer) {
 		i.rotate90( from );
@@ -3324,11 +3321,11 @@ bool fabrik_t::add_supplier(fabrik_t* fab)
 void fabrik_t::get_tile_list( vector_tpl<koord> &tile_list ) const
 {
 	gebaeude_t *gb = welt->lookup( pos )->find<gebaeude_t>();
-	const koord3d pos0 = gb->get_pos() - gb->get_tile()->get_offset(); // get origin
+	const koord3d pos0 = gb->get_pos() - gb->get_offset(); // get origin
 
 	tile_list.clear();
 	// add all tiles
-	for( koord d : get_desc()->get_building()->get_footprint( gb->get_tile()->get_layout() ) ) {
+	for( koord d : gb->get_footprint() ) {
 		if( grund_t* gr = welt->lookup( pos0+d ) ) {
 			if( gebaeude_t* const add_gb = obj_cast<gebaeude_t>(gr->first_no_way_obj()) ) {
 				if( add_gb->get_fabrik()==this ) {

@@ -567,40 +567,6 @@ fabrik_t* factory_builder_t::build_factory(koord3d* parent, const factory_desc_t
 }
 
 
-// Check if we have to rotate the factories before building this tree
-bool factory_builder_t::can_factory_tree_rotate( const factory_desc_t *desc )
-{
-	// we are finished: we cannot rotate
-	if(!desc->get_building()->can_rotate()) {
-		return false;
-	}
-
-	// now check all suppliers if they can rotate
-	for(  int i=0;  i<desc->get_supplier_count();  i++   ) {
-
-		const goods_desc_t *ware = desc->get_supplier(i)->get_input_type();
-
-		// unfortunately, for every for iteration we have to check all factories ...
-		for(auto const& t : desc_table) {
-			factory_desc_t const* const tmp = t.value;
-			// now check if we produce this good...
-			for (uint i = 0; i < tmp->get_product_count(); i++) {
-				if(tmp->get_product(i)->get_output_type()==ware  &&  tmp->get_distribution_weight()>0) {
-
-					if(!can_factory_tree_rotate( tmp )) {
-						return false;
-					}
-					// check next factory
-					break;
-				}
-			}
-		}
-	}
-	// all good -> true;
-	return true;
-}
-
-
 /*
  * Builds a new full chain of factories. Precondition before calling this function:
  * @p pos is suitable for factory construction and number of chains
@@ -643,11 +609,9 @@ int factory_builder_t::build_link(koord3d* parent, const factory_desc_t* info, s
 		 * Otherwise seems to me the most realistic.
 		 */
 		uint8 layout = 0;
-		koord k = bdesc->can_rotate()
-			? factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), bdesc, cl, &layout)
-			: factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), bdesc->get_footprint(0), cl);
+		koord k = factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), bdesc, cl, &layout);
 		// facing either way on its footprint
-		rotate = bdesc->can_rotate()  &&  simrand(2) ? bdesc->get_half_turn_layout(layout) : layout;
+		rotate = simrand(2) ? bdesc->get_turned_layout(layout, 3) : layout;
 
 		INT_CHECK( "fabrikbauer 588" );
 

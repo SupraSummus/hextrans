@@ -365,22 +365,17 @@ turns the climate maps, sets the rotated shape in the settings and
 labels, the viewport, messages, windows, the scenario and the script
 transform.
 Ribis and slopes take exact 60° steps,
-and so does a building of one tile:
-`building_desc_t::get_step_turned_layout` gives the layout of its turned facing.
+and so does a building:
+`building_desc_t::turn_tile` gives the layout of its turned facing
+and the tile of its turned footprint.
 What is measured on the tiles is measured again:
 a city's axial box from its buildings, a tree's place on its tile.
 Clouds go, and the passenger destination grid of a city is cleared.
 A scenario keeps its forbidden rects in the script's frame
 and turns the tile it tests back, so they need no turn.
-Factories and buildings of more than one tile
-(not `building_desc_t::turns_by_steps`) have no 60° form yet:
-they turn by 180° on the step that completes a half turn
-(`settings_t::is_half_turn_rotation`),
-which is exact because positions take exact steps in between.
-So `karte_t::can_rotate90` allows whole half turns from 0° or 180°,
-on any W×H×D,
-and single steps when the world holds none of them
-(`karte_t::holds_half_turn_only`).
+So the world turns by any number of steps from any rotation;
+`building_desc_t::init_cells` refuses a pak
+whose holes in a layout are not those of the turned layout.
 The rotate tool turns by three steps, offline only, as upstream.
 
 Generation samples the noise in the frame of rotation 0:

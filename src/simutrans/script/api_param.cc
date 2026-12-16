@@ -114,51 +114,27 @@ namespace script_api {
 		rotate_slope(s, get_rotation());
 	}
 
-	bool coordinate_transform_t::is_half_turned()
-	{
-		if (get_rotation() % 3 != 0) {
-			dbg->fatal("coordinate_transform_t::is_half_turned", "no footprint turns by %d steps of 60 degrees", get_rotation());
-		}
-		return get_rotation() == 3;
-	}
-
-	// a building that turns_by_steps(), facing @p facing, turned by @p steps
-	static uint8 turn_layout_by_steps(const building_desc_t *desc, uint8 layout, ribi_t::ribi facing, uint8 steps)
-	{
-		for (uint8 i = 0; i < steps; i++) {
-			layout = desc->get_step_turned_layout(layout, facing);
-			facing = ribi_t::rotate60(facing);
-		}
-		return layout;
-	}
-
 	uint8 coordinate_transform_t::layout_sq2w(const building_desc_t *desc, uint8 layout)
 	{
-		if (desc->turns_by_steps()) {
-			return turn_layout_by_steps(desc, layout, desc->get_facing(layout), get_rotation());
-		}
-		return is_half_turned() ? desc->get_half_turn_layout(layout) : layout;
+		return desc->get_turned_layout(layout, get_rotation());
 	}
 
 	uint8 coordinate_transform_t::layout_w2sq(const building_desc_t *desc, uint8 layout, ribi_t::ribi facing)
 	{
-		if (!desc->turns_by_steps()) {
-			// a half turn is its own inverse
-			return layout_sq2w(desc, layout);
-		}
-		// on round to six steps, folded as the tile was at build
-		return desc->adjust_layout(turn_layout_by_steps(desc, layout, facing, (6 - get_rotation()) % 6));
+		// on round to six steps
+		desc->turn_tile(layout, facing, koord(0, 0), (6 - get_rotation()) % 6);
+		return layout;
 	}
 
 	koord coordinate_transform_t::factory_tile(const fabrik_t *fab)
 	{
 		const building_desc_t *desc = fab->get_desc()->get_building();
-		const uint8 layout = fab->get_rotate();
-		// the script sees the half turn of the world's layout, whose offset d
-		// is the far corner minus d here (gebaeude_t::rotate90)
-		const footprint_t fp = desc->get_footprint(is_half_turned() ? desc->get_half_turn_layout(layout) : layout);
-		const koord first = fp.at(fp.first());
-		return fab->get_pos_origin().get_2d() + (is_half_turned() ? fp.far_corner() - first : first);
+		// the first tile the factory stands on in the script's layout, turned
+		// with the map to the world's
+		const uint8 layout = layout_w2sq(desc, fab->get_rotate(), desc->get_facing(fab->get_rotate()));
+		const footprint_t fp = desc->get_footprint(layout);
+		const koord first = fp.tile_at(fp.at(fp.first()));
+		return fab->get_pos_origin().get_2d() + desc->get_turned_offset(layout, first, get_rotation());
 	}
 
 	// a factory as the script names it

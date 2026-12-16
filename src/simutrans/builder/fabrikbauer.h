@@ -154,13 +154,6 @@ private:
 	 * @param max_iterations
 	 */
 	static koord3d find_random_construction_site(koord pos, int radius, const footprint_t &fp, factory_desc_t::site_t site, const building_desc_t *desc, bool ignore_climates, uint32 max_iterations);
-
-	/**
-	 * Checks if all factories in this factory tree can be rotated.
-	 * This method is called recursively on all potential suppliers.
-	 * @returns true if all factories in this tree can be rotated.
-	 */
-	static bool can_factory_tree_rotate( const factory_desc_t *desc );
 };
 
 #endif

@@ -340,8 +340,7 @@ static sint32 obj_get_image(obj_t* o)
 
 static uint8 building_get_layout(gebaeude_t* gb)
 {
-	const building_tile_desc_t *tile = gb->get_tile();
-	return coordinate_transform_t::layout_w2sq(tile->get_desc(), tile->get_layout(), gb->get_facing());
+	return coordinate_transform_t::layout_w2sq(gb->get_tile()->get_desc(), gb->get_layout(), gb->get_facing());
 }
 
 static sint32 obj_get_front_image(obj_t* o)

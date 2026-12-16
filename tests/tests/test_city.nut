@@ -479,10 +479,10 @@ function test_city_building_faces_road()
 		[dir.northwest, 3], [dir.northeast, 4], [dir.southwest, 5]])
 	check_city_building_faces_road("TEST_RES_1x1_4L", [
 		[dir.south, 0], [dir.southeast, 1], [dir.north, 2],
-		[dir.northwest, 3], [dir.northeast, 2], [dir.southwest, 0]])
+		[dir.northwest, 3], [dir.northeast, 4], [dir.southwest, 5]])
 	check_city_building_faces_road("TEST_RES_1x1_2L", [
-		[dir.south, 0], [dir.southeast, 1], [dir.north, 0],
-		[dir.northwest, 1], [dir.northeast, 0], [dir.southwest, 0]])
+		[dir.south, 0], [dir.southeast, 1], [dir.north, 2],
+		[dir.northwest, 3], [dir.northeast, 4], [dir.southwest, 5]])
 
 	RESET_ALL_PLAYER_FUNDS()
 }
@@ -540,6 +540,30 @@ function test_city_building_3x2_faces_road()
 	check_city_building_3x2_picks([[2, -1, 3, -1]], 2)
 	check_city_building_3x2_picks([[2, 2, 3, 2]], 0)
 	check_city_building_3x2_picks([[-2, 1, -3, 1], [3, 2, 4, 2]], 3)
+
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// TEST_RES_3x2 has no NE and SW layouts but faces those sides all the
+// same, 3 wide along S and 2 deep along the NE-SW axis.
+function test_city_building_3x2_faces_ne_sw()
+{
+	local public_pl = player_x(1)
+	local site = coord3d(10, 6, 0)
+
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(3, 3, 0), "0"), null)
+	foreach (layout in [4, 5]) {
+		ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, site, "1" + layout + "TEST_RES_3x2"), null)
+		foreach (d in [[0, 0], [0, 1], [0, 2], [-1, 1], [-1, 2], [-1, 3]]) {
+			local house = tile_x(site.x + d[0], site.y + d[1], site.z).find_object(mo_building)
+			ASSERT_TRUE(house != null)
+			ASSERT_EQUAL(house.get_layout(), layout)
+		}
+		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, site), null)
+		ASSERT_EQUAL(tile_x(site.x - 1, site.y + 3, site.z).find_object(mo_building), null)
+	}
+	clear_townhall_and_roads(public_pl, 3, 3)
 
 	RESET_ALL_PLAYER_FUNDS()
 }

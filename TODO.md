@@ -205,53 +205,31 @@ built on upstream's `karte_t::rotate90` cascade
 (`documentation/map-shape.md`, "Rotation").
 One call of the cascade is one 60° step of every stateful object,
 positions through `koord::rotate90(shape)` = `map_shape_t::rotate_tile`.
-Factories and buildings of more than one tile have no 60° form yet:
-they turn by 180° on the step that completes a half turn
-(`settings_t::is_half_turn_rotation`),
-so `karte_t::can_rotate90` allows single steps
-only while the world holds none of them (`karte_t::holds_half_turn_only`),
-and whole half turns from 0° or 180°;
-the rotate tool turns by three steps, offline.
-Each form below widens the gate
-and gets single steps in `test_world_rotate_roundtrip` as it lands.
-
-The 60° forms still missing, smallest first.
-Buildings of more than one tile and factories wait on *Building facing* below;
-with them go the half-turn paths of the script's layout transform
-(`coordinate_transform_t::is_half_turned`, `factory_tile`)
-and of `tool_t::names_far_corner`,
-which a script building one at a single step's rotation trips today.
-The compass needs six states,
-and then the rotate tool can take single steps.
+The rotate tool turns by three steps, offline,
+because the compass has only four states;
+next move: give `settings_t::get_compass_rotation` and its skin images six,
+then let the tool take single steps.
 `objlist_t::rotate90_moving` still reorders movers with the square
 heading sets (`append_dirs`, `rotated_append_dirs`, `rotated_mirror_dirs`);
 its hex body takes both append tests from `hex_heading_climbs_screen`,
 on the heading before and after the step.
 It only orders drawing, so it can come last.
 
-The rotate-until-saveable retries in `fabrikbauer` and `karte_t::destroy` / `save`
-stay gated dead.
-They existed for a building with no layout for the turned rotation,
-which the facing below removes.
-Next move: let `can_rotate90` refuse a step a building cannot take,
-and delete the retries with `nosave`, `nosave_warning` and `cannot_save`.
+A footprint is laid out per axis, so the two sides of an axis share its tiles
+and a 60° step lands the origin on another corner:
+`building_desc_t::turn_tile` finds that corner,
+and `get_origin`, `get_turned_offset` and `fabrik_t::rotate90` move the origin to it.
+Laying the footprint of each side out as the 60° turns of layout 0's
+about the origin tile would keep the origin and the tile index through a step,
+and those four would go.
+Next move: do that in `get_footprint`,
+with the odd layouts' transposed tile order mapped onto layout 0's,
+and let the rotate tool move the origin
+where it turns a building onto the other side of its axis.
 
 Rename `rotate90` to `rotate_one_step` in its own mechanical PR, last.
 The `ribi_t::rotate_for_map_rotate90` / `rotate_perpendicular` stubs
 (currently `rotate60`) stay until that rename.
-
-*Building facing.*
-`gebaeude_t::get_facing` keeps the side a building faces
-past the NE / SW fold of its layout, and the half-turn step turns it;
-a 60° step of a building with fewer than six layouts needs exactly that.
-Only stops and depots get their unfolded facing when built, though:
-`hausbauer_t::build` folds the layout before it makes the tiles,
-so every other building starts with the folded facing of its tile.
-Next move: set the facing from the unfolded layout in `hausbauer_t::build`
-and in city growth (`orient_city_building`),
-then lay the footprint out from the facing,
-draw the tile of its folded layout,
-and let the townhall road guess in `stadt_t::finish_rd` read the facing.
 
 **Rotated suite.**
 `tools/test.py --rotate` (and its CI step) runs the suite
@@ -551,9 +529,9 @@ display path.
 `building_desc_t::get_footprint` lays a building's `dims` out as a parallelogram
 (`footprint_t` in `dataobj/koord.h`)
 turned with the facing of the layout,
-so layouts 4 and 5 run along the NE-SW axis.
-A description with fewer than six layouts folds those onto N and S
-(`adjust_layout`), so the third axis appears only for paks that ship six.
+so layouts 4 and 5 run along the NE-SW axis,
+also for a description that draws them with the images of N and S
+(`adjust_layout`).
 
 City growth gives a multi-tile building an odd layout
 only when the building is one tile deep in it.
@@ -601,25 +579,6 @@ assert the same line of tiles as the other four directions for that dock;
 then lift the one-tile limit that `ai_goods_t::create_ship_transport_vehicle`
 asks `hausbauer_t::get_random_station` for on those shores
 where a six-layout dock exists.
-
-Broken-townhall layout guess.
-`check_bau_townhall` guesses the layout of a one-layout, non-square townhall
-by probing the four corners of its axial rectangle,
-turning the corner offset with `koord(-y, x)`.
-That enumerates the corners of a rectangle and its transpose,
-the arrangement an odd 90° map step leaves,
-not a hex rotation.
-Nothing runs it today:
-every pak64 townhall is square, and so is the one in `tests/test-pak/`.
-Upstream wrote it for the arrangement an odd 90° map step leaves,
-because `gebaeude_t::rotate90` cannot turn a one-layout building.
-The 180° step planned first for the rotation cascade mirrors the offsets
-and leaves the footprint whole,
-and a 60° step leaves a parallelogram that no corner probe finds.
-Next move: delete the guess loop and keep the origin from
-`gb->get_tile()->get_offset()` just above it
-when `gebaeude_t::rotate90` gets its hex body
-(see "Rotation cascade").
 
 ## City growth
 

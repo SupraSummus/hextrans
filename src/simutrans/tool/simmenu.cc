@@ -1059,9 +1059,15 @@ uint8 tool_t::world_layout(const building_desc_t *desc, uint8 layout) const
 }
 
 
-bool tool_t::names_far_corner() const
+uint8 tool_t::script_steps() const
 {
-	return is_scripted()  &&  script_api::coordinate_transform_t::is_half_turned();
+	return is_scripted() ? script_api::coordinate_transform_t::get_rotation() : 0;
+}
+
+
+koord tool_t::footprint_origin(koord corner, const building_desc_t *desc, uint8 layout) const
+{
+	return desc->get_origin(corner, layout, script_steps());
 }
 
 

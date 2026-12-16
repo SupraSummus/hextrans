@@ -468,12 +468,6 @@ void karte_t::destroy()
 
 	loadingscreen_t ls( translator::translate("Destroying map ..."), max_display_progress, true );
 
-	// HEX-PORT: rotate-until-saveable retry dead — see TODO.md.
-	nosave_warning = false;
-	if(nosave) {
-		dbg->fatal( "karte_t::destroy()","Map cannot be cleanly destroyed in any rotation!" );
-	}
-
 	goods_in_game.clear();
 
 	DBG_MESSAGE("karte_t::destroy()", "label clear");
@@ -726,7 +720,6 @@ void karte_t::init_tiles()
 
 	scenario = new scenario_t(this);
 
-	nosave_warning = nosave = false;
 
 	type_of_generation = AUTO_GENERATED;
 
@@ -977,9 +970,9 @@ void karte_t::distribute_cities(int new_city_count, sint32 new_mean_citizen_coun
 					gebaeude_t const* const gb = obj_cast<gebaeude_t>(lookup_kartenboden(cities[i]->get_pos())->first_no_way_obj());
 					bool ok = false;
 					if(  gb  &&  gb->is_townhall()  ) {
-						const koord origin = gb->get_pos().get_2d() - gb->get_tile()->get_offset();
+						const koord origin = gb->get_pos().get_2d() - gb->get_offset();
 						// scan all adjacent tiles, take the first that has a road
-						for(  koord d : footprint_ring(gb->get_tile()->get_desc()->get_footprint(gb->get_tile()->get_layout()))  ) {
+						for(  koord d : footprint_ring(gb->get_footprint())  ) {
 							grund_t *gr = lookup_kartenboden(origin + d);
 							if (gr  &&  gr->hat_weg(road_wt)) {
 								k.append(gr->get_pos());
@@ -1334,7 +1327,6 @@ DBG_DEBUG("karte_t::init()","built timeline");
 	private_car_t::build_timeline_list(this);
 	pedestrian_t::build_timeline_list(this);
 
-	nosave_warning = nosave = false;
 
 	dbg->message("karte_t::init()", "Creating factories ...");
 	factory_builder_t::new_world();
@@ -2181,7 +2173,6 @@ karte_t::karte_t() :
 
 	zeiger = NULL;
 	schedule_counter = 0;
-	nosave_warning = nosave = false;
 	loaded_rotation = 0;
 	last_year = 1930;
 	last_month = 0;
@@ -2430,38 +2421,12 @@ void karte_t::local_set_tool( tool_t *tool_in, player_t * player )
 
 
 
-bool karte_t::can_rotate90(uint8 steps) const
-{
-	// what has no 60° form turns by 180° on the step that completes a half
-	// turn, so whole half turns from 0° or 180° are exact
-	return (steps % 3 == 0  &&  settings.is_half_turn_rotation())  ||  !holds_half_turn_only();
-}
-
-
-bool karte_t::holds_half_turn_only() const
-{
-	if(  !all_factories.empty()  ) {
-		return true;
-	}
-	for(  uint32 nr = 0;  nr < (uint32)cached_grid_size.x * (uint32)cached_grid_size.y;  nr++  ) {
-		for(  uint i = 0;  i < plan[nr].get_boden_count();  i++  ) {
-			const gebaeude_t *gb = plan[nr].get_boden_bei(i)->find<gebaeude_t>();
-			if(  gb  &&  !gb->get_tile()->get_desc()->turns_by_steps()  ) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-
 void karte_t::rotate90_step()
 {
 	const map_shape_t from = get_map_shape();
 	const map_shape_t to = from.rotated();
 	const koord new_grid_size( (sint16)to.get_size_q(), (sint16)to.get_size_r() );
 
-	// the new rotation first: hooks with no 60° form ask is_half_turn_rotation()
 	settings.rotate90();
 
 	// preprocessing, detach stops from factories to prevent crash
@@ -2578,13 +2543,6 @@ void karte_t::rotate90_step()
 void karte_t::rotate90(uint8 steps)
 {
 DBG_MESSAGE( "karte_t::rotate90()", "%d steps", steps );
-	if(  !can_rotate90( steps )  ) {
-		dbg->fatal( "karte_t::rotate90", "cannot rotate by %d 60 degree steps from rotation %d; see TODO.md", steps, settings.get_rotation() );
-	}
-
-	// assume we can save this rotation
-	nosave_warning = nosave = false;
-
 	// clear marked region
 	zeiger->change_pos( koord3d::invalid );
 
@@ -3731,18 +3689,6 @@ void karte_t::save(loadsave_t *file,bool silent)
 DBG_MESSAGE("karte_t::save(loadsave_t *file)", "start");
 	if(!silent) {
 		ls = new loadingscreen_t( translator::translate("Saving map ..."), get_size().y );
-	}
-
-	// HEX-PORT: rotate-until-saveable retries dead — see TODO.md.
-	// Save attempt proceeds with whatever state we have; the error
-	// / warning below still fire.
-	if(  nosave  ) {
-		dbg->error( "karte_t::save()", "Map cannot be saved in any rotation!" );
-		create_win( new news_img("Map may be not saveable in any rotation!"), w_info, magic_none);
-		// still broken, but we try anyway to save it ...
-	}
-	if(nosave_warning) {
-		dbg->error( "karte_t::save()","Some buildings may be broken by saving!" );
 	}
 
 	/* If the current tool is a two_click_tool_t, call cleanup() in order to delete dummy grounds (tunnel + monorail preview)
