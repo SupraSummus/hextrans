@@ -558,7 +558,7 @@ pak-side mirror is in `hextrans-pak128/tools/threed/hex_synth.py`
 (`HEX_DEPTH_CLIP_NORMAL`, `front_back_split`).
 The bridge .dat contract
 (`bridge_writer.cc::write_bridge_images`, `bridge_desc_t::img_t`)
-keys segments and pillars by the 3 axes (`n_s`, `ne_sw`, `nw_se`)
+keys segments and pillars by the 3 axes (`s_n`, `sw_ne`, `se_nw`)
 and starts / ramps by the 6 hex edges, so the consumer side exists.
 `rail_060_bridge_hex` now ships all 3 axes plus ramp / start cells
 (pakset `93640ce`, `b01675d`),
@@ -670,6 +670,7 @@ it stops rule-driven growth along the third axis.
 ## City frontage
 
 `documentation/hex-city-frontage.md` is the design.
+Epic: #415.
 
 City houses facing a run of road edges.
 A facade on the chord across the road edges of a house
