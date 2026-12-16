@@ -212,12 +212,10 @@ private:
 
 
 	/**
-	 * This function calculates the distance of pos to the cuboid
-	 * spanned up by mini and maxi, counting hex steps in the plane.
-	 * The result is already weighted according to
-	 * welt->get_settings().get_way_count_{straight,slope}().
+	 * The distance of pos to the nearest of targets in hex steps and height levels,
+	 * weighted by welt->get_settings().get_way_count_{straight,slope}().
 	 */
-	uint32 calc_distance( const koord3d &pos, const koord3d &mini, const koord3d &maxi );
+	uint32 calc_distance( const koord3d &pos, const vector_tpl<koord3d> &targets ) const;
 
 public:
 	const koord3d_vector_t &get_route() const { return route; }

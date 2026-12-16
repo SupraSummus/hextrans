@@ -1,5 +1,5 @@
 # Standalone self-test for the "tiles around here" helpers in
-# src/simutrans/dataobj/koord.h (koord_distance_to_rect, hex_hull_t, hex_disc,
+# src/simutrans/dataobj/koord.h (hex_hull_t, hex_disc,
 # footprint_t, footprint_ring), the turn
 # of a route (hex_turn_steps) and the placefinder's spiral in
 # src/simutrans/world/pos_list.h, built against the headers and

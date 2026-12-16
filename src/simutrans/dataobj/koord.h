@@ -321,20 +321,6 @@ static inline uint32 hex_turn_steps(const koord &in, const koord &out)
 	}
 }
 
-// Hex distance from tile p to the nearest tile of the axial rectangle
-// pos .. pos+size-1 (size.x by size.y tiles).  A rectangle in (q, r) is
-// a parallelogram, so the tiles within n steps of it are the rectangle
-// grown by n minus two corner triangles: the (-n,-n) and (+n,+n) corners
-// of the grown rectangle are 2n steps away.  Clamping p into the
-// rectangle picks the nearest tile on every side.
-//
-//   koord_distance_to_rect(p, pos, size) == 1   p touches the footprint
-static inline uint32 koord_distance_to_rect(const koord &p, const koord &pos, const koord &size)
-{
-	return koord_distance(p, koord(clamp<sint16>(p.x, pos.x, pos.x + size.x - 1),
-	                               clamp<sint16>(p.y, pos.y, pos.y + size.y - 1)));
-}
-
 /**
  * The smallest hexagon with sides on the hex axes that holds a set of tiles:
  * the lowest and highest q, r and s = -q - r of a tile.  Unlike the axial
