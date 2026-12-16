@@ -841,12 +841,6 @@ static inline slope_t::type axis_slope_for_image(slope_t::type sl, ribi_t::ribi 
 }
 
 /**
- * Check if the slope is upwards, relative to the direction @p from.
- * @returns 1 for single upwards and 2 for double upwards
- */
-sint16 get_sloping_upwards(const slope_t::type slope, const ribi_t::ribi from);
-
-/**
  * Calculate direction bit from coordinate differences.
  */
 ribi_t::ribi ribi_typ_intern(sint16 dx, sint16 dy);

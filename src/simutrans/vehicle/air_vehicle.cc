@@ -69,7 +69,7 @@ ribi_t::ribi air_vehicle_t::get_ribi(const grund_t *gr) const
 
 
 // how expensive to go here (for way search)
-int air_vehicle_t::get_cost(const grund_t *, const weg_t *w, const sint32, ribi_t::ribi) const
+int air_vehicle_t::get_cost(const weg_t *w, const sint32) const
 {
 	// first favor faster ways
 	int costs = 0;

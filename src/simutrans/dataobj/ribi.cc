@@ -138,20 +138,6 @@ ribi_t::ribi ribi_type(const koord3d& dir)
 }
 
 
-sint16 get_sloping_upwards(const slope_t::type slope, const ribi_t::ribi from)
-{
-	// 1 if @p slope is the narrow / wide ramp facing direction @p from
-	// (single-step climb), 2 if it's the planar double facing the same
-	// direction (two-step climb), 0 otherwise.  The narrow/double pair
-	// is identified by ribi_type(slope) returning the same uphill
-	// direction; the height tier is then narrow vs planar-double.
-	const slope_t::type narrow = slope_type(from);
-	if (narrow == slope) return 1;
-	if (slope_t::is_planar_double_edge(slope) && ribi_type(slope) == ribi_type(narrow)) return 2;
-	return 0;
-}
-
-
 slope_t::type slope_type(koord dir)
 {
 	// Direction → slope walking which UP goes in that direction

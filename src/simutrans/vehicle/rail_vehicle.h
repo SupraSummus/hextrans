@@ -35,7 +35,7 @@ public:
 	bool calc_route(koord3d start, koord3d ziel, sint32 max_speed, route_t* route) OVERRIDE;
 
 	// how expensive to go here (for way search)
-	int get_cost(const grund_t *gr, const weg_t *w, const sint32 max_speed, ribi_t::ribi from) const OVERRIDE;
+	int get_cost(const weg_t *w, const sint32 max_speed) const OVERRIDE;
 
 	uint32 get_cost_upslope() const OVERRIDE { return 25; }
 

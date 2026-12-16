@@ -206,7 +206,7 @@ bool rail_vehicle_t::check_next_tile(const grund_t *bd) const
 
 
 // how expensive to go here (for way search)
-int rail_vehicle_t::get_cost(const grund_t* gr, const weg_t* w, const sint32 max_speed, ribi_t::ribi from) const
+int rail_vehicle_t::get_cost(const weg_t* w, const sint32 max_speed) const
 {
 	// first favor faster ways
 	if (w == NULL) {
@@ -217,13 +217,6 @@ int rail_vehicle_t::get_cost(const grund_t* gr, const weg_t* w, const sint32 max
 	// add cost for going (with maximum speed, cost is 1)
 	const sint32 max_tile_speed = w->get_max_speed();
 	int costs = (max_speed <= max_tile_speed) ? 1 : 4 - (3 * max_tile_speed) / max_speed;
-
-	// effect of slope
-	if (gr->get_weg_hang() != 0) {
-		// check if the slope is upwards, relative to the previous tile
-		// 25 hardcoded, see get_cost_upslope()
-		costs += 25 * get_sloping_upwards(gr->get_weg_hang(), from);
-	}
 
 	return costs;
 }
