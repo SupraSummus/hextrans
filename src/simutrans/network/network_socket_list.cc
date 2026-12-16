@@ -435,6 +435,10 @@ void socket_list_t::rdwr(packet_t *p, vector_tpl<socket_info_t*> *list)
 
 		uint8 s = (*list)[i]->state;
 		p->rdwr_byte(s);
+		if (s > socket_info_t::admin) {
+			p->failed();
+			return;
+		}
 		(*list)[i]->state = socket_info_t::connection_state_t(s);
 
 		if ( s==socket_info_t::playing) {
