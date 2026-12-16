@@ -21,10 +21,6 @@ void way_obj_reader_t::register_obj(obj_desc_t *&data)
 {
 	way_obj_desc_t *desc = static_cast<way_obj_desc_t *>(data);
 
-	// hex has no square diagonal or close-diagonal sprites
-	desc->diagonals = false;
-	desc->close_diagonals = false;
-
 	wayobj_t::register_desc(desc);
 
 	checksum_t *chk = new checksum_t();
@@ -51,8 +47,9 @@ obj_desc_t * way_obj_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 
 	way_obj_desc_t *desc = new way_obj_desc_t();
 
-	if (version == 2) {
-		// Cost/maintenance as sint64
+	if (version == 2  ||  version == 3) {
+		// Cost/maintenance as sint64; version 3 keys the images by hex
+		// ribi and ramp slot (see way_obj_desc_t)
 		desc->price       = decode_sint64(p);
 		desc->maintenance = decode_sint64(p);
 		desc->topspeed    = decode_uint32(p);

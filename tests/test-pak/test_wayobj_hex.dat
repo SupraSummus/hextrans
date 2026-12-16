@@ -1,0 +1,14 @@
+# A way object with art for the third hex axis, which no real pakset has
+# yet.  The art is told apart by being there or not, because a build
+# without graphics gives every image that has data the same id.
+# It has a cursor and no icon, so it gets no tool and
+# wayobj_desc_x.get_available_wayobjs does not list it; tests ask for it
+# by name.  It is not an overhead line, so no rail is electrified by it.
+obj=way-object
+name=test_wayobj_hex
+copyright=hextrans test
+waytype=track
+own_waytype=none
+cursor=icon.0.0
+backimage[sw_ne]=icon.0.0
+frontimageup[ne_low_half]=icon.0.0

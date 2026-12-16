@@ -149,31 +149,12 @@ public:
 		if (front  &&  !front_images) {
 			return IMG_EMPTY;
 		}
-		const uint16 n = image_list_base_index(season, front) + 1;
-		uint16 nr;
-		switch(slope) {
-			case slope_t::north_narrow:     nr = 0;  break;
-			case slope_t::northeast_narrow: nr = 1;  break;
-			case slope_t::southeast_narrow: nr = 2;  break;
-			case slope_t::south_narrow:     nr = 3;  break;
-			case slope_t::southwest_narrow: nr = 4;  break;
-			case slope_t::northwest_narrow: nr = 5;  break;
-			case slope_t::north_wide:     nr = 6;  break;
-			case slope_t::northeast_wide: nr = 7;  break;
-			case slope_t::southeast_wide: nr = 8;  break;
-			case slope_t::south_wide:     nr = 9;  break;
-			case slope_t::southwest_wide: nr = 10; break;
-			case slope_t::northwest_wide: nr = 11; break;
-			case slope_t::north_double:     nr = 12; break;
-			case slope_t::northeast_double: nr = 13; break;
-			case slope_t::southeast_double: nr = 14; break;
-			case slope_t::south_double:     nr = 15; break;
-			case slope_t::southwest_double: nr = 16; break;
-			case slope_t::northwest_double: nr = 17; break;
-			default:
-				return IMG_EMPTY;
+		const int slot = way_image_keys::slope_slot(slope);
+		if (slot < 0) {
+			return IMG_EMPTY;
 		}
-		return get_child<image_list_t>(n)->get_image_id(nr);
+		const uint16 n = image_list_base_index(season, front) + 1;
+		return get_child<image_list_t>(n)->get_image_id((uint16)slot);
 	}
 
 	/// Half-slope sprite lookup.  When a way ends on an axis slope —

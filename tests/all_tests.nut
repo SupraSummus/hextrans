@@ -433,6 +433,7 @@ all_tests <- [
 	test_wayobj_upgrade_downgrade,
 	test_wayobj_upgrade_change_owner,
 	test_wayobj_electrify_depot,
+	test_wayobj_hex_images,
 	test_schedule_route_open_and_close,
 	test_schedule_route_click_adds_stop,
 	test_schedule_route_update_on_change,

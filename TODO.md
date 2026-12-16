@@ -117,25 +117,6 @@ Next move: decide whether a hex mouth must be as high as the clearance;
 if so, check `slope_t::max_diff` against it in both places,
 else drop the check from `check_pos`.
 
-## Way-object slope-up sprites — still 4 of 6 hex edges
-
-`way_obj_writer.cc` iterates `slope = 3, 6, 9, 12` for
-`frontimageup` / `backimageup` under the square-era pattern:
-4 of 6 hex edges,
-missing the two third-axis edges
-(raised E+SE and raised NE+E pairs,
-see `koord_hex.cc` neighbour case table).
-Needs the same widening that `way_writer.cc` got —
-18 slots covering all 6 hex edges × {narrow, wide, double} —
-plus a re-key of the readers
-`way_obj_desc_t::get_front_slope_image_id` /
-`get_back_slope_image_id`,
-which still switch over the square-era slope values
-4, 12, 28, 36 and their doubles 8, 24, 56, 72.
-Land alongside the first hex sloped way-object asset.
-`ground_writer.cc` was already widened to scan `slope_t::max_slopes`
-so sparse hex slope indices round-trip into `.pak`.
-
 ## Way .dat migration to hex ribi keys
 
 `way_writer.cc`'s flat-image table is now 64 slots indexed by full
@@ -181,6 +162,15 @@ single-bit ribi terminates on a ramp's low or high edge.  The
 legacy `ImageUp[3/6/9/12]` and `imageup2[*]` keys are gone.
 A way .dat without them draws blank on slopes;
 families migrate their slope cells together with the flat ones.
+
+Way objects take the same keys,
+`frontimage[<ribi>]` / `backimage[<ribi>]`
+and `frontimageup[<slope>]` / `backimageup[<slope>]`
+for the 54 ramp slots,
+and migrate the same way.
+A way-object node older than version 3,
+such as the catenary of the CI pak64,
+still loads and draws its square images in the hex slots.
 
 ## Climate generator wind direction
 
@@ -266,21 +256,6 @@ by `axis_key(axis_index(<its axis>))`, since the two orders differ,
 and rename the keys in the pakset's `rail_060_bridge.dat`
 and `HEX_AXES` of `tools/threed/bridge.py` in the same change.
 `hex_keys` then keeps only `edge_names`, which `ribi_key` already spells.
-
-One direction-keyed writer still embeds its own square-era table.
-It is gated on its first hex pakset asset:
-mechanical key renames without matching art are an invisible no-op.
-
-**`way_obj_writer.cc`** still iterates the 4-bit ribi space
-(`ribi_codes[26]` covers `0..15` plus 5 crossing variants);
-the matching `way_obj_desc.h:56-60` `ribi_to_extra[16]` table is
-gated on `ribi < 16`.
-Widens to the 64-slot ribi-as-key protocol that `way_writer` uses;
-no name vocabulary needed.
-The 4-cardinal slope-up loop (`slope = 3, 6, 9, 12` for
-`frontimageup` / `backimageup`) is the same square-era pattern
-called out in "Way-object slope-up sprites" above;
-both retire alongside the first hex wayobj asset.
 
 **Drive on the left** has no test for the NE and SW art of signs:
 a script can read the drive-on-left setting

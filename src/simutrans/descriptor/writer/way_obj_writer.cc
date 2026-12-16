@@ -8,6 +8,7 @@
 #include "obj_node.h"
 #include "obj_pak_exception.h"
 #include "../way_obj_desc.h"
+#include "../way_image_keys.h"
 #include "text_writer.h"
 #include "imagelist_writer.h"
 #include "skin_writer.h"
@@ -21,13 +22,6 @@ using std::string;
  */
 void way_obj_writer_t::write_obj(FILE* outfp, obj_node_t& parent, tabfileobj_t& obj)
 {
-	static const char* const ribi_codes[26] = {
-		"-", "n",  "e",  "ne",  "s",  "ns",  "se",  "nse",
-		"w", "nw", "ew", "new", "sw", "nsw", "sew", "nsew",
-		"nse1", "new1", "nsw1", "sew1", "nsew1", // different crossings: northwest/southeast is oneway
-		"nse2", "new2", "nsw2", "sew2", "nsew2",
-	};
-
 	const sint64 price       = obj.get_int64("cost",        100);
 	const sint64 maintenance = obj.get_int64("maintenance", 100);
 	const sint32 topspeed    = obj.get_int  ("topspeed",    999);
@@ -43,7 +37,7 @@ void way_obj_writer_t::write_obj(FILE* outfp, obj_node_t& parent, tabfileobj_t& 
 
 	obj_node_t node(this, 28, &parent);
 
-	node.write_version(outfp, 2);
+	node.write_version(outfp, 3);
 	node.write_sint64(outfp, price);
 	node.write_sint64(outfp, maintenance);
 	node.write_sint32(outfp, topspeed);
@@ -54,61 +48,29 @@ void way_obj_writer_t::write_obj(FILE* outfp, obj_node_t& parent, tabfileobj_t& 
 
 	write_name_and_copyright(outfp, node, obj);
 
+	// The flat and ramp slots of way_writer_t, then two empty lists
+	// where upstream wrote its square diagonals, so the cursor stays
+	// child 8 (see way_obj_desc_t).
 	slist_tpl<string> front_list;
 	slist_tpl<string> back_list;
-
-	for (size_t ribi = 0; ribi < lengthof(ribi_codes); ribi++) {
-		char buf[40];
-		sprintf(buf, "frontimage[%s]", ribi_codes[ribi]);
-		string str = obj.get(buf);
-		front_list.append(str);
-		sprintf(buf, "backimage[%s]", ribi_codes[ribi]);
-		string str2 = obj.get(buf);
-		back_list.append(str2);
+	for (uint8 ribi = 0; ribi < ribi_t::all + 1; ribi++) {
+		front_list.append(obj.get(("frontimage[" + way_image_keys::ribi_key(ribi) + "]").c_str()));
+		back_list.append(obj.get(("backimage[" + way_image_keys::ribi_key(ribi) + "]").c_str()));
 	}
 	imagelist_writer_t::instance()->write_obj(outfp, node, front_list);
 	imagelist_writer_t::instance()->write_obj(outfp, node, back_list);
-
 	front_list.clear();
 	back_list.clear();
 
-	for(  int slope = 3;  slope <= 12;  slope += 3  ) {
-		char buf[40];
-		sprintf( buf, "frontimageup[%d]", slope );
-		string str = obj.get(buf);
-		front_list.append(str);
-		sprintf( buf, "backimageup[%d]", slope );
-		string str2 = obj.get(buf);
-		back_list.append(str2);
-	}
-	for(  int slope = 3;  slope <= 12;  slope += 3  ) {
-		char buf[40];
-		sprintf( buf, "frontimageup2[%d]", slope );
-		string str = obj.get(buf);
-		if(  !str.empty()  ) {
-			front_list.append(str);
-		}
-		sprintf( buf, "backimageup2[%d]", slope );
-		string str2 = obj.get(buf);
-		if(  !str2.empty()  ) {
-			back_list.append(str2);
-		}
+	for (uint16 i = 0; i < way_image_keys::SLOPE_SLOTS_TOTAL; i++) {
+		front_list.append(obj.get((string("frontimageup[") + way_image_keys::slope_slot_keys[i] + "]").c_str()));
+		back_list.append(obj.get((string("backimageup[") + way_image_keys::slope_slot_keys[i] + "]").c_str()));
 	}
 	imagelist_writer_t::instance()->write_obj(outfp, node, front_list);
 	imagelist_writer_t::instance()->write_obj(outfp, node, back_list);
-
 	front_list.clear();
 	back_list.clear();
 
-	for (size_t ribi = 3; ribi <= 12; ribi += 3) {
-		char buf[40];
-		sprintf(buf, "frontdiagonal[%s]", ribi_codes[ribi]);
-		string str = obj.get(buf);
-		front_list.append(str);
-		sprintf(buf, "backdiagonal[%s]", ribi_codes[ribi]);
-		string str2 = obj.get(buf);
-		back_list.append(str2);
-	}
 	imagelist_writer_t::instance()->write_obj(outfp, node, front_list);
 	imagelist_writer_t::instance()->write_obj(outfp, node, back_list);
 

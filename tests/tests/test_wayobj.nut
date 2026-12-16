@@ -321,3 +321,51 @@ function test_wayobj_electrify_depot()
 
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// test_wayobj_hex (tests/test-pak) has a back image on a flat SW-NE way and
+// a front image where a way ends on the low NE edge of a ramp, and no other
+// art.  It takes its image slot from the way under it.
+function test_wayobj_hex_images()
+{
+	local pl = player_x(0)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	local wobj = wayobj_desc_x("test_wayobj_hex")
+	local wayremover = command_x(tool_remove_way)
+
+	// "back/front", each "image" or "none"
+	local images_at = function(x, y, z) {
+		local wo = tile_x(x, y, z).find_object(mo_wayobj)
+		return (wo.get_image() != -1 ? "image" : "none") + "/" + (wo.get_front_image() != -1 ? "image" : "none")
+	}
+
+	// flat: the SW-NE axis has the back image, the S-N axis none
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(4, 3, 0), coord3d(6, 1, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_wayobj(pl, coord3d(4, 3, 0), coord3d(6, 1, 0), wobj), null)
+	ASSERT_EQUAL(images_at(5, 2, 0), "image/none")
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(8, 1, 0), coord3d(8, 3, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_wayobj(pl, coord3d(8, 1, 0), coord3d(8, 3, 0), wobj), null)
+	ASSERT_EQUAL(images_at(8, 2, 0), "none/none")
+
+	// ramps on the SW-NE axis, each with a way to its low side: the one with
+	// its low edge NE has the front image, the one with its low edge SW none
+	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(5, 6, 0), slope.northeast_narrow), null)
+	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(8, 6, 0), slope.southwest_narrow), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(5, 6, 0), coord3d(6, 5, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(8, 6, 0), coord3d(7, 7, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_wayobj(pl, coord3d(5, 6, 0), coord3d(6, 5, 0), wobj), null)
+	ASSERT_EQUAL(command_x.build_wayobj(pl, coord3d(8, 6, 0), coord3d(7, 7, 0), wobj), null)
+	ASSERT_EQUAL(tile_x(5, 6, 0).get_way(wt_rail).get_image_slot_id(), "imageup[ne_low_half]")
+	ASSERT_EQUAL(images_at(5, 6, 0), "none/image")
+	ASSERT_EQUAL(images_at(8, 6, 0), "none/none")
+
+	// clean up, the way removal takes the way objects with it
+	ASSERT_EQUAL(wayremover.work(pl, coord3d(4, 3, 0), coord3d(6, 1, 0), "" + wt_rail), null)
+	ASSERT_EQUAL(wayremover.work(pl, coord3d(8, 1, 0), coord3d(8, 3, 0), "" + wt_rail), null)
+	ASSERT_EQUAL(wayremover.work(pl, coord3d(5, 6, 0), coord3d(6, 5, 0), "" + wt_rail), null)
+	ASSERT_EQUAL(wayremover.work(pl, coord3d(8, 6, 0), coord3d(7, 7, 0), "" + wt_rail), null)
+	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(5, 6, 0), slope.all_down_slope), null)
+	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(8, 6, 0), slope.all_down_slope), null)
+
+	RESET_ALL_PLAYER_FUNDS()
+}
