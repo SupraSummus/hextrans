@@ -1,0 +1,36 @@
+# Test-only factory that stands on some of the tiles of its dims, for the
+# automated test scenario.  Baked into test-pak.pak by
+# tools/test.py::ensure_test_pak.
+#
+# dims=2,2 without one acute corner is a triangle of three tiles.  It has no
+# central symmetry, so the half turn takes layout 0 to layout 2, which leaves
+# out the other acute corner, and layout 1 to layout 3.  The tiles carry the
+# one image of this directory, because a factory tile with no image is not
+# built.  distributionweight=0 keeps it out of the random pick of a factory.
+
+obj=factory
+name=TEST_TRIANGLE_FACTORY
+copyright=hextrans test
+location=Land
+distributionweight=0
+productivity=100
+range=10
+mapcolor=1
+electricity_producer=1
+dims=2,2,4
+cell[0][0][0]=0
+cell[1][0][1]=0
+cell[2][1][1]=0
+cell[3][1][0]=0
+backimage[0][0][1][0][0][0]=icon.0.0
+backimage[0][1][0][0][0][0]=icon.0.0
+backimage[0][1][1][0][0][0]=icon.0.0
+backimage[1][0][0][0][0][0]=icon.0.0
+backimage[1][1][0][0][0][0]=icon.0.0
+backimage[1][1][1][0][0][0]=icon.0.0
+backimage[2][0][0][0][0][0]=icon.0.0
+backimage[2][0][1][0][0][0]=icon.0.0
+backimage[2][1][0][0][0][0]=icon.0.0
+backimage[3][0][0][0][0][0]=icon.0.0
+backimage[3][0][1][0][0][0]=icon.0.0
+backimage[3][1][1][0][0][0]=icon.0.0

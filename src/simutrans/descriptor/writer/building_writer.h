@@ -27,7 +27,8 @@ public:
 	using obj_writer_t::write_obj;
 	virtual void write_obj(FILE* fp, obj_node_t &parent, int index, int seasons,
 		slist_tpl<slist_tpl<slist_tpl<std::string> > >& backkeys,
-		slist_tpl<slist_tpl<slist_tpl<std::string> > >& frontkeys
+		slist_tpl<slist_tpl<slist_tpl<std::string> > >& frontkeys,
+		bool in_footprint
 	);
 
 protected:

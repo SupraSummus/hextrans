@@ -138,8 +138,44 @@ footprint_t building_desc_t::get_footprint(uint8 layout) const
 	}
 	// koord::neighbours runs SE, S, SW and on round, one edge per bit
 	const koord along = koord::neighbours[edge % 3], across = koord::neighbours[(edge + 2) % 3];
+	const uint8 *layout_cells = cells ? cells + layout * get_area() : NULL;
 	// makeobj stores the tiles of an odd layout as a transposed grid
-	return layout & 1 ? footprint_t(get_size(layout), along, across) : footprint_t(get_size(layout), across, along);
+	return layout & 1 ? footprint_t(get_size(layout), along, across, layout_cells) : footprint_t(get_size(layout), across, along, layout_cells);
+}
+
+
+void building_desc_t::init_cells()
+{
+	const uint32 n = layouts * get_area();
+	uint32 left_out = 0;
+	for(  uint32 i = 0;  i < n;  i++  ) {
+		left_out += !get_tile((uint16)i)->is_in_footprint();
+	}
+	if(  left_out == 0  ) {
+		return;
+	}
+	// the rest still lay out the whole parallelogram (TODO.md, "Buildings
+	// other than factories on cells")
+	if(  !is_factory()  ) {
+		dbg->fatal("building_desc_t::init_cells()", "%s: only a factory may leave out tiles of its dims", get_name());
+	}
+	cells = new uint8[n];
+	for(  uint32 i = 0;  i < n;  i++  ) {
+		cells[i] = get_tile((uint16)i)->is_in_footprint();
+	}
+	for(  uint8 l = 0;  l < layouts;  l++  ) {
+		const footprint_t fp = get_footprint(l);
+		if(  fp.count() == 0  ||  !fp.is_convex()  ) {
+			dbg->fatal("building_desc_t::init_cells()", "%s: the tiles of layout %d are not a convex set", get_name(), l);
+		}
+		// gebaeude_t::rotate90 takes offset d to the far corner minus d
+		const footprint_t turned = get_footprint(get_half_turn_layout(l));
+		for(  koord d : fp  ) {
+			if(  !turned.contains(turned.far_corner() - d)  ) {
+				dbg->fatal("building_desc_t::init_cells()", "%s: the half turn of layout %d is not the tiles of its turned layout", get_name(), l);
+			}
+		}
+	}
 }
 
 
@@ -459,6 +495,9 @@ void building_desc_t::calc_checksum(checksum_t *chk) const
 			for(sint16 y=0; y<h; y++) {
 				if (get_tile(i,x,y)  &&  get_tile(i,x,y)->has_image()) {
 					chk->input((sint16)(x+y+i));
+				}
+				if (get_tile(i,x,y)  &&  !get_tile(i,x,y)->is_in_footprint()) {
+					chk->input((sint16)(-1-(x+y+i)));
 				}
 			}
 		}

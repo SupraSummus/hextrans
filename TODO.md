@@ -684,15 +684,23 @@ Next move: replace the bit patterns by trying the footprints
 of the chosen building's layouts against the free tiles,
 on a window that reaches four rows south for layouts 4 and 5 of a 3x3 building.
 
-`footprint_t` is a parallelogram; it should also admit other cell sets.
-The compact hex footprint is the 3-hex triangle,
-whose two orientations are 60° apart.
-The hex pak128 townhalls and coal mines stand on the back triangle of their rhombus,
-with only a yard on the fourth tile,
-so a triangle footprint would need no new art, just one tile fewer.
-Next move: a cell list per layout in `building_desc_t`,
-which `get_footprint` and `building_tile_desc_t::get_offset` read
-in place of the parallelogram.
+Buildings other than factories on cells.
+A factory may leave tiles of its dims out (`cell[l][y][x]=0` in the `.dat`,
+`building_desc_t::init_cells`);
+any other building that does fails at load,
+because its code still lays out the whole parallelogram:
+`evaluate_size_res_com_ind` matches bit patterns of parallelograms,
+the townhall shrinks, pads and lays its roads per side of the box,
+the monument pads the box for its road ring,
+station buildings try the box's corners,
+and the rotate tool refuses a building with holes.
+Which tiles a building takes is up to the pak;
+the hex pak128 townhalls and coal mines would drop the yard tile of their rhombus.
+Next move, for the first pak that wants it:
+the rewrite of `evaluate_size_res_com_ind` planned in the entry above
+tries each layout's cells instead of its parallelogram,
+the townhall and the monument lay their roads round `footprint_ring`,
+and `init_cells` lets that type through.
 
 Docks longer than one tile are refused on the NE-SW axis for now
 (`dock_footprint_missing` in `tool/simtool.cc`, slope and flat docks alike).

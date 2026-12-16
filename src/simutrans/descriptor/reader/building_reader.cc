@@ -41,13 +41,18 @@ obj_desc_t * tile_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 	const int version = (v & 0x8000)!=0 ? v&0x7FFF : 0;
 
 	building_tile_desc_t *desc = new building_tile_desc_t();
+	desc->in_footprint = true;
 
-	if(version == 2) {
+	if(version == 2  ||  version == 3) {
 //  PAKSET_INFO("tile_reader_t::read_node()","version=1");
 		// Versioned node, version 1
 		desc->phases = (uint8)decode_uint16(p);
 		desc->index = decode_uint16(p);
 		desc->seasons = decode_uint8(p);
+		if(version == 3) {
+			// whether the building stands on this tile of its dims
+			desc->in_footprint = decode_uint8(p) != 0;
+		}
 		desc->building = NULL;
 	}
 	else if(version == 1) {

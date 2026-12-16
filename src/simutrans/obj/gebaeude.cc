@@ -545,24 +545,24 @@ image_id gebaeude_t::get_front_image() const
  */
 int gebaeude_t::get_passagier_level() const
 {
-	koord dim = tile->get_desc()->get_size();
+	const sint32 tiles = tile->get_desc()->get_footprint(tile->get_layout()).count();
 	sint32 pax = tile->get_desc()->get_level();
 	if(  !is_factory  &&  ptr.stadt != NULL  ) {
 		// belongs to a city ...
 		return ((pax + 6) >> 2) * welt->get_settings().get_passenger_factor() / 16;
 	}
-	return pax*dim.x*dim.y;
+	return pax*tiles;
 }
 
 
 int gebaeude_t::get_mail_level() const
 {
-	koord dim = tile->get_desc()->get_size();
+	const sint32 tiles = tile->get_desc()->get_footprint(tile->get_layout()).count();
 	sint32 mail = tile->get_desc()->get_mail_level();
 	if(  !is_factory  &&  ptr.stadt != NULL  ) {
 		return ((mail + 5) >> 2) * welt->get_settings().get_passenger_factor() / 16;
 	}
-	return mail*dim.x*dim.y;
+	return mail*tiles;
 }
 
 
