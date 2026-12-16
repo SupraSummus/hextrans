@@ -1254,23 +1254,11 @@ inputs remain that trip UBSAN but not ASAN; none corrupt memory, but
 each aborts under CI's `abort_on_error`, so they gate any move to fuzz
 under UBSAN with a non-empty mutation budget.
 
-The largest actionable cluster is a null `get_name()`: a desc whose
-name TEXT child is absent returns a null name, which `register_obj`
-then hands to strcmp / a hashtable.  Verified at
-`tree_builder_t::register_desc` (hashtable `remove`) and
-`tunnel_reader_t::convert_old_tunnel` (`strcmp(...,"RoadTunnel")`);
-the same `get_name()`-is-non-null assumption is spread across the
-register paths, so the fix wants to be one guard, not one per site —
-reject a desc with a null name in `read_nodes` after `read_node`
-returns (the descs that legitimately lack a name need enumerating
-first), or make the name accessor never return null.  A sibling of this
-bug is a present-but-wrong-type name child: `get_name()` does
-`get_child<text_desc_t>(0)` and downcasts unconditionally, so a node
-whose child 0 is some other desc is read as a `text_desc_t`.  The
-`TRACK_DESCRIPTORS` virtual dtor makes that downcast visible to UBSAN's
-`-fsanitize=vptr` (disabled in `fuzz_pak` to keep the teardown vtable
-scoped to destruction — re-enabling it is a ready detector once the
-guard above lands).
+A name child of the wrong type is still read as a name:
+`obj_named_desc_t::get_name` downcasts `get_child<text_desc_t>(0)` unconditionally.
+The `TRACK_DESCRIPTORS` virtual dtor makes that downcast visible to UBSAN's
+`-fsanitize=vptr`, disabled in `fuzz_pak` to keep the teardown vtable
+scoped to destruction; re-enabling it is a ready detector.
 
 The rest are narrower per-reader decodes: invalid `waytype_t` enum
 loads in `crossing_reader` (value is sound, only used in a
@@ -1279,7 +1267,7 @@ invalid `building_desc_t::flag_t` / `btype` / `old_btyp::typ` loads
 in `building_reader` (validate on decode); and a signed-int overflow
 in `building_reader`'s `2 + size.x*size.y*layouts` child-count test
 (widen the operands before multiplying).  Work them smallest-risk
-first behind the null-name guard, a minimized seed per fix as above.
+first, a minimized seed per fix as above.
 The crash artifacts are not committed — rerun the campaign to
 resurface them.
 

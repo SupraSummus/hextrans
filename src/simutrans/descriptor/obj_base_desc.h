@@ -25,7 +25,11 @@ public:
 	const char *get_name() const
 	{
 		const text_desc_t *const ts = get_child<text_desc_t>(0);
-		return ts ? ts->get_text() : NULL;
+		if (!ts) {
+			// read_nodes leaves a node of unknown type as a NULL child
+			dbg->fatal("obj_named_desc_t::get_name", "Descriptor has no name");
+		}
+		return ts->get_text();
 	}
 
 	const char *get_copyright() const
