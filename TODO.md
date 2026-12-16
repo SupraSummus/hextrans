@@ -273,13 +273,6 @@ or to mark them world-frame and keep them out of the rotated run.
 only run out of opcodes in `include()` in the rotated run,
 where the generator tests that sleep before them are left out;
 they come back with them.
-A lone through stop with a one-sided platform takes side 0,
-left of the way looking from its S, SE or SW end,
-and which end that is turns with the map;
-`test_halt_through_stop_platform_sides` accepts either side for it.
-Next move: count that side from the end that was towards S, SE or SW
-at rotation 0, as `sign_edge` in `simtool.cc` does for sign directions,
-and let the test assert side 0.
 `test_trees_plant_forest` and `test_way_tunnel_planner_no_exit`
 meet the map edge differently on the far side:
 next move is to read the edge test of `tree_builder_t::plant_forest`

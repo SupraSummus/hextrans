@@ -5009,6 +5009,15 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 	return NULL;
 }
 
+// Edge i of a tile in the order the map had at rotation 0: a choice
+// made by that order (a sign's first direction, a platform's side)
+// turns with the map.
+static ribi_t::ribi rotation0_edge(uint8 i)
+{
+	return ribi_t::nesw[(i + world()->get_settings().get_rotation()) % 6];
+}
+
+
 /**
  * The way orientation a station tile is judged by.
  *
@@ -5138,17 +5147,20 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 			// now for the details
 			ribi_t::ribi senkrecht = ~ribi_t::doubles(ribi);
 			ribi_t::ribi waagerecht = ribi_t::doubles(ribi);
+			// the halves of the tile as they were at rotation 0
+			const ribi_t::ribi lower = rotation0_edge(0) | rotation0_edge(1) | rotation0_edge(2);
+			const ribi_t::ribi upper = ribi_t::all & ~lower;
 
+			sint32 side = -1;
 			if(next_own!=ribi_t::none) {
 				// oriented buildings here
-				sint32 side = -1;
 				if(ribi_t::is_single(ribi & next_own)) {
 					// only a single next neighbour on the same track
 					side = neighbour_side[ribi & next_own];
 				}
 				else if(ribi_t::is_straight(ribi & next_own)) {
 					// two neighbours on the same track, use the upper end
-					side = neighbour_side[ribi & next_own & ribi_t::upper_half];
+					side = neighbour_side[ribi & next_own & upper];
 				}
 				else if(ribi_t::is_single((~ribi) & waagerecht & next_own)) {
 					// neighbour across break in track
@@ -5158,20 +5170,21 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 					// no buildings along the track, oriented buildings beside it:
 					// mirror the first, upper half first.  A tile on the parallel
 					// track touches two of ours, so take one direction at a time.
-					const ribi_t::ribi beside = senkrecht & next_own;
-					for(  int half = 0;  half < 2  &&  side == -1;  half++  ) {
-						const ribi_t::ribi dirs = beside & (half == 0 ? ribi_t::upper_half : ribi_t::lower_half);
-						for(  uint i = 0;  i < 6  &&  side == -1;  i++  ) {
-							if(  (dirs & ribi_t::nesw[i])  &&  neighbour_side[ribi_t::nesw[i]] != -1  ) {
-								side = 1-neighbour_side[ribi_t::nesw[i]];
-							}
+					for(  uint i = 3;  i < 9  &&  side == -1;  i++  ) {
+						const ribi_t::ribi d = rotation0_edge(i % 6);
+						if(  (senkrecht & d)  &&  neighbour_side[d] != -1  ) {
+							side = 1-neighbour_side[d];
 						}
 					}
 				}
-				if(  side > 0  ) {
-					layout = desc->with_platform_side(layout, side);
-				}
 			}
+			if(  side == -1  ) {
+				// Side 0 is left of the way looking from its S, SE or SW end;
+				// a lone stop takes it as counted from the end that was
+				// towards S, SE or SW at rotation 0.
+				side = (waagerecht & lower & ribi_t::lower_half) ? 0 : 1;
+			}
+			layout = desc->with_platform_side(layout, side);
 			assert(layout >= 0);
 			// avoid orientation on 8 tiled buildings
 			layout %= desc->get_all_layouts();
@@ -5938,19 +5951,11 @@ const char *tool_build_roadsign_t::check_pos_intern(player_t *player, koord3d po
 }
 
 
-// Edge i of a tile in the order the map had at rotation 0: the order
-// in which a sign's directions are offered turns with the map.
-static ribi_t::ribi sign_edge(uint8 i)
-{
-	return ribi_t::nesw[(i + world()->get_settings().get_rotation()) % 6];
-}
-
-
 ribi_t::ribi tool_build_roadsign_t::first_sign_dir(ribi_t::ribi way)
 {
 	for (uint8 i = 0; i < 6; i++) {
-		if ((way & sign_edge(i)) != 0) {
-			return sign_edge(i);
+		if ((way & rotation0_edge(i)) != 0) {
+			return rotation0_edge(i);
 		}
 	}
 	return way;
@@ -5963,7 +5968,7 @@ ribi_t::ribi tool_build_roadsign_t::next_signal_dir(ribi_t::ribi way, ribi_t::ri
 	if (!ribi_t::is_twoway(cur)) {
 		// inverse first dir
 		for (; i < 6; i++) {
-			if ((way & sign_edge(i)) == cur) {
+			if ((way & rotation0_edge(i)) == cur) {
 				i++;
 				break;
 			}
@@ -5971,8 +5976,8 @@ ribi_t::ribi tool_build_roadsign_t::next_signal_dir(ribi_t::ribi way, ribi_t::ri
 	}
 	// find the second dir ...
 	for (; i < 6; i++) {
-		if ((way & sign_edge(i)) != 0) {
-			return sign_edge(i);
+		if ((way & rotation0_edge(i)) != 0) {
+			return rotation0_edge(i);
 		}
 	}
 	// if nothing found, we have two ways again ...
