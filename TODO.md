@@ -495,6 +495,37 @@ e.g. 170 px for a 128 pak (85 px for pak64).
 Next move: make `set_zoom_factor` skip a level whose
 `base_tile_raster_width * num / den` is not divisible by 4.
 
+## Relief legibility
+
+Plateaus at different heights look alike.
+A ground image depends only on slope and climate
+(`ground_desc_t::get_ground_tile`),
+so the pak's lightmap can shade a slope
+but cannot tell height 1 from height 6;
+the climate bands are the only cue.
+Next move: draw the ground through a colour table per height band,
+lighter and a little hazier higher up,
+mapping each stored pixel as `simgraph16_draw_color_img`
+maps player colours through `rgbmap_current`:
+one 64 KiB table per band, rebuilt with the day/night table.
+An overlay blend is no substitute,
+as image blends come only at 25, 50 and 75 % (`TRANSPARENT*_FLAG`).
+The player-colour path is not called from the multithreaded tile loop
+because it switches a global table;
+the band table has to be passed down instead.
+It costs a table lookup per ground pixel
+where the normal draw copies pixels recoded in advance.
+
+Terrain casts no shadows,
+in an orthographic view the strongest cue to height.
+Next move: flag a tile when the ground towards the sun
+(south-west, 45° up, `hex_synth.GROUND_SUN` in hextrans-pak128)
+rises above the sun's ray through it,
+recomputed round a terrain change as `recalc_transitions` is
+and on load, without a save field,
+and draw flagged tiles through a darker table
+with the per-band draw above.
+
 ## Depth-clip plane spec sits partially used
 
 `hex_way_axis_t` + the "Depth-clip plane spec" docstring in
