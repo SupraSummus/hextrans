@@ -941,6 +941,18 @@ Next move: a CI job that starts pak64 under `xvfb-run` with `-a11y`,
 opens each main-menu tool and each window those open through `tools/a11y.py`,
 and fails on a `?` node or a crash.
 
+## Found profiling
+
+Deleting a private car walks the whole map.
+`~private_car_t` takes the car off its tile with `leave_tile`,
+so `obj_t::~obj_t` does not find it there,
+logs "Could not remove" and searches every tile.
+Upstream does the same.
+Setting `not_on_map` after `leave_tile` saves about 7% of CPU
+in a pak128 `-ai_soak 384 1` to 1945 (`documentation/perf-testing.md`).
+Next move: the maintainer offers that line on the upstream forum,
+and the fork takes it with upstream ("Refactors without a hex reason").
+
 ## Square-grid residue — audit backlog
 
 A read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/`, `obj/`,

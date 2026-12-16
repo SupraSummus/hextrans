@@ -442,7 +442,8 @@ In `documentation/`:
   - `world-mutation-deferral.md` — why GUI handlers defer `welt->init()` / `load()` / `destroy()`.
   - `city-anisotropy.md` — measured shape of hex city growth.
   - `hex-city-frontage.md` — how town houses and streets can look on hexes.
-  - `perf-testing.md` — measuring what an upstream patch costs in speed.
+  - `perf-testing.md` — what an upstream patch costs in speed,
+    and where hextrans spends its time.
   - `agent-sessions.md` — how a session runs parallel agents.
   - `a11y.md` — playing through the GUI as text (`-a11y`, `tools/a11y.py`).
   - `fuzz-corpora.md` — what goes in `src/fuzz/corpus/` and what stays out.
