@@ -423,6 +423,7 @@ all_tests <- [
 	test_way_tunnel_build_nw_double_axis_slope,
 	test_way_tunnel_build_does_not_terraform_double_mouth,
 	test_way_tunnel_build_onto_wide_mouth_with_way,
+	test_way_tunnel_mouth_height_clearance,
 	test_way_tunnel_portal_image_on_double_slope,
 	test_way_tunnel_build_invalid_param_type,
 	test_way_tunnel_planner_find_end,

@@ -1501,7 +1501,7 @@ bool way_builder_t::check_for_bridge(const grund_t* from, const koord zv, const 
 		return ok;
 	}
 
-	if (tunnel_desc && ribi_type(from->get_grund_hang()) == ribi && slope_t::is_way_double(from->get_grund_hang(), false)) {
+	if (tunnel_desc && ribi_type(from->get_grund_hang()) == ribi && tunnel_builder_t::is_mouth_slope(from->get_grund_hang())) {
 		// uphill hang ... may be tunnel?
 		koord3d end_pos = tunnel_builder_t::find_end_pos(player_builder, from->get_pos(), zv, tunnel_desc);
 		if (end_pos != koord3d::invalid) {

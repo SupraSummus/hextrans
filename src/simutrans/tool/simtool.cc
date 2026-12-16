@@ -3550,7 +3550,7 @@ const char *tool_build_tunnel_t::check_pos( player_t *player, koord3d pos)
 					return "";
 				}
 
-				if(  welt->get_settings().get_way_height_clearance() != slope_t::max_diff(sl)  ) {
+				if(  !tunnel_builder_t::is_mouth_slope(sl)  ) {
 					win_set_tool_problem(this, "The gradient does not fit a tunnel");
 					return "";
 				}

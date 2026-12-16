@@ -50,6 +50,15 @@ namespace script_api {
 		return t.is_selected();
 	}
 
+	bool set_way_height_clearance(sint32 clearance)
+	{
+		if (env_t::networkmode  ||  clearance < 1  ||  clearance > 2) {
+			return false;
+		}
+		welt->get_settings().set_way_height_clearance(clearance);
+		return true;
+	}
+
 	bool rotate_map()
 	{
 		if (env_t::networkmode  ||  !welt->can_rotate90(3)) {
@@ -178,6 +187,16 @@ void export_control(HSQUIRRELVM vm)
 	 * @returns true when the map was rotated.
 	 */
 	STATIC register_method(vm, &rotate_map, "rotate_map", false, true);
+
+	/**
+	 * Sets way_height_clearance, the levels a way needs above it,
+	 * which a game otherwise takes from the pakset.
+	 * What is already built is not checked again.
+	 * Does not work in network games.
+	 * @param clearance 1 or 2
+	 * @returns true when the clearance was set.
+	 */
+	STATIC register_method(vm, &set_way_height_clearance, "set_way_height_clearance", false, true);
 
 	/**
 	 * Opens (@p open true) or closes the enlarge-map dialog, which shows the
