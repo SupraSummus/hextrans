@@ -714,8 +714,8 @@ function TUNNEL_RIDGE(pl, x, y0, y1, raise)
 	if (raise) {
 		raise_hex_tile(pl, x, y0, 0)
 		for (local y = y0 + 1; y <= y1; y++) {
-			ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(x+1, y,   0)), null)              // (x,y).E
-			ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(x,   y+1, 0)), null)              // (x,y).SW
+			ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(x,   y, 0), 0), null) // (x,y).E
+			ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(x,   y, 0), 2), null) // (x,y).SW
 			ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(x,   y, 0), 1), null) // (x,y).SE
 			ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(x-1, y, 0), 1), null) // (x,y).W
 		}
@@ -724,8 +724,8 @@ function TUNNEL_RIDGE(pl, x, y0, y1, raise)
 		for (local y = y1; y > y0; y--) {
 			ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(x-1, y, 1), 1), null) // (x,y).W
 			ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(x,   y, 1), 1), null) // (x,y).SE
-			ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(x,   y+1, 1)), null)              // (x,y).SW
-			ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(x+1, y,   1)), null)              // (x,y).E
+			ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(x,   y, 1), 2), null) // (x,y).SW
+			ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(x,   y, 1), 0), null) // (x,y).E
 		}
 		lower_hex_tile(pl, x, y0, 0)
 	}

@@ -1047,11 +1047,11 @@ void tool_raise_lower_base_t::append_status_text(cbuffer_t &info, koord3d pos) c
 	}
 
 	const koord k = pos.get_2d();
-	if(  !welt->is_within_grid_limits(k)  ) {
+	if(  !welt->is_within_limits(k)  ) {
 		return;
 	}
 
-	const grund_t *gr = welt->lookup_kartenboden_gridcoords(k);
+	const grund_t *gr = welt->lookup_kartenboden(k);
 	if(  gr == NULL  ) {
 		return;
 	}
@@ -1068,7 +1068,7 @@ void tool_raise_lower_base_t::append_status_text(cbuffer_t &info, koord3d pos) c
 
 const char* tool_raise_lower_base_t::drag(player_t *player, koord k, sint16 height, int &n)
 {
-	if(  !welt->is_within_grid_limits(k)  ) {
+	if(  !welt->is_within_limits(k)  ) {
 		return "";
 	}
 	const char* err = NULL;
@@ -1076,7 +1076,7 @@ const char* tool_raise_lower_base_t::drag(player_t *player, koord k, sint16 heig
 	// dragging may be going up or down!  Re-fetch kartenboden each step —
 	// grid_raise / grid_lower refresh slopes and pos.z on the tile.
 	while(  height <= welt->get_max_allowed_height()  ) {
-		const grund_t *gr = welt->lookup_kartenboden_gridcoords(k);
+		const grund_t *gr = welt->lookup_kartenboden(k);
 		if(  gr->get_hoehe(cursor_corner) >= height  ) {
 			break;
 		}
@@ -1090,7 +1090,7 @@ const char* tool_raise_lower_base_t::drag(player_t *player, koord k, sint16 heig
 	// when going down need to check here we will not be going below sea level
 	// cannot rely on check within lower as water height can be recalculated
 	while(  height >= welt->get_water_hgt(k)  &&  height >= welt->get_min_allowed_height()  ) {
-		const grund_t *gr = welt->lookup_kartenboden_gridcoords(k);
+		const grund_t *gr = welt->lookup_kartenboden(k);
 		if(  gr->get_hoehe(cursor_corner) <= height  ) {
 			break;
 		}
@@ -1129,7 +1129,7 @@ void tool_raise_lower_base_t::rdwr_custom_data(memory_rw_t *packet)
 
 sint16 tool_raise_t::get_drag_height(koord k)
 {
-	const grund_t *gr = welt->lookup_kartenboden_gridcoords(k);
+	const grund_t *gr = welt->lookup_kartenboden(k);
 
 	return  gr->get_hoehe(cursor_corner) + 1;
 }
@@ -1142,7 +1142,7 @@ const char *tool_raise_t::check_pos(player_t *, koord3d pos )
 		is_dragging = false;
 		return "";
 	}
-	if(  !welt->is_within_grid_limits(pos.get_2d())  ||  !welt->lookup_kartenboden_gridcoords(pos.get_2d())  ) {
+	if(  !welt->is_within_limits(pos.get_2d())  ) {
 		return "";
 	}
 	sint8 h = (sint8) get_drag_height(pos.get_2d());
@@ -1164,7 +1164,7 @@ const char *tool_raise_t::work(player_t* player, koord3d pos )
 
 	CHECK_FUNDS();
 
-	if(welt->is_within_grid_limits(k)  &&  welt->lookup_kartenboden_gridcoords(k)) {
+	if(welt->is_within_limits(k)) {
 
 		const sint8 hgt = (sint8) get_drag_height(k);
 
@@ -1195,7 +1195,7 @@ const char *tool_raise_t::work(player_t* player, koord3d pos )
 
 sint16 tool_lower_t::get_drag_height(koord k)
 {
-	const grund_t *gr = welt->lookup_kartenboden_gridcoords(k);
+	const grund_t *gr = welt->lookup_kartenboden(k);
 
 	return  gr->get_hoehe(cursor_corner) - 1;
 }
@@ -1208,7 +1208,7 @@ const char *tool_lower_t::check_pos( player_t *, koord3d pos )
 		is_dragging = false;
 		return "";
 	}
-	if(  !welt->is_within_grid_limits(pos.get_2d())  ||  !welt->lookup_kartenboden_gridcoords(pos.get_2d())  ) {
+	if(  !welt->is_within_limits(pos.get_2d())  ) {
 		return "";
 	}
 	sint8 h = (sint8) get_drag_height(pos.get_2d());
@@ -1230,7 +1230,7 @@ const char *tool_lower_t::work( player_t *player, koord3d pos )
 
 	CHECK_FUNDS();
 
-	if(welt->is_within_grid_limits(k)  &&  welt->lookup_kartenboden_gridcoords(k)) {
+	if(welt->is_within_limits(k)) {
 		const sint8 hgt = (sint8) get_drag_height(k);
 
 		if(  hgt >= welt->get_water_hgt( k )  ) {

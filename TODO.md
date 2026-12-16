@@ -251,10 +251,6 @@ or to mark them world-frame and keep them out of the rotated run.
 only run out of opcodes in `include()` in the rotated run,
 where the generator tests that sleep before them are left out;
 they come back with them.
-`test_way_tunnel_planner_no_exit`
-meets the map edge differently on the far side:
-next move is to read the edge test of
-`tunnel_builder_t::find_end_pos` against `get_edge_distance`.
 `test_way_bridge_over_building` passes turned
 but leaves tile (3,1) one level down
 after its `set_slope(all_down_slope)` cleanup,
@@ -268,10 +264,15 @@ on the N and the S edge and compares the neighbours.
 it passes turned but breaks the money check of `test_halt_make_public_single`
 after it;
 the same scenario test covers its cleanup.
-`is_within_grid_limits` (14 more sites) is the square grid-point range;
-`tool_set_climate_t` used it as the neighbour-tile test
-and read off-map heights at the far edges, which the rotated run exposed;
-the other sites want the same review against `is_within_limits`.
+`is_within_grid_limits` is the square grid-point range,
+one past the far edges, where a hex map has neither tiles nor vertices of its own.
+Next move: review the six sites left (`git grep is_within_grid_limits`)
+against `is_within_limits`,
+and drop the virtual border tiles of `viewport_t::get_ground_on_screen_coordinate`
+(`lookup_gridcoords`):
+the vertex picker hands a grid tool an on-map tile and its corner.
+Hovering past the S edge then no longer grabs an edge vertex,
+so it wants a check at the keyboard.
 
 **`ribi_t::rotate_perpendicular` sweep.**
 Square-era "90° off this direction" sites, stubbed to `rotate60`.

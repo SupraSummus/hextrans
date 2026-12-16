@@ -311,7 +311,6 @@ public:
 	 * If that tile doesn't exist, returns the one that intersects with it in another corner.
 	 *
 	 * @param pos Grid coordinates to check for, the z points to the desired height.
-	 * @see lookup_kartenboden_gridcoords
 	 * @see corner_to_operate
 	 * @note Inline because called very frequently!
 	 */
@@ -328,31 +327,6 @@ public:
 			return lookup(koord3d(pos.x-1, pos.y, pos.z));
 		}
 		return lookup(koord3d(pos.x, pos.y-1, pos.z));
-	}
-
-	/**
-	 * This function takes 2D grid coordinates as a parameter, will return the ground_t object that
-	 * intersects with it in it's north corner if possible. If that tile doesn't exist, returns
-	 * the one that intersects with it in other corner.
-	 * @param pos Grid coordinates to check for.
-	 * @see corner_to_operate
-	 * @see lookup_gridcoords
-	 * @return The requested tile, or the immediately adjacent in case of lower border.
-	 * @note Inline because called very frequently!
-	 */
-	inline grund_t *lookup_kartenboden_gridcoords(const koord &pos) const
-	{
-		if ( ( pos.x != cached_grid_size.x )  &&  ( pos.y != cached_grid_size.y ) ){
-			return lookup_kartenboden(pos);
-		}
-
-		if ( ( pos.x == cached_grid_size.x )  &&  ( pos.y == cached_grid_size.y ) ) {
-			return lookup_kartenboden(koord(pos.x-1, pos.y-1));
-		}
-		else if ( pos.x == cached_grid_size.x ) {
-			return lookup_kartenboden(koord(pos.x-1, pos.y));
-		}
-		return lookup_kartenboden(koord(pos.x, pos.y-1));
 	}
 
 public:

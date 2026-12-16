@@ -403,10 +403,10 @@ int surface_t::grid_raise(const player_t *player, koord k, hex_corner_t::type co
 {
 	int n = 0;
 
-	// no tile in the cut corners of the hexagon
-	if(is_within_grid_limits(k)  &&  lookup_kartenboden_gridcoords(k)) {
+	// the vertex is a corner of an on-map tile, not a tile beyond the edge
+	if(is_within_limits(k)) {
 
-		const grund_t *gr = lookup_kartenboden_gridcoords(k);
+		const grund_t *gr = lookup_kartenboden(k);
 
 		const sint16 x = gr->get_pos().x;
 		const sint16 y = gr->get_pos().y;
@@ -440,8 +440,8 @@ int surface_t::grid_raise(const player_t *player, koord k, hex_corner_t::type co
 		// force world full redraw, or background could be dirty.
 		world()->set_dirty();
 
-		if(  max_height < lookup_kartenboden_gridcoords(k)->get_hoehe()  ) {
-			max_height = lookup_kartenboden_gridcoords(k)->get_hoehe();
+		if(  max_height < lookup_kartenboden(k)->get_hoehe()  ) {
+			max_height = lookup_kartenboden(k)->get_hoehe();
 		}
 	}
 
@@ -453,10 +453,10 @@ int surface_t::grid_lower(const player_t *player, koord k, hex_corner_t::type co
 {
 	int n = 0;
 
-	// no tile in the cut corners of the hexagon
-	if(is_within_grid_limits(k)  &&  lookup_kartenboden_gridcoords(k)) {
+	// the vertex is a corner of an on-map tile, not a tile beyond the edge
+	if(is_within_limits(k)) {
 
-		const grund_t *gr = lookup_kartenboden_gridcoords(k);
+		const grund_t *gr = lookup_kartenboden(k);
 
 		const sint16 x = gr->get_pos().x;
 		const sint16 y = gr->get_pos().y;
