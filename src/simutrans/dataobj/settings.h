@@ -489,10 +489,6 @@ public:
 	/// 60° steps clockwise since the map was created, 0..5.
 	uint8 get_rotation() const { return rotation; }
 
-	/// The upstream four-image compass index nearest to the rotation,
-	/// exact at 0° and 180° (0 and 2).
-	uint8 get_compass_rotation() const { return (uint8)((rotation * 2 + 1) / 3 % 4); }
-
 	void set_origin_x(sint16 x) { origin_x = x; }
 	void set_origin_y(sint16 y) { origin_y = y; }
 	sint16 get_origin_x() const { return origin_x; }

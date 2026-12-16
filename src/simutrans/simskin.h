@@ -78,9 +78,11 @@ public:
 	static const skin_desc_t *message_options;
 	/// image shown in color selection window
 	static const skin_desc_t *color_options;
-	// isometric compass for main map (evt. minimap)
+	/// Compass for the main map, one image per map rotation 0..5
+	/// (settings_t::get_rotation(), 60° steps).
 	static const skin_desc_t *compass_iso;
-	// normal staight compass for minimap
+	/// Compass for the minimap: images 0..5 for the flat minimap,
+	/// 6..11 for the isometric one, each indexed by the rotation.
 	static const skin_desc_t* compass_map;
 	// empty toolbar icon
 	static const skin_desc_t* menu_icon;
