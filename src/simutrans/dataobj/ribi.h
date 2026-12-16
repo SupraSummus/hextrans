@@ -519,8 +519,6 @@ public:
 	/// image like a NE / SW terminal.
 	static uint8 axis_to_layout(ribi x);
 
-	static bool is_perpendicular(ribi x, ribi y);
-
 	static uint8 get_numways(ribi x) {
 #ifdef USE_GCC_POPCOUNT
 		return (uint8)__builtin_popcount(x);

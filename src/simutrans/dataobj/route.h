@@ -19,6 +19,11 @@ class test_driver_t;
 class grund_t;
 
 
+/// The six neighbour directions, those closest to @p toward first.
+/// Points to a static array, valid until the next call.
+ribi_t::ribi *get_next_dirs(koord toward);
+
+
 /**
  * Route, e.g. for vehicles
  */

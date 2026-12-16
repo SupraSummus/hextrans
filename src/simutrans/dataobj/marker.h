@@ -7,6 +7,7 @@
 #define DATAOBJ_MARKER_H
 
 
+#include "ribi.h"
 #include "../tpl/ptrhashtable_tpl.h"
 
 class grund_t;
@@ -91,6 +92,44 @@ public:
 	 * Marks all fields as not visited.
 	 */
 	void unmark_all();
+};
+
+
+/**
+ * Marks tiles as visited per direction they were entered by,
+ * for a route search whose step costs depend on the step before.
+ * Singleton, like marker_t.
+ */
+class dir_marker_t {
+	/// the marked directions of each ground tile
+	ribi_t::ribi *dirs;
+
+	int dirs_length;
+
+	/// field is made for this x-size
+	int cached_size_x;
+
+	/// marked directions of non-ground tiles (bridges, tunnels)
+	ptrhashtable_tpl <const grund_t *, ribi_t::ribi> more;
+
+	dir_marker_t() : dirs(NULL), dirs_length(0) { init(0, 0); }
+	~dir_marker_t();
+
+	void init(int world_size_x, int world_size_y);
+
+	static dir_marker_t the_instance;
+	static dir_marker_t second_instance;
+public:
+	/// @returns the instance, every tile unmarked
+	static dir_marker_t& instance(int world_size_x, int world_size_y);
+	static dir_marker_t& instance_second(int world_size_x, int world_size_y);
+
+	/// @returns true if @p gr is marked for any of @p d
+	bool is_marked(const grund_t *gr, ribi_t::ribi d) const;
+
+	/// Marks @p gr for @p d.
+	/// @returns whether it was marked for any of @p d before
+	bool test_and_mark(const grund_t *gr, ribi_t::ribi d);
 };
 
 #endif
