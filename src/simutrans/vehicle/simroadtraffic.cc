@@ -771,7 +771,6 @@ void private_car_t::hop(grund_t* to)
 	}
 	calc_image();
 
-	entry_edge = ribi_type(pos_next, get_pos());
 	set_pos(pos_next);
 	enter_tile(to);
 

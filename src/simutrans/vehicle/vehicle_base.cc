@@ -293,6 +293,7 @@ uint32 vehicle_base_t::do_drive(uint32 distance)
 			steps_target -= steps_next+1;
 			steps_done += steps_next+1;
 			koord pos_prev(get_pos().get_2d());
+			entry_edge = ribi_type(gr->get_pos(), get_pos());
 			hop(gr);
 			use_calc_height = true;
 
@@ -456,26 +457,29 @@ void vehicle_base_t::calc_height(grund_t *gr)
 			}
 		}
 
-		// will not work great with ways, but is very short!
-		slope_t::type hang = gr->get_weg_hang();
-		if(  hang  ) {
-			const uint slope_height = is_one_high(hang) ? 1 : 2;
-			ribi_t::ribi hang_ribi = ribi_type(hang);
-			if(  ribi_t::doubles(hang_ribi)  ==  ribi_t::doubles(direction)) {
-				zoff_start = hang_ribi & direction                   ? 2*slope_height : 0;  // 0 .. 4
-				zoff_end   = hang_ribi & ribi_t::backward(direction) ? 2*slope_height : 0;  // 0 .. 4
-			}
-			else {
-				// only for shadows and movingobjs ...
-				zoff_start = hang_ribi & direction                   ? slope_height+1 : 0;  // 0 .. 3
-				zoff_end   = hang_ribi & ribi_t::backward(direction) ? slope_height+1 : 0;  // 0 .. 3
-			}
-		}
-		else {
-			zoff_start = (gr->get_weg_yoff() * 2) / TILE_HEIGHT_STEP;
-			zoff_end = zoff_start;
-		}
+		// get_hoff() blends zoff_end where the tile is entered into zoff_start where it is left
+		sint8 h_in, h_out;
+		calc_way_edge_heights(gr, h_in, h_out);
+		const sint8 lift = (gr->get_weg_yoff() * 2) / TILE_HEIGHT_STEP;
+		zoff_start = 2*h_out + lift;
+		zoff_end   = 2*h_in  + lift;
 	}
+}
+
+
+void vehicle_base_t::calc_way_edge_heights(const grund_t *gr, sint8 &h_in, sint8 &h_out) const
+{
+	ribi_t::ribi in  = entry_edge;
+	ribi_t::ribi out = ribi_type(get_pos(), pos_next);
+	if(  in == ribi_t::none  ) {
+		in = ribi_t::backward(out);
+	}
+	if(  out == ribi_t::none  ) {
+		out = ribi_t::backward(in);
+	}
+	const slope_t::type hang = gr->get_weg_hang();
+	h_in  = slope_way_h_at_edge(hang, in);
+	h_out = slope_way_h_at_edge(hang, out);
 }
 
 
