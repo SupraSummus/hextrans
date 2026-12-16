@@ -43,14 +43,9 @@ private:
 
 public:
 	/*
-	 * Numbering of all image pieces.  Hex layout: 3 way axes (NS,
-	 * NE-SW, NW-SE) for segments and pillars, 6 hex edges
-	 * (N, S, NE, SE, SW, NW) for starts and ramps.  Each tile has a
+	 * Numbering of all image pieces, see get_ribi.  Each has a
 	 * single-height (`...`) and a double-height (`...2`) variant; the
-	 * latter is optional.  Order inside each height block matches the
-	 * key table in `write_bridge_images` (`hex_keys::axis_names` /
-	 * `edge_names`) so the writer can iterate the keys and the engine
-	 * reads them at the same enum positions.
+	 * latter is optional.
 	 */
 	enum img_t {
 		NS_Segment, NE_SW_Segment, NW_SE_Segment,
@@ -67,34 +62,6 @@ public:
 	};
 
 	/*
-	 * The image after one 60° map rotation step, which takes N to NE
-	 * and S to SW: segments and pillars change axis, starts and ramps
-	 * their direction, the height set stays.
-	 */
-	static img_t rotate60(img_t img)
-	{
-		const int base = img < NS_Segment2 ? 0 : NS_Segment2;
-		const int i = img - base;
-		// axes NS, NE_SW, NW_SE; directions N, S, NE, SE, SW, NW
-		static const uint8 axis_next[3] = { 1, 2, 0 };
-		static const uint8 dir_next[6]  = { 2, 4, 3, 1, 5, 0 };
-		int r;
-		if(  i < N_Start  ) {
-			r = axis_next[i];
-		}
-		else if(  i < N_Ramp  ) {
-			r = N_Start + dir_next[i - N_Start];
-		}
-		else if(  i < NS_Pillar  ) {
-			r = N_Ramp + dir_next[i - N_Ramp];
-		}
-		else {
-			r = NS_Pillar + axis_next[i - NS_Pillar];
-		}
-		return (img_t)(base + r);
-	}
-
-	/*
 	 * Single-height fallback for any img_t, for descs that lack the
 	 * double-height set.  The 18 `*2` entries follow the 18 single
 	 * ones, so subtracting `NS_Segment2` maps a double index onto its
@@ -103,6 +70,55 @@ public:
 	static img_t single_height_of(img_t img)
 	{
 		return img < NS_Segment2 ? img : (img_t)(img - NS_Segment2);
+	}
+
+	/// The first image of the kind of @p img (segment, start, ramp or
+	/// pillar) at its height.
+	static img_t first_of_kind(img_t img)
+	{
+		const img_t i = single_height_of(img);
+		return (img_t)(img - i + (i < N_Start ? NS_Segment : i < N_Ramp ? N_Start : i < NS_Pillar ? N_Ramp : NS_Pillar));
+	}
+
+	/*
+	 * What @p img stands for: the axis of a segment or pillar, the edge
+	 * of a start or ramp.  The order is fixed by the saved images of
+	 * existing bridges.  The lookups below and the keys of
+	 * `bridge_writer.cc` all go through this.
+	 */
+	static ribi_t::ribi get_ribi(img_t img)
+	{
+		static const ribi_t::ribi axes[3] = {
+			ribi_t::north | ribi_t::south,
+			ribi_t::northeast | ribi_t::southwest,
+			ribi_t::northwest | ribi_t::southeast
+		};
+		static const ribi_t::ribi edges[6] = {
+			ribi_t::north, ribi_t::south, ribi_t::northeast,
+			ribi_t::southeast, ribi_t::southwest, ribi_t::northwest
+		};
+		const img_t first = single_height_of( first_of_kind(img) );
+		const int i = single_height_of(img) - first;
+		return first == N_Start  ||  first == N_Ramp ? edges[i] : axes[i];
+	}
+
+	/// The image of the kind starting at @p first that stands for @p ribi,
+	/// or img_t_count if there is none.
+	static img_t find(img_t first, ribi_t::ribi ribi)
+	{
+		for(  int i = first;  i < img_t_count  &&  first_of_kind((img_t)i) == first;  i++  ) {
+			if(  get_ribi((img_t)i) == ribi  ) {
+				return (img_t)i;
+			}
+		}
+		return img_t_count;
+	}
+
+	/// The image after one 60° map rotation step: same kind and height,
+	/// the axis or edge turned.
+	static img_t rotate60(img_t img)
+	{
+		return find( first_of_kind(img), ribi_t::rotate60(get_ribi(img)) );
 	}
 
 	/*

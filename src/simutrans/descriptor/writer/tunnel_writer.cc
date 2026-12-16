@@ -13,7 +13,7 @@
 #include "imagelist_writer.h"
 #include "skin_writer.h"
 #include "get_waytype.h"
-#include "hex_keys.h"
+#include "../way_image_keys.h"
 #include "tunnel_writer.h"
 
 using std::string;
@@ -33,21 +33,18 @@ void tunnel_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj)
 	uint16 retire_date  = obj.get_int("retire_year", DEFAULT_RETIRE_YEAR) * 12;
 	retire_date += obj.get_int("retire_month", 1) - 1;
 
-	// 6 hex edges from `hex_keys::edge_names` for portal direction,
-	// named by the low edge as bridge ramps are; upstream named the
-	// high edge, so a square-era pak draws its portals turned.  The
-	// broad-portal `add[]` (left / right / middle neighbour) is
-	// orthogonal.  Order must stay in sync with
-	// `tunnel_desc_t::slope_index`.
+	// a portal by its edge (tunnel_desc_t::get_edge); broad portals add
+	// the left, right or middle neighbour
 	static const char* const add[] = { "", "l", "r", "m" };
 	// Image of one portal, `<pos>image[<edge><add>][<season>]`,
 	// or without the season index for season 0.
 	auto portal = [&](uint8 pos, uint8 edge, uint8 j, uint8 season) -> string {
 		char buf[40];
-		sprintf(buf, "%simage[%s%s][%d]", pos ? "back" : "front", hex_keys::edge_names[edge], add[j], season);
+		const string key = way_image_keys::ribi_key(tunnel_desc_t::get_edge(edge)) + add[j];
+		sprintf(buf, "%simage[%s][%d]", pos ? "back" : "front", key.c_str(), season);
 		string str = obj.get(buf);
 		if (str.empty() && season == 0) {
-			sprintf(buf, "%simage[%s%s]", pos ? "back" : "front", hex_keys::edge_names[edge], add[j]);
+			sprintf(buf, "%simage[%s]", pos ? "back" : "front", key.c_str());
 			str = obj.get(buf);
 		}
 		return str;

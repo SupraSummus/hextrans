@@ -7,6 +7,7 @@
 #define DESCRIPTOR_TUNNEL_DESC_H
 
 
+#include "../dataobj/ribi.h"
 #include "../display/simimg.h"
 #include "../simtypes.h"
 #include "obj_base_desc.h"
@@ -30,13 +31,8 @@ class tunnel_desc_t : public obj_desc_transport_infrastructure_t {
 	friend class tunnel_builder_t; // to convert the old tunnels to new ones
 
 private:
-	/// Map a slope to the tunnel-entrance sprite index (0..5 keyed by
-	/// `hex_keys::edge_names`), or -1 if this slope can't host a
-	/// tunnel entrance.  Under the 6-corner base-3 slope encoding
-	/// there are 729 possible values and only the 6 hex edge slopes
-	/// (single or double height) plus the 2 legacy 2-corner diagonals
-	/// host tunnel art; computed rather than tabled.  See
-	/// tunnel_desc.cc for the low-edge naming convention.
+	/// The portal image of @p slope, 0..5 (see get_edge), or -1 if no
+	/// portal can be cut into it.
 	static int slope_index(slope_t::type slope);
 
 	/* number of seasons (0 = none, 1 = no snow/snow
@@ -52,6 +48,21 @@ private:
 	uint8 broad_portals;
 
 public:
+	/*
+	 * The edge portal image @p i is cut through: the low edge of its
+	 * slope, as bridge starts are named.  Upstream named the high edge,
+	 * so a square-era pak draws its portals turned.  The order is the
+	 * layout of compiled paks; `tunnel_writer.cc` keys the images by it.
+	 */
+	static ribi_t::ribi get_edge(uint8 i)
+	{
+		static const ribi_t::ribi edges[6] = {
+			ribi_t::north, ribi_t::south, ribi_t::northeast,
+			ribi_t::southeast, ribi_t::southwest, ribi_t::northwest
+		};
+		return edges[i];
+	}
+
 	const image_t *get_background(slope_t::type slope, uint8 season, uint8 type ) const
 	{
 		const uint8 n = season && number_of_seasons == 1 ? 5 : 2;

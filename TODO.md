@@ -211,17 +211,6 @@ a `ribi < 16` check on the simulation side is square-grid residue.
 Writers name directions with `descriptor/way_image_keys.h`:
 a set of edges by `ribi_key`, an axis by `axis_key`.
 
-**Bridge axis keys** are the one other vocabulary:
-`bridge_writer.cc` names segments and pillars `n_s`, `ne_sw` and `nw_se`
-(`hex_keys::axis_names`),
-where ways, powerlines and crossings name the same axes
-`s_n`, `sw_ne` and `se_nw` (`way_image_keys::axis_key`).
-Next move: key each axis entry of `bridge_desc_t::img_t`
-by `axis_key(axis_index(<its axis>))`, since the two orders differ,
-and rename the keys in the pakset's `rail_060_bridge.dat`
-and `HEX_AXES` of `tools/threed/bridge.py` in the same change.
-`hex_keys` then keeps only `edge_names`, which `ribi_key` already spells.
-
 **Drive on the left** has no test for the NE and SW art of signs:
 a script can read the drive-on-left setting
 (`settings.get_drive_on_left`) but not set it.
