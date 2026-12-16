@@ -905,6 +905,46 @@ Next move: `-ai_policy SLOT=FILE` per player,
 so that soaks with several goods AIs on one map
 fit policies that compete for the same suppliers.
 
+## Found playing through the interface
+
+Gaps a player meets, found while playing through `-a11y`
+(`documentation/a11y.md`).
+
+City destination minimaps drawn in axial coordinates.
+`gui_city_minimap_t` maps `koord` straight to pixels,
+so the hexagon world shows as a sheared parallelogram with black corners,
+and a destination cell is smaller than a pixel at the window's size.
+Next move: draw it with the projection `minimap_t` uses for the world map,
+and paint each destination at least 2×2 pixels.
+
+A stop's "no route" count includes other people's trips.
+When a home has no stop, `stadt_t::step_passagiere` books its return trip
+as no route at the stop nearest the destination,
+so a new stop shows hundreds of stranded passengers
+that nobody near it generated.
+Next move: book those trips under a stop statistic of their own,
+such as "no stop at home",
+and show it in the stop window and chart next to the other three.
+
+White curves on the white chart background.
+`COL_CITIZENS` and `COL_HAPPY` are white,
+and with pak128's theme `SYSCOL_CHART_BACKGROUND` is white too,
+so the city's citizens and a stop's happy passengers draw nothing.
+Next move: give both a colour that reads on light and dark themes
+and check every `*_color` table drawn by `gui_chart_t` for the same clash.
+
+The savegame list deletes a file on one click of "X".
+Next move: ask in a small dialog before deleting,
+or move the file to a trash folder the list can restore from.
+
+Nothing checks that every window can be read.
+A component without its own `a11y` shows as `?`,
+and one that reads past its data crashes the game,
+yet both surface only when a session happens to open that window.
+Next move: a CI job that starts pak64 under `xvfb-run` with `-a11y`,
+opens each main-menu tool and each window those open through `tools/a11y.py`,
+and fails on a `?` node or a crash.
+
 ## Square-grid residue — audit backlog
 
 A read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/`, `obj/`,
