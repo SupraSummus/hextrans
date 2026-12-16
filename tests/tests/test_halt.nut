@@ -781,39 +781,41 @@ function test_halt_through_stop_platform_sides()
 		return tile_x(k.x, k.y, k.z).find_object(mo_building).get_layout()
 	}
 
-	// v runs along the track towards S, SE or SW; the parallel track goes
-	// through p, the neighbour of mid 60 degrees round from v
-	foreach (axis, d in [[dir.south, dir.southeast], [dir.southeast, dir.northeast], [dir.southwest, dir.south]]) {
-		local v = dir.to_coord(d[0])
-		local p = mid + dir.to_coord(d[1])
-		ASSERT_EQUAL(command_x.build_way(pl, mid - v - v, mid + v + v, rail, true), null)
-		ASSERT_EQUAL(command_x.build_way(pl, p - v - v, p + v + v, rail, true), null)
+	// at each of the six rotations of the map
+	for (local turn = 0; turn < 6; turn++) {
+		// v runs along the track towards S, SE or SW; the parallel track goes
+		// through p, the neighbour of mid 60 degrees round from v
+		foreach (axis, d in [[dir.south, dir.southeast], [dir.southeast, dir.northeast], [dir.southwest, dir.south]]) {
+			local v = dir.to_coord(d[0])
+			local p = mid + dir.to_coord(d[1])
+			ASSERT_EQUAL(command_x.build_way(pl, mid - v - v, mid + v + v, rail, true), null)
+			ASSERT_EQUAL(command_x.build_way(pl, p - v - v, p + v + v, rail, true), null)
 
-		// a lone stop takes either side, which one depends on the map's
-		// rotation; other is the offset of the other side, 12 or 0
-		ASSERT_EQUAL(command_x(tool_build_station).work(pl, mid, "TEST_STOP_24L"), null)
-		ASSERT_EQUAL(layout(mid) % 12, 4 * axis + 3)
-		local other = 12 - (layout(mid) - layout(mid) % 12)
+			// a lone stop takes side 0; 12 more is the other side
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, mid, "TEST_STOP_24L"), null)
+			ASSERT_EQUAL(layout(mid), 4 * axis + 3)
 
-		// one on the parallel track mirrors them, though it touches two
-		ASSERT_EQUAL(command_x(tool_build_station).work(pl, mid - v, "TEST_STOP_24L"), null)
-		ASSERT_EQUAL(command_x(tool_build_station).work(pl, mid + v, "TEST_STOP_24L"), null)
-		ASSERT_EQUAL(command_x(tool_build_station).work(pl, p, "TEST_STOP_24L"), null)
-		ASSERT_EQUAL(layout(p), other + 4 * axis + 3)
+			// one on the parallel track mirrors them, though it touches two
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, mid - v, "TEST_STOP_24L"), null)
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, mid + v, "TEST_STOP_24L"), null)
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, p, "TEST_STOP_24L"), null)
+			ASSERT_EQUAL(layout(p), 12 + 4 * axis + 3)
 
-		// one further along that track keeps its side
-		ASSERT_EQUAL(command_x(tool_build_station).work(pl, p + v, "TEST_STOP_24L"), null)
-		ASSERT_EQUAL(layout(p + v), other + 4 * axis + 1)
+			// one further along that track keeps its side
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, p + v, "TEST_STOP_24L"), null)
+			ASSERT_EQUAL(layout(p + v), 12 + 4 * axis + 1)
 
-		// the rotate tool moves the platform across the track
-		ASSERT_EQUAL(command_x(tool_rotate_building).work(pl, mid), null)
-		ASSERT_EQUAL(layout(mid), other + 4 * axis)
+			// the rotate tool moves the platform across the track
+			ASSERT_EQUAL(command_x(tool_rotate_building).work(pl, mid), null)
+			ASSERT_EQUAL(layout(mid), 12 + 4 * axis)
 
-		foreach (k in [mid - v, mid, mid + v, p, p + v]) {
-			ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
+			foreach (k in [mid - v, mid, mid + v, p, p + v]) {
+				ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
+			}
+			ASSERT_EQUAL(command_x(tool_remove_way).work(pl, mid - v - v, mid + v + v, "" + wt_rail), null)
+			ASSERT_EQUAL(command_x(tool_remove_way).work(pl, p - v - v, p + v + v, "" + wt_rail), null)
 		}
-		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, mid - v - v, mid + v + v, "" + wt_rail), null)
-		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, p - v - v, p + v + v, "" + wt_rail), null)
+		ASSERT_TRUE(debug.rotate_map(1))
 	}
 
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
