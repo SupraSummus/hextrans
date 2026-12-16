@@ -87,3 +87,28 @@ A check that never misses and always predicts
 still costs a few percent in the hottest function.
 The check in `set_id()` is not on that path at all:
 `search_route` compiles to the same code as before.
+
+## Finding where hextrans spends its time
+
+A game left running in fast-forward is a poor profile too:
+it spends half its samples in `clock_gettime`,
+waiting in `karte_t::interactive` for the pace it is held to.
+`-ai_soak` steps the world flat out instead,
+so a build with frame pointers under `perf` shows the simulation itself:
+
+```sh
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_CXX_FLAGS=-fno-omit-frame-pointer
+cmake --build build-release -j "$(nproc)" --target simutrans
+cd simutrans && SDL_VIDEODRIVER=dummy perf record -g -- \
+    ../build-release/simutrans/simutrans -use_workdir -objects pak128 \
+    -nosound -nomidi -ai_soak 384 1 -until 1945.1
+perf report --children
+```
+
+`perf` comes with the kernel's tools (`linux-tools-generic` on Ubuntu).
+Unlike a game, the soak steps the world by a fixed 100 ms
+(`karte_t::step_unattended`),
+so each run of a binary ends at the same RNG state.
+Two builds whose last status lines match did the same work,
+and `time` on each gives the cost of a change to within a few percent.
