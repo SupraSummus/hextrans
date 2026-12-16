@@ -15,7 +15,8 @@
  * Canonical .dat key vocabulary for way image-table slots.  Shared by
  * `way_writer_t` (emits `image[<key>]` / `imageup[<key>]` entries
  * when packing a .dat) and by `way_image_slot_t::to_label` (formats
- * the engine's runtime slot decision in the same notation).
+ * the engine's runtime slot decision in the same notation).  Every
+ * other writer that names a hex edge or axis spells it with `ribi_key`.
  *
  * Engine intent and .dat content thus speak the same names: a script
  * test asserting `way.get_image_slot_id() == "imageup[s]"` is naming

@@ -12,8 +12,26 @@
 #include "imagelist_writer.h"
 #include "skin_writer.h"
 #include "get_waytype.h"
-#include "hex_keys.h"
+#include "../way_image_keys.h"
 #include "bridge_writer.h"
+
+
+// Key of @p img without the back / front prefix and season, e.g.
+// `image[s_n]` or `ramp2[ne]`: its kind, then what it stands for.
+static std::string image_key(bridge_desc_t::img_t img)
+{
+	std::string key;
+	switch(  bridge_desc_t::single_height_of( bridge_desc_t::first_of_kind(img) )  ) {
+		case bridge_desc_t::NS_Segment: key = "image";  break;
+		case bridge_desc_t::N_Start:    key = "start";  break;
+		case bridge_desc_t::N_Ramp:     key = "ramp";   break;
+		default:                        key = "pillar"; break;
+	}
+	if(  img >= bridge_desc_t::NS_Segment2  ) {
+		key += "2";
+	}
+	return key + "[" + way_image_keys::ribi_key( bridge_desc_t::get_ribi(img) ) + "]";
+}
 
 
 static void write_bridge_images(FILE* outfp, obj_node_t& node, tabfileobj_t& obj, int season)
@@ -21,53 +39,19 @@ static void write_bridge_images(FILE* outfp, obj_node_t& node, tabfileobj_t& obj
 	slist_tpl<std::string> backkeys;
 	slist_tpl<std::string> frontkeys;
 
-	// Order must stay in sync with `bridge_desc_t::img_t` — the
-	// imagelist is read by enum index, not by name.  Axis / edge key
-	// vocabulary lives in hex_keys.h; this table is just the per-keyname
-	// dispatch.
-	struct keygroup_t {
-		const char* keyname;
-		const char* const* indices;
-		size_t count;
-	};
-	static const keygroup_t groups[] = {
-		{ "image",   hex_keys::axis_names, 3 },
-		{ "start",   hex_keys::edge_names, 6 },
-		{ "ramp",    hex_keys::edge_names, 6 },
-		{ "pillar",  hex_keys::axis_names, 3 },
-		{ "image2",  hex_keys::axis_names, 3 },
-		{ "start2",  hex_keys::edge_names, 6 },
-		{ "ramp2",   hex_keys::edge_names, 6 },
-		{ "pillar2", hex_keys::axis_names, 3 },
-	};
+	// the imagelist is read by enum index, not by name
+	for(  int img = 0;  img < bridge_desc_t::img_t_count;  img++  ) {
+		std::string key = image_key( (bridge_desc_t::img_t)img );
+		if(  season >= 0  ) {
+			key += "[" + std::to_string(season) + "]";
+		}
+		backkeys.append( std::string( obj.get( ("back" + key).c_str() ) ) );
 
-	char keybuf[40];
-
-	for(  size_t g = 0;  g < lengthof(groups);  g++  ) {
-		const keygroup_t& kg = groups[g];
-		for(  size_t i = 0;  i < kg.count;  i++  ) {
-			const char* keyindex = kg.indices[i];
-			std::string value;
-
-			if(  season < 0  ) {
-				sprintf( keybuf, "back%s[%s]", kg.keyname, keyindex );
-				value = obj.get( keybuf );
-				backkeys.append( value );
-				sprintf( keybuf, "front%s[%s]", kg.keyname, keyindex );
-			}
-			else {
-				sprintf( keybuf, "back%s[%s][%d]", kg.keyname, keyindex, season );
-				value = obj.get( keybuf );
-				backkeys.append( value );
-				sprintf( keybuf, "front%s[%s][%d]", kg.keyname, keyindex, season );
-			}
-
-			// must append to front keys even if empty to keep order correct (but warn anyway)
-			value = obj.get( keybuf );
-			frontkeys.append( value );
-			if(  value.size() <= 2  ) {
-				dbg->warning( obj_writer_t::last_name, "No %s specified (might still work)", keybuf );
-			}
+		// must append to front keys even if empty to keep order correct (but warn anyway)
+		const std::string value = obj.get( ("front" + key).c_str() );
+		frontkeys.append( value );
+		if(  value.size() <= 2  ) {
+			dbg->warning( obj_writer_t::last_name, "No front%s specified (might still work)", key.c_str() );
 		}
 	}
 
@@ -92,13 +76,10 @@ static void write_bridge_images(FILE* outfp, obj_node_t& node, tabfileobj_t& obj
 /// a pak may have no art for some.
 static bool has_season(tabfileobj_t& obj, int season)
 {
-	char keybuf[40];
-	for(  int axis = 0;  axis < 3;  axis++  ) {
-		for(  int pos = 0;  pos < 2;  pos++  ) {
-			sprintf( keybuf, "%simage[%s][%d]", pos ? "front" : "back", hex_keys::axis_names[axis], season );
-			if(  *obj.get( keybuf )  ) {
-				return true;
-			}
+	for(  int img = bridge_desc_t::NS_Segment;  img < bridge_desc_t::N_Start;  img++  ) {
+		const std::string key = image_key( (bridge_desc_t::img_t)img ) + "[" + std::to_string(season) + "]";
+		if(  *obj.get( ("back" + key).c_str() )  ||  *obj.get( ("front" + key).c_str() )  ) {
+			return true;
 		}
 	}
 	return false;
