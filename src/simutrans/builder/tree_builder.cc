@@ -175,10 +175,12 @@ uint32 tree_builder_t::create_forest(koord new_center, koord wh, sint16 xtop, si
 			}
 
 			// distance from the middle in the map plane, which is not x^2 + y^2 in axial
-			// coordinates but physical_distance_sq(); scaled so that wh is the ellipse's extent
-			const sint64 u = (sint64)x_tree_pos*wh.y;
-			const sint64 v = (sint64)y_tree_pos*wh.x;
-			const uint64 distance = 1 + sqrt_i64( (uint64)(u*u + u*v + v*v) );
+			// coordinates but physical_distance_sq(); scaled so that wh is the ellipse's extent.
+			// The middle of an even side lies between two tiles, so the offsets are in half
+			// tiles, and a forest is symmetric about its middle, as the rhombus it fills is.
+			const sint64 u = (sint64)(2*j - wh.x + 1)*wh.y;
+			const sint64 v = (sint64)(2*i - wh.y + 1)*wh.x;
+			const uint64 distance = 1 + sqrt_i64( (uint64)(u*u + u*v + v*v) ) / 2;
 			const uint32 tree_probability = (uint32)( ( 8 * (uint32)((wh.x*wh.x)+(wh.y*wh.y)) ) / distance );
 
 			if (tree_probability < 38) {

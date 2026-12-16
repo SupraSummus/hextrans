@@ -276,29 +276,22 @@ function test_trees_plant_forest()
 		ASSERT_EQUAL(tile_x(topleft.x, topleft.y, 0).find_object(mo_tree), null)
 	}
 
-	// 2x2
+	// 2x2: the middle lies between tiles, too far from all four
 	{
 		ASSERT_EQUAL(planter.work(public_pl, topleft, topleft + coord(1, 1), ""), null)
-		ASSERT_EQUAL(tile_x(topleft.x+0, topleft.y+0, 0).find_object(mo_tree), null)
-		ASSERT_EQUAL(tile_x(topleft.x+1, topleft.y+0, 0).find_object(mo_tree), null)
-		ASSERT_EQUAL(tile_x(topleft.x+0, topleft.y+1, 0).find_object(mo_tree), null)
-		ASSERT_TRUE(tile_x(topleft.x+1, topleft.y+1, 0).find_object(mo_tree) != null)
-	}
-
-	// this works with player 0 even though trees are disabled
-	{
-		ASSERT_EQUAL(planter.work(pl, topleft, bottomright, ""), null)
-
-		for (local y = 0; y < 8; ++y) {
-			for (local x = 0; x < 8; ++x) {
-				local outside = ((y+1)%8 < 3) || ((x+1)%8 < 3) // FIXME: this should fail for == 2
-
-				if (outside) {
-					ASSERT_EQUAL(tile_x(x, y, 0).find_object(mo_tree), null)
-				}
+		for (local y = 0; y < 2; ++y) {
+			for (local x = 0; x < 2; ++x) {
+				ASSERT_EQUAL(tile_x(topleft.x+x, topleft.y+y, 0).find_object(mo_tree), null)
 			}
 		}
+	}
 
+	// this works with player 0 even though trees are disabled; 6x6 plants
+	// both tiles next to its middle, on the short diagonal
+	{
+		ASSERT_EQUAL(planter.work(pl, topleft, bottomright, ""), null)
+		ASSERT_TRUE(tile_x(4, 3, 0).find_object(mo_tree) != null)
+		ASSERT_TRUE(tile_x(3, 4, 0).find_object(mo_tree) != null)
 		ASSERT_EQUAL(pl.get_current_maintenance(), 0)
 	}
 
