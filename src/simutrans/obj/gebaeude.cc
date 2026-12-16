@@ -150,18 +150,20 @@ void gebaeude_t::rotate90()
 {
 	obj_t::rotate90();
 
-	// A layout has no 60° turn yet: the footprint of the turned facing exists,
-	// but a building with fewer than six layouts has no layout for it (TODO.md,
-	// "Rotation cascade").  Layout and footprint turn by 180° on the step that
-	// completes a half turn and stay put on the two before it.
-	if(  !welt->get_settings().is_half_turn_rotation()  ) {
-		return;
-	}
-	const ribi_t::ribi turned_facing = ribi_t::backward(facing);
-
-	// must or can rotate?
+	// set_tile starts a construction and takes the folded facing of the
+	// new tile: the turned building keeps its age and its own facing
+	const uint32 old_insta_zeit = insta_zeit;
+	ribi_t::ribi turned_facing = facing;
 	const building_desc_t* const building_desc = tile->get_desc();
-	if (building_desc->get_all_layouts() > 1  ||  building_desc->get_x() * building_desc->get_y() > 1) {
+	if(  building_desc->turns_by_steps()  ) {
+		turned_facing = ribi_t::rotate_for_map_rotate90(facing);
+		set_tile( building_desc->get_tile( building_desc->get_step_turned_layout( tile->get_layout(), facing ), 0, 0 ), false );
+	}
+	else if(  welt->get_settings().is_half_turn_rotation()  ) {
+		// The footprint of the turned facing exists, but a building with fewer
+		// than six layouts has no layout for it: layout and footprint stay put
+		// on the two steps before a half turn.
+		turned_facing = ribi_t::backward(facing);
 		const uint8 layout = building_desc->get_half_turn_layout( tile->get_layout() );
 		const footprint_t fp = building_desc->get_footprint(layout);
 		// the half turn maps the footprint onto itself, entered from the far corner
@@ -170,11 +172,7 @@ void gebaeude_t::rotate90()
 		// such a tile exist?
 		if(  fp.contains(new_offset)  ) {
 			const koord t = fp.tile_at(new_offset);
-			const building_tile_desc_t* const new_tile = building_desc->get_tile(layout, t.x, t.y);
-			// add new tile: but make them old (no construction)
-			uint32 old_insta_zeit = insta_zeit;
-			set_tile( new_tile, false );
-			insta_zeit = old_insta_zeit;
+			set_tile( building_desc->get_tile(layout, t.x, t.y), false );
 			if(  building_desc->get_type() != building_desc_t::dock  &&  !tile->has_image()  ) {
 				// may have a rotation, that is not recoverable
 				if(  !is_factory  &&  new_offset!=koord(0,0)  ) {
@@ -191,7 +189,7 @@ void gebaeude_t::rotate90()
 			welt->set_nosave();
 		}
 	}
-	// after set_tile, which takes the folded facing of the turned tile
+	insta_zeit = old_insta_zeit;
 	facing = turned_facing;
 }
 

@@ -141,11 +141,7 @@ void pillar_t::rdwr(loadsave_t *file)
 
 void pillar_t::rotate90()
 {
-	// since we may have a "3D" offset from the slope, we must remove it beofer rotation
-	sint8 hoff = get_yoff();
-	set_yoff(0);
 	obj_t::rotate90();
-	set_yoff(hoff);
 
 	// may need to hide/show asymmetric pillars
 	// this is done now in calc_image, which is called after karte_t::rotate anyway

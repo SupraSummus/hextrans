@@ -1202,6 +1202,19 @@ void scenario_t::rdwr(loadsave_t *file)
 
 }
 
+bool scenario_t::has_forbidden_rect() const
+{
+	for (uint pnr = 0; pnr < MAX_PLAYER_COUNT; pnr++) {
+		for (forbidden_t const* f : forbidden_tools[pnr]) {
+			if (f->type == forbidden_t::forbid_tool_rect) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+
 void scenario_t::rotate90( const map_shape_t &from )
 {
 	for (uint pnr = 0; pnr < MAX_PLAYER_COUNT; pnr++) {

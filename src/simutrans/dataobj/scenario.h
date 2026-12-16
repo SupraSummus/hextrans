@@ -317,6 +317,10 @@ public:
 	/// @return true if scenario is scripted and local
 	bool is_local() const { return what_scenario == SCRIPTED; }
 
+	/// Whether a tool is forbidden in an axial rectangle, which turns by
+	/// half turns only (forbidden_t::rotate90).
+	bool has_forbidden_rect() const;
+
 	/**
 	 * compiles and executes given string
 	 * @returns error msg (or NULL if succeeded)

@@ -569,9 +569,9 @@ function test_factory_on_cells()
 	ASSERT_TRUE(tile_x(7, 7, 0).find_object(mo_building) == null)
 
 	local before = rotate_snapshot()
-	ASSERT_TRUE(debug.rotate_map())
+	ASSERT_TRUE(debug.rotate_map(3))
 	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
-	ASSERT_TRUE(debug.rotate_map())
+	ASSERT_TRUE(debug.rotate_map(3))
 	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
 
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 8, 0)), null)

@@ -249,14 +249,10 @@ void obj_t::display(int xpos, int ypos  CLIP_NUM_DEF) const
 // called during map rotation
 void obj_t::rotate90()
 {
-	// most basic: rotate coordinate
+	// most basic: rotate coordinate.  A pixel offset has no 60° turn on
+	// the 2:1 raster: an object whose offset turns with the map turns it
+	// in its own rotate90, the others compute theirs in calc_image.
 	pos.rotate90( welt->get_map_shape() );
-	// A pixel offset has no exact 60° turn on the 2:1 raster, but the
-	// half turn is the point reflection: negate it on that step.
-	if(  welt->get_settings().is_half_turn_rotation()  ) {
-		xoff = -xoff;
-		yoff = -yoff;
-	}
 }
 
 

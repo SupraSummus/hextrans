@@ -238,15 +238,6 @@ bool baum_t::check_season(const bool)
 }
 
 
-void baum_t::rotate90()
-{
-	// the offsets turn about the tile centre, without the slope part zoff
-	set_yoff( get_yoff() + zoff );
-	obj_t::rotate90();
-	set_yoff( get_yoff() - zoff );
-}
-
-
 void baum_t::recalc_off()
 {
 	// reconstruct position on tile

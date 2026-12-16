@@ -339,6 +339,26 @@ uint8 building_desc_t::get_half_turn_layout(uint8 layout) const
 }
 
 
+uint8 building_desc_t::get_step_turned_layout(uint8 layout, ribi_t::ribi facing) const
+{
+	const ribi_t::ribi turned = ribi_t::rotate60(facing);
+	if(  !is_transport_building()  ||  is_terminal()  ) {
+		return ribi_t::ribi_to_layout(turned);
+	}
+	uint8 ends = get_platform_ends(layout);
+	uint8 side = get_platform_side(layout);
+	if(  facing & ribi_t::southwest  ) {
+		ends = ((ends & 2) << 1) | ((ends & 4) >> 1);
+		side ^= 1;
+	}
+	uint8 turned_layout = get_through_layout(turned);
+	if(  has_platform_ends()  ) {
+		turned_layout = with_platform_ends(turned_layout, ends);
+	}
+	return with_platform_side(turned_layout, side);
+}
+
+
 uint8 building_desc_t::get_through_layout(ribi_t::ribi x) const
 {
 	const uint8 layout = ribi_t::axis_to_layout(x);

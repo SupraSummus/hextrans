@@ -205,39 +205,29 @@ built on upstream's `karte_t::rotate90` cascade
 (`documentation/map-shape.md`, "Rotation").
 One call of the cascade is one 60° step of every stateful object,
 positions through `koord::rotate90(shape)` = `map_shape_t::rotate_tile`.
-Objects with no 60° form yet turn by 180° on the step that completes a half turn
+Factories, buildings of more than one tile
+and a scenario's forbidden rects have no 60° form yet:
+they turn by 180° on the step that completes a half turn
 (`settings_t::is_half_turn_rotation`),
-so `karte_t::can_rotate90` allows whole half turns only,
-from a world at 0° or 180°,
-and the rotate tool turns by three steps, offline;
-a lone `rotate90()` is fatal.
-So no 60° form can be tested before all of them exist.
-Next move: let `can_rotate90` allow a single step
-when the world holds nothing without a 60° form,
-and take single steps in `test_world_rotate_roundtrip`
-on a scene of ways, stops and depots, which turn exactly already.
-Each form below then widens the gate and gets its test as it lands.
+so `karte_t::can_rotate90` allows single steps
+only while the world holds none of them (`karte_t::holds_half_turn_only`),
+and whole half turns from 0° or 180°;
+the rotate tool turns by three steps, offline.
+Each form below widens the gate
+and gets single steps in `test_world_rotate_roundtrip` as it lands.
 
 The 60° forms still missing, smallest first.
-`perlin_hoehe` and the origin shift of `enlarge_map` and `enlarge_map_frame`
-take a tile back to rotation 0 for the half turn only;
-the general form is `rotate_tile(k, -rotation)`,
-as in `coordinate_transform_t::koord_w2sq`.
-So does the cursor offset of a scripted tool (`tool_exec_script_t::init`).
-A city turns its axial box `lo` / `ur` by its two corners:
-call `recalc_city_size()` once its buildings have turned instead,
-and clear its passenger destination grid, which has no 60° form.
 A scenario's forbidden rect is an axial rectangle, which no 60° step keeps:
 store it in the script's frame and turn the tested tile back with `koord_w2sq`,
 so it needs no rotation at all;
 a save of a turned world converts its rects on load.
-Trees and clouds negate their free pixel offset on the half turn;
-place them anew on their tile instead
-(vehicles turn theirs exactly, `rotate_screen_lattice_vector`).
-Buildings and factories wait on *Building facing* below,
-and the script's layout transform (`coordinate_transform_t::is_half_turned`)
-goes with them.
-The compass needs six states.
+Buildings of more than one tile and factories wait on *Building facing* below;
+with them go the half-turn paths of the script's layout transform
+(`coordinate_transform_t::is_half_turned`, `factory_tile`)
+and of `tool_t::names_far_corner`,
+which a script building one at a single step's rotation trips today.
+The compass needs six states,
+and then the rotate tool can take single steps.
 `objlist_t::rotate90_moving` still reorders movers with the square
 heading sets (`append_dirs`, `rotated_append_dirs`, `rotated_mirror_dirs`);
 its hex body takes both append tests from `hex_heading_climbs_screen`,

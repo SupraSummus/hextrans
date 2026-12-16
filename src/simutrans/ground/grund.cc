@@ -454,6 +454,7 @@ void grund_t::rotate90()
 	for(  uint8 i=0;  i<objlist.get_top();  i++  ) {
 		obj_bei(i)->rotate90();
 		if (obj_bei(i)->get_typ() == obj_t::baum) {
+			static_cast<baum_t *>(obj_bei(i))->calc_off( get_grund_hang() );
 			trees++;
 			offset = i;
 		}

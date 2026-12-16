@@ -41,11 +41,6 @@ namespace script_api {
 	void coordinate_transform_t::rdwr(loadsave_t *file)
 	{
 		file->rdwr_byte(rotation);
-		if (file->is_loading()  &&  rotation == 4) {
-			// the square-era "not initialised"; unreachable as a rotation
-			// while karte_t only turns by half turns (see TODO.md)
-			rotation = invalid_rotation;
-		}
 	}
 
 	// The script sees the world as it was at script rotation 0: the map
@@ -127,15 +122,32 @@ namespace script_api {
 		return get_rotation() == 3;
 	}
 
+	// a building that turns_by_steps(), facing @p facing, turned by @p steps
+	static uint8 turn_layout_by_steps(const building_desc_t *desc, uint8 layout, ribi_t::ribi facing, uint8 steps)
+	{
+		for (uint8 i = 0; i < steps; i++) {
+			layout = desc->get_step_turned_layout(layout, facing);
+			facing = ribi_t::rotate60(facing);
+		}
+		return layout;
+	}
+
 	uint8 coordinate_transform_t::layout_sq2w(const building_desc_t *desc, uint8 layout)
 	{
+		if (desc->turns_by_steps()) {
+			return turn_layout_by_steps(desc, layout, desc->get_facing(layout), get_rotation());
+		}
 		return is_half_turned() ? desc->get_half_turn_layout(layout) : layout;
 	}
 
-	uint8 coordinate_transform_t::layout_w2sq(const building_desc_t *desc, uint8 layout)
+	uint8 coordinate_transform_t::layout_w2sq(const building_desc_t *desc, uint8 layout, ribi_t::ribi facing)
 	{
-		// a half turn is its own inverse
-		return layout_sq2w(desc, layout);
+		if (!desc->turns_by_steps()) {
+			// a half turn is its own inverse
+			return layout_sq2w(desc, layout);
+		}
+		// on round to six steps, folded as the tile was at build
+		return desc->adjust_layout(turn_layout_by_steps(desc, layout, facing, (6 - get_rotation()) % 6));
 	}
 
 	koord coordinate_transform_t::factory_tile(const fabrik_t *fab)
