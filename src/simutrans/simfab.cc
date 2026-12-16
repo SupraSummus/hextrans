@@ -1599,9 +1599,12 @@ void fabrik_t::smoke()
 {
 	const smoke_desc_t *rada = desc->get_smoke();
 	if(rada) {
-		const uint8 rot = (4-rotate)%desc->get_building()->get_all_layouts();
-		grund_t *gr = welt->lookup_kartenboden(pos_origin.get_2d()+desc->get_smoketile( rot ));
-		const koord offset = ( desc->get_smokeoffset(rot)*OBJECT_OFFSET_STEPS)/16;
+		// SmokeTile[l] is a tile of layout l's images; place it as hausbauer_t::build does
+		const building_desc_t *bdesc = desc->get_building();
+		const uint8 images = bdesc->adjust_layout( rotate );
+		const koord tile = desc->get_smoketile( images );
+		grund_t *gr = welt->lookup_kartenboden( pos_origin.get_2d() + bdesc->get_footprint( rotate ).at( tile.x, tile.y ) );
+		const koord offset = ( desc->get_smokeoffset(images)*OBJECT_OFFSET_STEPS)/16;
 		wolke_t *smoke =  new wolke_t(gr->get_pos(), offset.x, 0, offset.y, desc->get_smokelifetime(), desc->get_smokeuplift(), rada->get_images() );
 		gr->obj_add(smoke);
 	}
