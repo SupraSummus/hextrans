@@ -600,6 +600,14 @@ void terraformer_t::settle_tile(const move_t &m)
 	sint8 hneu, hmax_ignored;
 	min_max_corners(m.hn, hneu, hmax_ignored);
 
+	// Nothing reads the grid under a foundation, and can_lower_plan_to
+	// lets its corners down only to its floor or above.
+	grund_t *gr = welt->lookup_kartenboden_nocheck(k);
+	if(  gr->get_typ() == grund_t::fundament  ) {
+		assert(  op == terraformer_t::lower  &&  gr->get_hoehe() <= hneu  );
+		return;
+	}
+
 	// With no ground left under its water, a raised tile loses the water,
 	// and a lowered one takes its water table from its neighbours.
 	sint8 water = welt->get_water_hgt_nocheck(k);
@@ -607,7 +615,7 @@ void terraformer_t::settle_tile(const move_t &m)
 		water = (op == terraformer_t::raise) ? welt->get_groundwater() - 4 : lowered_water_table(m, water);
 	}
 
-	welt->lookup_kartenboden_nocheck(k)->obj_loesche_alle(NULL);
+	gr->obj_loesche_alle(NULL);
 	show_tile(k, water);
 }
 
