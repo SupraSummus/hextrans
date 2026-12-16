@@ -1231,7 +1231,15 @@ bool haltestelle_t::connect_factory(fabrik_t *fab)
 		// water factories can only connect to docks
 		if(  fab->get_desc()->get_placement() != factory_desc_t::Water  ||  (station_type & dock) > 0  ) {
 			// do no link to oil rigs via stations ...
-			fab_list.insert(fab);
+			// Newest first, in the order of founding (karte_t::get_fab_list),
+			// which turns with the map, unlike the order of a scan.
+			const vector_tpl<fabrik_t *> &all = welt->get_fab_list();
+			const uint32 age = all.index_of(fab);
+			slist_tpl<fabrik_t *>::iterator i = fab_list.begin();
+			while(  i != fab_list.end()  &&  all.index_of(*i) > age  ) {
+				++i;
+			}
+			fab_list.insert(i, fab);
 			return true;
 		}
 	}

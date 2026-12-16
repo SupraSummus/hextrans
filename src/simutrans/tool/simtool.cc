@@ -288,6 +288,19 @@ static bool fit_layout(const building_desc_t *desc, int &layout, bool try_others
 }
 
 
+/// The older of two halts, @p b if @p a is unbound: halts are listed in
+/// the order they were founded.  A tie break that turns with the map,
+/// unlike the order of a scan.
+static halthandle_t older_halt(halthandle_t a, halthandle_t b)
+{
+	if(  !a.is_bound()  ||  !b.is_bound()  ) {
+		return a.is_bound() ? a : b;
+	}
+	const vector_tpl<halthandle_t> &all = haltestelle_t::get_alle_haltestellen();
+	return all.index_of(a) < all.index_of(b) ? a : b;
+}
+
+
 /**
  * sucht Haltestelle um Umkreis +1/-1 um (pos, fp)
  * extended to search first in our direction
@@ -316,23 +329,23 @@ static halthandle_t suche_nahe_haltestelle(player_t *player, karte_t *welt, koor
 		for(  int i=0;  i<6;  i++ ) {
 			if(  ribi_t::nesw[i] & ribi ) {
 				if(  planquadrat_t* plan=welt->access(k+koord::neighbours[i])  ) {
-					my_halt = plan->get_halt( player );
-					if(  my_halt.is_bound()  ) {
-						return my_halt;
-					}
+					my_halt = older_halt( my_halt, plan->get_halt( player ) );
 				}
 			}
+		}
+		if(  my_halt.is_bound()  ) {
+			return my_halt;
 		}
 	}
 
 	// now just search all neighbours
 	for(  koord d : footprint_ring(fp)  ) {
 		if(  planquadrat_t* plan=welt->access(k+d)  ) {
-			my_halt = plan->get_halt( player );
-			if(  my_halt.is_bound()  ) {
-				return my_halt;
-			}
+			my_halt = older_halt( my_halt, plan->get_halt( player ) );
 		}
+	}
+	if(  my_halt.is_bound()  ) {
+		return my_halt;
 	}
 
 #ifdef AUTOJOIN_PUBLIC
