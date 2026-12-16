@@ -35,18 +35,16 @@ public:
 
 	/**
 	 * How expensive to go here (for way search).
-	 * @param gr tile to check
 	 * @param w way on the tile (can be NULL)
 	 * @param max_speed the maximum convoi speed as second parameter
-	 * @param from direction in which we enter the tile
 	 */
-	virtual int get_cost(const grund_t *gr, const weg_t *w, const sint32 max_speed, ribi_t::ribi from) const = 0;
+	virtual int get_cost(const weg_t *w, const sint32 max_speed) const = 0;
 
 	// returns true for the way search to an unknown target.
 	// first is current ground, second is starting ground
 	virtual bool is_target(const grund_t *,const grund_t *) const = 0;
 
-	// return the cost of a single step upwards
+	// the cost of each level a route climbs
 	virtual uint32 get_cost_upslope() const { return 0; }
 };
 

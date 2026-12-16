@@ -139,6 +139,7 @@ bool route_t::find_route(karte_t *welt, const koord3d start, test_driver_t *tdri
 
 	// some thing for the search
 	const waytype_t wegtyp = tdriver->get_waytype();
+	const uint32 cost_upslope = tdriver->get_cost_upslope();
 
 	// memory in static list ...
 	if(  nodes == NULL  ) {
@@ -172,6 +173,7 @@ bool route_t::find_route(karte_t *welt, const koord3d start, test_driver_t *tdri
 	tmp->f = 0;
 	tmp->g = 0;
 	tmp->dir = 0;
+	tmp->height = start.z;
 
 	assert(start_dir == ribi_t::all  ||  ribi_t::is_single(start_dir) );
 	// start_dir is direction to start with, adjust ribi_from such that bit mask boiles down to start_dir
@@ -229,7 +231,9 @@ bool route_t::find_route(karte_t *welt, const koord3d start, test_driver_t *tdri
 				k->gr = to;
 				k->count = tmp->count+1;
 				k->f = 0;
-				k->g = tmp->g + tdriver->get_cost(to, to->get_weg(wegtyp), max_khm, ribi_t::nesw[r]);
+				k->height = gr->get_vmove(ribi_t::nesw[r]);
+				k->g = tmp->g + tdriver->get_cost(to->get_weg(wegtyp), max_khm)
+				     + cost_upslope * max(k->height - tmp->height, 0);
 				k->ribi_from = ribi_t::nesw[r];
 
 				uint8 current_dir = ribi_t::nesw[r];
@@ -383,6 +387,7 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 	tmp->count = 0;
 	tmp->ribi_from = ribi_t::none;
 	tmp->jps_ribi  = ribi_t::all;
+	tmp->height    = start.z;
 
 	// nothing in lists
 	marker_t& marker = marker_t::instance(welt->get_size().x, welt->get_size().y);
@@ -455,7 +460,9 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 				}
 
 				// new values for cost g (without way it is either in the air or in water => no costs)
-				uint32 new_g = tmp->g + (w ? tdriver->get_cost(to, w, max_speed, next_ribi[r]) : 1);
+				const sint8 height = gr->get_vmove(next_ribi[r]);
+				uint32 new_g = tmp->g + (w ? tdriver->get_cost(w, max_speed) : 1)
+				             + cost_upslope * max(height - tmp->height, 0);
 
 				// check for curves (usually, one would need the lastlast and the last;
 				// if not there, then we could just take the last
@@ -517,13 +524,8 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 				// the A* is admissible as long as the heuristic ≤ true
 				// cost).
 
-				// take height difference into account when calculating distance
-				uint32 costup = 0;
-				if (cost_upslope) {
-					costup = cost_upslope * max(ziel.z - to->get_vmove(next_ribi[r]), 0);
-				}
-
-				const uint32 new_f = new_g + dist + turns * 3 + costup;
+				// the climb left from the edge just crossed, at least up to the target's height
+				const uint32 new_f = new_g + dist + turns * 3 + cost_upslope * max(ziel.z - height, 0);
 
 				if (step >= MAX_STEP) {
 					break; // Do not overrun nodes[]
@@ -538,6 +540,7 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 				k->f = new_f;
 				k->dir = current_dir;
 				k->ribi_from = next_ribi[r];
+				k->height = height;
 				k->count = tmp->count+1;
 				k->jps_ribi = ribi_t::all;
 

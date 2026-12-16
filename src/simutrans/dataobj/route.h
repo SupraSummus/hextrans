@@ -69,6 +69,11 @@ public:
 		uint8 dir;       ///< driving direction
 		uint8 ribi_from; ///< we came from this direction
 		uint8 jps_ribi;  ///< extra ribi mask for jump-point search (or the field count on land)
+		/// Height of the edge we entered by, where get_vmove() joins the tiles
+		/// (the start: its tile's height).  A route pays get_cost_upslope()
+		/// per level it climbs from one edge to the next,
+		/// so a bend on a slope climbs as a straight way does.
+		sint8 height;
 
 		/// sort nodes first with respect to f, then with respect to g
 		inline bool operator <= (const ANode &k) const { return f==k.f ? g<=k.g : f<=k.f; }

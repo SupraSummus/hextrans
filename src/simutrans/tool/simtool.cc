@@ -3808,7 +3808,7 @@ class electron_t : public test_driver_t {
 	bool check_next_tile(const grund_t* gr) const OVERRIDE { return gr->get_leitung()!=NULL; }
 	ribi_t::ribi get_ribi(const grund_t* gr) const OVERRIDE { return gr->get_leitung()->get_ribi(); }
 	waytype_t get_waytype() const OVERRIDE { return invalid_wt; }
-	int get_cost(const grund_t *, const weg_t *, const sint32, ribi_t::ribi) const OVERRIDE { return 1; }
+	int get_cost(const weg_t *, const sint32) const OVERRIDE { return 1; }
 	bool is_target(const grund_t *,const grund_t *) const OVERRIDE { return false; }
 };
 
@@ -3820,7 +3820,7 @@ public:
 	bool check_next_tile(const grund_t* gr) const OVERRIDE { return gr->hat_weg(wt); }
 	ribi_t::ribi get_ribi(const grund_t* gr) const OVERRIDE { return gr->get_weg_ribi(wt); }
 	waytype_t get_waytype() const OVERRIDE { return wt; }
-	int get_cost(const grund_t*, const weg_t*, const sint32, ribi_t::ribi) const OVERRIDE { return 1; }
+	int get_cost(const weg_t*, const sint32) const OVERRIDE { return 1; }
 	bool is_target(const grund_t*, const grund_t*) const OVERRIDE { return false; }
 };
 
@@ -3852,7 +3852,8 @@ private:
 	bool check_next_tile(const grund_t* gr) const OVERRIDE { return other->check_next_tile(gr)  &&  scenario->is_work_allowed_here(player, id, other->get_waytype(), 0, gr->get_pos())==NULL;}
 	ribi_t::ribi get_ribi(const grund_t* gr) const OVERRIDE { return other->get_ribi(gr); }
 	waytype_t get_waytype() const OVERRIDE { return other->get_waytype(); }
-	int get_cost(const grund_t *gr, const weg_t *w, const sint32 max_speed, ribi_t::ribi from) const OVERRIDE { return other->get_cost(gr, w, max_speed, from); }
+	int get_cost(const weg_t *w, const sint32 max_speed) const OVERRIDE { return other->get_cost(w, max_speed); }
+	uint32 get_cost_upslope() const OVERRIDE { return other->get_cost_upslope(); }
 	bool is_target(const grund_t *gr,const grund_t *gr2) const OVERRIDE { return other->is_target(gr,gr2); }
 };
 

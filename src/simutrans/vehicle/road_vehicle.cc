@@ -138,7 +138,7 @@ bool road_vehicle_t::check_next_tile(const grund_t *bd) const
 
 
 // how expensive to go here (for way search)
-int road_vehicle_t::get_cost(const grund_t *gr, const weg_t *w, const sint32 max_speed, ribi_t::ribi from) const
+int road_vehicle_t::get_cost(const weg_t *w, const sint32 max_speed) const
 {
 	// first favor faster ways
 	if(!w) {
@@ -154,12 +154,6 @@ int road_vehicle_t::get_cost(const grund_t *gr, const weg_t *w, const sint32 max
 	// assume all traffic is not good ... (otherwise even smoke counts ... )
 	costs += (w->get_statistics(WAY_STAT_CONVOIS)  >  ( 2 << (welt->get_settings().get_bits_per_month()-16) )  );
 
-	// effect of slope
-	if(  gr->get_weg_hang()!=0  ) {
-		// check if the slope is upwards, relative to the previous tile
-		// 15 hardcoded, see get_cost_upslope()
-		costs += 15 * get_sloping_upwards( gr->get_weg_hang(), from );
-	}
 	return costs;
 }
 
