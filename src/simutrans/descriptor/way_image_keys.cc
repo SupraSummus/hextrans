@@ -51,8 +51,7 @@ namespace way_image_keys {
 	};
 
 
-	// Return the 0..17 full-slope slot index, or -1 for non-ramp slopes.
-	static int full_slope_slot(slope_t::type s)
+	int slope_slot(slope_t::type s)
 	{
 		switch (s) {
 			case slope_t::north_narrow:     return 0;
@@ -120,14 +119,14 @@ namespace way_image_keys {
 
 	const char* slope_key(slope_t::type s)
 	{
-		const int nr = full_slope_slot(s);
+		const int nr = slope_slot(s);
 		return nr < 0 ? NULL : slope_slot_keys[nr];
 	}
 
 
 	int slope_half_slot(slope_t::type s, bool high_half)
 	{
-		const int nr = full_slope_slot(s);
+		const int nr = slope_slot(s);
 		if (nr < 0) return -1;
 		return SLOPE_SLOTS_FULL + nr + (high_half ? SLOPE_SLOTS_FULL : 0);
 	}

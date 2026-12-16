@@ -36,6 +36,7 @@
 #include "bruecke.h"
 #include "tunnel.h"
 #include "wayobj.h"
+#include "way/way_image_slot.h"
 
 #ifdef MULTI_THREAD
 #include "../utils/simthread.h"
@@ -51,10 +52,6 @@ stringhashtable_tpl<const way_obj_desc_t *> wayobj_t::table;
 wayobj_t::wayobj_t(loadsave_t* const file) :
 	obj_no_info_t(),
 	desc(NULL),
-	close_diagonal(0),
-	diagonal(false),
-	hang(slope_t::flat),
-	nw(false),
 	dir(dir_unknown),
 	img(IMG_EMPTY),
 	after_img(IMG_EMPTY)
@@ -67,10 +64,6 @@ wayobj_t::wayobj_t(loadsave_t* const file) :
 wayobj_t::wayobj_t(koord3d const pos, player_t* const owner, ribi_t::ribi const d, way_obj_desc_t const* const b) :
 	obj_no_info_t(pos),
 	desc(b),
-	close_diagonal(0),
-	diagonal(false),
-	hang(slope_t::flat),
-	nw(false),
 	dir(d),
 	img(IMG_EMPTY),
 	after_img(IMG_EMPTY)
@@ -249,7 +242,6 @@ void wayobj_t::rotate90()
 {
 	obj_t::rotate90();
 	dir = ribi_t::rotate_for_map_rotate90(dir );
-	hang = slope_t::rotate60( hang );
 	// the images follow in calc_image(), after the whole map has turned
 }
 
@@ -269,8 +261,6 @@ void wayobj_t::calc_image()
 void wayobj_t::calc_cached_image()
 {
 	grund_t *gr = welt->lookup(get_pos());
-	close_diagonal = 0;
-	diagonal = false;
 	img = IMG_EMPTY;
 	after_img = IMG_EMPTY;
 	if(gr) {
@@ -296,112 +286,13 @@ void wayobj_t::calc_cached_image()
 		set_xoff( 0 );
 		dir &= (w->get_ribi_unmasked() | sec_way_ribi_unmasked);
 
-		hang = gr->get_weg_hang();
-		if (slope_allows_flat_way_chord(hang, (ribi_t::ribi)dir)) {
-			hang = slope_t::flat;
-		}
-		if(hang!=slope_t::flat) {
-			img = desc->get_back_slope_image_id(hang);
-			after_img = desc->get_front_slope_image_id(hang);
-			return;
-		}
-
-		if (ribi_t::all==dir  &&  w->is_close_diagonal()  &&  desc->has_diagonal_image()) {
-			// close diagonal => may need two images
-			close_diagonal = w->is_close_diagonal();
-			if (desc->has_close_diagonal_image()) {
-				img = desc->get_back_close_diagonal_image_id(close_diagonal-1);
-				after_img = desc->get_front_close_diagonal_image_id(close_diagonal-1);
-				dir = 15;
-			}
-			else {
-				diagonal = true;
-				dir = close_diagonal == 1 ? ribi_t::southeast : ribi_t::northeast;
-				img = desc->get_back_diagonal_image_id(dir);
-				after_img = desc->get_front_diagonal_image_id(dir);
-			}
-		}
-		else if(ribi_t::is_bend(dir)  &&  desc->has_diagonal_image()) {
-			// square diagonal sprites; the reader never sets the flag under hex
-			dbg->fatal("wayobj_t::calc_cached_image", "no diagonal sprites under hex");
-		}
-		else if (dir > 16) {
-			// crossing image
-			img = desc->get_crossing_image_id(dir, nw, false);
-			after_img = desc->get_crossing_image_id(dir, nw, true);
-		}
-		else {
-			img = desc->get_back_image_id(dir);
-			after_img = desc->get_front_image_id(dir);
-		}
+		const way_image_slot_t slot = way_image_slot_t::for_way(gr->get_weg_hang(), (ribi_t::ribi)dir, false);
+		img = slot.resolve(desc, false);
+		after_img = slot.resolve(desc, true);
 		set_flag(dirty);
 	}
 }
 
-
-
-void wayobj_t::display(int xpos, int ypos CLIP_NUM_DEF) const
-{
-	if (close_diagonal && dir != ribi_t::all) {
-		image_id image = desc->get_back_diagonal_image_id(close_diagonal == 1 ? ribi_t::northwest : ribi_t::southwest);
-		if (get_owner_nr() != PLAYER_UNOWNED) {
-			if (obj_t::show_owner) {
-				gfx->draw_blend(image, xpos, ypos, get_owner_nr(), gfx->palette_lookup(get_owner()->get_player_color1() + 2) | OUTLINE_FLAG | TRANSPARENT75_FLAG, 0, get_flag(dirty)  CLIP_NUM_PAR);
-			}
-			else {
-				gfx->draw_color(image, xpos, ypos, get_owner_nr(), true, get_flag(dirty)  CLIP_NUM_PAR);
-			}
-		}
-		else {
-			gfx->draw_normal(image, xpos, ypos, 0, true, get_flag(dirty)  CLIP_NUM_PAR);
-		}
-	}
-	obj_t::display(xpos, ypos CLIP_NUM_PAR);
-}
-
-
-#ifdef MULTI_THREAD
-void wayobj_t::display_after(int xpos, int ypos, const sint8 clip_num) const
-#else
-void wayobj_t::display_after(int xpos, int ypos, bool is_global) const
-#endif
-{
-	if (close_diagonal && dir != ribi_t::all) {
-		image_id image = desc->get_front_diagonal_image_id(close_diagonal == 1 ? ribi_t::northwest : ribi_t::southwest);
-		if (image != IMG_EMPTY) {
-			const int raster_width = gfx->get_current_tile_raster_width();
-			const bool is_dirty = get_flag(obj_t::dirty);
-
-			xpos += tile_raster_scale_x(get_xoff(), raster_width);
-			ypos += tile_raster_scale_y(get_yoff(), raster_width);
-
-			if (get_owner_nr() != PLAYER_UNOWNED) {
-				if (obj_t::show_owner) {
-					gfx->draw_blend(image, xpos, ypos, get_owner_nr(), gfx->palette_lookup(get_owner()->get_player_color1() + 2) | OUTLINE_FLAG | TRANSPARENT75_FLAG, 0, is_dirty  CLIP_NUM_PAR);
-				}
-				else if (obj_t::get_flag(highlight)) {
-					// highlight this tile
-					gfx->draw_blend(image, xpos, ypos, get_owner_nr(), SYSCOL_OBJECT_HIGHLIGHT | OUTLINE_FLAG | TRANSPARENT75_FLAG, 0, is_dirty  CLIP_NUM_PAR);
-				}
-				else {
-					gfx->draw_color(image, xpos, ypos, get_owner_nr(), true, is_dirty  CLIP_NUM_PAR);
-				}
-			}
-			else if (obj_t::get_flag(highlight)) {
-				// highlight this tile
-				gfx->draw_blend(image, xpos, ypos, get_owner_nr(), SYSCOL_OBJECT_HIGHLIGHT | OUTLINE_FLAG | TRANSPARENT75_FLAG, 0, is_dirty  CLIP_NUM_PAR);
-			}
-			else {
-				gfx->draw_normal(image, xpos, ypos, 0, true, is_dirty  CLIP_NUM_PAR);
-			}
-		}
-	}
-#ifdef MULTI_THREAD
-	obj_t::display_after(xpos, ypos, clip_num);
-#else
-	obj_t::display_after(xpos, ypos, is_global);
-#endif
-}
 
 
 /******************** static stuff from here **********************/

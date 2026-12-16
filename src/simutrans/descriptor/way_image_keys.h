@@ -52,6 +52,10 @@ namespace way_image_keys {
 	/// half_slot = full_slot + 18 (low) or + 36 (high).
 	extern const char* const slope_slot_keys[SLOPE_SLOTS_TOTAL];
 
+	/// Full-crossing slope-up slot of @p slope, 0..17, or -1 when it is
+	/// not one of the 18 named ramp slopes.
+	int slope_slot(slope_t::type slope);
+
 	/// Key fragment for a slope-up image slot, by slope value.  Returns
 	/// NULL when @p slope is not one of the 18 named ramp slopes
 	/// (flat / single-corner / transient mid-terraform shapes have no

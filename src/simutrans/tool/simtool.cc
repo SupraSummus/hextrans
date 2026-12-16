@@ -3181,14 +3181,9 @@ void tool_build_way_t::mark_tiles(player_t* player, const koord3d& start, const 
 
 			zeiger_t* way = new zeiger_t(pos, player);
 			const slope_t::type hang = gr->get_weg_hang();
-			if (hang != slope_t::flat  &&  !slope_allows_flat_way_chord(hang, zeige)) {
-				way->set_image(desc->get_slope_image_id(axis_slope_for_image(hang, zeige), 0));
-				way->set_yoff(0);
-			}
-			else {
-				way->set_image(desc->get_image_id(zeige, 0));
-				way->set_yoff(weg_t::calc_render_yoff(hang, way_image_slot_t::for_flat(zeige, false)));
-			}
+			const way_image_slot_t slot = way_image_slot_t::for_way(hang, zeige, false);
+			way->set_image(slot.resolve(desc, false));
+			way->set_yoff(weg_t::calc_render_yoff(hang, slot));
 			gr->obj_add(way);
 			marked.insert(way);
 			way->mark_image_dirty(way->get_image(), 0);
@@ -3767,14 +3762,9 @@ void tool_build_tunnel_t::mark_tiles(  player_t *player, const koord3d &start, c
 
 			zeiger_t *way = new zeiger_t(pos, player );
 			const slope_t::type hang = gr->get_weg_hang();
-			if(hang != slope_t::flat  &&  !slope_allows_flat_way_chord(hang, zeige)) {
-				way->set_image( wb->get_slope_image_id(axis_slope_for_image(hang, zeige), 0) );
-				way->set_yoff(0);
-			}
-			else {
-				way->set_image( wb->get_image_id(zeige,0) );
-				way->set_yoff(weg_t::calc_render_yoff(hang, way_image_slot_t::for_flat(zeige, false)));
-			}
+			const way_image_slot_t slot = way_image_slot_t::for_way(hang, zeige, false);
+			way->set_image(slot.resolve(wb, false));
+			way->set_yoff(weg_t::calc_render_yoff(hang, slot));
 			gr->obj_add( way );
 			marked.insert( way );
 			way->mark_image_dirty( way->get_image(), 0 );
@@ -4269,14 +4259,10 @@ void tool_build_wayobj_t::mark_tiles( player_t* player, const koord3d &start, co
 			zeiger_t *way_obj = NULL;
 			if( build ) {
 				way_obj = new zeiger_t(pos, player );
-				if(  gr->get_weg_hang()  ) {
-					way_obj->set_foreground_image( desc->get_front_slope_image_id(gr->get_weg_hang()) );
-					way_obj->set_image( desc->get_back_slope_image_id(gr->get_weg_hang()) );
-				}
-				else {
-					way_obj->set_foreground_image( desc->get_front_image_id(show) );
-					way_obj->set_image( desc->get_back_image_id(show) );
-				}
+				const way_image_slot_t slot = way_image_slot_t::for_way(gr->get_weg_hang(), show, false);
+				way_obj->set_foreground_image(slot.resolve(desc, true));
+				way_obj->set_image(slot.resolve(desc, false));
+				way_obj->set_yoff(weg_t::calc_render_yoff(gr->get_weg_hang(), slot));
 			}
 			else {
 				if( gr->get_wayobj( wt ) ) {

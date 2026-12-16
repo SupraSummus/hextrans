@@ -12,6 +12,7 @@
 
 
 class way_desc_t;
+class way_obj_desc_t;
 class cbuffer_t;
 
 
@@ -23,11 +24,11 @@ class cbuffer_t;
  * the pakset's projection.  Tests assert on intent to stay
  * pakset-content-independent.
  *
- * `weg_t::pick_image_slot()` is the single source of truth for which
- * slot the engine would pick.  `calc_image()`, `check_season()` and
- * out-of-line callers (tunnel mouths, schiene reservation, the build
- * tool) all go through the same slot type, so engine intent never
- * forks.
+ * `for_way()` is the single source of truth for which slot the engine
+ * would pick from a tile's slope and a ribi; `weg_t::pick_image_slot()`
+ * adds the cases where another object draws the way.  Ways, the way
+ * objects over them and the build tools' previews all go through it,
+ * so engine intent never forks.
  */
 class way_image_slot_t
 {
@@ -46,6 +47,11 @@ public:
 	static way_image_slot_t for_slope(slope_t::type sl, bool snow)                      { return way_image_slot_t(kind_t::slope,      (sint16)sl, snow,  false); }
 	static way_image_slot_t for_slope_half(slope_t::type sl, bool high_half, bool snow) { return way_image_slot_t(kind_t::slope_half, (sint16)sl, snow,  high_half); }
 
+	/// The slot for a way with @p ribi on a tile whose way slope is
+	/// @p hang: flat, a ramp crossed end to end, or a stub ending on one.
+	/// Ways and the way objects over them both draw from it.
+	static way_image_slot_t for_way(slope_t::type hang, ribi_t::ribi ribi, bool snow);
+
 	kind_t        kind()    const { return kind_; }
 	ribi_t::ribi  get_ribi()  const { return (ribi_t::ribi)(uint8)key_; } ///< only meaningful when kind() == flat
 	slope_t::type get_slope() const { return (slope_t::type)key_; }       ///< only meaningful when kind() == slope or slope_half
@@ -56,6 +62,7 @@ public:
 	/// for kind() == none, for a NULL desc, or when the desc has no
 	/// image at this slot (missing pakset coverage).
 	image_id resolve(const way_desc_t* desc, bool front) const;
+	image_id resolve(const way_obj_desc_t* desc, bool front) const;
 
 	/// Append a stable canonical label for tests / debug output, in
 	/// the same vocabulary the makeobj way-writer uses for `.dat`

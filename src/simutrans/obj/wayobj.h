@@ -26,14 +26,7 @@ class wayobj_t : public obj_no_info_t
 private:
 	const way_obj_desc_t *desc;
 
-	// upstream square diagonal and close-diagonal state; always 0
-	// under hex (the descriptor flags they depend on stay false)
-	uint8 close_diagonal:2;
-	uint8 diagonal:1;
-	slope_t::type hang;
-
 	// direction of this wayobj
-	uint8 nw:1;
 	uint8 dir:7;
 
 	image_id img;
@@ -84,16 +77,7 @@ public:
 
 	// specific for wayobj
 	void set_dir(ribi_t::ribi d) { dir = d; }
-	ribi_t::ribi get_dir() const { return close_diagonal ? (ribi_t::ribi)ribi_t::all : dir; }
-	uint8 get_close_diagonal() const { return close_diagonal; }
-
-	virtual void display(int xpos, int ypos  CLIP_NUM_DEF) const OVERRIDE;
-
-#ifdef MULTI_THREAD
-	virtual void display_after(int xpos, int ypos, const sint8 clip_num) const OVERRIDE;
-#else
-	virtual void display_after(int xpos, int ypos, bool is_global) const OVERRIDE;
-#endif
+	ribi_t::ribi get_dir() const { return dir; }
 
 	/* the static routines */
 private:
