@@ -174,6 +174,29 @@ slope_t::type slope_type(koord dir)
 }
 
 
+static slope_t::type ramp_of_height(slope_t::type narrow, sint8 height)
+{
+	switch (height) {
+		case 0: return slope_t::flat;
+		case 1: return narrow;
+		case 2: return slope_t::narrow_to_double(narrow);
+	}
+	dbg->fatal("slope_type()", "no ramp climbs %d levels", height);
+}
+
+
+slope_t::type slope_type(koord dir, sint8 height)
+{
+	return ramp_of_height(slope_type(dir), height);
+}
+
+
+slope_t::type slope_type(ribi_t::ribi dir, sint8 height)
+{
+	return ramp_of_height(slope_type(dir), height);
+}
+
+
 slope_t::type slope_type(ribi_t::ribi r)
 {
 	// Single hex-edge direction → slope whose low edge is opposite
