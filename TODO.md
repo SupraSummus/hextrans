@@ -663,6 +663,18 @@ skip a neighbour that is adjacent to one already connected.
 Limiting a city to two road axes (closed PR #122) is not the fix:
 it stops rule-driven growth along the third axis.
 
+City roads join a sloped tile only along its slope.
+`stadt_t::build_road` skips a neighbour whose way slope
+does not point along the step (`ribi_type(get_weg_hang())`),
+and without terraforming does the same for its own tile:
+the square-grid rule that a way on a slope runs straight.
+The hex port lays bends and cross-slope chords on slopes
+(`slope_allows_ribi`), and the way builder admits them,
+so towns on hills grow fewer streets than the terrain carries.
+Next move: test each tile's existing ribi plus the step
+with `slope_allows_ribi` on its way slope, as `way_builder_t::slope_carries` does,
+and measure the change with `tools/city_anisotropy.py`.
+
 ## City frontage
 
 `documentation/hex-city-frontage.md` is the design.
@@ -937,6 +949,22 @@ and with pak128's theme `SYSCOL_CHART_BACKGROUND` is white too,
 so the city's citizens and a stop's happy passengers draw nothing.
 Next move: give both a colour that reads on light and dark themes
 and check every `*_color` table drawn by `gui_chart_t` for the same clash.
+
+A schedule entry's delete button takes two clicks by node.
+On a row that is not selected,
+`click W.N` on the button selects the row and a second click deletes the stop,
+while `click @X,Y` on the drawn "X" deletes it at once.
+Both queue the same click, at the centre of the node's rectangle for `W.N`,
+so the rectangle `gui_schedule_entry_t`'s `del` reports
+moves when its row is selected.
+Next move: print that rectangle for a selected and an unselected row
+next to where the "X" is drawn.
+
+A way's info window names directions with one letter each
+(`ribi_t::names`: `e S w W N E` for SE, S, SW, NW, N, NE),
+so a player reads `W` as west and `E` as east.
+Next move: print the two-letter compass names from the edge convention
+in `weg_t::info`.
 
 The savegame list deletes a file on one click of "X".
 Next move: ask in a small dialog before deleting,
