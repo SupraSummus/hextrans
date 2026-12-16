@@ -23,10 +23,7 @@ SCENE = re.compile(r"rotationcheck: scene (.+): (\d+) problems$", re.MULTILINE)
 
 # Scenes known to fail, each with its TODO.md entry.
 # The check fails when one of them passes, so the list stays current.
-PENDING = {
-    # TODO.md -> "Way builder routes depend on the rotation of the map"
-    "way off the axes",
-}
+PENDING = set()
 
 
 def find_simutrans():

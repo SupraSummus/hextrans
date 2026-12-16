@@ -241,7 +241,7 @@ bool route_t::find_route(karte_t *welt, const koord3d start, test_driver_t *tdri
 							// discourage 90 degree turns
 							k->g += 10;
 						}
-						else if(ribi_t::is_perpendicular(tmp->dir,current_dir)) {
+						else if(physical_dot_x2(koord(tmp->dir), koord(current_dir)) <= 0) {
 							// discourage v turns heavily
 							k->g += 25;
 						}
@@ -281,30 +281,34 @@ bool route_t::find_route(karte_t *welt, const koord3d start, test_driver_t *tdri
 
 
 // A* heuristic ordering: the 6 hex neighbour directions, the ones
-// pointing closest to the target first, so A* expands them before the
+// pointing closest to `toward` first, so A* expands them before the
 // tie-break layer kicks in.  The score is the physical dot product of
 // the step with the target vector; the axial one would rank by the
 // wrong angle (for a target at (-3, 1), SW 41 degrees off before NW
-// 19 degrees off).
-ribi_t::ribi *get_next_dirs(const koord3d& gr_pos, const koord3d& ziel)
+// 19 degrees off).  Of two steps that score the same, the one clockwise
+// of `toward` goes first, so ties break alike in every rotation of the map.
+ribi_t::ribi *get_next_dirs(koord toward)
 {
 	static ribi_t::ribi next_ribi[6];
-	const koord d = ziel.get_2d() - gr_pos.get_2d();
-	sint32 score[6];
+	sint32 key[6];
 	for (int i = 0; i < 6; i++) {
+		const koord &d = koord::neighbours[i];
+		// the axial determinant has the sign of the physical one,
+		// positive from SE to S, the clockwise order of neighbours[]
+		const bool clockwise = toward.x * d.y - toward.y * d.x > 0;
 		next_ribi[i] = (ribi_t::ribi)(1 << i);
-		score[i] = physical_dot_x2(koord::neighbours[i], d);
+		key[i] = 2 * physical_dot_x2(d, toward) + clockwise;
 	}
 	for (int i = 1; i < 6; i++) {
-		sint32 s = score[i];
-		ribi_t::ribi r = next_ribi[i];
+		const sint32 k = key[i];
+		const ribi_t::ribi r = next_ribi[i];
 		int j = i;
-		while (j > 0 && score[j-1] < s) {
-			score[j] = score[j-1];
+		while (j > 0 && key[j-1] < k) {
+			key[j] = key[j-1];
 			next_ribi[j] = next_ribi[j-1];
 			j--;
 		}
-		score[j] = s;
+		key[j] = k;
 		next_ribi[j] = r;
 	}
 	return next_ribi;
@@ -425,7 +429,7 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 		// mask direction we came from
 		const ribi_t::ribi ribi =  way_ribi  &  ( ~ribi_t::reverse_single(tmp->ribi_from) )  &  tmp->jps_ribi;
 
-		const ribi_t::ribi *next_ribi = get_next_dirs(gr->get_pos(), ziel);
+		const ribi_t::ribi *next_ribi = get_next_dirs(ziel.get_2d() - gr->get_pos().get_2d());
 		for(int r=0; r<6; r++) {
 
 			// a way in our direction?
@@ -467,7 +471,7 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 								// discourage 90 degree turns
 								new_g += 10;
 							}
-							else if (ribi_t::is_perpendicular(tmp->dir, current_dir)) {
+							else if (physical_dot_x2(koord(tmp->dir), koord(current_dir)) <= 0) {
 								// discourage v turns heavily
 								new_g += 25;
 							}

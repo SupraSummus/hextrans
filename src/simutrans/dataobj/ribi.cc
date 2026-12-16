@@ -138,24 +138,6 @@ ribi_t::ribi ribi_type(const koord3d& dir)
 }
 
 
-/**
- * Check if two directions are orthogonal under hex geometry.  Hex
- * has 3 axes (N-S, NE-SW, NW-SE); "perpendicular" is a 2-axis
- * concept with no strict hex equivalent.  We approximate: two
- * straight ribis (single direction or axis-pair) are perpendicular
- * iff together they span more than one hex axis.  This correctly
- * returns false for (N, S) and (N, N|S) — same axis, parallel — and
- * true for any (single, single-on-different-axis) pair.  Callers
- * that used this for square-era 4-way cross-axis logic will see
- * different truth values on the 3rd hex axis (NE-SW) — a gameplay
- * landmine mid-port tracked in TODO.md.
- */
-bool ribi_t::is_perpendicular(ribi x, ribi y)
-{
-	return is_straight(x) && is_straight(y) && !is_straight((ribi)(x | y));
-}
-
-
 sint16 get_sloping_upwards(const slope_t::type slope, const ribi_t::ribi from)
 {
 	// 1 if @p slope is the narrow / wide ramp facing direction @p from

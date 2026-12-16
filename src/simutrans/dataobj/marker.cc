@@ -117,3 +117,69 @@ bool marker_t::test_and_mark(const grund_t *gr)
 	}
 	return false;
 }
+
+
+dir_marker_t dir_marker_t::the_instance;
+dir_marker_t dir_marker_t::second_instance;
+
+
+void dir_marker_t::init(int world_size_x, int world_size_y)
+{
+	cached_size_x = world_size_x;
+	const int new_length = world_size_x * world_size_y;
+	if(  dirs_length != new_length  ) {
+		dirs_length = new_length;
+		delete [] dirs;
+		dirs = dirs_length ? new ribi_t::ribi[dirs_length] : NULL;
+	}
+	if(  dirs  ) {
+		MEMZERON(dirs, dirs_length);
+	}
+	more.clear();
+}
+
+dir_marker_t& dir_marker_t::instance(int world_size_x, int world_size_y)
+{
+	the_instance.init(world_size_x, world_size_y);
+	return the_instance;
+}
+
+dir_marker_t& dir_marker_t::instance_second(int world_size_x, int world_size_y)
+{
+	second_instance.init(world_size_x, world_size_y);
+	return second_instance;
+}
+
+dir_marker_t::~dir_marker_t()
+{
+	delete [] dirs;
+}
+
+bool dir_marker_t::is_marked(const grund_t *gr, ribi_t::ribi d) const
+{
+	if(  gr == NULL  ) {
+		return false;
+	}
+	if(  gr->ist_karten_boden()  ) {
+		return (dirs[gr->get_pos().y * cached_size_x + gr->get_pos().x] & d) != 0;
+	}
+	return (more.get(gr) & d) != 0;
+}
+
+bool dir_marker_t::test_and_mark(const grund_t *gr, ribi_t::ribi d)
+{
+	if(  gr == NULL  ) {
+		return false;
+	}
+	ribi_t::ribi old;
+	if(  gr->ist_karten_boden()  ) {
+		ribi_t::ribi &cell = dirs[gr->get_pos().y * cached_size_x + gr->get_pos().x];
+		old = cell;
+		cell |= d;
+	}
+	else {
+		old = more.get(gr);
+		more.set(gr, (ribi_t::ribi)(old | d));
+	}
+	return (old & d) != 0;
+}

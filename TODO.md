@@ -46,28 +46,6 @@ Then feed the input of `fuzz_command` (see "Command-handling fuzzer")
 through the same check.
 Epic: #287.
 
-## Way builder routes depend on the rotation of the map
-
-The pending scene "way off the axes" of `tools/rotation_check.py`
-takes another route in one rotation.
-The A* loops of `way_builder_t` price a bend by `ribi_type` of the chord
-from grandparent to child,
-which is none for all six 60° bends,
-so zig-zags run free and two bends cost less than one.
-Next move, in one change:
-take `ribi_type(parent, node) | ribi_type(node, child)`, as `route.cc` does,
-and `physical_dot_x2(old, new) <= 0` for the v turn;
-try the steps in the order of `get_next_dirs`,
-ties going clockwise of the target,
-so they break the same way in every rotation;
-and close a tile per incoming step, not per tile.
-The first two alone make
-`test_route_heuristics_way_open_ground_shortest` build nine tiles
-from (15, 11) to (12, 7) where eight are cheaper,
-because a tile closed from the wrong direction is not reopened.
-Measure the AI soak and how often long routes hit `route_t::MAX_STEP`.
-Epic: #297.
-
 ## Bridge double-height policy: art-permissive
 
 `bridge_desc_t::has_double_start()` and `has_double_ramp()` are
@@ -416,14 +394,6 @@ break ties).  Next move: a 60°-family case beside
 `test_way_road_build_parallel_routefinder` that builds a parallel road
 incrementally and asserts the rows stay apart,
 then the candidate fix that passes it without breaking the 120° case.
-
-**`ribi_t::is_perpendicular` 2-axis vs 3-axis.**
-Hex has no 90° relation between axes;
-the predicate is true when x and y lie on different axes.
-The pathfinding in `route.cc` and `wegbauer.cc` calls it
-(for `wegbauer.cc` see "Way builder routes depend on the rotation of the map").
-Next move: per caller, decide whether "different axis" fits
-or the check wants one particular pair of the three axes.
 
 **Vehicle direction enum — compound 2-step displacements.**
 `vehicle_base_t::calc_set_direction(start, end)` is called both with

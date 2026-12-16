@@ -1586,6 +1586,53 @@ void way_builder_t::init_builder(bautyp_t wt, const way_desc_t *b, const tunnel_
 }
 
 
+// The step a route entered @p node by, or all six for a start:
+// a start is closed before any route comes back to it.
+static ribi_t::ribi entry_dirs(const route_t::ANode *node)
+{
+	return node->parent ? node->ribi_from : (ribi_t::ribi)ribi_t::all;
+}
+
+
+// The sum of the offsets from @p pos to the targets,
+// n times the offset to their middle: a direction that turns with the map.
+static koord toward_targets(const vector_tpl<koord3d> &targets, koord pos)
+{
+	koord d(0, 0);
+	for(  koord3d const& t : targets  ) {
+		d += t.get_2d() - pos;
+	}
+	return d;
+}
+
+
+/**
+ * Curve cost of leaving @p node with direction @p dir.
+ * A direction is entry step | exit step:
+ * one bit straight on, two round a bend,
+ * and the same two bits all along a zig-zag of two axes,
+ * as a diagonal on the square grid.
+ */
+static uint32 curve_cost(const route_t::ANode *node, ribi_t::ribi dir, const settings_t &s, bool powerline)
+{
+	if(  node->parent == NULL  ) {
+		return 0;
+	}
+	if(  node->dir != dir  ) {
+		if(  node->parent->dir != node->dir  ) {
+			// discourage double turns
+			return s.way_count_curve + s.way_count_double_curve;
+		}
+		if(  physical_dot_x2( koord(node->dir), koord(dir) ) <= 0  ) {
+			// discourage v turns heavily
+			return s.way_count_curve + s.way_count_90_curve;
+		}
+		return s.way_count_curve;
+	}
+	return powerline  &&  ribi_t::is_bend(dir) ? s.way_count_double_curve : 0;
+}
+
+
 /**
  * this routine uses A* to calculate the best route
  * beware: change the cost and you will mess up the system!
@@ -1635,8 +1682,10 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 
 	static binary_heap_tpl <route_t::ANode *> queue;
 
-	// initialize marker field
-	marker_t& marker = marker_t::instance(welt->get_size().x, welt->get_size().y);
+	// curve costs depend on the step into a tile,
+	// so a tile is closed per direction it was entered by
+	// (the step before that, which the costs also read, is not told apart)
+	dir_marker_t& marker = dir_marker_t::instance(welt->get_size().x, welt->get_size().y);
 
 	// clear the queue (should be empty anyhow)
 	queue.clear();
@@ -1669,6 +1718,7 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 		tmp->f = calc_distance(i, ziel);
 		tmp->g = 0;
 		tmp->dir = 0;
+		tmp->ribi_from = ribi_t::none;
 		tmp->count = 0;
 
 		queue.insert(tmp);
@@ -1692,7 +1742,7 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 	do {
 		route_t::ANode* test_tmp = queue.pop();
 
-		if (marker.test_and_mark(test_tmp->gr)) {
+		if (marker.test_and_mark(test_tmp->gr, entry_dirs(test_tmp))) {
 			// we were already here on a faster route, thus ignore this branch
 			// (trading speed against memory consumption)
 			continue;
@@ -1722,7 +1772,7 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 		next_gr.clear();
 
 		// only one direction allowed ...
-		const ribi_t::ribi straight_dir = tmp->parent != NULL ? ribi_type(gr->get_pos() - tmp->parent->gr->get_pos()) : (ribi_t::ribi)ribi_t::all;
+		const ribi_t::ribi straight_dir = entry_dirs(tmp);
 
 		// pinned to straight_dir after terraforming and on bridge or tunnel ends
 		const bool pinned = (tmp->count & (build_tunnel_bridge | must_build_bridge | build_straight)) != 0;
@@ -1734,8 +1784,9 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 			check_for_bridges = false;
 		}
 
+		const ribi_t::ribi *next_dirs = get_next_dirs( toward_targets( ziel, gr_pos.get_2d() ) );
 		for (uint8 i = 0; i < 6; i++) {
-			const ribi_t::ribi r = ribi_t::nesw[i];
+			const ribi_t::ribi r = next_dirs[i];
 			if ((r & test_dir) == 0) {
 				// not allowed to go this direction
 				continue;
@@ -1806,7 +1857,7 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 			}
 
 			// something valid?
-			if(marker.is_marked(to)) {
+			if(marker.is_marked(to, r)) {
 				continue;
 			}
 
@@ -1842,25 +1893,10 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 			uint32 new_g = tmp->g + r.cost;
 
 			settings_t const& s = welt->get_settings();
-			// check for curves (usually, one would need the lastlast and the last;
-			// if not there, then we could just take the last
-			uint8 current_dir;
+			const ribi_t::ribi exit_step = ribi_type( gr->get_pos(), to->get_pos() );
+			const ribi_t::ribi current_dir = tmp->ribi_from | exit_step;
+			new_g += curve_cost( tmp, current_dir, s, bautyp == leitung );
 			if(tmp->parent!=NULL) {
-				current_dir = ribi_type( tmp->parent->gr->get_pos(), to->get_pos() );
-				if(tmp->dir!=current_dir) {
-					new_g += s.way_count_curve;
-					if(tmp->parent->dir!=tmp->dir) {
-						// discourage double turns
-						new_g += s.way_count_double_curve;
-					}
-					else if(ribi_t::is_perpendicular(tmp->dir,current_dir)) {
-						// discourage v turns heavily
-						new_g += s.way_count_90_curve;
-					}
-				}
-				else if(bautyp==leitung  &&  ribi_t::is_bend(current_dir)) {
-					new_g += s.way_count_double_curve;
-				}
 				// extra malus leave an existing road after only one tile
 				waytype_t const wt = desc->get_wtyp();
 				if (tmp->parent->gr->hat_weg(wt) && !gr->hat_weg(wt) && to->hat_weg(wt)) {
@@ -1869,9 +1905,6 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 						new_g += s.way_count_leaving_way;
 					}
 				}
-			}
-			else {
-				 current_dir = ribi_type( gr->get_pos(), to->get_pos() );
 			}
 
 			const uint32 new_dist = calc_distance( to->get_pos(), ziel );
@@ -1925,6 +1958,7 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 			k->g = new_g;
 			k->f = new_f;
 			k->dir = current_dir;
+			k->ribi_from = exit_step;
 			// count is unused here, use it as flag-variable instead
 			k->count = r.flag;
 
@@ -2256,9 +2290,9 @@ sint32 way_builder_t::intern_calc_route_elevated(const koord3d start, const koor
 
 	static binary_heap_tpl <route_t::ANode *> queue;
 
-	// initialize marker field
-	marker_t& markerbelow = marker_t::instance(welt->get_size().x, welt->get_size().y);
-	marker_t& markerabove = marker_t::instance_second(welt->get_size().x, welt->get_size().y);
+	// closed per direction a tile was entered by, as in intern_calc_route
+	dir_marker_t& markerbelow = dir_marker_t::instance(welt->get_size().x, welt->get_size().y);
+	dir_marker_t& markerabove = dir_marker_t::instance_second(welt->get_size().x, welt->get_size().y);
 
 	// clear the queue (should be empty anyhow)
 	queue.clear();
@@ -2282,6 +2316,7 @@ sint32 way_builder_t::intern_calc_route_elevated(const koord3d start, const koor
 		tmp->f = calc_distance(start, targets);
 		tmp->g = 0;
 		tmp->dir = 0;
+		tmp->ribi_from = ribi_t::none;
 
 		tmp->count = 0;
 
@@ -2298,6 +2333,7 @@ sint32 way_builder_t::intern_calc_route_elevated(const koord3d start, const koor
 		tmp->f = calc_distance(start, targets);
 		tmp->g = 0;
 		tmp->dir = 0;
+		tmp->ribi_from = ribi_t::none;
 
 		tmp->count = is_upperlayer;
 
@@ -2322,7 +2358,7 @@ sint32 way_builder_t::intern_calc_route_elevated(const koord3d start, const koor
 	do {
 		route_t::ANode *test_tmp = queue.pop();
 
-		if(  (test_tmp->count&is_upperlayer?markerabove:markerbelow).test_and_mark(test_tmp->gr)  ) {
+		if(  (test_tmp->count&is_upperlayer?markerabove:markerbelow).test_and_mark(test_tmp->gr, entry_dirs(test_tmp))  ) {
 			// we were already here on a faster route, thus ignore this branch
 			// (trading speed against memory consumption)
 			continue;
@@ -2353,16 +2389,18 @@ DBG_DEBUG("insert to close","(%i,%i,%i)  f=%i",gr->get_pos().x,gr->get_pos().y,g
 		// the four possible directions plus any additional stuff due to already existing brides plus new ones ...
 		next_gr.clear();
 
+		const ribi_t::ribi *next_dirs = get_next_dirs( toward_targets( targets, gr_pos.get_2d() ) );
+
 		//search following the lower layer
 		if(gr) {
 
 			// only one direction allowed ...
-			const ribi_t::ribi straight_dir = tmp->parent!=NULL ? ribi_type(gr->get_pos() - tmp->parent->gr->get_pos()) : (ribi_t::ribi)ribi_t::all;
+			const ribi_t::ribi straight_dir = entry_dirs(tmp);
 
 			const ribi_t::ribi test_dir = compute_test_dir(gr->get_weg_hang(), straight_dir, tmp->parent == NULL, (tmp->count & build_straight) != 0);
 
 			for (uint8 i = 0; i < 6; i++) {
-				const ribi_t::ribi r = ribi_t::nesw[i];
+				const ribi_t::ribi r = next_dirs[i];
 				if ((r & test_dir) == 0) {
 					continue;
 				}
@@ -2374,7 +2412,7 @@ DBG_DEBUG("insert to close","(%i,%i,%i)  f=%i",gr->get_pos().x,gr->get_pos().y,g
 				}
 
 				// something valid?
-				if(markerbelow.is_marked(to)) {
+				if(markerbelow.is_marked(to, r)) {
 					continue;
 				}
 
@@ -2391,12 +2429,12 @@ DBG_DEBUG("insert to close","(%i,%i,%i)  f=%i",gr->get_pos().x,gr->get_pos().y,g
 		if(gu) {
 
 			// only one direction allowed ...
-			const ribi_t::ribi straight_dir = tmp->parent!=NULL ? ribi_type(gu->get_pos() - tmp->parent->gr->get_pos()) : (ribi_t::ribi)ribi_t::all;
+			const ribi_t::ribi straight_dir = entry_dirs(tmp);
 
 			const ribi_t::ribi test_dir = compute_test_dir(gu->get_weg_hang(), straight_dir, tmp->parent == NULL, (tmp->count & build_straight) != 0);
 
 			for (uint8 i = 0; i < 6; i++) {
-				const ribi_t::ribi r = ribi_t::nesw[i];
+				const ribi_t::ribi r = next_dirs[i];
 				if ((r & test_dir) == 0) {
 					continue;
 				}
@@ -2408,7 +2446,7 @@ DBG_DEBUG("insert to close","(%i,%i,%i)  f=%i",gr->get_pos().x,gr->get_pos().y,g
 				}
 
 				// something valid?
-				if(markerabove.is_marked(to)) {
+				if(markerabove.is_marked(to, r)) {
 					continue;
 				}
 
@@ -2433,25 +2471,10 @@ DBG_DEBUG("insert to close","(%i,%i,%i)  f=%i",gr->get_pos().x,gr->get_pos().y,g
 			uint32 new_g = tmp->g + r.cost;
 
 			settings_t const& s = welt->get_settings();
-			// check for curves (usually, one would need the lastlast and the last;
-			// if not there, then we could just take the last
-			uint8 current_dir;
+			const ribi_t::ribi exit_step = ribi_type( gr_pos, to->get_pos() );
+			const ribi_t::ribi current_dir = tmp->ribi_from | exit_step;
+			new_g += curve_cost( tmp, current_dir, s, bautyp == leitung );
 			if(tmp->parent!=NULL) {
-				current_dir = ribi_type( tmp->parent->gr->get_pos(), to->get_pos() );
-				if(tmp->dir!=current_dir) {
-					new_g += s.way_count_curve;
-					if(tmp->parent->dir!=tmp->dir) {
-						// discourage double turns
-						new_g += s.way_count_double_curve;
-					}
-					else if(ribi_t::is_perpendicular(tmp->dir,current_dir)) {
-						// discourage v turns heavily
-						new_g += s.way_count_90_curve;
-					}
-				}
-				else if(bautyp==leitung  &&  ribi_t::is_bend(current_dir)) {
-					new_g += s.way_count_double_curve;
-				}
 				// extra malus leave an existing road after only one tile
 				waytype_t const wt = desc->get_wtyp();
 				if (tmp->parent->gr->hat_weg(wt) && !(gr? gr: gu)->hat_weg(wt) && to->hat_weg(wt)) {
@@ -2460,9 +2483,6 @@ DBG_DEBUG("insert to close","(%i,%i,%i)  f=%i",gr->get_pos().x,gr->get_pos().y,g
 						new_g += s.way_count_leaving_way;
 					}
 				}
-			}
-			else {
-				 current_dir = ribi_type( gr_pos, to->get_pos() );
 			}
 
 			const uint32 new_dist = calc_distance( to->get_pos(), targets );
@@ -2502,6 +2522,7 @@ DBG_DEBUG("insert to close","(%i,%i,%i)  f=%i",gr->get_pos().x,gr->get_pos().y,g
 			k->g = new_g;
 			k->f = new_f;
 			k->dir = current_dir;
+			k->ribi_from = exit_step;
 			// count is unused here, use it as flag-variable instead
 			k->count = r.flag;
 
