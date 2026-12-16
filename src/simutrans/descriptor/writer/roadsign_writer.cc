@@ -16,90 +16,48 @@
 #include "skin_writer.h"
 
 
-static const char* private_sign_directions[] = {"ns", "ew"};
-static const char* traffic_light_directions[] = {"n", "s", "w", "e", "nw", "se", "sw", "ne"};
-static const char* general_sign_directions[] = {"n", "s", "w", "e"};
-
-// parse "<name>[direction][state]" syntax for the states [state_begin, state_end).
-// When required is false, a completely absent first state means "this list is
-// not given" and is fine; a partially given state is an error either way
-void parse_images_2d(slist_tpl<std::string>& keys, tabfileobj_t& obj, roadsign_desc_t::types flags, const char* name, uint8 state_begin, uint8 state_end, bool required)
+// a .dat names the places of a row of the image list, roadsign_desc_t::place:
+// the six edges of a sign, or the three axes of a private way sign's gate
+static std::vector<std::string> place_keys(bool private_way)
 {
-	const char** directions;
-	uint8 dir_cnt; // how many directions are there?
-	if(  flags&roadsign_desc_t::PRIVATE_ROAD  ) {
-		directions = private_sign_directions;
-		dir_cnt = lengthof(private_sign_directions);
-	}
-	else if(  *obj.get("image[ne][0]")  ) {
-		// Assume this is a traffic light.
-		directions = traffic_light_directions;
-		dir_cnt = lengthof(traffic_light_directions);
+	std::vector<std::string> keys;
+	if(  private_way  ) {
+		for(  int axis = 0;  axis < way_image_keys::AXES;  axis++  ) {
+			keys.push_back( way_image_keys::axis_key(axis) );
+		}
 	}
 	else {
-		// Normal road sign or railway signal
-		directions = general_sign_directions;
-		dir_cnt = lengthof(general_sign_directions);
+		for(  uint8 edge = 0;  edge < 6;  edge++  ) {
+			keys.push_back( way_image_keys::ribi_key(1 << edge) );
+		}
 	}
+	return keys;
+}
 
-	for(  uint8 state=state_begin;  state<state_end;  state++  ) {
-		for(  uint8 idx = 0;  idx < dir_cnt;  idx++  ) {
+
+// parse "<name>[<place>][<state>]" for the states from @p state_begin up to the
+// first that has none of its keys, or @p state_end; a state that has one has all
+static void parse_rows(slist_tpl<std::string>& list, tabfileobj_t& obj, const std::vector<std::string>& places, const char* name, uint8 state_begin, uint8 state_end)
+{
+	for(  uint8 state = state_begin;  state < state_end;  state++  ) {
+		std::vector<std::string> row;
+		bool any = false;
+		for(  const std::string &place : places  ) {
 			char buf[64];
-			sprintf(buf, "%s[%s][%i]", name, directions[idx], state);
-			const char* img = obj.get(buf);
-			if(  !*img  ){
-				if(  !required  &&  state==state_begin  &&  idx==0  ) {
-					// the whole list is simply not there
-					return;
-				}
-				if(  state>state_begin+(dir_cnt==2)  &&  idx==0  ) {
-					// Assume all further state numbers are invalid.
-					return;
-				}
-				// image in the middle is missing => fatal error
-				dbg->fatal("roadsign_writer", "%s is missing!", buf);
-			}
-			// append image number
-			keys.append(img);
+			sprintf(buf, "%s[%s][%i]", name, place.c_str(), state);
+			row.push_back(buf);
+			any |= *obj.get(buf) != 0;
 		}
-	}
-}
-
-
-// parse "<name>[number]" syntax
-void parse_images_numbered(slist_tpl<std::string>& keys, tabfileobj_t& obj, const char* name, uint8 group = 4)
-{
-	for (int i = 0; i < 32; i++) {
-		char buf[40];
-		sprintf(buf, "%s[%i]", name, i);
-		const char *str = obj.get(buf);
-		// make sure, there are always 4, 8, 12, ... images (for all directions)
-		if(  !*str  ) {
-			if(  i % group  ) {
-				dbg->fatal("roadsign_writer", "%s count is %d but must be multiple of %d!", name, i, group);
-			}
-			break;
+		if(  !any  ) {
+			return;
 		}
-		keys.append(str);
-	}
-}
-
-
-// parse "<name>[number][variant]" syntax
-void parse_images_numbered_variant(slist_tpl<std::string>& keys, tabfileobj_t& obj, const char* name, uint8 variant, uint8 group = 4)
-{
-	for (int i = 0; i < 32; i++) {
-		char buf[48];
-		sprintf(buf, "%s[%i][%i]", name, i, variant);
-		const char *str = obj.get(buf);
-		// make sure, there are always 4, 8, 12, ... images (for all directions)
-		if(  !*str  ) {
-			if(  i % group  ) {
-				dbg->fatal("roadsign_writer", "%s[..][%i] count is %d but must be multiple of %d!", name, variant, i, group);
+		for(  const std::string &key : row  ) {
+			const char* img = obj.get(key.c_str());
+			if(  !*img  ) {
+				dbg->fatal("roadsign_writer", "%s is missing!", key.c_str());
 			}
-			break;
+			list.append(img);
 		}
-		keys.append(str);
 	}
 }
 
@@ -168,7 +126,7 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 
 	obj_node_t node(this, 28, &parent);
 
-	node.write_version(fp, 6);
+	node.write_version(fp, 7);
 	node.write_uint16(fp, min_speed);
 	node.write_sint64(fp, price);
 	node.write_sint64(fp, maintenance);
@@ -187,80 +145,51 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	write_name_and_copyright(fp, node, obj);
 
 	// add the images
-	slist_tpl<std::string> keys;
+	const bool private_way = (flags & roadsign_desc_t::PRIVATE_ROAD) != 0;
+	const bool signal = (flags & (roadsign_desc_t::SIGN_SIGNAL|roadsign_desc_t::SIGN_PRE_SIGNAL|roadsign_desc_t::SIGN_PRIORITY_SIGNAL|roadsign_desc_t::SIGN_LONGBLOCK_SIGNAL)) != 0;
 
-	// a signal uses the second index of image[..][..] for its states and a
-	// traffic light for its phases; only a plain sign can use it for the
-	// drive-on-left variant. The variant lists live in children of their own,
-	// so the count of the main list keeps meaning what it always meant - which
-	// is also what decides whether a sign is a traffic light
-	const bool plain_or_traffic_light = (flags & (roadsign_desc_t::SIGN_SIGNAL|roadsign_desc_t::SIGN_PRE_SIGNAL|roadsign_desc_t::SIGN_PRIORITY_SIGNAL|roadsign_desc_t::SIGN_LONGBLOCK_SIGNAL|roadsign_desc_t::PRIVATE_ROAD)) == 0;
-	// the optional lists, ordered as roadsign_desc_t::optional_children names them
-	slist_tpl<std::string> optional[13];
-
-	// a traffic light has either the light list, or square-grid art in the
-	// normal list, image[n..ne][phase]; with the light list the normal list is not needed
-	const bool hex_light = plain_or_traffic_light  &&  parse_light_images(optional[11], obj, "lightimage");
-	if(  hex_light  ) {
-		parse_light_images(optional[12], obj, "lightimage_left");
-	}
-	const bool traffic_light = hex_light  ||  (plain_or_traffic_light  &&  *obj.get("image[ne][0]"));
-	const bool plain_sign = plain_or_traffic_light  &&  !traffic_light;
-
-	if(  *obj.get("image[0]")  ) {
-		// image[0] is defined.
-		// assume that images are defined in image[number] syntax.
-		parse_images_numbered(keys, obj, "image");
-	}
-	else {
-		// image[0] is not defined.
-		// assume that images are defined in image[direction][state] syntax.
-		parse_images_2d(keys, obj, flags, "image", 0, plain_sign ? 1 : 8, !hex_light);
-	}
-
-	// the diagonal entries are places and not directions, two for each
-	// direction, so the [direction][state] syntax cannot name them and they
-	// are always numbered
-	parse_images_numbered(optional[0], obj, "diagonal");                 // diagonal[n] ...
-	if(  optional[0].empty()  ) {
-		parse_images_numbered_variant(optional[0], obj, "diagonal", 0);  // ... or diagonal[n][0]
-	}
-	if(  *obj.get("frontimage[0]")  ) {
-		parse_images_numbered(optional[1], obj, "frontimage");
-	}
-	else {
-		parse_images_2d(optional[1], obj, flags, "frontimage", 0, 1, false);
-	}
-	parse_images_numbered_variant(optional[2], obj, "frontdiagonal", 0);
-	if(  optional[2].empty()  ) {
-		parse_images_numbered(optional[2], obj, "frontdiagonal");
-	}
-	if(  plain_sign  ) {
-		parse_images_2d(optional[3], obj, flags, "image", 1, 2, false);
-		parse_images_numbered_variant(optional[4], obj, "diagonal", 1);
-		parse_images_2d(optional[5], obj, flags, "frontimage", 1, 2, false);
-		parse_images_numbered_variant(optional[6], obj, "frontdiagonal", 1);
-	}
-	// NE and SW, which have no place in the lists above: the NE image, then
-	// the SW image for every group of four of the list (the NE-SW gate, closed
-	// then open, for a private way). A traffic light has its own list for them
-	if(  !traffic_light  ) {
-		parse_images_numbered(optional[7], obj, "image_ne_sw", 1);
-		parse_images_numbered(optional[8], obj, "frontimage_ne_sw", 1);
-		if(  plain_sign  ) {
-			parse_images_numbered_variant(optional[9], obj, "image_ne_sw", 1, 1);
-			parse_images_numbered_variant(optional[10], obj, "frontimage_ne_sw", 1, 1);
+	// keys of the square grid and of upstream's layouts, which no hex sign has
+	static const struct { const char* keys[4]; const char* why; } retired[] = {
+		{ { "image[w][0]", "image[e][0]" }, "a sign names its edges n, ne, se, s, sw and nw, where w and e were nw and se; a traffic light has lightimage[<arms>][<state>]" },
+		{ { "image[ns][0]", "image[ew][0]" }, "a private way sign names its axes s_n, se_nw and sw_ne, where ns and ew were s_n and se_nw" },
+		{ { "image[0]", "frontimage[0]" }, "images are named by place and state, image[<edge>][<state>]" },
+		{ { "diagonal[0]", "diagonal[0][0]", "frontdiagonal[0]", "frontdiagonal[0][0]" }, "the hex grid has no diagonal ways" },
+	};
+	for(  const auto &r : retired  ) {
+		for(  const char* key : r.keys  ) {
+			if(  key  &&  *obj.get(key)  ) {
+				dbg->fatal("roadsign_writer", "%s: %s", key, r.why);
+			}
 		}
 	}
 
-	// any other length would silently shift the images instead of failing here;
-	// the light list always has its full length
-	static const char* const optional_names[11] = { "diagonal", "frontimage", "frontdiagonal", "image[..][1]", "diagonal[..][1]", "frontimage[..][1]", "frontdiagonal[..][1]",
-	                                                "image_ne_sw", "frontimage_ne_sw", "image_ne_sw[..][1]", "frontimage_ne_sw[..][1]" };
-	for(  int j=0;  j<11;  j++  ) {
-		const uint32 want = j >= 7 ? keys.get_count()/2 : (j&1) == 0 ? 2*keys.get_count() : keys.get_count();
-		if(  !optional[j].empty()  &&  optional[j].get_count() != want  ) {
-			dbg->fatal("roadsign_writer", "%i %s images given, but the sign needs %i!", optional[j].get_count(), optional_names[j], want);
+	// a signal or a gate uses the second index of image[..][..] for its states;
+	// a plain sign has one state, and uses the index for the drive-on-left variant
+	const uint8 states = signal  ||  private_way ? 8 : 1;
+	const std::vector<std::string> places = place_keys(private_way);
+
+	slist_tpl<std::string> keys;
+	slist_tpl<std::string> optional[roadsign_desc_t::LISTS];
+	parse_rows(keys, obj, places, "image", 0, states);
+	parse_rows(optional[roadsign_desc_t::LIST_FRONT], obj, places, "frontimage", 0, states);
+	if(  states == 1  ) {
+		parse_rows(optional[roadsign_desc_t::LIST_LEFT], obj, places, "image", 1, 2);
+		parse_rows(optional[roadsign_desc_t::LIST_LEFT_FRONT], obj, places, "frontimage", 1, 2);
+	}
+	const bool traffic_light = !signal  &&  !private_way  &&  parse_light_images(optional[roadsign_desc_t::LIST_LIGHT], obj, "lightimage");
+	if(  traffic_light  ) {
+		parse_light_images(optional[roadsign_desc_t::LIST_LIGHT_LEFT], obj, "lightimage_left");
+	}
+	else if(  keys.empty()  ) {
+		dbg->fatal("roadsign_writer", "image[%s][0] is missing!", places[0].c_str());
+	}
+
+	// any other length would silently shift the images instead of failing
+	// here; the light lists always have their full length
+	static const char* const list_names[] = { "frontimage", "image[..][1]", "frontimage[..][1]" };
+	for(  int list = roadsign_desc_t::LIST_FRONT;  list <= roadsign_desc_t::LIST_LEFT_FRONT;  list++  ) {
+		if(  !optional[list].empty()  &&  optional[list].get_count() != keys.get_count()  ) {
+			dbg->fatal("roadsign_writer", "%i %s images given, but the sign needs %i!", optional[list].get_count(), list_names[list], keys.get_count());
 		}
 	}
 
@@ -274,7 +203,7 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	cursorkeys.append(i);
 
 	int last_list = -1;
-	for(  int j=0;  j<(int)lengthof(optional);  j++  ) {
+	for(  int j=0;  j<roadsign_desc_t::LISTS;  j++  ) {
 		if(  !optional[j].empty()  ) {
 			last_list = j;
 		}
