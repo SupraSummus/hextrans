@@ -449,7 +449,9 @@ void grund_t::rotate90()
 	if (obj_count() == 254) {
 		dbg->warning("grund_t::rotate90()", "Too many stuff on (%s)", pos.get_str());
 	}
-	objlist.rotate90_moving();
+	// movers go back in the order they entered, sorted by their turned lanes and headings
+	obj_t *movers[254];
+	const uint8 moving = objlist.take_moving(movers);
 	uint8 trees = 0, offset = 0;
 	for(  uint8 i=0;  i<objlist.get_top();  i++  ) {
 		obj_bei(i)->rotate90();
@@ -462,6 +464,10 @@ void grund_t::rotate90()
 	// if more than one tree on a tile .. resort since offsets changed
 	if(trees > 1) {
 		objlist.sort_trees(offset-trees+1u, trees);
+	}
+	for(  uint8 i=0;  i<moving;  i++  ) {
+		movers[i]->rotate90();
+		objlist.add( movers[i] );
 	}
 }
 

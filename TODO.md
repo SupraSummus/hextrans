@@ -214,11 +214,6 @@ Next move: give the theme six images each in `compass-iso.png` and `compass-map.
 (twelve for the map, flat and isometric),
 the needle on the edge that was N at rotation 0,
 listed in `sim-symbols.dat` and `files_large`.
-`objlist_t::rotate90_moving` still reorders movers with the square
-heading sets (`append_dirs`, `rotated_append_dirs`, `rotated_mirror_dirs`);
-its hex body takes both append tests from `hex_heading_climbs_screen`,
-on the heading before and after the step.
-It only orders drawing, so it can come last.
 
 A footprint is laid out per axis, so the two sides of an axis share its tiles
 and a 60° step lands the origin on another corner:

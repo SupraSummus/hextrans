@@ -90,7 +90,10 @@ public:
 	bool remove(const obj_t* obj);
 	bool loesche_alle(player_t *player,uint8 offset);
 	bool ist_da(const obj_t* obj) const;
-	void rotate90_moving();
+	/// Takes the moving objects off the list and writes them to @p movers
+	/// in the order they entered the tile, so that add() sorts them anew.
+	/// @returns their number
+	uint8 take_moving(obj_t **movers);
 
 	inline uint8 get_top() const {return top;}
 

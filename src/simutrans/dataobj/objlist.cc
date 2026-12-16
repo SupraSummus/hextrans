@@ -620,137 +620,39 @@ bool objlist_t::loesche_alle(player_t *player, uint8 offset)
 }
 
 
-/* Rotates the display order of moving objects 90 deg CW.  The objects
-   themselves are not rotated, that is expected to happen afterwards. */
-void objlist_t::rotate90_moving()
+uint8 objlist_t::take_moving(obj_t **movers)
 {
-	if (capacity < 2)
-		return; // has no obj.some
-
-	uint begin, end;
-	for (begin = 0; begin < top; ++begin) {
-		if (obj.some[begin]->is_moving())
-			break;
-	}
-	for (end = top; end > begin; --end) {
-		if (obj.some[end - 1]->is_moving())
-			break;
-	}
-	if (end - begin < 2)
-		return;
-
-	obj_t **old_some = obj.some;
-	obj_t* temp_some[254];
-	obj.some = temp_some;
-
-	uint old_top = top;
-
-	for (top = 0; top < begin; ++top)
-		obj.some[top] = old_some[top];
-
-	/* intern_add_moving() appends vehicles in the order they
-	   enter a tile.  To sort them back to front it reverses,
-	   i.e. prepends those moving downwards on screen (direction
-	   NE, E, SE, S).  Additionally it sorts vehicles on different
-	   road lanes by their disp_lane, numbers which ascend back to
-	   front.
-
-	   We must maintain the original entry order, reverse vehicles
-	   which were prepended, and insert based on the rotated
-	   disp_lane and direction.  Lane numbers are mirrored when a
-	   vehicle moves to the left side of the screen, so disp_lane
-	   will be mirrored if the current direction is NE, E, SW, or W.
-
-	   The order is lost if vehicles entered the same lane in
-	   different directions, that may cause a visual glitch but
-	   shouldn't really happen. */
-
-	/* Ribi-mask sets: bit i set means direction `1 << i` (= hex edge i)
-	   is a member.  The old code stored membership as `1 << direction`
-	   where `direction` was a single-bit ribi value in 1..8 — fits in
-	   a uint.  Under hex, direction can be up to 32 (NE) and `1 << 32`
-	   is undefined behaviour for a 32-bit uint.  Since a ribi IS a
-	   bitmask already, we just AND the ribi with a mask-of-allowed
-	   directions.  The `northwest` duplicate in the old `append_dirs`
-	   was a leftover from the east→southeast / west→northwest rename:
-	   it used to be `... | (1 << west)` and got mechanically doubled
-	   when `west` became `northwest`.  Removed. */
-	static const ribi_t::ribi append_dirs = (ribi_t::ribi)(
-		ribi_t::southwest | ribi_t::northwest | ribi_t::north);
-	static const ribi_t::ribi rotated_append_dirs = (ribi_t::ribi)(
-		ribi_t::southeast | ribi_t::south |
-		ribi_t::southwest | ribi_t::northwest);
-	static const ribi_t::ribi rotated_mirror_dirs = (ribi_t::ribi)(
-		ribi_t::northeast | ribi_t::southeast |
-		ribi_t::southwest | ribi_t::northwest);
-
-	auto rotated_disp_lane = [] (ribi_t::ribi& dir, const obj_t* o) {
-		auto v = static_cast<const vehicle_base_t*>(o);
-		dir = v->get_direction();
-		uint lane = v->get_disp_lane();
-		return (rotated_mirror_dirs & dir) ? 4 - lane : lane;
-	};
-
-	auto insert = [&] (obj_t *o) {
-		ribi_t::ribi dir, dm;
-		uint lane = rotated_disp_lane(dir, o);
-		uint i;
-
-		// Insert in the same disp_lane, first position.
-		for (i = begin; i < top; ++i) {
-			if (rotated_disp_lane(dm, obj.some[i]) >= lane)
-				break;
+	uint8 n = 0;
+	for (uint8 i = 0; i < top; ++i) {
+		if (bei(i)->is_moving()) {
+			movers[n++] = bei(i);
 		}
-		// Append if the vehicle will move upwards on screen after
-		// rotation, same as in intern_add_moving().
-		if (rotated_append_dirs & dir) {
-			for (; i < top; ++i) {
-				if (rotated_disp_lane(dm, obj.some[i]) > lane)
-					break;
-			}
-		}
-
-		intern_insert_at(o, i);
-	};
-
-	const vehicle_base_t* v;
-	auto disp_lane = [&v] (const obj_t* o) {
-		v = static_cast<const vehicle_base_t*>(o);
-		return v->get_disp_lane();
-	};
-
-	uint prev_lane = disp_lane(old_some[begin]);
-
-	for (uint i = begin; i < end;) {
-		uint prepended_begin = i;
-		uint lane;
-
-		// Find the first appended vehicle.
-		for (; i < end; ++i) {
-			lane = disp_lane(old_some[i]);
-			if (lane != prev_lane)
-				break;
-			if (append_dirs & v->get_direction())
-				break;
-		}
- 
-		for (uint j = i; j > prepended_begin; --j) {
-			insert(old_some[j - 1]);
-		}
-		for (; i < end; ++i) {
-			lane = disp_lane(old_some[i]);
-			if (lane != prev_lane)
-				break;
-			insert(old_some[i]);
-		}
-
-		prev_lane = lane;
 	}
 
-	while (top < old_top)
-		obj.some[top++] = old_some[end++];
-	memcpy(old_some, obj.some, sizeof(void*) * top);
-	obj.some = old_some;
+	/* intern_add_moving() keeps each disp_lane in one run: those heading
+	   down the screen first, last in first, then those heading up, first
+	   in first.  The order is lost if vehicles entered the same lane in
+	   different directions, that may cause a visual glitch but shouldn't
+	   really happen. */
+	auto vehicle = [] (const obj_t *o) { return static_cast<const vehicle_base_t*>(o); };
+	for (uint8 run = 0; run < n; ) {
+		const uint8 lane = vehicle(movers[run])->get_disp_lane();
+		uint8 up = run;
+		while (up < n  &&  vehicle(movers[up])->get_disp_lane() == lane  &&  !hex_heading_climbs_screen(vehicle(movers[up])->get_direction())) {
+			++up;
+		}
+		uint8 end = up;
+		while (end < n  &&  vehicle(movers[end])->get_disp_lane() == lane) {
+			++end;
+		}
+		std::reverse(movers + run, movers + up);
+		run = end;
+	}
+
+	for (uint8 i = 0; i < n; ++i) {
+		remove(movers[i]);
+	}
+	return n;
 }
 
 
