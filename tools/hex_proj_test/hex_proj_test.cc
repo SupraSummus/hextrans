@@ -76,25 +76,31 @@ static void test_forward_neighbours()
 
 // ---- 2b. Draw order of objects moving on a tile ----------------------------
 
-// hex_heading_climbs_screen picks which end of a tile's object list a
-// vehicle entering the tile goes to (objlist_t::intern_add_moving): one
-// heading up the screen is appended, one heading down is prepended.  It
-// has to follow the sign of the projected step for every edge.  The
-// square-era rule appended N and NW only, which sent NE (3u, -u) down.
-static void test_heading_climbs_screen()
+// hex_heading_climbs_screen picks which end of its disp_lane a vehicle
+// entering a tile joins, hex_heading_left mirrors the disp_lane.  Both
+// follow the projected step of every edge and bend chord, and put a
+// heading and its reverse on opposite sides, also where the step is level
+// or vertical.  The square-era rule appended N and NW only, which sent
+// NE (3u, -u) down.
+static void test_heading_halves()
 {
-	static const char *const names[] = { "SE", "S", "SW", "NW", "N", "NE" };
 	for (int i = 0; i < 6; i++) {
-		const ribi_t::ribi dir = (ribi_t::ribi)(1 << i);
-		const sint32 sy = hex_screen_dy(koord::neighbours[i].x, koord::neighbours[i].y, W);
-		if (sy == 0 || hex_heading_climbs_screen(dir) != (sy < 0)) {
-			std::fprintf(stderr,
-				"heading %s: screen dy = %d, hex_heading_climbs_screen = %d\n",
-				names[i], sy, (int)hex_heading_climbs_screen(dir));
-			std::abort();
+		const ribi_t::ribi edge = (ribi_t::ribi)(1 << i);
+		for (ribi_t::ribi dir : { edge, (ribi_t::ribi)(edge | (1 << ((i + 1) % 6))) }) {
+			const ribi_t::ribi back = ribi_t::backward(dir);
+			const koord k(dir);
+			const sint32 sx = hex_screen_dx(k.x, W);
+			const sint32 sy = hex_screen_dy(k.x, k.y, W);
+			const bool up = hex_heading_climbs_screen(dir);
+			const bool left = hex_heading_left(dir);
+			if (  (sy != 0  &&  up != (sy < 0))  ||  up == hex_heading_climbs_screen(back)
+			   ||  (sx != 0  &&  left != (sx < 0))  ||  left == hex_heading_left(back)  ) {
+				std::fprintf(stderr, "heading %d: screen (%d, %d), climbs %d, left %d\n",
+					(int)dir, sx, sy, (int)up, (int)left);
+				std::abort();
+			}
 		}
 	}
-	assert(!hex_heading_climbs_screen(ribi_t::none));
 }
 
 
@@ -557,7 +563,7 @@ int main()
 {
 	test_forward_unit_steps();
 	test_forward_neighbours();
-	test_heading_climbs_screen();
+	test_heading_halves();
 	test_round_trip();
 	test_inverse_noise();
 	test_inverse_picks_screen_closest();

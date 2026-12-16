@@ -176,10 +176,9 @@ void pedestrian_t::rdwr(loadsave_t *file)
 
 void pedestrian_t::calc_disp_lane()
 {
-	// walking in the back or the front.  HEX-PORT: "heading left on
-	// screen" under the 2:1 isometric hex projection is S, SW, or NW.
+	// walking in the back or the front
 	disp_lane = on_left ? 0 : 4;
-	if ((direction & (ribi_t::south | ribi_t::southwest | ribi_t::northwest)) != 0)
+	if (hex_heading_left(direction))
 		disp_lane ^= 4;
 }
 
