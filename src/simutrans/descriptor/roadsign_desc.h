@@ -35,6 +35,7 @@
  * 13   Drive-on-left NE and SW image list (optional)
  * 14   Drive-on-left NE and SW front image list (optional)
  * 15   Traffic light image list (optional, see get_light_image_id)
+ * 16   Drive-on-left traffic light image list (optional)
  */
 class roadsign_desc_t : public obj_desc_transport_infrastructure_t {
 	friend class roadsign_reader_t;
@@ -99,7 +100,8 @@ public:
 		CHILD_NE_SW_FRONT         = 12,
 		CHILD_NE_SW_LEFT          = 13,
 		CHILD_NE_SW_LEFT_FRONT    = 14,
-		CHILD_LIGHT               = 15
+		CHILD_LIGHT               = 15,
+		CHILD_LIGHT_LEFT          = 16
 	};
 
 	/*
@@ -237,10 +239,15 @@ public:
 	 *
 	 * A light without this list has the square-grid art of the normal list,
 	 * which roadsign_t::calc_image folds the hex junction onto.
+	 *
+	 * The drive-on-left list has the same layout; an image it lacks falls
+	 * back to the right-hand one, as for the other left lists.
 	 */
-	image_id get_light_image_id(uint8 state, ribi_t::ribi half_arms) const
+	image_id get_light_image_id(uint8 state, ribi_t::ribi half_arms, bool left) const
 	{
-		return optional_image( CHILD_LIGHT, LIGHT_SLOTS*state + half_arms );
+		const uint16 index = LIGHT_SLOTS*state + half_arms;
+		const image_id img = left ? optional_image( CHILD_LIGHT_LEFT, index ) : IMG_EMPTY;
+		return img != IMG_EMPTY ? img : optional_image( CHILD_LIGHT, index );
 	}
 
 	/**

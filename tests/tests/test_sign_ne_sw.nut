@@ -43,6 +43,24 @@ function sign_images_at(pos)
 
 // Whether the sign or signal on the tile has an image behind the vehicles
 // (back) and one before them (front).
+// Calls @p f with drive-on-left on and returns its result. Drive-on-left is
+// off again afterwards even if @p f fails, as the next tests expect.
+function with_drive_on_left(f)
+{
+	ASSERT_TRUE(debug.set_drive_on_left(true))
+	local result
+	try {
+		result = f()
+	}
+	catch (e) {
+		debug.set_drive_on_left(false)
+		throw e
+	}
+	debug.set_drive_on_left(false)
+	return result
+}
+
+
 function ASSERT_SIGN_DRAWN(pos, back, front)
 {
 	local t = tile_x(pos.x, pos.y, pos.z)
@@ -259,6 +277,35 @@ function test_sign_oneway_ne_sw_art()
 }
 
 
+// Under drive-on-left a one-way sign draws NE and SW from the [..][1] lists
+// of image_ne_sw and frontimage_ne_sw, and falls back to the right-hand
+// image where they have none: both directions show both images.
+function test_sign_oneway_ne_sw_art_left()
+{
+	local pl = player_x(0)
+	local wayremover = command_x(tool_remove_way)
+	local road = way_desc_x("dirt_road")
+	local sign = sign_desc_x("test_oneway_ne_sw")
+	local ne_sw = coord3d(4, 4, 0)
+
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(6, 2, 0), coord3d(2, 6, 0), road, true), null)
+
+	// facing SW (the first click), then NE
+	with_drive_on_left(function() {
+		foreach (d in [dir.southwest, dir.northeast]) {
+			ASSERT_EQUAL(command_x.build_sign_at(pl, ne_sw, sign), null)
+			ASSERT_EQUAL(tile_x(ne_sw.x, ne_sw.y, ne_sw.z).find_object(mo_roadsign).get_dirs(), d)
+			ASSERT_SIGN_DRAWN(ne_sw, true, true)
+		}
+	})
+
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, ne_sw), null)
+	ASSERT_EQUAL(wayremover.work(pl, coord3d(6, 2, 0), coord3d(2, 6, 0), "" + wt_road), null)
+
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_sign_private_way_ne_sw()
 {
 	local pl = player_x(0)
@@ -455,20 +502,33 @@ function test_sign_trafficlight_ne_sw()
 
 // test_trafficlight_arms draws the arms behind the vehicles and those before
 // them as lightimage[<arms>][<state>], and has art for these only
-function test_sign_trafficlight_ne_sw_art()
+// Asserts that the junctions of observe_trafficlight_junctions, seen as
+// @p seen, show an image in the states @p art lists for the arms of the key.
+function ASSERT_TRAFFICLIGHT_ART(seen, art)
 {
-	// the states with art, by the arms of the key
-	local art = { nw_n_ne = [0, 1, 5], se_s_sw = [1, 2], ne = [2, 4], se_sw = [4, 5], n = [3, 4], se_s = [0, 3] }
 	// the arms of each junction behind the vehicles and before them
 	local halves = [["nw_n_ne", "se_s_sw"], ["ne", "se_sw"], ["n", "se_s"]]
-
-	local seen = observe_trafficlight_junctions(sign_desc_x("test_trafficlight_arms"))
 	foreach (i, h in halves) {
 		foreach (st, v in seen[i]) {
 			ASSERT_EQUAL(v[1] != -1, art[h[0]].find(st) != null)
 			ASSERT_EQUAL(v[2] != -1, art[h[1]].find(st) != null)
 		}
 	}
+}
+
+
+function test_sign_trafficlight_ne_sw_art()
+{
+	local seen = observe_trafficlight_junctions(sign_desc_x("test_trafficlight_arms"))
+	ASSERT_TRAFFICLIGHT_ART(seen, { nw_n_ne = [0, 1, 5], se_s_sw = [1, 2], ne = [2, 4], se_sw = [4, 5], n = [3, 4], se_s = [0, 3] })
+}
+
+
+// Under drive-on-left the lightimage_left art adds to the light list's.
+function test_sign_trafficlight_ne_sw_art_left()
+{
+	local seen = with_drive_on_left(@() observe_trafficlight_junctions(sign_desc_x("test_trafficlight_arms")))
+	ASSERT_TRAFFICLIGHT_ART(seen, { nw_n_ne = [0, 1, 2, 5], se_s_sw = [1, 2], ne = [2, 4], se_sw = [0, 4, 5], n = [1, 3, 4], se_s = [0, 3] })
 }
 
 

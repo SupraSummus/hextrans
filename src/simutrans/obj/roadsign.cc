@@ -422,8 +422,8 @@ void roadsign_t::calc_image()
 		weg_t *str=gr->get_weg(road_wt);
 		if(  str  &&  desc->has_light_images()  ) {
 			const ribi_t::ribi arms = str->get_ribi_unmasked();
-			foreground_image = desc->get_light_image_id( state, arms & ribi_t::lower_half );
-			tmp_image        = desc->get_light_image_id( state, arms & ribi_t::upper_half );
+			foreground_image = desc->get_light_image_id( state, arms & ribi_t::lower_half, left_variant );
+			tmp_image        = desc->get_light_image_id( state, arms & ribi_t::upper_half, left_variant );
 		}
 		else if(str) {
 			// square-grid art: images of the N, S, SE and NW arms in the

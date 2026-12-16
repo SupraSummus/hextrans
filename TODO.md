@@ -203,27 +203,6 @@ and smooth the new slots alone;
 then count the corners with the probe,
 or a `debug` hook that reads a vertex slot, in a test.
 
-## Engine → pakset descriptor boundary
-
-Code above the descriptors passes a full 6-bit ribi,
-and each descriptor maps it onto the art it has;
-a `ribi < 16` check on the simulation side is square-grid residue.
-Writers name directions with `descriptor/way_image_keys.h`:
-a set of edges by `ribi_key`, an axis by `axis_key`.
-
-**Drive on the left** has no test for the NE and SW art of signs:
-a script can read the drive-on-left setting
-(`settings.get_drive_on_left`) but not set it.
-A traffic light drawn from the light list has no left variant at all:
-it ignores `offset_left`
-and shows its posts where the pak drew them for right-hand traffic.
-Next move: a setter in `api_settings.cc`,
-then a drive-on-left variant of `test_sign_oneway_ne_sw_art`
-with `image_ne_sw[n][1]` entries,
-and a `lightimage_left[arms][state]` list
-that `roadsign_desc_t::get_light_image_id` reads under drive on the left,
-tested the same way with `test_trafficlight_arms`.
-
 ## ribi_t — audit surfaces
 
 These are the shim / stub patterns spread across the caller port
