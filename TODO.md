@@ -993,7 +993,7 @@ with the single-height slope (`wh`) and every deck one level up,
 although `way_builder_t` builds delta-2 ramps from flat ground
 where the span needs them.
 Next move: ask `bridge_builder_t::can_build_bridge` for the height of each
-gap in the preview, pass `bridge_builder_t::ramp_for_climb` as `wh` and
+gap in the preview, pass `slope_type(zv, height - z)` as `wh` and
 `-(height - z) * TILE_HEIGHT_STEP` as the deck offset,
 as `tool_build_bridge_t::mark_tiles` now does for its ramps.
 Neither preview is reachable from the script API;

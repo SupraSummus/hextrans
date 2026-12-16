@@ -1375,9 +1375,9 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 						||  (gr1->get_leitung()  &&  !gr1->get_leitung()->get_desc()->has_double_slopes())  ) {
 						return NOTICE_TILE_FULL;
 					}
-					new_slope = slope_t::narrow_to_double(slope_type(ribis));
+					new_slope = slope_type(ribis, 2);
 				}
-				else if(  gr1->get_weg_hang() == slope_t::narrow_to_double(slope_type( ribi_t::backward(ribis) ))  ) {
+				else if(  gr1->get_weg_hang() == slope_type(ribi_t::backward(ribis), 2)  ) {
 					new_pos.z++;
 					if(  welt->lookup(new_pos)  ) {
 						return NOTICE_TILE_FULL;
@@ -1395,7 +1395,7 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 						return NOTICE_TILE_FULL;
 					}
 				}
-				else if(  gr1->get_grund_hang() == slope_t::narrow_to_double(slope_type(ribis))  ) {
+				else if(  gr1->get_grund_hang() == slope_type(ribis, 2)  ) {
 					if(  pos.z == water_hgt  &&  !gr1->ist_tunnel()  ) {
 						return NOTICE_TILE_FULL;
 					}
@@ -1415,7 +1415,7 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 						||  (gr1->get_leitung()  &&  !gr1->get_leitung()->get_desc()->has_double_slopes())  ) {
 						return NOTICE_TILE_FULL;
 					}
-					new_slope = slope_t::narrow_to_double(slope_type( ribi_t::backward(ribis) ));
+					new_slope = slope_type(ribi_t::backward(ribis), 2);
 					new_pos.z--;
 					if(  welt->lookup(new_pos)  ) {
 						return NOTICE_TILE_FULL;
@@ -3337,7 +3337,7 @@ void tool_build_bridge_t::mark_tiles( player_t *player, const koord3d &start, co
 	uint8 max_height = slope ?  slope_t::max_diff(slope) : bridge_height-start.z;
 
 	zeiger_t *way = new zeiger_t(start, player );
-	const bridge_desc_t::img_t img0 = desc->get_end( slope, slope, slope ? slope_t::flat : bridge_builder_t::ramp_for_climb(zv, max_height) );
+	const bridge_desc_t::img_t img0 = desc->get_end( slope, slope, slope ? slope_t::flat : slope_type(zv, max_height) );
 
 	gr->obj_add( way );
 	set_bridge_piece_images( way, desc, img0 );
@@ -3394,7 +3394,7 @@ void tool_build_bridge_t::mark_tiles( player_t *player, const koord3d &start, co
 
 	if(  gr->ist_karten_boden()  &&  end.z + end_max_height == start.z + max_height  ) {
 		zeiger_t *way = new zeiger_t(end, player );
-		const bridge_desc_t::img_t img1 = desc->get_end( end_slope, end_slope, end_slope ? slope_t::flat : bridge_builder_t::ramp_for_climb(-zv, pos.z-end.z) );
+		const bridge_desc_t::img_t img1 = desc->get_end( end_slope, end_slope, end_slope ? slope_t::flat : slope_type(-zv, pos.z-end.z) );
 		gr->obj_add( way );
 		set_bridge_piece_images( way, desc, img1 );
 		if(  gr->get_grund_hang() != 0  ) {

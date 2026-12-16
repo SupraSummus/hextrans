@@ -809,6 +809,14 @@ slope_t::type slope_type(koord dir);
  */
 slope_t::type slope_type(ribi_t::ribi);
 
+/**
+ * The ramp that climbs @p height levels going in direction @p dir:
+ * flat, narrow or planar double for 0, 1 or 2.
+ * Upstream's `slope_type(dir) * height`, see slope_t::narrow_to_double.
+ */
+slope_t::type slope_type(koord dir, sint8 height);
+slope_t::type slope_type(ribi_t::ribi dir, sint8 height);
+
 
 /// Canonical slope_t for image lookup when a way crosses @p sl along @p r.
 /// Pass-through for the 18 named slopes (narrow / wide / double).  For

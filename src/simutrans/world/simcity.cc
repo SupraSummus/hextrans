@@ -3516,16 +3516,6 @@ void stadt_t::generate_private_cars(koord pos, koord target)
  * built/extends a road and maybe changes the neighbouring tile to continue it as far as possible
  * @param k Bauposition
  */
-// Edge-ramp slope ascending in @p r by @p delta steps.  flat / narrow
-// / planar `*_double` for delta 0 / 1 / 2; higher fatals in
-// `narrow_to_double`, so callers cap to the way's `has_double_slopes`.
-static inline slope_t::type ramp_slope(ribi_t::ribi r, sint8 delta)
-{
-	if (delta == 0) return slope_t::flat;
-	return delta == 2 ? slope_t::narrow_to_double(slope_type(r)) : slope_type(r);
-}
-
-
 bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 {
 	grund_t* bd = welt->lookup_kartenboden(k);
@@ -3667,7 +3657,7 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 										const sint8 delta = abs(target_h - target_h2);
 										const ribi_t::ribi up = target_h > target_h2 ? ribi_t::nesw[r] : ribi_t::backward(ribi_t::nesw[r]);
 										bd->set_pos(koord3d(k, base));
-										bd->set_grund_hang(ramp_slope(up, delta));
+										bd->set_grund_hang(slope_type(up, delta));
 									}
 								}
 								else {
@@ -3718,7 +3708,7 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 									}
 									else {
 										// we make a down slope
-										bd->set_grund_hang(ramp_slope(ribi_t::nesw[r], target_h - bd->get_hoehe()));
+										bd->set_grund_hang(slope_type(ribi_t::nesw[r], target_h - bd->get_hoehe()));
 									}
 								}
 								else if (bd->get_hoehe() == target_h) {
@@ -3729,7 +3719,7 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 									}
 									if (next_h >= bd->get_hoehe()) {
 										// at least three raised corners => up slope
-										bd->set_grund_hang(ramp_slope(ribi_t::backward(ribi_t::nesw[r]), min(next_h - bd->get_hoehe(), max_step)));
+										bd->set_grund_hang(slope_type(ribi_t::backward(ribi_t::nesw[r]), min(next_h - bd->get_hoehe(), max_step)));
 									}
 									else {
 										bd->set_grund_hang(slope_t::flat);
@@ -3739,7 +3729,7 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 									// bd height higher than target — lower with up slope
 									const sint8 max_h = bd->get_hoehe() + slope_t::max_diff(bd->get_grund_hang());
 									bd->set_pos(koord3d(k, target_h));
-									bd->set_grund_hang(ramp_slope(ribi_t::backward(ribi_t::nesw[r]), min(max_h - target_h, max_step)));
+									bd->set_grund_hang(slope_type(ribi_t::backward(ribi_t::nesw[r]), min(max_h - target_h, max_step)));
 									for (int i = 0; i < bd->obj_count(); i++) {
 										bd->obj_bei(i)->set_pos(bd->get_pos());
 									}
@@ -3936,15 +3926,11 @@ bool stadt_t::test_and_build_cityroad(koord start, koord end)
 	for (sint8 i = 0; i <= length; i++) {
 		grund_t* gr = welt->lookup_kartenboden(start + dir*i);
 		if (i < length && heights[i] < heights[i + 1]) {
-			slope_t::type s = slope_type(dir);
-			if (heights[i+1] - heights[i] == 2) s = slope_t::narrow_to_double(s);
-			gr->set_grund_hang(s);
+			gr->set_grund_hang(slope_type(dir, heights[i+1] - heights[i]));
 			gr->calc_image();
 		}
 		else if (i > 0 && heights[i - 1] > heights[i]) {
-			slope_t::type s = slope_type(-dir);
-			if (heights[i-1] - heights[i] == 2) s = slope_t::narrow_to_double(s);
-			gr->set_grund_hang(s);
+			gr->set_grund_hang(slope_type(-dir, heights[i-1] - heights[i]));
 			gr->calc_image();
 		}
 		else if (gr->get_grund_hang()) {
