@@ -98,13 +98,13 @@ function ai_site_build_coast(pl, k, f, n)
 {
 	set_dock_water(pl, k, f[0], n, cl_water)
 	ASSERT_EQUAL(command_x.set_slope(pl, k, f[1]), null)
-	aitest_set_water_hgt(k.x, k.y, k.z)
+	aitest_set_water_hgt(k, k.z)
 }
 
 
 function ai_site_remove_coast(pl, k, f, n, ground_water)
 {
-	aitest_set_water_hgt(k.x, k.y, ground_water)
+	aitest_set_water_hgt(k, ground_water)
 	ASSERT_EQUAL(command_x.set_slope(pl, k, slope.flat), null)
 	set_dock_water(pl, k, f[0], n, cl_mediterran)
 }
@@ -146,7 +146,7 @@ function test_ai_site_harbour_all_faces()
 	local slot = ai_site_make_ai()
 	local pl = player_x(0)
 	local k = coord3d(8, 8, 0)
-	local ground_water = aitest_get_water_hgt(k.x, k.y)
+	local ground_water = aitest_get_water_hgt(k)
 
 	foreach (f in dock_faces()) {
 		local v = dir.to_coord(f[0])
@@ -175,7 +175,7 @@ function test_ai_site_harbour_search_window_is_a_disc()
 	local slot = ai_site_make_ai()
 	local pl = player_x(0)
 	local face = ai_site_face(dir.south)
-	local ground_water = aitest_get_water_hgt(0, 0)
+	local ground_water = aitest_get_water_hgt(coord(0, 0))
 
 	// With no water on the line, the shore point is its end.  The coast is 4
 	// steps from it along (-1,-1), which is 8 steps, or along (-1,+1), which
@@ -202,7 +202,7 @@ function test_ai_site_harbour_run_length_after_ne_sw_shore()
 {
 	local slot = ai_site_make_ai()
 	local pl = player_x(0)
-	local ground_water = aitest_get_water_hgt(0, 0)
+	local ground_water = aitest_get_water_hgt(coord(0, 0))
 
 	// the search finds the SW shore first and then the S shore, which is
 	// closer to the destination
@@ -231,7 +231,7 @@ function test_ai_site_harbour_second_direction()
 	local slot = ai_site_make_ai()
 	local pl = player_x(0)
 	local k = coord3d(8, 8, 0)
-	local ground_water = aitest_get_water_hgt(k.x, k.y)
+	local ground_water = aitest_get_water_hgt(k)
 	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0].get_name()
 	local length = 2
 

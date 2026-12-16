@@ -552,6 +552,17 @@ namespace script_api {
 		static void koord_sq2w(koord &);
 
 		/**
+		 * rotate a difference of two world tiles to the original one:
+		 * turned like a direction, without the shift of koord_w2sq
+		 */
+		static void vector_w2sq(koord &);
+
+		/**
+		 * rotate a difference of two original tiles to the world one
+		 */
+		static void vector_sq2w(koord &);
+
+		/**
 		 * rotate actual world coordinates direction to original direction
 		 */
 		static void ribi_w2sq(ribi_t::ribi &r);
