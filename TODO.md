@@ -736,11 +736,14 @@ and fail on NE-SW shores the same way;
 pass the `max_length` that `create_ship_transport_vehicle` passes,
 together with the harbour reuse fix below.
 
-`sqai_rail` needs a redesign:
-its `check_station` reads the removed `dir.east` / `dir.west`,
-and its double-track and station-extension code
-is built on square offsets and the old straight ribis 5 / 10.
-Hide it from the AI picker until then.
+`sqai_rail` refuses to load on the hex grid
+(a `throw` at the top of its `ai.nut`):
+its double track and station extensions are built on square offsets
+and the old straight ribis 5 / 10,
+and its `check_station` reads the removed `dir.east` / `dir.west`.
+Whether to port it, keep it refusing or remove it is decision #420.
+A port rebuilds those parts on the three hex axes
+and drives its `rail_connector_t` through `ai_eval` in `test_ai_scripted.nut`.
 
 `sqai`'s harbour code
 (`ship_connector_t.build_harbour`, `finder.check_harbour_place`)

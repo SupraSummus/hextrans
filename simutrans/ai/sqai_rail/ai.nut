@@ -13,6 +13,10 @@ ai.short_description <- "AI player implementation road/ship/rail"
 ai.author <- "dwachs/Andarix"
 ai.version <- "0.10.2.2"
 
+// Its stations and double track are built on square offsets,
+// so it refuses to load on the hex grid; see TODO.md.
+throw "sqai_rail is not ported to the hex grid"
+
 // includes
 include("basic")  // .. definition of basic node classes
 include("astar")  // .. route search for way building etc
