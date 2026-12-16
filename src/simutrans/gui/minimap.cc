@@ -1728,7 +1728,7 @@ void minimap_t::draw(scr_coord pos)
 			koord3d fab_tl_pos = f->get_pos();
 			if (grund_t *gr = world->lookup(f->get_pos())) {
 				if (gebaeude_t* gb = gr->find<gebaeude_t>()) {
-					fab_tl_pos = gb->get_pos() - gb->get_tile()->get_offset();
+					fab_tl_pos = gb->get_pos() - gb->get_offset();
 				}
 			}
 			scr_coord fab_pos = map_to_screen_coord( fab_tl_pos.get_2d() );

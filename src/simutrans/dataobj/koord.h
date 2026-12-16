@@ -702,11 +702,4 @@ public:
 	iterator end()   const { return iterator(this, koord(lo.x, (sint16)(hi.y + 1))); }
 };
 
-
-// The engine names a footprint by its origin; a frame turned by half a turn
-// sees that tile as the far corner.
-static inline koord footprint_origin(const koord corner, const footprint_t &fp, const bool far_corner)
-{
-	return far_corner ? corner - fp.far_corner() : corner;
-}
 #endif

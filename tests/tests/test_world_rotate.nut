@@ -245,10 +245,8 @@ function test_world_rotate_roundtrip()
 	ASSERT_TRUE(debug.rotate_map(3))
 	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), turned)
 
-	// The factory turns by half turns only.  Without it everything takes
-	// single steps: six of them, each leaving the snapshot as it is.
-	ASSERT_FALSE(debug.rotate_map(1))
-	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 0, 0)), null)
+	// everything takes single steps: six of them, each leaving the
+	// snapshot as it is
 	before = rotate_snapshot()
 	for (local i = 0; i < 6; i++) {
 		ASSERT_TRUE(debug.rotate_map(1))
@@ -276,6 +274,7 @@ function test_world_rotate_roundtrip()
 	TUNNEL_RIDGE(pl, 2, 4, 7, false)
 	lower_hex_tile(pl, 11, 6, 0)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, 0, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 0, 0)), null)
 	rotate_remove_city(public_pl)
 	rotate_remove_ways(public_pl, wt_rail)
 	// the ramps, once the roads the bridge laid on their neighbours are gone
@@ -284,5 +283,44 @@ function test_world_rotate_roundtrip()
 	ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(4, 7, 1)), null)
 	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(4, 6, 1), 1), null)
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// The tiles of the house at `site`, as the script sees them, with their layouts.
+function rotate_house_tiles(site)
+{
+	local house = tile_x(site.x, site.y, site.z).find_object(mo_building)
+	ASSERT_TRUE(house != null)
+	local tiles = []
+	foreach (t in house.get_tile_list()) {
+		tiles.append(rotate_str(t) + "/layout" + t.find_object(mo_building).get_layout())
+	}
+	tiles.sort()
+	return tiles
+}
+
+
+// After each 60° step, TEST_RES_3x2 facing NE, which it has no images for,
+// stands where building it anew puts it.
+function test_world_rotate_house_turned()
+{
+	local public_pl = player_x(1)
+	local site = coord3d(10, 6, 0)
+
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(3, 3, 0), "0"), null)
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, site, "14TEST_RES_3x2"), null)
+	local before = rotate_house_tiles(site)
+	ASSERT_EQUAL(before.len(), 6)
+	for (local i = 0; i < 6; i++) {
+		ASSERT_TRUE(debug.rotate_map(1))
+		ASSERT_SNAPSHOT_EQUAL(rotate_house_tiles(site), before)
+		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, site), null)
+		ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, site, "14TEST_RES_3x2"), null)
+		ASSERT_SNAPSHOT_EQUAL(rotate_house_tiles(site), before)
+	}
+
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, site), null)
+	clear_townhall_and_roads(public_pl, 3, 3)
 	RESET_ALL_PLAYER_FUNDS()
 }

@@ -473,10 +473,11 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 {
 	gebaeude_t* first_building = NULL;
 
-	uint8 layout = desc->adjust_layout(org_layout);
-	// the footprint of the folded layout, which the tiles it gets fit:
-	// tile (x, y) of the layout stands at pos + fp.at(x, y)
-	const footprint_t fp = desc->get_footprint(layout);
+	// the building faces the side org_layout names, with the images of the
+	// layout it folds onto: tile (x, y) of that layout stands at pos + fp.at(x, y)
+	const uint8 layout = desc->adjust_layout(org_layout);
+	const ribi_t::ribi facing = desc->get_facing(org_layout);
+	const footprint_t fp = desc->get_footprint(org_layout);
 	bool needs_ground_recalc = false;
 
 	if (desc->is_city_building()) {
@@ -492,7 +493,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 		}
 		// now build it
 		vector_tpl<const building_desc_t*>ex;
-		return city->build_city_house(koord3d(pos, base_height), desc, layout, 0, &ex);
+		return city->build_city_house(koord3d(pos, base_height), desc, org_layout, 0, &ex);
 	}
 
 	sint8 base_h = -128;
@@ -534,6 +535,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 			continue;
 		}
 		gebaeude_t *gb = new gebaeude_t(koord3d(pos + d,base_h), player, tile);
+		gb->set_facing(facing);
 		if (first_building == NULL) {
 			first_building = gb;
 		}
@@ -702,7 +704,7 @@ gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d
 			if(  gb  &&  gb->get_tile()->get_desc()->is_transport_building()  ) {
 				corner_layout &= ~2; // close our S, SE or SW end
 				if(gb->get_tile()->get_desc()->has_platform_ends()) {
-					koord xy = gb->get_tile()->get_offset();
+					koord xy = gb->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
 
 					if(ribi_t::doubles(gb->get_facing()) == axis) {
@@ -736,7 +738,7 @@ gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d
 				corner_layout &= ~4; // close our N, NW or NE end
 
 				if(gb->get_tile()->get_desc()->has_platform_ends()) {
-					koord xy = gb->get_tile()->get_offset();
+					koord xy = gb->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
 					if(ribi_t::doubles(gb->get_facing()) == axis) {
 						// and the neighbour's S, SE or SW end

@@ -754,10 +754,6 @@ DBG_MESSAGE("tool_remover()",  "removing tunnel  from %d,%d,%d",gr->get_pos().x,
 		if(msg) {
 			return false;
 		}
-		if(!gb->get_tile()->get_desc()->can_rotate()  &&  welt->cannot_save()) {
-			msg = "Not possible in this rotation!";
-			return false;
-		}
 		DBG_MESSAGE("tool_remover()",  "removing building" );
 
 		// remove town? (when removing townhall)
@@ -4486,7 +4482,7 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 					// the layouts on this footprint face either way; each counts
 					// the stops behind it, those with a way and a building of
 					// this kind as better ones
-					const uint8 layouts[2] = { first[r], desc->get_half_turn_layout(first[r]) };
+					const uint8 layouts[2] = { first[r], desc->get_turned_layout(first[r], 3) };
 					int neighbour_halts[2] = { 0, 0 };
 					int best_halts[2] = { 0, 0 };
 					for(  koord d : footprint_ring(fp)  ) {
@@ -4538,7 +4534,7 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 			rotation %= desc->get_all_layouts();
 		}
 		const footprint_t fp = desc->get_footprint(rotation);
-		const koord origin = footprint_origin(k, fp);
+		const koord origin = footprint_origin(k, desc, rotation);
 		offsets = k - origin;
 
 		if(  !welt->footprint_is_free(origin, fp, desc->get_allowed_climate_bits())  ) {
@@ -5588,18 +5584,22 @@ const char *tool_rotate_building_t::work( player_t *player, koord3d pos )
 		}
 		else {
 			// single and multitile buildings from here, include factories with holes etc.
-			// they turn in place, onto the next layout with the same footprint
-			const uint8 layout = gb->get_tile()->get_layout();
-			const footprint_t fp = desc->get_footprint(layout);
+			// they turn in place, onto the next side with the same footprint
+			const uint8 layout = gb->get_layout();
+			const footprint_t fp = gb->get_footprint();
 			uint8 newlayout = layout;
-			for(  uint8 i = 1;  i < desc->get_all_layouts()  &&  newlayout == layout;  i++  ) {
-				const uint8 l = (layout + i) % desc->get_all_layouts();
+			bool shows_other = false;
+			for(  uint8 i = 1;  i < 6;  i++  ) {
+				const uint8 l = (layout + i) % 6;
 				if(  desc->get_footprint(l) == fp  ) {
-					newlayout = l;
+					if(  newlayout == layout  ) {
+						newlayout = l;
+					}
+					shows_other |= desc->adjust_layout(l) != desc->adjust_layout(layout);
 				}
 			}
-			if(  newlayout == layout  ) {
-				// asymmetrical with only one rotation so do not rotate!
+			if(  !shows_other  ) {
+				// no other images for this footprint, so do not rotate!
 				return "Cannot rotate this building!";
 			}
 
@@ -5618,12 +5618,13 @@ const char *tool_rotate_building_t::work( player_t *player, koord3d pos )
 
 			// ok, we can rotate it
 			const footprint_t new_fp = desc->get_footprint(newlayout);
-			const koord origin = gb->get_pos().get_2d() - gb->get_tile()->get_offset();
+			const koord origin = gb->get_pos().get_2d() - gb->get_offset();
 			for(grund_t* gr : gb_tiles ) {
 				gebaeude_t* gb_part = gr->find<gebaeude_t>();
 				const koord t = new_fp.tile_at( gr->get_pos().get_2d() - origin );
 				const building_tile_desc_t* tile = desc->get_tile( newlayout, t.x, t.y );
 				gb_part->set_tile( tile, false );
+				gb_part->set_facing( desc->get_facing(newlayout) );
 			}
 		}
 	}
@@ -6312,7 +6313,7 @@ const char *tool_build_depot_t::work( player_t *player, koord3d pos )
  * the parameter string is a follow:
  * 1#theater
  * first letter: ignore climates
- * second letter: rotation (0,1,2,3,#=random)
+ * second letter: rotation, the side it faces (0..5, #=random)
  * finally building name
  */
 bool tool_build_house_t::init( player_t * )
@@ -6325,7 +6326,7 @@ bool tool_build_house_t::init( player_t * )
 		const char *c = default_param+2;
 		const building_tile_desc_t *tile = hausbauer_t::find_tile(c,0);
 		if(tile!=NULL) {
-			const int rotation = (default_param[1]-'0') % tile->get_desc()->get_all_layouts();
+			const int rotation = (default_param[1]-'0') % 6;
 			cursor_area = tile->get_desc()->get_footprint(rotation);
 		}
 	}
@@ -6367,7 +6368,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 	else if(  default_param[1]=='A'  ) {
 		if(  desc->get_type()!=building_desc_t::attraction_land  &&  desc->get_type()!=building_desc_t::attraction_city  ) {
 			// auto rotation only valid for city buildings
-			rotation = stadt_t::orient_city_building( k, desc, NULL, names_far_corner() );
+			rotation = stadt_t::orient_city_building( k, desc, NULL, script_steps() );
 			if(  rotation < 0 ) {
 				return NOTICE_UNSUITABLE_GROUND;
 			}
@@ -6377,7 +6378,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 		}
 	}
 	else {
-		rotation = world_layout(desc, (default_param[1]-'0') % desc->get_all_layouts());
+		rotation = world_layout(desc, (default_param[1]-'0') % 6);
 	}
 
 	if (stadt_t* city = welt->find_nearest_city(k)) {
@@ -6389,12 +6390,12 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 		const bool any_layout = strempty(default_param)  ||  default_param[1]=='#'  ||  default_param[1]=='A';
 		const bool hat_platz = fit_layout(desc, rotation, any_layout, [&](uint8 layout) {
 			const footprint_t fp = desc->get_footprint(layout);
-			return welt->footprint_is_free( footprint_origin(k, fp), fp, cl );
+			return welt->footprint_is_free( footprint_origin(k, desc, layout), fp, cl );
 		});
 
 		// Place found...
 		if(hat_platz) {
-			const koord origin = footprint_origin(k, desc->get_footprint(rotation));
+			const koord origin = footprint_origin(k, desc, rotation);
 			player_t *gb_player = desc->is_city_building() ? NULL : welt->get_public_player();
 			gebaeude_t *gb = hausbauer_t::build(gb_player, origin, rotation, desc, city);
 			if(gb) {
@@ -6496,12 +6497,12 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 	const bool any_layout = !has_factory_param(default_param)  ||  default_param[1]=='#';
 	const bool hat_platz = fit_layout(bdesc, rotation, any_layout, [&](uint8 layout) {
 		const footprint_t fp = bdesc->get_footprint(layout);
-		const koord origin = footprint_origin(pos.get_2d(), fp);
+		const koord origin = footprint_origin(pos.get_2d(), bdesc, layout);
 		return water ? welt->is_water( origin, fp ) : welt->footprint_is_free( origin, fp, cl );
 	});
 
 	if(hat_platz) {
-		const koord origin = footprint_origin(pos.get_2d(), bdesc->get_footprint(rotation));
+		const koord origin = footprint_origin(pos.get_2d(), bdesc, rotation);
 		// eventually adjust production
 		koord3d build_pos = welt->lookup_kartenboden(origin)->get_pos();
 		factory_desc_t::site_t placement = fab->get_placement();
@@ -6679,9 +6680,9 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 
 	const bool any_layout = !has_factory_param(default_param)  ||  default_param[1]=='#';
 	const bool hat_platz = fit_layout(fab->get_building(), rotation, any_layout, [&](uint8 layout) {
-		return can_build_factory_here(fab, footprint_origin(pos.get_2d(), fab->get_building()->get_footprint(layout)), layout, cl);
+		return can_build_factory_here(fab, footprint_origin(pos.get_2d(), fab->get_building(), layout), layout, cl);
 	});
-	const koord origin = footprint_origin(pos.get_2d(), fab->get_building()->get_footprint(rotation));
+	const koord origin = footprint_origin(pos.get_2d(), fab->get_building(), rotation);
 
 	if(hat_platz) {
 		// eventually adjust production
@@ -6836,21 +6837,20 @@ DBG_MESSAGE("tool_headquarter()", "building headquarters at (%d,%d)", pos.x, pos
 			if (gb  &&  gb->get_owner()==player  &&  prev_hq->get_tile()->get_desc()==gb->get_tile()->get_desc()) {
 				const building_desc_t* prev_desc = prev_hq->get_tile()->get_desc();
 				// check if sizes fit
-				uint8 prev_layout = prev_hq->get_tile()->get_layout();
-				uint8 layout =  prev_layout % desc->get_all_layouts();
-				const footprint_t prev_fp = prev_desc->get_footprint(prev_layout);
+				const uint8 layout = prev_hq->get_layout();
+				const footprint_t prev_fp = prev_hq->get_footprint();
 				const footprint_t fp = desc->get_footprint(layout);
 				if (prev_fp == fp) {
 					// check for same tile structure, tile by tile on the ground
 					ok = true;
 					for (koord d : fp) {
 						const koord t = fp.tile_at(d), prev_t = prev_fp.tile_at(d);
-						ok &= (prev_desc->get_tile(prev_layout, prev_t.x, prev_t.y)==NULL)==(desc->get_tile(layout, t.x, t.y)==NULL);
+						ok &= (prev_desc->get_tile(layout, prev_t.x, prev_t.y)==NULL)==(desc->get_tile(layout, t.x, t.y)==NULL);
 					}
 					hq = gb;
 					if(  ok  ) {
 						// upgrade the tiles
-						koord k_hq = k - gb->get_tile()->get_offset();
+						koord k_hq = k - gb->get_offset();
 						for(  koord d : fp  ) {
 							const koord t = fp.tile_at(d);
 							if(  const building_tile_desc_t *tile = desc->get_tile(layout, t.x, t.y)  ) {
@@ -6904,7 +6904,7 @@ DBG_MESSAGE("tool_headquarter()", "building headquarters at (%d,%d)", pos.x, pos
 
 		if(  built  ) {
 			// sometimes those are not correct after rotation ...
-			player->add_headquarter( desc->get_extra() + 1, hq->get_pos().get_2d() - hq->get_tile()->get_offset() );
+			player->add_headquarter( desc->get_extra() + 1, hq->get_pos().get_2d() - hq->get_offset() );
 			player_t::book_construction_costs(player,  cost, k, ignore_wt);
 			// tell the world of it ...
 			cbuffer_t buf;
@@ -7700,7 +7700,7 @@ const char* tool_pipette_t::work(player_t* pl, koord3d pos)
 				param_str.clear();
 				param_str.printf("%i%i%i,%s",
 					1, // with climate
-					gb->get_tile()->get_layout(), /*rotation*/
+					gb->get_layout(), /*rotation*/
 					gb->get_fabrik()->get_base_production(),
 					gb->get_fabrik()->get_desc()->get_name());
 				t.set_default_param(param_str);
@@ -7713,7 +7713,7 @@ const char* tool_pipette_t::work(player_t* pl, koord3d pos)
 				t.cursor = tool_t::general_tool[TOOL_BUILD_HOUSE]->cursor;
 				param_str.clear();
 				param_str.printf("0%d%s",
-					gb->get_tile()->get_layout(), /*rotation*/
+					gb->get_layout(), /*rotation*/
 					gb->get_tile()->get_desc()->get_name());
 				t.set_default_param(param_str);
 				welt->set_tool(&t, pl);
@@ -8080,9 +8080,8 @@ void tool_rotate90_t::draw_after(scr_coord pos, bool dirty) const
 
 bool tool_rotate90_t::init( player_t * )
 {
-	// A single 60° step leaves a world karte_t cannot hold yet (see
-	// karte_t::can_rotate90): the tool turns the map by a half turn.
-	if(  !env_t::networkmode  &&  welt->can_rotate90( 3 )  ) {
+	// a half turn, while the compass has four states (TODO.md, "Rotation cascade")
+	if(  !env_t::networkmode  ) {
 		welt->rotate90( 3 );
 		welt->update_map();
 	}

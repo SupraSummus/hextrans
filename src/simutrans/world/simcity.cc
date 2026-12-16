@@ -708,7 +708,7 @@ void stadt_t::recalc_city_size()
 		if (i->get_tile()->get_desc()->get_type() != building_desc_t::headquarters) {
 			koord const& gb_pos = i->get_pos().get_2d();
 			lo.clip_max(gb_pos);
-			ur.clip_min(gb_pos+i->get_tile()->get_desc()->get_footprint(i->get_tile()->get_layout()).max_offset()+koord(1,1) );
+			ur.clip_min(gb_pos+i->get_footprint().max_offset()+koord(1,1) );
 		}
 	}
 
@@ -1373,10 +1373,9 @@ void stadt_t::finish_rd()
 		gebaeude_t const* const gb = obj_cast<gebaeude_t>(welt->lookup_kartenboden(pos)->first_no_way_obj());
 		if(  gb  &&  gb->is_townhall()  ) {
 			// the first tile in front of the footprint
-			const uint8 layout = gb->get_tile()->get_layout();
-			const footprint_t fp = gb->get_tile()->get_desc()->get_footprint(layout);
-			const koord origin = gb->get_pos().get_2d() - gb->get_tile()->get_offset();
-			const koord front(gb->get_tile()->get_desc()->get_facing(layout));
+			const footprint_t fp = gb->get_footprint();
+			const koord origin = gb->get_pos().get_2d() - gb->get_offset();
+			const koord front(gb->get_facing());
 			for (koord d : footprint_ring(fp)) {
 				if (fp.is_ahead(d, front)) {
 					townhall_road = origin + d;
@@ -2376,8 +2375,8 @@ void stadt_t::check_bau_spezial(bool new_town)
 
 			if (best_pos != koord::invalid) {
 				// then built it, facing either way on its footprint
-				if (desc->get_all_layouts() > 1  &&  (simrand(20) & 2)) {
-					rotate = desc->get_half_turn_layout(rotate);
+				if (simrand(20) & 2) {
+					rotate = desc->get_turned_layout(rotate, 3);
 				}
 				gebaeude_t* monument = hausbauer_t::build( owner, best_pos, rotate, desc );
 				add_gebaeude_to_stadt(monument);
@@ -2469,25 +2468,9 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 				DBG_MESSAGE("check_bau_townhall()", "town hall already ok.");
 				return;
 			}
-			old_layout = gb->get_tile()->get_layout();
+			old_layout = gb->get_layout();
 			const sint8 old_z = gb->get_pos().z;
-			koord pos_alt = best_pos = gr->get_pos().get_2d() - gb->get_tile()->get_offset();
-			// guess layout for broken townhall's
-			if (desc_old->get_x() != desc_old->get_y() && desc_old->get_all_layouts() == 1) {
-				// test all layouts
-				koord corner_offset(desc_old->get_x() - 1, desc_old->get_y() - 1);
-				for (uint8 test_layout = 0; test_layout < 4; test_layout++) {
-					// is there a part of our townhall in this corner
-					grund_t* gr0 = welt->lookup_kartenboden(pos + corner_offset);
-					gebaeude_t const* const gb0 = gr0 ? obj_cast<gebaeude_t>(gr0->first_no_way_obj()) : 0;
-					if (gb0 && gb0->is_townhall() && gb0->get_tile()->get_desc() == desc_old && gb0->get_stadt() == this) {
-						old_layout = test_layout;
-						pos_alt = best_pos = gr->get_pos().get_2d() + koord(test_layout % 3 != 0 ? corner_offset.x : 0, test_layout & 2 ? corner_offset.y : 0);
-						break;
-					}
-					corner_offset = koord(-corner_offset.y, corner_offset.x);
-				}
-			}
+			koord pos_alt = best_pos = gr->get_pos().get_2d() - gb->get_offset();
 			// the footprints of the old and the new townhall in old_layout lie on
 			// the same axes, so one holds the other if its rows and columns do
 			const footprint_t fp_alt = desc_old->get_footprint(old_layout);
@@ -2495,7 +2478,7 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 			koord groesse_alt = fp_alt.size;
 
 			// do we need to move
-			if (old_layout <= desc->get_all_layouts()  &&  fp_new.size.x <= groesse_alt.x  &&  fp_new.size.y <= groesse_alt.y) {
+			if (fp_new.size.x <= groesse_alt.x  &&  fp_new.size.y <= groesse_alt.y) {
 				// no, the size is ok
 				// still need to check whether the existing townhall is not broken in some way
 				umziehen = false;
@@ -2574,17 +2557,12 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 			}
 		}
 
-		// Orient a 1x1 townhall's founding over all 6 hex faces, ungated by
-		// sprite count: adjust_layout() folds a missing NE/SW orientation
-		// onto an available image.  Multi-tile keeps its shipped orientations.
+		// Face any of the six sides, ungated by sprite count: adjust_layout()
+		// folds a missing orientation onto an available image.
 		sint16 layout = old_layout;
 		const bool is_single = desc->get_size() == koord(1, 1);
-		const uint8 norient = is_single ? 6 : desc->get_all_layouts();
 		if (old_layout == -1 || neugruendung) {
-			layout = simrand(norient);
-		}
-		else {
-			layout = old_layout % norient;
+			layout = simrand(6);
 		}
 		const footprint_t fp = desc->get_footprint(layout);
 		if(neugruendung || umziehen) {
@@ -2625,23 +2603,40 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 			// place name closest to the player
 			offset += fp.far_corner();
 
-			const koord size = fp.size;
 			koord origin = new_gb->get_pos().get_2d();
 			townhall_road = koord::invalid;
 
 			// Seed the road on the orientation's face, falling through the
-			// rest if blocked.  Per footprint axis, in its tile coordinates, a
-			// side lies one past the last tile, one before the first, or
-			// alongside, where the road runs the length of the side, and one
-			// tile past it when founding.  A side along an axis takes a strip;
-			// a side between the axes meets the footprint at a corner and
-			// takes the one tile there.
+			// rest if blocked: on the tiles in front of that side, if they
+			// run straight, and one tile past either end when founding.
 			for (sint8 i = 0; i < 6; i++) {
-				const koord side = fp.tile_at(koord(ribi_t::layout_to_ribi[(layout + i) % 6]));
-				const koord lo(side.x ? (side.x > 0 ? size.x : -1) : -neugruendung, side.y ? (side.y > 0 ? size.y : -1) : -neugruendung);
-				const koord hi(side.x ? lo.x : size.x - umziehen, side.y ? lo.y : size.y - umziehen);
-				const koord road0 = fp.at(lo.x, lo.y);
-				const koord road1 = fp.at(hi.x, hi.y);
+				const koord dir(ribi_t::layout_to_ribi[(layout + i) % 6]);
+				vector_tpl<koord> front;
+				for (koord d : footprint_ring(fp)) {
+					if (fp.is_ahead(d, dir)) {
+						front.append(d);
+					}
+				}
+				// the two tiles furthest apart are the ends of a straight front
+				koord road0 = front[0], road1 = front[0];
+				for (koord a : front) {
+					for (koord b : front) {
+						if (koord_distance(a, b) > koord_distance(road0, road1)) {
+							road0 = a;
+							road1 = b;
+						}
+					}
+				}
+				const uint32 length = koord_distance(road0, road1);
+				if (length + 1 != front.get_count()  ||  (length > 0  &&  ribi_type(road1 - road0) == ribi_t::none)) {
+					// a corner between two sides
+					continue;
+				}
+				if (neugruendung  &&  length > 0) {
+					const koord step = (road1 - road0) / (sint16)length;
+					road0 -= step;
+					road1 += step;
+				}
 				// build the road in front of the townhall, if possible
 				if (test_and_build_cityroad(origin + road0, origin + road1)) {
 					townhall_road = origin + road0;
@@ -2727,7 +2722,7 @@ koord stadt_t::evaluate_size_res_com_ind(const koord pos, int &ind_score, int &c
 				ok_tiles = (1 << 12);	// 1x1 already ok
 				if (desc->get_area() > 1) {
 					do_not_move_origin = true;
-					for (koord d : desc->get_footprint(gb->get_tile()->get_layout())) {
+					for (koord d : gb->get_footprint()) {
 						if (abs(d.x) <= 2  &&  abs(d.y) <= 2) {
 							ok_tiles |= (1 << ((d.y * 5) + d.x + 12));
 						}
@@ -2938,15 +2933,15 @@ bool update_city_street(koord pos)
 
 
 // calculates the "best" orientation of a citybuilding
-int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const footprint_t *area, bool far_corner )
+int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const footprint_t *area, uint8 steps )
 {
 	/*******************************************************
 	* these are the layout possible for city buildings
 	********************************************************
 	A layout is the side the building faces; layouts 0..5 face S, SE, N,
 	NW, NE and SW (ribi_t::layout_to_ribi).  A building with fewer layouts
-	has the first ones, and the layouts it lacks fold onto them the way
-	building_desc_t::adjust_layout does:
+	has the first ones and faces the others all the same, with the images
+	of the layout building_desc_t::adjust_layout folds them onto:
 	dims=1,1,1  0 0 0 0 0 0
 	dims=1,1,2  0 1 0 1 0 0
 	dims=1,1,4  0 1 2 3 2 0
@@ -2965,8 +2960,7 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const
 	int best = -1;
 	sint16 best_roads = -1;
 	for(  uint8 side = 0;  side < lengthof(ribi_t::layout_to_ribi);  side++  ) {
-		const uint8 layout = h->adjust_layout(side);
-		const footprint_t fp = h->get_footprint(layout);
+		const footprint_t fp = h->get_footprint(side);
 		bool fits = true;
 		for(  koord d : fp  ) {
 			fits &= area == NULL  ||  area->contains(d);
@@ -2974,7 +2968,7 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const
 		if(  !fits  ) {
 			continue;
 		}
-		const koord o = footprint_origin(k, fp, far_corner);
+		const koord o = h->get_origin(k, side, steps);
 		const koord front(ribi_t::layout_to_ribi[side]);
 		sint16 roads = 0;
 		for(  koord d : footprint_ring(fp)  ) {
@@ -2984,7 +2978,7 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const
 			}
 		}
 		if(  roads > best_roads  ) {
-			best = layout;
+			best = side;
 			best_roads = roads;
 		}
 	}
@@ -3027,11 +3021,12 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 	gebaeude_t* org = gr->find<gebaeude_t>();
 
 	if (org) {
-		old_fp = org->get_tile()->get_desc()->get_footprint(org->get_tile()->get_layout());
+		old_fp = org->get_footprint();
 		level = org->get_tile()->get_desc()->get_level();
 	}
 
 	// ok now build and possibly replace
+	const ribi_t::ribi facing = h->get_facing(rotation);
 	const footprint_t fp = h->get_footprint(rotation);
 	for (int x = 0; x < fp.size.x; x++) {
 		for (int y = 0; y < fp.size.y; y++) {
@@ -3068,6 +3063,7 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 				gr2->obj_add(gb);
 				org = gb;
 			}
+			org->set_facing(facing);
 			welt->lookup_kartenboden(kpos)->calc_image();
 			switch (h->get_type()) {
 				case building_desc_t::city_res: won += h->get_level() * 10; break;
@@ -3277,7 +3273,7 @@ void stadt_t::build_city_building(koord k_org)
 
 	if (gb) {
 		// more tests for larger building ...
-		for (koord d : gb->get_tile()->get_desc()->get_footprint(gb->get_tile()->get_layout())) {
+		for (koord d : gb->get_footprint()) {
 			update_city_street(gb->get_pos().get_2d() + d);
 		}
 	}
@@ -3439,7 +3435,7 @@ bool stadt_t::renovate_city_building(gebaeude_t *gb)
 		const gebaeude_t *gb= build_city_house(koord3d(k, base_pos.z), h, rotation2, cl, &exclude_desc);
 		if (gb) {
 			// more tests for larger building ...
-			for (koord d : gb->get_tile()->get_desc()->get_footprint(gb->get_tile()->get_layout())) {
+			for (koord d : gb->get_footprint()) {
 				update_city_street(gb->get_pos().get_2d() + d);
 			}
 		}
@@ -3994,9 +3990,9 @@ void stadt_t::build()
 		for (uint8 i = 0; i < 4; i++) {
 			gebaeude_t* gb = pick_any(buildings);
 			if (gb->get_owner()==NULL) {
-				if (gb->get_tile()->get_offset() != koord(0, 0)) {
+				if (gb->get_offset() != koord(0, 0)) {
 					// go to tile origin to make sure we replace all tiles of a multitle building
-					grund_t* gr = welt->lookup_kartenboden(gb->get_pos().get_2d() - gb->get_tile()->get_offset());
+					grund_t* gr = welt->lookup_kartenboden(gb->get_pos().get_2d() - gb->get_offset());
 					gb = gr->find<gebaeude_t>();
 				}
 				if (renovate_city_building(gb)) {

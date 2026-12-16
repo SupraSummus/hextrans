@@ -72,7 +72,7 @@ namespace script_api {
 
 	bool rotate_map(sint32 steps)
 	{
-		if (env_t::networkmode  ||  steps < 1  ||  steps > 5  ||  !welt->can_rotate90((uint8)steps)) {
+		if (env_t::networkmode  ||  steps < 1  ||  steps > 5) {
 			return false;
 		}
 		welt->rotate90((uint8)steps);
@@ -195,8 +195,7 @@ void export_control(HSQUIRRELVM vm)
 	 * on screen; the rotate-map tool turns 3 steps.
 	 * The script keeps seeing the map as before: coordinates, directions
 	 * and slopes are translated (see coord).
-	 * Does not work in network games, nor by steps the world cannot take
-	 * yet (karte_t::can_rotate90).
+	 * Does not work in network games.
 	 * @returns true when the map was rotated.
 	 */
 	STATIC register_method(vm, &rotate_map, "rotate_map", false, true);

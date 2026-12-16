@@ -26,9 +26,9 @@ backimage[0][1][1][0][0][0]=-
 # residential buildings with eight, four and two layouts, to read back
 # the layout that stadt_t::orient_city_building picks for a road on
 # each of the six hex sides (test_city_building_faces_road).  Layouts
-# 0..5 face S, SE, N, NW, NE and SW; building_desc_t::adjust_layout
-# folds NE onto N (2) and SW onto S (0) where the building has only
-# four, and N onto S and NW onto SE where it has only two.  chance=0
+# 0..5 face S, SE, N, NW, NE and SW; a building faces each of them,
+# with the images building_desc_t::adjust_layout folds them onto
+# where it has only four or two.  chance=0
 # keeps city growth from building them, so only the tests place them.
 obj=building
 name=TEST_RES_1x1_8L

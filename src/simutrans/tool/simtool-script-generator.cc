@@ -77,12 +77,12 @@ static void write_townhall_at(player_t */*pl*/, cbuffer_t& buf, const koord3d po
 {
 	if (const grund_t* gr = world()->lookup(pos)) {
 		if (const gebaeude_t* gb = gr->find<gebaeude_t>()) {
-			if (gb->get_tile()->get_offset() == koord(0, 0)) {
+			if (gb->get_offset() == koord(0, 0)) {
 				// we have a start tile here => more checks
 				const building_desc_t* desc = gb->get_tile()->get_desc();
 				if (gb->is_townhall()) {
 					koord3d diff = pos - origin;
-					buf.printf("\thm_city_tl(0,\"%s\",[%d,%d,%d],%d)\n", desc->get_name(), diff.x, diff.y, diff.z, gb->get_tile()->get_layout());
+					buf.printf("\thm_city_tl(0,\"%s\",[%d,%d,%d],%d)\n", desc->get_name(), diff.x, diff.y, diff.z, gb->get_layout());
 				}
 			}
 		}
@@ -94,11 +94,11 @@ static void write_house_at(player_t* pl, cbuffer_t& buf, const koord3d pos, cons
 {
 	if (const grund_t* gr = world()->lookup(pos)) {
 		if (const gebaeude_t* gb = gr->find<gebaeude_t>()) {
-			if (gb->get_tile()->get_offset() == koord(0, 0)) {
+			if (gb->get_offset() == koord(0, 0)) {
 				// we have a start tile here => more checks
 				const building_desc_t* desc = gb->get_tile()->get_desc();
 				if (!desc->is_transport_building()) {
-					sint16 rotation = gb->get_tile()->get_layout();
+					sint16 rotation = gb->get_layout();
 					if (pl->is_public_service()) {
 						if (desc->is_headquarters()) {
 							// skipping
@@ -314,7 +314,7 @@ static void write_command_halt(player_t* pl, cbuffer_t& buf, const koord start, 
 			if (start.x <= p.x && p.x <= end.x && start.y <= p.y && p.y <= end.y) {
 				if (const gebaeude_t* gb = t.grund->find<gebaeude_t>()) {
 					sint16 rotation = gb->get_tile()->get_layout();
-					if (gb->get_tile()->get_offset() == koord(0, 0)) {
+					if (gb->get_offset() == koord(0, 0)) {
 						// only for left top tile save
 						const building_desc_t* desc = gb->get_tile()->get_desc();
 						koord3d diff = t.grund->get_pos() - origin;

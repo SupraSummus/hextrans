@@ -276,14 +276,13 @@ bool ai_t::built_update_headquarter()
 				grund_t *gr = welt->lookup_kartenboden(place);
 				gebaeude_t *prev_hq = gr->find<gebaeude_t>();
 				// other size?
-				const building_tile_desc_t *prev_tile = prev_hq->get_tile();
-				if(  desc->get_footprint(0) != prev_tile->get_desc()->get_footprint(prev_tile->get_layout())  ) {
+				if(  desc->get_footprint(0) != prev_hq->get_footprint()  ) {
 					// needs new place
 					place = koord::invalid;
 				}
 				else {
 					// old positions false after rotation => correct it
-					place = prev_hq->get_pos().get_2d() - prev_hq->get_tile()->get_offset();
+					place = prev_hq->get_pos().get_2d() - prev_hq->get_offset();
 				}
 			}
 			// needs new place?

@@ -144,10 +144,10 @@ function test_halt_build_harbour()
 }
 
 
-// The six directions a dock can face: [direction to the water, shore slope
-// with that edge low, stored layout of a dock with 4 layouts].  The 4-layout
-// images know S, SE, N and NW; building_desc_t::adjust_layout folds NE onto N
-// and SW onto S, so those two only show up in the footprint.
+// The six directions a dock can face, in layout order: [direction to the
+// water, shore slope with that edge low, layout of the images of a dock with
+// 4 layouts].  The 4-layout images know S, SE, N and NW;
+// building_desc_t::adjust_layout folds NE onto N and SW onto S.
 function dock_faces()
 {
 	return [
@@ -214,12 +214,12 @@ function test_halt_build_harbour_all_directions()
 	foreach (name in ["rampShipStop", "FreightShipStop", "ShipStop", "LargeShipStop"]) {
 		local len = building_desc_x(name).get_size(0).y - 1
 
-		foreach (f in dock_faces()) {
+		foreach (side, f in dock_faces()) {
 			local face = f[0]
-			local layout = f[2]
+			local layout = side
 			if (name == "FreightShipStop") {
 				// 16 layouts: the same orientations with the "end" bits set
-				layout = layout < 2 ? 15 - layout : 9 - layout
+				layout = f[2] < 2 ? 15 - f[2] : 9 - f[2]
 			}
 			local across = (face == dir.northeast || face == dir.southwest)
 
@@ -434,7 +434,7 @@ function test_halt_build_flat_dock_all_directions()
 	foreach (name in ["LakeShipStop", "TEST_FLAT_DOCK_1x3"]) {
 		local len = building_desc_x(name).get_size(0).y - 1
 
-		foreach (f in dock_faces()) {
+		foreach (side, f in dock_faces()) {
 			local face = f[0]
 			local across = (face == dir.northeast || face == dir.southwest)
 
@@ -446,7 +446,7 @@ function test_halt_build_flat_dock_all_directions()
 			}
 			else {
 				ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, name), null)
-				ASSERT_DOCK_LINE(k, face, len, f[2])
+				ASSERT_DOCK_LINE(k, face, len, side)
 
 				ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
 				ASSERT_EQUAL(count_buildings_around(k), 0)

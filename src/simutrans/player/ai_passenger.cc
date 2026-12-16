@@ -1265,7 +1265,7 @@ DBG_MESSAGE("ai_passenger_t::do_passenger_ki()","searching attraction");
 							continue;
 						}
 						pos  = a->get_pos().get_2d();
-						fp = a->get_tile()->get_desc()->get_footprint(a->get_tile()->get_layout());
+						fp = a->get_footprint();
 					}
 					else {
 						const fabrik_t* f = fabriken[i].factory;

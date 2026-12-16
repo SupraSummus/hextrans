@@ -582,20 +582,11 @@ namespace script_api {
 		 */
 		static void slope_sq2w(slope_t::type &s);
 
-		/**
-		 * Whether the world turned by half a turn since the script started,
-		 * so that a script names a footprint by its far corner (footprint_origin).
-		 * Fatal for a 60° step, which no footprint of more than one tile
-		 * takes yet (karte_t::can_rotate90).
-		 */
-		static bool is_half_turned();
-
-		/// The world layout of a building the script names by @p layout.
-		/// A one-tile building turns by any steps
-		/// (building_desc_t::get_step_turned_layout), a larger one by half turns.
+		/// The world layout of a building the script names by @p layout,
+		/// turned with the map (building_desc_t::turn_tile).
 		static uint8 layout_sq2w(const building_desc_t *desc, uint8 layout);
 		/// The layout the script sees of a building in @p layout facing
-		/// @p facing (gebaeude_t::get_facing).
+		/// @p facing (gebaeude_t::get_layout, gebaeude_t::get_facing).
 		static uint8 layout_w2sq(const building_desc_t *desc, uint8 layout, ribi_t::ribi facing);
 
 		/// world tile the script names @p fab by: the first tile it stands

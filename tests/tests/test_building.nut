@@ -400,7 +400,7 @@ function test_building_rotate_house()
 	}
 
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(0, 0, 0)), null)
-	ASSERT_EQUAL(builder.work(public_pl, coord3d(0, 0, 0), "01RUIN_0"), null)
+	ASSERT_EQUAL(builder.work(public_pl, coord3d(0, 0, 0), "00RUIN_0"), null)
 
 	// rotate multi-tile house
 	{

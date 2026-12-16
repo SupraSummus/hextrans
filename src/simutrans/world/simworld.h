@@ -209,12 +209,6 @@ private:
 	sint16 get_sound_id(grund_t *gr);
 
 	/**
-	 * If true, this map cannot be saved.
-	 */
-	bool nosave;
-	bool nosave_warning;
-
-	/**
 	 * Changes the season and/or snowline height
 	 */
 	void recalc_season_snowline(bool set_pending);
@@ -1059,10 +1053,6 @@ public:
 	 */
 	stadt_t *find_nearest_city(koord k) const;
 
-	bool cannot_save() const { return nosave; }
-	void set_nosave() { nosave = true; nosave_warning = true; }
-	void set_nosave_warning() { nosave_warning = true; }
-
 private:
 	/// One 60° step of the tiles, heights and everything that holds a
 	/// position or a direction; see rotate90().
@@ -1073,23 +1063,8 @@ public:
 	 * Rotates the world by @p steps 60° steps, clockwise on screen.
 	 * Each step runs the whole cascade (every obj_t::rotate90 and the
 	 * rotate90 of cities, factories, halts, convoys, ...) once.
-	 * Only can_rotate90() rotations are representable: anything else
-	 * is fatal.
 	 */
 	void rotate90(uint8 steps = 1);
-
-	/**
-	 * Whether rotate90(@p steps) turns everything exactly: whole half
-	 * turns (steps a multiple of 3) from a world at 0° or 180°, or any
-	 * steps when the world holds nothing that turns by half turns only.
-	 */
-	bool can_rotate90(uint8 steps) const;
-
-	/**
-	 * Whether the world holds something with no 60° form yet: a factory
-	 * or a building that does not building_desc_t::turns_by_steps().
-	 */
-	bool holds_half_turn_only() const;
 
 	template <class T>
 	class sync_list_t

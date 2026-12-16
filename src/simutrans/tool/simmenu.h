@@ -296,8 +296,10 @@ public:
 	/// A script names a building by its layout and footprint corner as it
 	/// sees the map (script_api::coordinate_transform_t); these give the world's.
 	uint8 world_layout(const building_desc_t *desc, uint8 layout) const;
-	bool names_far_corner() const;
-	koord footprint_origin(koord corner, const footprint_t &fp) const { return ::footprint_origin(corner, fp, names_far_corner()); }
+	/// 60° steps the map turned since the script started, 0 for a player
+	uint8 script_steps() const;
+	/// The origin of @p desc in world layout @p layout named by @p corner.
+	koord footprint_origin(koord corner, const building_desc_t *desc, uint8 layout) const;
 
 	uint8  command_flags; // only shift and control
 	uint16 command_key;// key to toggle action for this function

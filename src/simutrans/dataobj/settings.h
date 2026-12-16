@@ -489,16 +489,6 @@ public:
 	/// 60° steps clockwise since the map was created, 0..5.
 	uint8 get_rotation() const { return rotation; }
 
-	/**
-	 * True at 0° and 180°, the orientations a W x H map and the
-	 * rectangle footprints of buildings map onto themselves in.
-	 * Within karte_t::rotate90 the rotation is already the new one, so
-	 * true there means this step completes a half turn: state with no
-	 * 60° form yet (layouts, footprints, pixel offsets, rectangles)
-	 * turns by 180° on that step and stays put on the two before it.
-	 */
-	bool is_half_turn_rotation() const { return rotation % 3 == 0; }
-
 	/// The upstream four-image compass index nearest to the rotation,
 	/// exact at 0° and 180° (0 and 2).
 	uint8 get_compass_rotation() const { return (uint8)((rotation * 2 + 1) / 3 % 4); }
