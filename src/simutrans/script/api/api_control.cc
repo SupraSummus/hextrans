@@ -90,10 +90,10 @@ using namespace script_api;
  * which scenario maps made by -flatmap have 0 of) at the roughest noise,
  * or the map's own if that is negative.
  * Returns the shift of the script's coordinates: the new part lies beyond
- * the far sides of the map as it is, so the old tiles keep their
- * coordinates, unless the map is turned by 180 degrees, where the script's
- * frame has the new part at its near sides.  Null when the map cannot grow
- * to that size or the game is a network game.
+ * the far sides of the map as it is, so the old tiles keep their world
+ * coordinates, but on a turned map the script's frame has new parts on
+ * other sides as well.  Null when the map cannot grow to that size or the
+ * game is a network game.
  */
 SQInteger debug_enlarge_map(HSQUIRRELVM vm)
 {
@@ -124,10 +124,10 @@ SQInteger debug_enlarge_map(HSQUIRRELVM vm)
 	welt->get_settings().set_max_mountain_height(old_mountains);
 	welt->get_settings().set_map_roughness(old_roughness);
 
-	const bool turned = coordinate_transform_t::get_rotation() != 0;
-	return push_instance(vm, "coord",
-		turned ? new_shape.get_size_q() - old_shape.get_size_q() : 0,
-		turned ? new_shape.get_size_r() - old_shape.get_size_r() : 0);
+	// any old tile, as coordinate_transform_t::koord_w2sq turns it back
+	const int back = -(int)coordinate_transform_t::get_rotation();
+	const koord shift = new_shape.rotate_tile(koord(0, 0), back) - old_shape.rotate_tile(koord(0, 0), back);
+	return push_instance(vm, "coord", shift.x, shift.y);
 }
 
 SQInteger sleep(HSQUIRRELVM vm)

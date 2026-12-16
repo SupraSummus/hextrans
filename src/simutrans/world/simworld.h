@@ -84,20 +84,20 @@ public:
 	 * Height at a world vertex via perlin noise.  Uses map roughness
 	 * and mountain height from @p sets.  Shared world vertices are
 	 * self-consistent across their 3 owners by construction — see
-	 * `hex_vertex_pos` in `dataobj/koord.h`.
+	 * `hex_vertex_pos` in `dataobj/koord.h`.  @p tile is a tile of
+	 * @p shape in the turned world, sampled where it lies when the
+	 * shape is turned back to rotation 0, shifted by the origin.
 	 */
-	static sint32 perlin_hoehe(settings_t const *sets, koord tile, hex_corner_t::type c, koord size);
+	static sint32 perlin_hoehe(settings_t const *sets, koord tile, hex_corner_t::type c, map_shape_t const &shape);
 
 	/**
 	 * Write both canonical vertex heights (E, SE) of @p tile from
-	 * perlin noise.  @p rot_size is the (width, height) used by
-	 * legacy rotation inside perlin_hoehe; pass `koord(0, 0)` when
-	 * rotation is not meaningful.
+	 * perlin noise, @p tile a tile of @p shape (see perlin_hoehe).
 	 */
-	void set_vertex_heights_from_perlin(koord tile, koord rot_size);
+	void set_vertex_heights_from_perlin(koord tile, map_shape_t const &shape);
 
 	/// The same for the one canonical vertex (@p tile, @p c), which is E or SE.
-	void set_vertex_height_from_perlin(koord tile, hex_corner_t::type c, koord rot_size);
+	void set_vertex_height_from_perlin(koord tile, hex_corner_t::type c, map_shape_t const &shape);
 
 	/**
 	 * Fills canonical vertex heights for the map interior, one
