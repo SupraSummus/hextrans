@@ -698,14 +698,24 @@ skip a neighbour that is adjacent to one already connected.
 Limiting a city to two road axes (closed PR #122) is not the fix:
 it stops rule-driven growth along the third axis.
 
-A city crashes pak128 map generation.
-`-objects pak128 -ai_soak 128 2 -until 1930.7` dies in `distribute_cities`,
-in `stadt_t::bewerte_loc` (`world/simcity.cc`, rule `h`),
-reading `obj_bei(0)` of a foundation tile that holds no object.
-Next move: find what leaves the bare foundation there,
-a building removed without its foundation
-or a foundation laid before its building,
-and whether `bewerte_loc` should treat such a tile as empty.
+A city crashes map generation
+(`-objects pak128 -ai_soak 128 2 -until 1930.7`,
+and pak64 `-ai_soak 128 17`):
+`stadt_t::bewerte_loc` (`world/simcity.cc`, rule `h`)
+reads `obj_bei(0)` of a foundation tile that holds no object.
+On pak64 seed 17 the city's `build_road` flattens a tile
+whose vertex is shared with a flat foundation at 2,
+where the grid keeps the terrain under the building with corner E at 3.
+Lowering that corner to 2 leaves the foundation as it was shown,
+so `can_lower_plan_to` lets it through (the `hmax == h` flat-tile case),
+but `terraformer_t::settle_tile` still deletes the building
+and keeps the foundation.
+Upstream measured the old corners from the shown ground,
+so such a tile had nothing to do.
+Next move: `settle_tile` keeps a foundation and what stands on it
+when its floor stays at or below the new corners;
+test by lowering the raised corner of a house on a slope from a neighbour
+and checking the house stays.
 
 ## City frontage
 
