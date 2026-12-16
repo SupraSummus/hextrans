@@ -5938,11 +5938,19 @@ const char *tool_build_roadsign_t::check_pos_intern(player_t *player, koord3d po
 }
 
 
+// Edge i of a tile in the order the map had at rotation 0: the order
+// in which a sign's directions are offered turns with the map.
+static ribi_t::ribi sign_edge(uint8 i)
+{
+	return ribi_t::nesw[(i + world()->get_settings().get_rotation()) % 6];
+}
+
+
 ribi_t::ribi tool_build_roadsign_t::first_sign_dir(ribi_t::ribi way)
 {
 	for (uint8 i = 0; i < 6; i++) {
-		if ((way & ribi_t::nesw[i]) != 0) {
-			return ribi_t::nesw[i];
+		if ((way & sign_edge(i)) != 0) {
+			return sign_edge(i);
 		}
 	}
 	return way;
@@ -5955,7 +5963,7 @@ ribi_t::ribi tool_build_roadsign_t::next_signal_dir(ribi_t::ribi way, ribi_t::ri
 	if (!ribi_t::is_twoway(cur)) {
 		// inverse first dir
 		for (; i < 6; i++) {
-			if ((way & ribi_t::nesw[i]) == cur) {
+			if ((way & sign_edge(i)) == cur) {
 				i++;
 				break;
 			}
@@ -5963,8 +5971,8 @@ ribi_t::ribi tool_build_roadsign_t::next_signal_dir(ribi_t::ribi way, ribi_t::ri
 	}
 	// find the second dir ...
 	for (; i < 6; i++) {
-		if ((way & ribi_t::nesw[i]) != 0) {
-			return ribi_t::nesw[i];
+		if ((way & sign_edge(i)) != 0) {
+			return sign_edge(i);
 		}
 	}
 	// if nothing found, we have two ways again ...

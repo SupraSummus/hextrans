@@ -3,22 +3,14 @@
 # One name per line, `#` starts a comment.  The classes and their next
 # moves are in TODO.md, "Rotated suite".
 
-# Tools pick a default direction by ribi bit order in the world frame.
-test_sign_build_oneway
-test_sign_build_oneway_at_crossing
-test_sign_build_signal
-test_sign_replace_signal
-test_sign_signal_ne_sw
-test_sign_oneway_ne_sw
-test_sign_oneway_ne_sw_art
-test_sign_oneway_ne_sw_art_left
-
 # The test reads world-frame output: image slots, image ids, the
 # generated script, the back-wall state of tile_x::get_back_walls.
 test_back_wall_house_on_slope
 test_back_wall_city_house_on_slope
 test_back_wall_set_slope
 test_back_wall_road_terraform
+test_sign_oneway_ne_sw_art
+test_sign_signal_ne_sw_art
 test_sign_signal_tunnel_mouth_ne_sw
 test_sign_trafficlight_ne_sw_art
 test_sign_trafficlight_ne_sw_art_left

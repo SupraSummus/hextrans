@@ -262,11 +262,6 @@ each of those fails turned but passes unturned,
 so it shows a direction or anchor the engine still takes from the world frame.
 Rerun a class with `tools/test.py --rotate =<name>` after its fix
 and drop the names that pass.
-The sign and signal tests see `get_dirs_masked` flip:
-`roadsign_t` picks a new sign's first direction by ribi bit order in the
-world frame;
-next move is to pick it from the way's axis
-so that the choice turns with the map.
 The image-slot, render, back-wall and script-generator tests
 read world-frame output
 (`image[s]` vs `image[n]`, image ids, `tile_x::get_back_walls`,
@@ -278,6 +273,13 @@ or to mark them world-frame and keep them out of the rotated run.
 only run out of opcodes in `include()` in the rotated run,
 where the generator tests that sleep before them are left out;
 they come back with them.
+A lone through stop with a one-sided platform takes side 0,
+left of the way looking from its S, SE or SW end,
+and which end that is turns with the map;
+`test_halt_through_stop_platform_sides` accepts either side for it.
+Next move: count that side from the end that was towards S, SE or SW
+at rotation 0, as `sign_edge` in `simtool.cc` does for sign directions,
+and let the test assert side 0.
 `test_trees_plant_forest` and `test_way_tunnel_planner_no_exit`
 meet the map edge differently on the far side:
 next move is to read the edge test of `tree_builder_t::plant_forest`

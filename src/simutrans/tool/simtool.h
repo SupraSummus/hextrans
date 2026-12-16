@@ -537,8 +537,8 @@ public:
 	void get_values(player_t *player, uint8 &spacing, bool &remove, bool &replace);
 
 	/// Direction a one-way or choose sign gets on its first click on a way
-	/// with ribi @p way: the first edge in ribi_t::nesw order.  Another click
-	/// flips it to the other edge.
+	/// with ribi @p way: the first edge in ribi_t::nesw order, as the map was
+	/// at rotation 0.  Another click flips it to the other edge.
 	static ribi_t::ribi first_sign_dir(ribi_t::ribi way);
 
 	/// Direction of a signal with direction @p cur after one more click on a
