@@ -41,7 +41,17 @@ jobs:
         key: fuzz-corpus:${{ matrix.harness }}:${{ github.run_id }}
         restore-keys: 'fuzz-corpus:${{ matrix.harness }}:'
     - name: Fuzz
-      run: tools/fuzz_campaign.sh ${{ matrix.harness }} 1200
+      shell: bash
+      run: tools/fuzz_campaign.sh ${{ matrix.harness }} 1200 2>&1 | tee fuzz.log
+    - name: Summary
+      if: always()
+      run: |
+        {
+          echo '### ${{ matrix.harness }}'
+          echo '```'
+          grep -E '^#[0-9]+: cov' fuzz.log | sed -n '1p;$p'
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
     - name: Save corpus
       if: always()
       uses: actions/cache/save@v4
