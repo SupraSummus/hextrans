@@ -476,7 +476,8 @@ CI runs these:
   - `tools/save_roundtrip_test.py` — terrain unchanged across a save and load.
   - `tools/rotation_check.py` — tool actions in all six rotations of a scene.
   - `tools/ai_soak.py` — the computer players unattended (`-ai_soak`).
-  - `src/fuzz/` — libFuzzer / AFL++ harnesses, replaying `src/fuzz/corpus/`.
+  - `src/fuzz/` — libFuzzer / AFL++ harnesses, replaying `src/fuzz/corpus/`;
+    `tools/fuzz_campaign.sh` mutates one, as the nightly campaign does.
 
 These run by hand:
 

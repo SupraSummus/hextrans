@@ -1164,6 +1164,19 @@ re-enter `karte_t::init`/`load`/`stop`/`switch_server` synchronously
 (`TOOL_QUIT`, `TOOL_WORK_WORLD`, `TOOL_LOAD_SCENARIO`) are skipped — see
 `is_world_lifecycle_tool`.
 
+## Harnesses missing from the nightly fuzz campaign
+
+`.github/workflows/fuzz-campaign.yml` mutates `nettool` and `command_preauth`.
+`pak` joins its matrix once a night can pass:
+after the UBSAN batch in "fuzz_pak UBSAN-class reader findings"
+and the table clearing in "TRACK_DESCRIPTORS engine teardown".
+`fuzz_savegame` joins as an entry of its own:
+build with `afl-clang-fast` and run `afl-fuzz`
+as the recipe in `documentation/fuzz-corpora.md` does,
+with AFL's `queue/` kept in the Actions cache as the libFuzzer corpora are.
+`fuzz_command` follows the same way
+once it has a committed seed corpus (see "Command-handling fuzzer").
+
 ## Network tool handlers: attacker default_param / pos hardening
 
 With `fuzz_command` now reaching real handlers (`fuzz_tool_id` folds the
