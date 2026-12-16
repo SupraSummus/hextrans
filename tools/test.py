@@ -6,8 +6,9 @@ Usage:
     tools/test.py halt           # run tests whose name contains "halt"
     tools/test.py halt terraform # OR-match: name contains "halt" OR "terraform"
     tools/test.py =test_dir_x    # exactly the test named test_dir_x
-    tools/test.py --map          # the test_map_shape tests on the W x H x D
-                                 # hexagon fixture tests/empty-hex-9x7x5.sve
+    tools/test.py --map          # the test_map_shape tests and the rotation
+                                 # round trip on the W x H x D hexagon
+                                 # fixture tests/empty-hex-9x7x5.sve
     tools/test.py --map FILE pat # tests matching pat on tests/FILE
     tools/test.py --rotate       # the suite on the map turned by 180 degrees
                                  # first, without tests/rotate-pending.txt;
@@ -133,7 +134,8 @@ def main(argv):
     patterns = [p for p in patterns if p not in ("--rotate", "--filter-only")]
     if patterns and patterns[0] == "--map":
         # The suite's coordinates assume the 16x16 fixture; on another map
-        # only the tests that read the shape from the settings make sense.
+        # only the tests that read the shape from the settings make sense,
+        # and the round trip, whose scene fits the hexagon.
         patterns = patterns[1:]
         map_file = HEX_MAP
         if patterns and patterns[0].endswith(".sve"):
@@ -141,7 +143,7 @@ def main(argv):
         if not (ROOT / "tests" / map_file).exists():
             sys.exit(f"no fixture tests/{map_file}")
         if not patterns:
-            patterns = ["test_map_shape"]
+            patterns = ["test_map_shape", "=test_world_rotate_roundtrip"]
     if rotate and not patterns:
         # the whole suite but the tests that cannot pass turned yet
         pending = set()

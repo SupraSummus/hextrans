@@ -462,8 +462,7 @@ and small `contains` hunks inside upstream loops.
    against enumeration, for each old shape inside a larger one.
 6. **Rotation.** #281's 60° steps, built on `rotate_tile`.
    Half turns landed on any W×H×D;
-   the single step waits for this plan and 60° layouts
+   the single step waits for 60° layouts
    (`TODO.md`, "Rotation cascade").
-   Test: the rotation round trip on a D > 1 fixture;
-   `test_world_rotate_roundtrip` has the 16×16 coordinates
-   and does not run on `--map` yet.
+   Test: `test_world_rotate_roundtrip` on the 16×16 rhombus
+   and, through `tools/test.py --map`, on the 9×7×5 fixture.
