@@ -116,6 +116,7 @@ still answers "The gradient does not fit a tunnel" for them.
 Next move: decide whether a hex mouth must be as high as the clearance;
 if so, check `slope_t::max_diff` against it in both places,
 else drop the check from `check_pos`.
+Decision: #407.
 
 ## Way-object slope-up sprites — still 4 of 6 hex edges
 
