@@ -124,7 +124,7 @@ function start()
 {
 	// tools/test.py --rotate: the tests run on the map turned by 180
 	// degrees, which they keep seeing unturned (see test_world_rotate)
-	if (test_rotate_map  &&  !debug.rotate_map()) {
+	if (test_rotate_map  &&  !debug.rotate_map(3)) {
 		throw "cannot rotate the map"
 	}
 	run_all_tests()

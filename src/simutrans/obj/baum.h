@@ -105,8 +105,12 @@ public:
 	/// @copydoc obj_t::check_season
 	bool check_season(const bool) OVERRIDE;
 
-	/// @copydoc obj_t::rotate90
-	void rotate90() OVERRIDE;
+	/**
+	 * Picks the place of the tree on its tile, from its position, age and
+	 * kind (or at @p x, @p y), on a tile of @p slope.  Map rotation plants
+	 * it anew, since its offset has no 60° turn (obj_t::rotate90).
+	 */
+	void calc_off(slope_t::type slope, sint8 x=-128, sint8 y=-128);
 
 	/// re-calculate z-offset if slope of the tile has changed
 	void recalc_off();
@@ -127,10 +131,6 @@ public:
 
 	/// @returns age of the tree in months, between 0 and 4095
 	uint16 get_age() const;
-
-private:
-	/// calculate offsets for new trees
-	void calc_off(slope_t::type slope, sint8 x=-128, sint8 y=-128);
 };
 
 #endif

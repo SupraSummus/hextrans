@@ -144,10 +144,9 @@ void wolke_t::rotate90()
 	// most basic: rotate coordinate
 	obj_t::rotate90();
 
-	if( lifetime != DEFAULT_EXHAUSTSMOKE_TIME ) {
-		// since factory smoke may come from the wrong tile, remove it on rotation
-		insta_zeit = lifetime;
-	}
+	// The offset has no 60° turn (obj_t::rotate90), and factory smoke may
+	// come from the wrong tile: let every cloud go.
+	insta_zeit = lifetime;
 }
 
 

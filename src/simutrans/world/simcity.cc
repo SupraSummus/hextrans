@@ -1399,42 +1399,15 @@ void stadt_t::rotate90( const map_shape_t &from )
 	// rotate town origin
 	pos.rotate90( from );
 	townhall_road.rotate90( from );
-	// The corners of the area move as tiles; it is an axial rectangle
-	// again on the half turn, with the corners swapped.
-	lo.rotate90( from );
-	ur.rotate90( from );
-	// the buildings have turned already
-	recalc_area();
+	// The buildings have turned already.  The axial box lo / ur has no
+	// 60° turn, so it is measured from them again, as after a load.
+	recalc_city_size();
 	// reset building search
 	best_strasse.reset(pos);
 	best_haus.reset(pos);
-	if(  !welt->get_settings().is_half_turn_rotation()  ) {
-		return;
-	}
-	const koord k = lo;
-	lo = ur;
-	ur = k;
-	// townhall position may be changed a little!
-	sparse_tpl<pax_dest_status_t> pax_destinations_temp(koord( PAX_DESTINATIONS_SIZE, PAX_DESTINATIONS_SIZE ));
-
-	koord pos;
-	for( uint16 i = 0; i < pax_destinations_new.get_data_count(); i++ ) {
-		pax_dest_status_t dst_status;
-		pax_destinations_new.get_nonzero(i, pos, dst_status);
-		assert( dst_status != 0 );
-		pax_destinations_temp.set( PAX_DESTINATIONS_SIZE-1-pos.x, PAX_DESTINATIONS_SIZE-1-pos.y, dst_status );
-	}
-	swap<pax_dest_status_t>( pax_destinations_temp, pax_destinations_new );
-
-	pax_destinations_temp.clear();
-	for( uint16 i = 0; i < pax_destinations_old.get_data_count(); i++ ) {
-		pax_dest_status_t dst_status;
-		pax_destinations_old.get_nonzero(i, pos, dst_status);
-		assert( dst_status != 0 );
-		pax_destinations_temp.set( PAX_DESTINATIONS_SIZE-1-pos.x, PAX_DESTINATIONS_SIZE-1-pos.y, dst_status );
-	}
-	swap<pax_dest_status_t>( pax_destinations_temp, pax_destinations_old );
-
+	// The grid of destinations over the map has no 60° turn either:
+	// it starts empty.
+	init_pax_destinations();
 	pax_destinations_new_change ++;
 }
 

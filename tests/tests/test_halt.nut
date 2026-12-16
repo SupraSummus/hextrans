@@ -821,6 +821,46 @@ function test_halt_through_stop_platform_sides()
 }
 
 
+// A step of the map turns a platform as building it there would: an end
+// tile taken away and built again leaves the layouts as the step left them.
+function test_halt_through_stop_turned()
+{
+	local pl = player_x(0)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	local mid = coord3d(8, 8, 0)
+	local layout = function(k) {
+		return tile_x(k.x, k.y, k.z).find_object(mo_building).get_layout()
+	}
+
+	foreach (d in [dir.south, dir.southeast, dir.southwest]) {
+		local v = dir.to_coord(d)
+		local platform = [mid - v, mid, mid + v]
+		ASSERT_EQUAL(command_x.build_way(pl, mid - v - v, mid + v + v, rail, true), null)
+		foreach (k in platform) {
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, "TEST_STOP_24L"), null)
+		}
+
+		for (local i = 0; i < 6; i++) {
+			ASSERT_TRUE(debug.rotate_map(1))
+			local turned = platform.map(layout)
+			ASSERT_EQUAL(command_x(tool_remover).work(pl, mid + v), null)
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, mid + v, "TEST_STOP_24L"), null)
+			foreach (j, k in platform) {
+				ASSERT_EQUAL(layout(k), turned[j])
+			}
+		}
+
+		foreach (k in platform) {
+			ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
+		}
+		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, mid - v - v, mid + v + v, "" + wt_rail), null)
+	}
+
+	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // BusStop is pak64's 2-layout through stop.  On a NE-SW road it has to
 // stay passable along the road and closed to the four sides.
 function test_halt_through_stop_third_axis()

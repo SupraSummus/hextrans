@@ -2432,7 +2432,26 @@ void karte_t::local_set_tool( tool_t *tool_in, player_t * player )
 
 bool karte_t::can_rotate90(uint8 steps) const
 {
-	return steps % 3 == 0  &&  settings.is_half_turn_rotation();
+	// what has no 60° form turns by 180° on the step that completes a half
+	// turn, so whole half turns from 0° or 180° are exact
+	return (steps % 3 == 0  &&  settings.is_half_turn_rotation())  ||  !holds_half_turn_only();
+}
+
+
+bool karte_t::holds_half_turn_only() const
+{
+	if(  !all_factories.empty()  ||  (scenario  &&  scenario->has_forbidden_rect())  ) {
+		return true;
+	}
+	for(  uint32 nr = 0;  nr < (uint32)cached_grid_size.x * (uint32)cached_grid_size.y;  nr++  ) {
+		for(  uint i = 0;  i < plan[nr].get_boden_count();  i++  ) {
+			const gebaeude_t *gb = plan[nr].get_boden_bei(i)->find<gebaeude_t>();
+			if(  gb  &&  !gb->get_tile()->get_desc()->turns_by_steps()  ) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 

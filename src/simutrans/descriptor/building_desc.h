@@ -433,6 +433,24 @@ public:
 	 */
 	uint8 get_half_turn_layout(uint8 layout) const;
 
+	/**
+	 * Whether a map rotation turns this building by single 60° steps
+	 * (get_step_turned_layout).  A footprint of more than one tile has no
+	 * 60° turn yet: it turns by get_half_turn_layout() on the step that
+	 * completes a half turn (TODO.md, "Rotation cascade").
+	 */
+	bool turns_by_steps() const { return get_area() == 1; }
+
+	/**
+	 * The layout of a building that turns_by_steps(), in @p layout and
+	 * facing @p facing (gebaeude_t::get_facing), after one 60° step of the
+	 * map: the layout of the turned facing, folded by get_tile() as at
+	 * build.  A through stop keeps its platform ends and side; they are
+	 * counted from its end towards S, SE or SW, so they swap when that end
+	 * is SW and turns into NW.  Three steps are get_half_turn_layout().
+	 */
+	uint8 get_step_turned_layout(uint8 layout, ribi_t::ribi facing) const;
+
 	/// Layout of a through building on the straight way @p x
 	/// (ribi_t::axis_to_layout, or the axis with has_axis_layouts()).
 	uint8 get_through_layout(ribi_t::ribi x) const;

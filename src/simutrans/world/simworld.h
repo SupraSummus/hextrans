@@ -1079,14 +1079,18 @@ public:
 	void rotate90(uint8 steps = 1);
 
 	/**
-	 * Whether rotate90(@p steps) leaves a world karte_t can hold:
-	 * whole half turns (steps a multiple of 3) from a world at 0° or
-	 * 180°.  A single 60° step maps the W x H x 1 rhombus to a hexagon
-	 * with D > 1 and rectangular building footprints to parallelograms,
-	 * which need the populated W x H x D map and the 6-orientation
-	 * footprint (see TODO.md, "Rotation cascade").
+	 * Whether rotate90(@p steps) turns everything exactly: whole half
+	 * turns (steps a multiple of 3) from a world at 0° or 180°, or any
+	 * steps when the world holds nothing that turns by half turns only.
 	 */
 	bool can_rotate90(uint8 steps) const;
+
+	/**
+	 * Whether the world holds something with no 60° form yet: a factory,
+	 * a building that does not building_desc_t::turns_by_steps(),
+	 * a scenario's forbidden rect (see TODO.md, "Rotation cascade").
+	 */
+	bool holds_half_turn_only() const;
 
 	template <class T>
 	class sync_list_t

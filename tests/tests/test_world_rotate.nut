@@ -102,11 +102,10 @@ function rotate_snapshot()
 	}
 	// the lines above read the tiles, not the vertex grid under them
 	out.append("terrain faults:" + aitest_terrain_faults(coord(0, 0), coord(size.x - 1, size.y - 1)))
+	// not the city's axial box (get_pos_nw, get_pos_se), which is measured
+	// again from the buildings in the turned frame
 	foreach (city in city_list_x()) {
-		local nw = city.get_pos_nw()
-		local se = city.get_pos_se()
-		out.append("city " + city.get_name() + " at " + rotate_str(city.get_pos())
-			+ " area " + min(nw.x, se.x) + "," + min(nw.y, se.y) + "-" + max(nw.x, se.x) + "," + max(nw.y, se.y))
+		out.append("city " + city.get_name() + " at " + rotate_str(city.get_pos()))
 	}
 	foreach (fab in factory_list_x()) {
 		local tiles = fab.get_tile_list().map(@(t) rotate_str(t))
@@ -157,6 +156,19 @@ function ASSERT_SNAPSHOT_EQUAL(act, exp)
 	ASSERT_EQUAL(act.len(), exp.len())
 	foreach (i, line in exp) {
 		ASSERT_EQUAL(act[i], line)
+	}
+}
+
+
+// Waits until the bus of test_world_rotate_roundtrip has served both stops.
+function rotate_wait_bus(pl)
+{
+	local far_halt = halt_x.get_halt(coord3d(6, 3, 0), pl)
+	local near_halt = halt_x.get_halt(coord3d(6, 8, 0), pl)
+	local far_visits = far_halt.get_convoys()[0]
+	local near_visits = near_halt.get_convoys()[0]
+	while (far_halt.get_convoys()[0] == far_visits  ||  near_halt.get_convoys()[0] == near_visits) {
+		sleep()
 	}
 }
 
@@ -221,22 +233,33 @@ function test_world_rotate_roundtrip()
 
 	// a half turn and back leave the snapshot as it is
 	local before = rotate_snapshot()
-	ASSERT_TRUE(debug.rotate_map())
+	ASSERT_TRUE(debug.rotate_map(3))
 	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
-	ASSERT_TRUE(debug.rotate_map())
+	ASSERT_TRUE(debug.rotate_map(3))
 	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
 
-	// the game keeps running in the turned world: the bus serves both stops
-	ASSERT_TRUE(debug.rotate_map())
-	local far_halt = halt_x.get_halt(coord3d(6, 3, 0), pl)
-	local near_halt = halt_x.get_halt(coord3d(6, 8, 0), pl)
-	local far_visits = far_halt.get_convoys()[0]
-	local near_visits = near_halt.get_convoys()[0]
-	while (far_halt.get_convoys()[0] == far_visits  ||  near_halt.get_convoys()[0] == near_visits) {
-		sleep()
-	}
+	// the game keeps running in the turned world
+	ASSERT_TRUE(debug.rotate_map(3))
+	rotate_wait_bus(pl)
 	local turned = rotate_snapshot()
-	ASSERT_TRUE(debug.rotate_map())
+	ASSERT_TRUE(debug.rotate_map(3))
+	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), turned)
+
+	// The factory turns by half turns only.  Without it everything takes
+	// single steps: six of them, each leaving the snapshot as it is.
+	ASSERT_FALSE(debug.rotate_map(1))
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 0, 0)), null)
+	before = rotate_snapshot()
+	for (local i = 0; i < 6; i++) {
+		ASSERT_TRUE(debug.rotate_map(1))
+		ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
+	}
+
+	// and one step round
+	ASSERT_TRUE(debug.rotate_map(1))
+	rotate_wait_bus(pl)
+	turned = rotate_snapshot()
+	ASSERT_TRUE(debug.rotate_map(5))
 	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), turned)
 
 	// clean up
@@ -252,7 +275,6 @@ function test_world_rotate_roundtrip()
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(2, 3, 0)), null)
 	TUNNEL_RIDGE(pl, 2, 4, 7, false)
 	lower_hex_tile(pl, 11, 6, 0)
-	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 0, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, 0, 0)), null)
 	rotate_remove_city(public_pl)
 	rotate_remove_ways(public_pl, wt_rail)

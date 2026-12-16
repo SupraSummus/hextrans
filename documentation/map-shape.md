@@ -364,24 +364,36 @@ turns the climate maps, sets the rotated shape in the settings and
 `surface_t`, and then rotates cities, factories, halts, convoys, players,
 labels, the viewport, messages, windows, the scenario and the script
 transform.
-Ribis and slopes take exact 60° steps.
-Building layouts, factory origins, pixel offsets
-and axial rectangles (the city area, scenario rects) have no 60° form yet:
+Ribis and slopes take exact 60° steps,
+and so does a building of one tile:
+`building_desc_t::get_step_turned_layout` gives the layout of its turned facing.
+What is measured on the tiles is measured again:
+a city's axial box from its buildings, a tree's place on its tile.
+Clouds go, and the passenger destination grid of a city is cleared.
+Factories, buildings of more than one tile
+(not `building_desc_t::turns_by_steps`)
+and the scenario's forbidden rects have no 60° form yet:
 they turn by 180° on the step that completes a half turn
 (`settings_t::is_half_turn_rotation`),
 which is exact because positions take exact steps in between.
 So `karte_t::can_rotate90` allows whole half turns from 0° or 180°,
 on any W×H×D,
-and the rotate tool turns by three steps, offline only, as upstream.
+and single steps when the world holds none of them
+(`karte_t::holds_half_turn_only`).
+The rotate tool turns by three steps, offline only, as upstream.
+
+Generation samples the noise in the frame of rotation 0:
+`karte_t::perlin_hoehe` turns a vertex back over the map shape,
+and an enlargement moves the origin by what that frame shifts.
 
 The script API sees the world at its own rotation 0
 (`script_api::coordinate_transform_t`):
 tiles through `rotate_tile` back over the map shape,
 directions, slopes, corners and building layouts with them.
-`debug.rotate_map()` turns the map from a script;
+`debug.rotate_map(steps)` turns the map from a script;
 `tests/tests/test_world_rotate.nut` snapshots the world through the API
-across half turns,
-and `tools/test.py --rotate` runs the suite on a turned map.
+across half turns and single steps,
+and `tools/test.py --rotate` runs the suite on a map turned by 180°.
 
 ## Upstream divergence
 
