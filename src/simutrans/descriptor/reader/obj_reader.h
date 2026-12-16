@@ -117,14 +117,14 @@ public:
 				dbg->fatal("node_body_t()", "Cannot read %lu (only %lu) for %s", size, n, type_name);
 			}
 			end = ptr + size;
-#ifdef DEBUG
-			usage++;
-#endif
 		}
 		else {
 			end = ptr = buf;
 			dbg->error("node_body_t()", "Node of size 0 requested for %s", type_name);
 		}
+#ifdef DEBUG
+		usage++;
+#endif
 	}
 
 #ifdef DEBUG
