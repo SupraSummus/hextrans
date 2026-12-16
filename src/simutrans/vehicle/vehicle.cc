@@ -464,9 +464,10 @@ grund_t* vehicle_t::hop_check()
 				return NULL;
 			}
 			// check for recently built bridges/tunnels or reverse branches (really slows down the game, so we do this only on slopes)
+			// Leave towards the next route tile, not straight on: a bend can lie on a slope (slope_allows_ribi).
 			if(  bd->get_weg_hang()  ) {
 				grund_t *from;
-				if(  !bd->get_neighbour( from, get_waytype(), ribi_type( get_pos(), pos_next ) )  ) {
+				if(  !bd->get_neighbour( from, get_waytype(), new_dir )  ) {
 					// way likely destroyed or altered => reroute
 					cnv->suche_neue_route();
 					return NULL;
@@ -540,7 +541,6 @@ void vehicle_t::hop(grund_t* gr)
 
 	koord3d pos_prev = get_pos();
 	set_pos( pos_next );  // next field
-	entry_edge = ribi_type(get_pos(), pos_prev);
 	if(route_index<cnv->get_route()->get_count()-1) {
 		route_index ++;
 		pos_next = cnv->get_route()->at(route_index);
@@ -647,17 +647,16 @@ void vehicle_t::calc_friction(const grund_t *gr)
 	}
 
 	// or a hill?
-	const slope_t::type hang = gr->get_weg_hang();
-	if(  hang != slope_t::flat  ) {
-		const uint slope_height = is_one_high(hang) ? 1 : 2;
-		if(  ribi_type(hang) == direction  ) {
-			// hill up, since height offsets are negative: heavy decelerate
-			current_friction += 15 * slope_height * slope_height;
-		}
-		else {
-			// hill down: accelerate
-			current_friction += -7 * slope_height * slope_height;
-		}
+	sint8 h_in, h_out;
+	calc_way_edge_heights(gr, h_in, h_out);
+	const sint16 climb = h_out - h_in;
+	if(  climb > 0  ) {
+		// hill up: heavy decelerate
+		current_friction += 15 * climb * climb;
+	}
+	else if(  climb < 0  ) {
+		// hill down: accelerate
+		current_friction += -7 * climb * climb;
 	}
 }
 

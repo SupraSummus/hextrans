@@ -36,7 +36,7 @@ protected:
 	 */
 	ribi_t::ribi direction;
 
-	/// Edge of its tile a road vehicle entered by, set when it hops;
+	/// Edge of its tile the object entered by, set when it hops;
 	/// none where it was put on the tile.
 	/// Not saved: vehicle_t::initialise_journey restores it from the route.
 	ribi_t::ribi entry_edge;
@@ -146,6 +146,12 @@ public:
 	 * @note has to be called after loading to initialize z-offsets
 	 */
 	void calc_height(grund_t *gr = NULL);
+
+	/// Heights of the way on @p gr above the tile base where this object
+	/// enters and leaves it, read as route search reads them
+	/// (`slope_way_h_at_edge`): a ramp climbs, a chord across a slope stays level.
+	/// At either end of a journey the object goes straight through.
+	void calc_way_edge_heights(const grund_t *gr, sint8 &h_in, sint8 &h_out) const;
 
 	void rotate90() OVERRIDE;
 

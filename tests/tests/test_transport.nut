@@ -419,3 +419,51 @@ function test_transport_buses_pass_on_bends()
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+function test_transport_bus_on_bend_on_slope()
+{
+	local pl = player_x(0)
+	local road_desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+
+	// T's NW and W corners raised, so its S and SE edges stay level at 0
+	// and a bend between them lies flat on the low side of a sloped tile
+	local T = coord3d(10, 10, 0)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, T, hex_corner.NW), null)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, T, hex_corner.W),  null)
+	ASSERT_EQUAL(tile_x(T.x, T.y, T.z).get_slope(), HEX_SLOPE(0, 0, 0, 1, 1, 0))
+
+	// stop A south of T, then T, then stop B and the depot south-east of it
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(10, 13, 0), T, road_desc, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, T, coord3d(13, 10, 0), road_desc, true), null)
+	ASSERT_EQUAL(tile_x(T.x, T.y, T.z).get_way_dirs(wt_road), 3) // S + SE
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(10, 12, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(12, 10, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x.build_depot(pl, coord3d(13, 10, 0), building_desc_x("CarDepot")), null)
+
+	local depot = depot_x(13, 10, 0)
+	depot.append_vehicle(pl, convoy_x(0), vehicle_desc_x("Buessig"))
+	local cnv = depot.get_convoy_list()[0]
+	cnv.change_schedule(pl, create_simple_schedule(wt_road, [ coord3d(10, 12, 0), coord3d(12, 10, 0) ]))
+	depot.start_all_convoys(pl)
+
+	// a few round trips, each over the bend both ways
+	for (local i = 0; i < 20000  &&  cnv.get_distance_traveled_total() < 40; i++) {
+		sleep()
+	}
+	ASSERT_TRUE(cnv.get_distance_traveled_total() >= 40)
+
+	// clean up
+	cnv.destroy(pl)
+	sleep()
+	sleep() // make sure the convoy is destroyed
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(10, 12, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(12, 10, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(13, 10, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(10, 13, 0), T, "" + wt_road), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, T, coord3d(13, 10, 0), "" + wt_road), null)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, T, hex_corner.NW), null)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, T, hex_corner.W),  null)
+	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
+	RESET_ALL_PLAYER_FUNDS()
+}

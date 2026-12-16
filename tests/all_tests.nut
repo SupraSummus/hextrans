@@ -301,6 +301,7 @@ all_tests <- [
 	test_transport_mail_valid_route,
 	test_transport_freight_valid_route,
 	test_transport_buses_pass_on_bends,
+	test_transport_bus_on_bend_on_slope,
 	test_trees_plant_single_invalid_pos,
 	test_trees_plant_single_invalid_param,
 	test_trees_plant_single_null_param,
