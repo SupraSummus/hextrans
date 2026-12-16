@@ -3,10 +3,13 @@
  * (see LICENSE.txt)
  */
 
+#include <algorithm>
+
 #include "../sys/simsys.h"
 #include "../simconst.h"
 #include "../simtypes.h"
 #include "../simdebug.h"
+#include "../simversion.h"
 
 #include "../player/simplay.h"
 #include "../world/simworld.h"
@@ -275,22 +278,6 @@ scenario_t::forbidden_t::forbidden_t(const forbidden_t& other) :
 }
 
 
-void scenario_t::forbidden_t::rotate90( const map_shape_t &from )
-{
-	switch(type) {
-		case forbid_tool_rect: {
-			// an axial rectangle again on the half turn, with the corners swapped
-			pos_nw.rotate90( from );
-			pos_se.rotate90( from );
-			if(  world()->get_settings().is_half_turn_rotation()  ) {
-				const koord k = pos_nw; pos_nw = pos_se; pos_se = k;
-			}
-		}
-		default: ;
-	}
-}
-
-
 uint32 scenario_t::find_first(const forbidden_t &other, uint player_nr) const
 {
 	if (forbidden_tools[player_nr].empty()  ||  *forbidden_tools[player_nr].back() < other) {
@@ -477,10 +464,23 @@ void scenario_t::allow_way_tool_rect(uint8 player_nr, uint16 tool_id, waytype_t 
 }
 
 
+// The rect of a rule stays in the script's frame, where it is an axial
+// rectangle at any rotation of the map; matching_rule turns the tile back.
+// The corners come turned into the world's by param<koord3d>.
+static void script_rect(koord3d a, koord3d b, koord &nw, koord &se)
+{
+	koord ka = a.get_2d(), kb = b.get_2d();
+	script_api::coordinate_transform_t::koord_w2sq(ka);
+	script_api::coordinate_transform_t::koord_w2sq(kb);
+	nw = koord(min(ka.x, kb.x), min(ka.y, kb.y));
+	se = koord(max(ka.x, kb.x), max(ka.y, kb.y));
+}
+
+
 void scenario_t::forbid_way_tool_cube(uint8 player_nr, uint16 tool_id, waytype_t wt, const char* param, koord3d pos_nw_0, koord3d pos_se_0, plainstring err)
 {
-	koord pos_nw( min(pos_nw_0.x, pos_se_0.x), min(pos_nw_0.y, pos_se_0.y));
-	koord pos_se( max(pos_nw_0.x, pos_se_0.x), max(pos_nw_0.y, pos_se_0.y));
+	koord pos_nw, pos_se;
+	script_rect(pos_nw_0, pos_se_0, pos_nw, pos_se);
 	sint8 hmin( min(pos_nw_0.z, pos_se_0.z) );
 	sint8 hmax( max(pos_nw_0.z, pos_se_0.z) );
 
@@ -492,8 +492,8 @@ void scenario_t::forbid_way_tool_cube(uint8 player_nr, uint16 tool_id, waytype_t
 
 void scenario_t::clear_way_tool_cube(uint8 player_nr, uint16 tool_id, waytype_t wt, const char* param, koord3d pos_nw_0, koord3d pos_se_0, bool allow)
 {
-	koord pos_nw(min(pos_nw_0.x, pos_se_0.x), min(pos_nw_0.y, pos_se_0.y));
-	koord pos_se(max(pos_nw_0.x, pos_se_0.x), max(pos_nw_0.y, pos_se_0.y));
+	koord pos_nw, pos_se;
+	script_rect(pos_nw_0, pos_se_0, pos_nw, pos_se);
 	sint8 hmin(min(pos_nw_0.z, pos_se_0.z));
 	sint8 hmax(max(pos_nw_0.z, pos_se_0.z));
 
@@ -505,8 +505,8 @@ void scenario_t::clear_way_tool_cube(uint8 player_nr, uint16 tool_id, waytype_t 
 
 void scenario_t::allow_way_tool_cube(uint8 player_nr, uint16 tool_id, waytype_t wt, const char *param, koord3d pos_nw_0, koord3d pos_se_0)
 {
-	koord pos_nw( min(pos_nw_0.x, pos_se_0.x), min(pos_nw_0.y, pos_se_0.y));
-	koord pos_se( max(pos_nw_0.x, pos_se_0.x), max(pos_nw_0.y, pos_se_0.y));
+	koord pos_nw, pos_se;
+	script_rect(pos_nw_0, pos_se_0, pos_nw, pos_se);
 	sint8 hmin( min(pos_nw_0.z, pos_se_0.z) );
 	sint8 hmax( max(pos_nw_0.z, pos_se_0.z) );
 
@@ -547,8 +547,10 @@ sint32 scenario_t::matching_rule(const uint8 player_nr, const forbidden_t &test,
 					if (f.type == forbidden_t::forbid_tool) {
 						return i;	// matching rule found
 					}
-					// need to match retangle
-					if (f.pos_nw.x <= pos.x && f.pos_nw.y <= pos.y && pos.x <= f.pos_se.x && pos.y <= f.pos_se.y) {
+					// need to match retangle, in the script's frame (script_rect)
+					koord k = pos.get_2d();
+					script_api::coordinate_transform_t::koord_w2sq(k);
+					if (f.pos_nw.x <= k.x && f.pos_nw.y <= k.y && k.x <= f.pos_se.x && k.y <= f.pos_se.y) {
 						// check height
 						if (f.hmin <= pos.z && pos.z <= f.hmax) {
 							return i;
@@ -1161,6 +1163,15 @@ void scenario_t::rdwr(loadsave_t *file)
 				}
 				forbidden_tools[pnr][i]->rdwr(file);
 			}
+			if (file->is_loading()  &&  file->is_hex_version_less(SAVE_VERSION_HEX_SCENARIO_RECTS)) {
+				// the rects were in the world's frame, at 0 or 180 degrees
+				for (forbidden_t *f : forbidden_tools[pnr]) {
+					if (f->type != forbidden_t::forbid_tool) {
+						script_rect(koord3d(f->pos_nw, 0), koord3d(f->pos_se, 0), f->pos_nw, f->pos_se);
+					}
+				}
+				std::sort(forbidden_tools[pnr].begin(), forbidden_tools[pnr].end(), forbidden_t::compare);
+			}
 		}
 	}
 	else {
@@ -1201,29 +1212,6 @@ void scenario_t::rdwr(loadsave_t *file)
 	dynamic_string::CACHE_TIME = what_scenario == SCRIPTED ? LOCAL_CACHE_TIME : NETWORK_CACHE_TIME;
 
 }
-
-bool scenario_t::has_forbidden_rect() const
-{
-	for (uint pnr = 0; pnr < MAX_PLAYER_COUNT; pnr++) {
-		for (forbidden_t const* f : forbidden_tools[pnr]) {
-			if (f->type == forbidden_t::forbid_tool_rect) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-
-void scenario_t::rotate90( const map_shape_t &from )
-{
-	for (uint pnr = 0; pnr < MAX_PLAYER_COUNT; pnr++) {
-		for (uint32 i = 0; i < forbidden_tools[pnr].get_count(); i++) {
-			forbidden_tools[pnr][i]->rotate90( from );
-		}
-	}
-}
-
 
 // return percentage completed
 sint32 scenario_t::get_completion(int player_nr)

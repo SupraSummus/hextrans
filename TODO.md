@@ -205,8 +205,7 @@ built on upstream's `karte_t::rotate90` cascade
 (`documentation/map-shape.md`, "Rotation").
 One call of the cascade is one 60° step of every stateful object,
 positions through `koord::rotate90(shape)` = `map_shape_t::rotate_tile`.
-Factories, buildings of more than one tile
-and a scenario's forbidden rects have no 60° form yet:
+Factories and buildings of more than one tile have no 60° form yet:
 they turn by 180° on the step that completes a half turn
 (`settings_t::is_half_turn_rotation`),
 so `karte_t::can_rotate90` allows single steps
@@ -217,10 +216,6 @@ Each form below widens the gate
 and gets single steps in `test_world_rotate_roundtrip` as it lands.
 
 The 60° forms still missing, smallest first.
-A scenario's forbidden rect is an axial rectangle, which no 60° step keeps:
-store it in the script's frame and turn the tested tile back with `koord_w2sq`,
-so it needs no rotation at all;
-a save of a turned world converts its rects on load.
 Buildings of more than one tile and factories wait on *Building facing* below;
 with them go the half-turn paths of the script's layout transform
 (`coordinate_transform_t::is_half_turned`, `factory_tile`)

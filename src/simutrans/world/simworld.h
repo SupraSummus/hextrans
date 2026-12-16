@@ -1086,9 +1086,8 @@ public:
 	bool can_rotate90(uint8 steps) const;
 
 	/**
-	 * Whether the world holds something with no 60° form yet: a factory,
-	 * a building that does not building_desc_t::turns_by_steps(),
-	 * a scenario's forbidden rect (see TODO.md, "Rotation cascade").
+	 * Whether the world holds something with no 60° form yet: a factory
+	 * or a building that does not building_desc_t::turns_by_steps().
 	 */
 	bool holds_half_turn_only() const;
 
