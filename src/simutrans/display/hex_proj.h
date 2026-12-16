@@ -88,16 +88,34 @@ inline sint32 hex_screen_dy(sint32 dq, sint32 dr, sint16 W)
 }
 
 
-/// True if an object heading along the hex edge(s) in @p dir moves up
-/// the screen, i.e. `hex_screen_dy` of its step is negative.  Under the
-/// projection above that is N, NE and NW; S, SE and SW move down, and
-/// no edge is level (E and W are corners, not edges), so a single edge
-/// always falls on one side.  Objects sharing a tile are drawn back to
-/// front by screen y, so of two heading the same way the one further
-/// along is behind when this holds and in front when it does not.
+/// Screen vector of a heading along @p dir, an edge or the chord of a
+/// bend: the projection of its axial step, in units of `u`.
+inline koord hex_heading_on_screen(ribi_t::ribi dir)
+{
+	const koord step(dir);
+	return koord((sint16)hex_screen_dx(step.x, 4), (sint16)hex_screen_dy(step.x, step.y, 4));
+}
+
+
+// A heading and its reverse fall on opposite sides of both halves below.
+// On a boundary, as upstream: a level heading climbs when it goes left,
+// a vertical one is left when it goes down.
+
+/// True if an object heading along @p dir moves up the screen: of two
+/// such on a tile, the one further along is behind (intern_add_moving).
 inline bool hex_heading_climbs_screen(ribi_t::ribi dir)
 {
-	return (dir & ribi_t::upper_half) != 0;
+	const koord s = hex_heading_on_screen(dir);
+	return s.y < 0  ||  (s.y == 0  &&  s.x < 0);
+}
+
+
+/// True if an object heading along @p dir moves left on screen, which
+/// mirrors its disp_lane.
+inline bool hex_heading_left(ribi_t::ribi dir)
+{
+	const koord s = hex_heading_on_screen(dir);
+	return s.x < 0  ||  (s.x == 0  &&  s.y > 0);
 }
 
 

@@ -9,6 +9,7 @@
 #include "../world/simworld.h"
 #include "../utils/simrandom.h"
 #include "../display/simimg.h"
+#include "../display/hex_proj.h"
 #include "../simunits.h"
 #include "../simtypes.h"
 #include "../simconvoi.h"
@@ -841,13 +842,11 @@ void private_car_t::get_screen_offset( int &xoff, int &yoff, const sint16 raster
 void private_car_t::calc_disp_lane()
 {
 	disp_lane = welt->get_settings().is_drive_left() ? 1 : 3;
-	ribi_t::ribi dir = get_direction();
 	/* disp_lane is valid for vehicles moving to the right side of
-	   the screen, must be mirrored if heading left on screen.  Under
-	   the 2:1 isometric hex projection the three left-heading edges
-	   are S, SW, NW (screen-x decreases). */
-	bool heading_left = (dir & (ribi_t::south | ribi_t::southwest | ribi_t::northwest)) != 0;
-	if (heading_left ^ is_overtaking()) {
+	   the screen, must be mirrored if heading left on screen, and also
+	   if overtaking as there are five "display lanes" in simutrans
+	   which determine their drawing order. */
+	if (hex_heading_left(get_direction()) ^ is_overtaking()) {
 		disp_lane ^= 2;
 	}
 }
