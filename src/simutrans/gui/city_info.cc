@@ -20,6 +20,11 @@
 #include "components/gui_button_to_chart.h"
 
 #include "../display/simgraph.h"
+#include "a11y.h"
+
+#include <array>
+#include <map>
+#include <string>
 
 #define PAX_DEST_MIN_SIZE (16)      ///< minimum width/height of the minimap
 #define PAX_DEST_VERTICAL (4.0/3.0) ///< aspect factor where minimaps change to over/under instead of left/right
@@ -123,6 +128,42 @@ public:
 			}
 		}
 		return false;
+	}
+
+	/// the dots of one minimap, counted by the town they lie nearest to,
+	/// which is what a person reads off it
+	static void describe(cbuffer_t &buf, const char *title, const sparse_tpl<pax_dest_status_t> &dest)
+	{
+		std::map<std::string, std::array<uint32, lengthof(pax_dest_status_colors)>> towns;
+		const koord size = welt->get_size();
+		for(  uint16 i = 0;  i < dest.get_data_count();  i++  ) {
+			koord cell;
+			pax_dest_status_t status;
+			dest.get_nonzero( i, cell, status );
+			const koord k( (cell.x * size.x + size.x / 2) / PAX_DESTINATIONS_SIZE, (cell.y * size.y + size.y / 2) / PAX_DESTINATIONS_SIZE );
+			const stadt_t *town = welt->find_nearest_city( k );
+			towns[town ? town->get_name() : "-"][status]++;
+		}
+		buf.printf( "%s: %s", title, towns.empty() ? "none" : "" );
+		for(  auto const &t : towns  ) {
+			buf.printf( "\n%s:", t.first.c_str() );
+			static const char *const what[lengthof(pax_dest_status_colors)] = { "", "reachable", "overcrowded", "no route", "no stop near home" };
+			for(  size_t j = PAX_DEST_STATUS_REACHABLE;  j < lengthof(what);  j++  ) {
+				if(  t.second[j]  ) {
+					buf.printf( " %u %s", t.second[j], what[j] );
+				}
+			}
+		}
+	}
+
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE
+	{
+		cbuffer_t buf;
+		describe( buf, "passenger destinations, last month", city->get_pax_destinations_old() );
+		tree.add( "image", buf, scr_rect( offset + pos, minimaps_size ) );
+		buf.clear();
+		describe( buf, "passenger destinations, this month", city->get_pax_destinations_new() );
+		tree.add( "image", buf, scr_rect( offset + pos + minimap2_offset, minimaps_size ) );
 	}
 
 	// draw both minimaps
@@ -349,12 +390,10 @@ void gui_city_minimap_t::add_pax_dest( array2d_tpl<PIXVAL> &pax_dest, const spar
 	const sint16 dd_x = 1+(minimaps_size.w-1)/PAX_DESTINATIONS_SIZE;
 	const sint16 dd_y = 1+(minimaps_size.h-1)/PAX_DESTINATIONS_SIZE;
 
-	const PIXVAL city_dest_color_lut[4] = {
-		gfx->palette_lookup(pax_dest_status_colors[0]),
-		gfx->palette_lookup(pax_dest_status_colors[1]),
-		gfx->palette_lookup(pax_dest_status_colors[2]),
-		gfx->palette_lookup(pax_dest_status_colors[3])
-	};
+	PIXVAL city_dest_color_lut[lengthof(pax_dest_status_colors)];
+	for(  size_t i = 0;  i < lengthof(city_dest_color_lut);  i++  ) {
+		city_dest_color_lut[i] = gfx->palette_lookup(pax_dest_status_colors[i]);
+	}
 
 	for(  uint16 i = 0;  i < city_pax_dest.get_data_count();  i++  ) {
 		city_pax_dest.get_nonzero(i, pos, dst_status);

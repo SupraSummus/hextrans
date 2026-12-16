@@ -2196,8 +2196,7 @@ void stadt_t::step_passagiere()
 		//citycars with destination
 		generate_private_cars( origin_pos, ziel );
 #endif
-		merke_passagier_ziel(ziel, PAX_DEST_STATUS_ROUTE_OVERCROWDED);
-		// we show unhappy instead no route for destination stop
+		merke_passagier_ziel(ziel, PAX_DEST_STATUS_NO_STOP);
 	}
 }
 
