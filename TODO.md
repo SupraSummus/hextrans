@@ -177,30 +177,6 @@ ahead of the tree sprite offsets in the renderer port.
 
 ## W×H×D hexagon world
 
-The playable world becomes the W×H×D hexagon of #280,
-stored as its bounding rhombus with a validity predicate;
-`documentation/map-shape.md` has the design and a six-step plan.
-Steps 1 to 5 have landed:
-`map_shape_t`, `size_d` in the settings and the save,
-the cut in `surface_t::is_within_limits`,
-the full-map loops, edge margins and border walls,
-so a populated D > 1 hexagon generates and plays a year of AI game
-(`-ai_soak W,H,D`, `tools/ai_soak.py --shape`, `tools/test.py --map`),
-the new-world dialog with W, H, D and "Equal sides",
-densities by tile count,
-the preview and heightfield import in offset coordinates
-(`tools/heightfield_import_test.py`),
-the 150×150×150 default,
-and `karte_t::enlarge_map` with its dialog for W and H with D fixed
-(`test_map_shape_enlarge*`, run by `tools/test.py --map`).
-Next move is step 6:
-the rotation round trip on a D > 1 fixture,
-by porting the setup of `test_world_rotate_roundtrip`
-(16×16 coordinates) to positions inside the 9×7×5 hexagon,
-so that `tools/test.py --map` runs it.
-The single 60° step waits for 60° layouts
-(see "Rotation cascade").
-
 **Enlarging moves the old grid.**
 `cleanup_karte` smooths an enlargement by raising each new slot and the old
 slots next to it by one and lowering them again,
@@ -217,6 +193,20 @@ with a `raise_vertex_to` / `lower_vertex_to` that stops at kept slots
 and smooth the new slots alone;
 then count the corners with the probe,
 or a `debug` hook that reads a vertex slot, in a test.
+
+## `set_slope` leaves its neighbours behind
+
+`tool_setslope_t` writes the corners of its tile into the shared vertex grid
+but sets the slope of that tile alone.
+After `set_slope(south_narrow)` on a flat tile,
+`aitest_terrain_faults` lists the three tiles along its north edge,
+whose corners show 0 over a grid height of 1.
+`test_world_rotate_roundtrip` raises its bridge ramps with the grid tools
+for this reason.
+Next move: after the write, give each of the six neighbours
+the slope the grid now holds, as the grid raise and lower tools do,
+and refuse the change where a neighbour cannot take it;
+check it with `aitest_terrain_faults` in a `set_slope` test.
 
 ## ribi_t — audit surfaces
 
@@ -315,7 +305,9 @@ and `tunnel_builder_t::find_end_pos` against `get_edge_distance`.
 but leaves tile (3,1) one level down
 after its `set_slope(all_down_slope)` cleanup,
 which the unturned run does not:
-the terraforming under `tool_setslope_t` is not mirror symmetric;
+the terraforming under `tool_setslope_t` is not mirror symmetric,
+perhaps because it leaves neighbours behind the vertex grid
+(see "`set_slope` leaves its neighbours behind");
 next move is a scenario test that sets and restores the same ramp
 on the N and the S edge and compares the neighbours.
 `test_city_road_fills_valley_tile` does the same with its raised terrain:

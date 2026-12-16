@@ -61,30 +61,47 @@ function rotate_snapshot_tile(t)
 }
 
 
+// The squares of the map in scan order; the bounding box of a W x H x D
+// hexagon also holds off-map cells, which have none.
+function rotate_squares()
+{
+	local out = []
+	local size = world.get_size()
+	for (local y = 0; y < size.y; y++) {
+		for (local x = 0; x < size.x; x++) {
+			local sq = square_x(x, y)
+			if (sq.is_valid()) {
+				out.append(sq)
+			}
+		}
+	}
+	return out
+}
+
+
 // Everything a script can see of the map, one line per square.
 function rotate_snapshot()
 {
 	local out = []
 	local size = world.get_size()
 	out.append("size=" + size.x + "," + size.y)
-	for (local y = 0; y < size.y; y++) {
-		for (local x = 0; x < size.x; x++) {
-			local sq = square_x(x, y)
-			local g = sq.get_ground_tile()
-			local line = "(" + x + "," + y + ") climate=" + sq.get_climate()
-			for (local z = g.z - 4; z <= g.z + 4; z++) {
-				local t = sq.get_tile_at_height(z)
-				if (t != null) {
-					line += " [" + rotate_snapshot_tile(t) + "]"
-				}
+	foreach (sq in rotate_squares()) {
+		local g = sq.get_ground_tile()
+		local line = "(" + rotate_str(sq) + ") climate=" + sq.get_climate()
+		for (local z = g.z - 4; z <= g.z + 4; z++) {
+			local t = sq.get_tile_at_height(z)
+			if (t != null) {
+				line += " [" + rotate_snapshot_tile(t) + "]"
 			}
-			local h = sq.get_halt()
-			if (h != null) {
-				line += " halt=" + h.get_name()
-			}
-			out.append(line)
 		}
+		local h = sq.get_halt()
+		if (h != null) {
+			line += " halt=" + h.get_name()
+		}
+		out.append(line)
 	}
+	// the lines above read the tiles, not the vertex grid under them
+	out.append("terrain faults:" + aitest_terrain_faults(coord(0, 0), coord(size.x - 1, size.y - 1)))
 	foreach (city in city_list_x()) {
 		local nw = city.get_pos_nw()
 		local se = city.get_pos_se()
@@ -114,14 +131,11 @@ function rotate_snapshot()
 // removes every way of waytype wt on the ground, one tile at a time
 function rotate_remove_ways(pl, wt)
 {
-	local size = world.get_size()
-	for (local y = 0; y < size.y; y++) {
-		for (local x = 0; x < size.x; x++) {
-			local tile = square_x(x, y).get_ground_tile()
-			if (tile.get_way(wt) != null) {
-				local p = coord3d(x, y, tile.z)
-				ASSERT_EQUAL(command_x(tool_remove_way).work(pl, p, p, "" + wt), null)
-			}
+	foreach (sq in rotate_squares()) {
+		local tile = sq.get_ground_tile()
+		if (tile.get_way(wt) != null) {
+			local p = coord3d(sq.x, sq.y, tile.z)
+			ASSERT_EQUAL(command_x(tool_remove_way).work(pl, p, p, "" + wt), null)
 		}
 	}
 }
@@ -159,40 +173,47 @@ function test_world_rotate_roundtrip()
 	local bridge_desc = bridge_desc_x.get_available_bridges(wt_road)[0]
 	local tunnel_desc = tunnel_desc_x.get_available_tunnels(wt_road)[0]
 
-	// a road tunnel through a ridge, S axis: portals at (1,2) and (1,7)
-	TUNNEL_RIDGE(pl, 1, 3, 6, true)
-	ASSERT_EQUAL(command_x(tool_build_tunnel).work(pl, coord3d(1, 2, 0), tunnel_desc.get_name()), null)
-	// a road bridge between two ramps, S axis
-	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(3, 2, 0), slope.south_narrow), null)
-	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(3, 5, 0), slope.north_narrow), null)
-	ASSERT_EQUAL(command_x.build_bridge_at(pl, coord3d(3, 2, 0), bridge_desc), null)
+	// every position lies in map_shape_contains(9, 7, 5, x, y), so the
+	// scene fits the hexagon fixture of tools/test.py --map as well
+
+	// a road tunnel through a ridge, S axis: portals at (2,3) and (2,8)
+	TUNNEL_RIDGE(pl, 2, 4, 7, true)
+	ASSERT_EQUAL(command_x(tool_build_tunnel).work(pl, coord3d(2, 3, 0), tunnel_desc.get_name()), null)
+	// a road bridge between two ramps, S axis, raised at the corners:
+	// set_slope would leave the neighbours below them (TODO.md)
+	ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(4, 3, 0)), null)              // (4,3).NW
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(4, 2, 0), 1), null) // (4,3).NE
+	ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(4, 7, 0)), null)              // (4,6).SW
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(4, 6, 0), 1), null) // (4,6).SE
+	ASSERT_EQUAL(command_x.build_bridge_at(pl, coord3d(4, 3, 0), bridge_desc), null)
 	// a bus line on the S axis: two stops and a depot
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(5, 2, 0), coord3d(5, 8, 0), road, true), null)
-	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(5, 2, 0), "BusStop"), null)
-	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(5, 7, 0), "BusStop"), null)
-	ASSERT_EQUAL(command_x.build_depot(pl, coord3d(5, 8, 0), building_desc_x("CarDepot")), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(6, 3, 0), coord3d(6, 9, 0), road, true), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(6, 3, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(6, 8, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x.build_depot(pl, coord3d(6, 9, 0), building_desc_x("CarDepot")), null)
 	// roads on the SE and NE axes, a one-way sign on the first
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(2, 10, 0), coord3d(7, 10, 0), road, true), null)
-	ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(4, 10, 0), oneway), null)
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(9, 8, 0), coord3d(13, 4, 0), road, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(0, 10, 0), coord3d(4, 10, 0), road, true), null)
+	ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(2, 10, 0), oneway), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(7, 6, 0), coord3d(10, 3, 0), road, true), null)
 	// rails on the S and SE axes, a signal on the first
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(14, 1, 0), coord3d(14, 8, 0), rail, true), null)
-	ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(14, 4, 0), signal), null)
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(2, 13, 0), coord3d(7, 13, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(12, 0, 0), coord3d(12, 4, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(12, 2, 0), signal), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(0, 9, 0), coord3d(4, 9, 0), rail, true), null)
 	// a powerline
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(9, 10, 0), coord3d(9, 14, 0), power, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(0, 4, 0), coord3d(0, 7, 0), power, true), null)
 	// a raised tile with sloped neighbours
-	raise_hex_tile(pl, 12, 8, 0)
-	// a 3x3 factory in a turned layout, a city and a label
-	ASSERT_EQUAL(build_factory(pl, coord3d(8, 2, 0), 0, 1, 1024, "Aufwindkraftwerk"), null)
-	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(12, 13, 0)), null)
-	label_x.create(coord(0, 14), pl, "rotate")
+	raise_hex_tile(pl, 11, 6, 0)
+	// a 3x3 factory in a turned layout (on any climate: the hexagon
+	// fixture's are mixed), a city and a label
+	ASSERT_EQUAL(build_factory(pl, coord3d(8, 0, 0), 1, 1, 1024, "Aufwindkraftwerk"), null)
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
+	label_x.create(coord(5, 0), pl, "rotate")
 
 	// a bus shuttling between the stops
-	local depot = depot_x(5, 8, 0)
+	local depot = depot_x(6, 9, 0)
 	depot.append_vehicle(pl, convoy_x(0), vehicle_desc_x("Buessig"))
 	local cnv = depot.get_convoy_list()[0]
-	cnv.change_schedule(pl, schedule_x(wt_road, [ schedule_entry_x(coord3d(5, 7, 0), 0, 0), schedule_entry_x(coord3d(5, 2, 0), 0, 0) ]))
+	cnv.change_schedule(pl, schedule_x(wt_road, [ schedule_entry_x(coord3d(6, 8, 0), 0, 0), schedule_entry_x(coord3d(6, 3, 0), 0, 0) ]))
 	depot.start_all_convoys(pl)
 	while (cnv.get_traveled_distance()[0] == 0  ||  cnv.is_in_depot()) {
 		sleep()
@@ -207,8 +228,8 @@ function test_world_rotate_roundtrip()
 
 	// the game keeps running in the turned world: the bus serves both stops
 	ASSERT_TRUE(debug.rotate_map())
-	local far_halt = halt_x.get_halt(coord3d(5, 2, 0), pl)
-	local near_halt = halt_x.get_halt(coord3d(5, 7, 0), pl)
+	local far_halt = halt_x.get_halt(coord3d(6, 3, 0), pl)
+	local near_halt = halt_x.get_halt(coord3d(6, 8, 0), pl)
 	local far_visits = far_halt.get_convoys()[0]
 	local near_visits = near_halt.get_convoys()[0]
 	while (far_halt.get_convoys()[0] == far_visits  ||  near_halt.get_convoys()[0] == near_visits) {
@@ -223,20 +244,23 @@ function test_world_rotate_roundtrip()
 	while (cnv.is_valid()) {
 		sleep()
 	}
-	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, 8, 0)), null)
-	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, 2, 0)), null)
-	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, 7, 0)), null)
-	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(9, 10, 0), coord3d(9, 14, 0), "" + wt_power), null)
-	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(3, 2, 0)), null)
-	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(3, 2, 0), slope.flat), null)
-	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(3, 5, 0), slope.flat), null)
-	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(1, 2, 0)), null)
-	TUNNEL_RIDGE(pl, 1, 3, 6, false)
-	lower_hex_tile(pl, 12, 8, 0)
-	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 2, 0)), null)
-	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(0, 14, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, 9, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, 3, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, 8, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(0, 4, 0), coord3d(0, 7, 0), "" + wt_power), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 3, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(2, 3, 0)), null)
+	TUNNEL_RIDGE(pl, 2, 4, 7, false)
+	lower_hex_tile(pl, 11, 6, 0)
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 0, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, 0, 0)), null)
 	rotate_remove_city(public_pl)
 	rotate_remove_ways(public_pl, wt_rail)
+	// the ramps, once the roads the bridge laid on their neighbours are gone
+	ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(4, 3, 1)), null)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(4, 2, 1), 1), null)
+	ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(4, 7, 1)), null)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(4, 6, 1), 1), null)
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
 	RESET_ALL_PLAYER_FUNDS()
 }
