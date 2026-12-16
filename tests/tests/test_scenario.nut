@@ -169,6 +169,29 @@ function test_scenario_rules_allow_forbid_way_tool_rect()
 }
 
 
+// The rect stays where the script put it while the map turns by single
+// steps: to rotations 1, 3 and back to 0.
+function test_scenario_rules_way_tool_rect_turned()
+{
+	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local pl = player_x(0)
+
+	rules.forbid_way_tool_rect(0, tool_build_way, wt_road, "", coord(2, 2), coord(5, 5), "Foo Bar")
+	foreach (steps in [1, 2, 3]) {
+		ASSERT_TRUE(debug.rotate_map(steps))
+		ASSERT_EQUAL(command_x.build_way(pl, coord3d(2, 2, 0), coord3d(5, 2, 0), road, true), "Foo Bar")
+		ASSERT_EQUAL(command_x.build_way(pl, coord3d(5, 6, 0), coord3d(5, 1, 0), road, true), "Foo Bar")
+		ASSERT_EQUAL(command_x.build_way(pl, coord3d(6, 1, 0), coord3d(6, 5, 0), road, true), null)
+		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(6, 1, 0), coord3d(6, 5, 0), "" + wt_road), null)
+	}
+	ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 0), empty_pattern)
+
+	// clean up
+	rules.clear()
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_scenario_rules_allow_forbid_way_tool_cube()
 {
 	local setslope = command_x.set_slope

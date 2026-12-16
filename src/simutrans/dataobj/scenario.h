@@ -174,8 +174,6 @@ private:
 			file->rdwr_str(error);
 		}
 
-		void rotate90( const map_shape_t &from );
-
 	private:
 		const forbidden_t& operator=(const forbidden_t&);
 	};
@@ -317,10 +315,6 @@ public:
 	/// @return true if scenario is scripted and local
 	bool is_local() const { return what_scenario == SCRIPTED; }
 
-	/// Whether a tool is forbidden in an axial rectangle, which turns by
-	/// half turns only (forbidden_t::rotate90).
-	bool has_forbidden_rect() const;
-
 	/**
 	 * compiles and executes given string
 	 * @returns error msg (or NULL if succeeded)
@@ -346,8 +340,6 @@ public:
 	 * @returns dummy return value
 	 */
 	bool set_completion(sint32 player_nr, sint32 percentage);
-
-	void rotate90( const map_shape_t &from );
 
 	/**
 	 * rotate original coordinates to actual world coordinates

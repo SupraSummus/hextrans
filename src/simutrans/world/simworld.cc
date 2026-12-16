@@ -2440,7 +2440,7 @@ bool karte_t::can_rotate90(uint8 steps) const
 
 bool karte_t::holds_half_turn_only() const
 {
-	if(  !all_factories.empty()  ||  (scenario  &&  scenario->has_forbidden_rect())  ) {
+	if(  !all_factories.empty()  ) {
 		return true;
 	}
 	for(  uint32 nr = 0;  nr < (uint32)cached_grid_size.x * (uint32)cached_grid_size.y;  nr++  ) {
@@ -2570,8 +2570,6 @@ void karte_t::rotate90_step()
 
 	// rotate view in dialog windows
 	win_rotate90(from);
-
-	get_scenario()->rotate90(from);
 
 	script_api::rotate90();
 }

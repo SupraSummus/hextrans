@@ -370,9 +370,10 @@ and so does a building of one tile:
 What is measured on the tiles is measured again:
 a city's axial box from its buildings, a tree's place on its tile.
 Clouds go, and the passenger destination grid of a city is cleared.
-Factories, buildings of more than one tile
-(not `building_desc_t::turns_by_steps`)
-and the scenario's forbidden rects have no 60° form yet:
+A scenario keeps its forbidden rects in the script's frame
+and turns the tile it tests back, so they need no turn.
+Factories and buildings of more than one tile
+(not `building_desc_t::turns_by_steps`) have no 60° form yet:
 they turn by 180° on the step that completes a half turn
 (`settings_t::is_half_turn_rotation`),
 which is exact because positions take exact steps in between.

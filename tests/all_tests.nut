@@ -238,6 +238,7 @@ all_tests <- [
 	test_toolkit_slope_commands,
 	test_scenario_rules_allow_forbid_way_tool,
 	test_scenario_rules_allow_forbid_way_tool_rect,
+	test_scenario_rules_way_tool_rect_turned,
 	test_scenario_rules_allow_forbid_way_tool_cube,
 	test_scenario_rules_allow_forbid_tool_stacked_rect,
 	test_scenario_rules_allow_forbid_tool_stacked_cube,
