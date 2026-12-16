@@ -4,6 +4,7 @@
  */
 
 #include <string.h>
+#include "../a11y.h"
 
 #include "gui_textinput.h"
 #include "gui_scrolled_list.h"
@@ -927,4 +928,10 @@ void gui_hidden_textinput_t::display_with_cursor(scr_coord const offset, bool, b
 		// reset clipping
 		gfx->set_clip_rect(old_clip.x, old_clip.y, old_clip.w, old_clip.h CLIP_NUM_DEFAULT, false);
 	}
+}
+
+
+void gui_textinput_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "textinput", text, scr_rect( offset + pos, size ), win_get_focus() == this ? "focused" : NULL );
 }

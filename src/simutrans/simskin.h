@@ -8,6 +8,7 @@
 
 
 #include "simcolor.h"
+#include "display/simimg.h"
 
 
 // For test purposes themes can be disabled or an alternative theme.tab file can be used.
@@ -162,6 +163,10 @@ public:
 	 * @return pointer to skin object or NULL if nothing found
 	 */
 	static const skin_desc_t *get_extra( const char *str, int len, skintyp_t type = menu );
+
+	/// the name a pak gives the symbol that @p img is one image of, or NULL;
+	/// what an image in a window stands for, to accessibility (gui/a11y.h)
+	static const char *symbol_name(image_id img);
 
 	// called after all paksets are loaded to restore icons overlaid by skin paks
 	static void save_all_skins();

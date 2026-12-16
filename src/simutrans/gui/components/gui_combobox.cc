@@ -13,6 +13,7 @@
 #include "../../simdebug.h"
 #include "../gui_frame.h"
 #include "gui_combobox.h"
+#include "../a11y.h"
 #include "../../simevent.h"
 #include "../../display/simgraph.h"
 #include "../../display/scr_coord.h"
@@ -514,4 +515,19 @@ void gui_combobox_t::rdwr( loadsave_t *file )
 	sint32 i = get_selection();
 	file->rdwr_long(i);
 	set_selection(i);
+}
+
+
+void gui_combobox_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "combobox", textinp.get_text(), scr_rect( offset + pos, size ), droplist.is_visible() ? "open" : NULL );
+	tree.enter();
+	if(  droplist.is_visible()  ) {
+		droplist.a11y( tree, offset + pos );
+	}
+	else if(  bt_prev.is_visible()  ) {
+		bt_prev.a11y( tree, offset + pos );
+		bt_next.a11y( tree, offset + pos );
+	}
+	tree.leave();
 }

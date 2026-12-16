@@ -8,6 +8,7 @@
  */
 
 #include "gui_button.h"
+#include "../a11y.h"
 
 #include "../../simcolor.h"
 #include "../../display/simgraph.h"
@@ -513,4 +514,40 @@ void button_t::update_focusability()
 			set_focusable(false);
 			break;
 	}
+}
+
+
+void button_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	const char *role = "button";
+	switch(  type & TYPE_MASK  ) {
+		case square:      role = "checkbox"; break;
+		case sortarrow:   role = "sort"; break;
+		case arrowleft:
+		case repeatarrowleft:  role = "arrow-left"; break;
+		case arrowright:
+		case repeatarrowright: role = "arrow-right"; break;
+		case arrowup:     role = "arrow-up"; break;
+		case arrowdown:   role = "arrow-down"; break;
+		case posbutton:   role = "go-to"; break;
+		default: break;
+	}
+	cbuffer_t state;
+	if(  pressed  ) {
+		a11y_state( state, (type & TYPE_MASK) == square ? "checked" : "pressed" );
+	}
+	if(  !b_enabled  ) {
+		a11y_state( state, "disabled" );
+	}
+	if(  translated_tooltip  &&  *translated_tooltip  ) {
+		a11y_state( state, "tooltip: %s", translated_tooltip );
+	}
+	if(  (type & TYPE_MASK) == posbutton  ) {
+		a11y_state( state, "%s", targetpos.get_str() );
+	}
+	if(  (type & TYPE_MASK) == box  ) {
+		// the colour of a chart's curve, matched by its button
+		a11y_state( state, "%s", a11y_colour_name( background_color ) );
+	}
+	tree.add( role, text ? translated_text : NULL, scr_rect( offset + pos, size ), state );
 }

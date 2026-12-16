@@ -5,6 +5,8 @@
 
 #include "../../simdebug.h"
 #include "gui_image_list.h"
+#include "../a11y.h"
+#include "../../dataobj/translator.h"
 #include "../../display/simgraph.h"
 #include "../../simevent.h"
 #include "../../simcolor.h"
@@ -142,4 +144,29 @@ scr_size gui_image_list_t::get_max_size() const
 
 	}
 	return scr_size((images->get_count()+1)*grid.x + 2*BORDER, grid.y + 2*BORDER);
+}
+
+
+void gui_image_list_t::a11y(a11y_tree_t &tree, scr_coord parent_pos)
+{
+	// laid out as draw() does
+	const int columns = (size.w - 2 * BORDER) / grid.x;
+	const int xmin = parent_pos.x + pos.x + BORDER;
+	const int xmax = xmin + columns * grid.x;
+	int xpos = xmin;
+	int ypos = parent_pos.y + pos.y + BORDER;
+	for(  image_data_t* const& iptr : *images  ) {
+		if(  iptr->count >= 0  ) {
+			char count[16] = "";
+			if(  iptr->count > 0  ) {
+				sprintf( count, "%d", iptr->count );
+			}
+			tree.add( "item", iptr->text ? translator::translate( iptr->text ) : NULL, scr_rect( xpos, ypos, grid.x, grid.y ), count );
+		}
+		xpos += grid.x;
+		if(  xpos == xmax  ) {
+			xpos = xmin;
+			ypos += grid.y;
+		}
+	}
 }

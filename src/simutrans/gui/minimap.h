@@ -233,6 +233,8 @@ public:
 
 	void draw(scr_coord pos) OVERRIDE;
 
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 	void set_selected_cnv( convoihandle_t c );
 
 	void set_selected_city( const stadt_t* _city );

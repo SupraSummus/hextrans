@@ -17,6 +17,8 @@
 #include "../../display/viewport.h"
 #include "../../tool/simmenu.h"
 #include "../../player/simplay.h"
+#include "../a11y.h"
+#include "../../dataobj/translator.h"
 #include "../../simline.h"
 
 #include "../../dataobj/translator.h"
@@ -60,6 +62,17 @@ public:
 	void draw( scr_coord offset ) OVERRIDE
 	{
 		draw_vehicles( offset, true);
+	}
+
+	/// the vehicles, front first, by the names their pictures stand for
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE
+	{
+		cbuffer_t buf;
+		const unsigned count = cnv.is_bound() ? cnv->get_vehicle_count() : 0;
+		for(  unsigned i = 0;  i < count;  i++  ) {
+			buf.printf( "%s%s", i ? ", " : "", translator::translate( cnv->get_vehicle(i)->get_desc()->get_name() ) );
+		}
+		tree.add( "image", buf, scr_rect( offset + pos, size ) );
 	}
 };
 

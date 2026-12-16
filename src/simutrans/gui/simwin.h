@@ -28,6 +28,8 @@ class gui_component_t;
 class tool_t;
 struct map_shape_t;
 struct event_t;
+class a11y_tree_t;
+class cbuffer_t;
 
 /* Types for the window */
 enum wintype {
@@ -200,6 +202,18 @@ void win_display_flush(double konto); // draw the frame and all windows
 uint16 win_get_statusbar_height();
 
 void win_poll_event(event_t*);
+
+/// accessibility (a11y.h): walks window @p id (0: the main menu) into @p tree; false if there is none
+bool win_a11y_walk(int id, a11y_tree_t &tree);
+/// accessibility: one line per window, top first, followed by its tree
+/// if its id is @p tree_from or more, or is @p tree_also
+void win_a11y_list(cbuffer_t &buf, uint32 tree_from, int tree_also);
+/// accessibility: the id of the newest window
+uint32 win_a11y_last_id();
+/// accessibility: what the status bar and the build bar drew last, a line each
+void win_a11y_bars(cbuffer_t &buf);
+/// accessibility: whether a click at @p p would land on a window, the main menu or the status bar instead of the map
+bool win_a11y_covers_map(scr_coord p);
 
 bool win_change_zoom_factor(bool magnify);
 

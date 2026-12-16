@@ -47,6 +47,9 @@ class banner_text_t : public gui_component_t
 public:
 	banner_text_t() : last_ms(dr_time() - 70), line(0) {}
 
+	// the credits scroll by; nothing to act on
+	void a11y(a11y_tree_t &, scr_coord) OVERRIDE { }
+
 	scr_size get_min_size() const OVERRIDE
 	{
 		return scr_size(0, L_BANNER_HEIGHT);

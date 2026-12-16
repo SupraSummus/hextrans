@@ -5,6 +5,7 @@
 
 
 #include "gui_container.h"
+#include "../a11y.h"
 #include "../gui_theme.h"
 
 // DEBUG: shows outline of all elements
@@ -332,4 +333,14 @@ gui_component_t *gui_container_t::get_focus()
 	// if the comp_focus-element has another focused element
 	// .. return this element instead
 	return comp_focus ? comp_focus->get_focus() : NULL;
+}
+
+
+void gui_container_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	for(  gui_component_t *c : components  ) {
+		if(  c->is_visible()  ) {
+			c->a11y( tree, offset + pos );
+		}
+	}
 }

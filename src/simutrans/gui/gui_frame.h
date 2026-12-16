@@ -212,6 +212,9 @@ public:
 	 */
 	virtual void draw(scr_coord pos, scr_size size);
 
+	/// accessibility (a11y.h): what the window shows below its title bar, which is at @p pos
+	void a11y(a11y_tree_t &tree, scr_coord pos) OVERRIDE { gui_aligned_container_t::a11y( tree, pos ); }
+
 	// called, when the map is rotated
 	virtual void map_rotate90( const map_shape_t & ) { }
 

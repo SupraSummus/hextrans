@@ -98,6 +98,9 @@ public:
 	 */
 	void draw(scr_coord offset) OVERRIDE;
 
+	/// its text, then the open list or the arrows
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 	/**
 	 * add element to droplist
 	 */

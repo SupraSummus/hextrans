@@ -6,6 +6,7 @@
 #include "gui_colorbox.h"
 #include "../gui_theme.h"
 #include "../../display/simgraph.h"
+#include "../a11y.h"
 
 gui_colorbox_t::gui_colorbox_t(PIXVAL c)
 {
@@ -31,4 +32,10 @@ void gui_colorbox_t::draw(scr_coord offset)
 	offset += pos;
 	gfx->draw_box3d_clipped(offset.x,     offset.y,     size.w,     D_INDICATOR_HEIGHT,   gfx->palette_lookup(MN_GREY0), gfx->palette_lookup(MN_GREY4));
 	gfx->draw_rect_clipped (offset.x + 1, offset.y + 1, size.w - 2, D_INDICATOR_HEIGHT-2, color, true CLIP_NUM_DEFAULT);
+}
+
+
+void gui_colorbox_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "colour", a11y_colour_name( color ), scr_rect( offset + pos, size ) );
 }

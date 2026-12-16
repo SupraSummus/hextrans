@@ -14,6 +14,8 @@
 #include "../../dataobj/environment.h"
 #include "../../display/simgraph.h"
 #include "../gui_theme.h"
+#include "../a11y.h"
+#include "../../utils/cbuffer.h"
 
 static char tooltip[64];
 
@@ -334,4 +336,27 @@ bool gui_chart_t::infowin_event(const event_t *ev)
 		tooltip[0] = 0;
 	}
 	return true;
+}
+
+
+/// each curve shown, by its colour, with the values its markers stand at, as the hover tooltips give them
+void gui_chart_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	cbuffer_t buf;
+	buf.printf( "chart, %s", env_t::left_to_right_graphs ? "oldest first" : "newest first" );
+	for(  curve_t const &c : curves  ) {
+		if(  !c.show  ) {
+			continue;
+		}
+		buf.printf( "\n%s:", a11y_colour_name( c.color ) );
+		for(  int i = 0;  i < c.elements;  i++  ) {
+			const int n = env_t::left_to_right_graphs ? c.elements - 1 - i : i;
+			const sint64 v = c.values[n * c.size + c.offset];
+			const double shown = c.convert ? (double)c.convert( v ) : c.type != 0 ? v * 0.01 : (double)v;
+			char num[64];
+			number_to_string( num, shown, c.precision );
+			buf.printf( " %s%s", num, c.suffix ? c.suffix : "" );
+		}
+	}
+	tree.add( "chart", buf, scr_rect( offset + pos, size ) );
 }

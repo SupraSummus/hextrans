@@ -10,6 +10,8 @@
 #include "../../display/simgraph.h"
 #include "../../simcolor.h"
 #include "../../simtypes.h"
+#include "../a11y.h"
+#include "../../utils/cbuffer.h"
 
 
 void gui_speedbar_t::set_base(sint32 base)
@@ -159,4 +161,28 @@ scr_size gui_routebar_t::get_min_size() const
 scr_size gui_routebar_t::get_max_size() const
 {
 	return scr_size(scr_size::inf.w, height);
+}
+
+
+/// how far each coloured part of the bar reaches, as a share of its length
+void gui_speedbar_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	cbuffer_t buf;
+	for(  info_t const &i : values  ) {
+		buf.printf( "%s%s %d%%", buf.len() ? ", " : "", a11y_colour_name( i.color ), (int)(min( *i.value, base ) * 100 / base) );
+	}
+	tree.add( "bar", buf, scr_rect( offset + pos, size ) );
+}
+
+
+/// how far along the route, and the mark at the front: an arrow while moving, a square when stopped
+void gui_routebar_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	static const char *const marks[4] = { "arrow", "yellow square", "orange square", "red square" };
+	cbuffer_t buf;
+	buf.printf( "route %d%%, %s", (int)(min( *value, base ) * 100 / base), marks[state < 4 ? state : 1] );
+	if(  reserve_value  &&  *reserve_value  ) {
+		buf.printf( ", reserved %d%%", (int)(min( *reserve_value, base ) * 100 / base) );
+	}
+	tree.add( "bar", buf, scr_rect( offset + pos, size ) );
 }

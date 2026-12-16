@@ -443,6 +443,7 @@ In `documentation/`:
   - `hex-city-frontage.md` — how town houses and streets can look on hexes.
   - `perf-testing.md` — measuring what an upstream patch costs in speed.
   - `agent-sessions.md` — how a session runs parallel agents.
+  - `a11y.md` — playing through the GUI as text (`-a11y`, `tools/a11y.py`).
   - `fuzz-corpora.md` — what goes in `src/fuzz/corpus/` and what stays out.
   - `claude-code-web-dev.md`, `codex-local-dev.md` — agent dev setups, incl. the ASAN build.
 
@@ -483,6 +484,7 @@ CI runs these:
 
 These run by hand:
 
+  - `tools/a11y.py` — the game's own windows as text, for an agent to play through.
   - `tools/ai_learn.py` — fits the AIs' link choices to soak results (`-ai_policy`).
   - `tools/ai_soak.py --script network_builder --freeplay --shots N`
     — a railway that grows between towns, photographed every N months.

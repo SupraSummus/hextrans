@@ -16,6 +16,7 @@
 #include "../sys/simsys.h"
 #include "../simticker.h"
 #include "simwin.h"
+#include "a11y.h"
 #include "../simintr.h"
 #include "../simhalt.h"
 #include "../world/simworld.h"
@@ -79,6 +80,10 @@
 
 #include "../simversion.h"
 
+#include <algorithm>
+#include <string>
+#include <vector>
+
 class inthashtable_tpl<ptrdiff_t,scr_coord> old_win_pos;
 
 // hash-table: magic number to windowsize
@@ -122,6 +127,7 @@ public:
 	bool sticky;            // true if window is sticky
 	bool rollup;
 	bool dirty;
+	uint32 a11y_id;         // how accessibility (a11y.h) names it, unique for the session
 
 	simwin_gadget_flags_t flags; // See Above.
 
@@ -172,6 +178,30 @@ static const char *tool_problem_text = NULL;
 // it shrinks or goes away.
 static scr_rect tool_context_last_rect;
 
+/// what the bars along the screen edge (status bar, build bar) drew in the
+/// last frame, for accessibility to read instead of asking the world
+struct bar_node_t {
+	const char *bar;
+	bool icon;
+	std::string text; ///< an icon's tooltip
+	scr_rect r;
+	const char *state;
+};
+static std::vector<bar_node_t> bar_nodes;
+static const char *const STATUS_BAR = "status bar";
+static const char *const BUILD_BAR = "build bar";
+
+static void bar_node(const char *bar, bool icon, const char *text, scr_rect r, const char *state = NULL)
+{
+	bar_node_t n;
+	n.bar = bar;
+	n.icon = icon;
+	n.text = text;
+	n.r = r;
+	n.state = state;
+	bar_nodes.push_back( n );
+}
+
 static bool show_ticker=0;
 
 /* if we are inside the event handler,
@@ -184,6 +214,18 @@ static void *inside_event_handling = NULL;
 static void *tooltip_element = NULL;
 
 static bool destroy_framed_win(simwin_t *win);
+
+
+/// the id accessibility gave the newest window (a11y.h)
+static uint32 a11y_last_id = 0;
+
+
+/// where the main menu is drawn: its title bar is above the screen
+static scr_coord main_menu_offset()
+{
+	const scr_size screen = gfx->get_screen_size();
+	return scr_coord( (env_t::menupos == MENU_RIGHT) * (screen.w - env_t::iconsize.w), (env_t::menupos == MENU_BOTTOM) * (screen.h - env_t::iconsize.h) - D_TITLEBAR_HEIGHT );
+}
 
 //=========================================================================
 // Helper Functions
@@ -887,6 +929,7 @@ int create_win(scr_coord pos, gui_frame_t *const gui, wintype const wt, ptrdiff_
 		win.rollup = false;
 		win.sticky = false;
 		win.dirty = true;
+		win.a11y_id = ++a11y_last_id; // 0 is the main menu
 
 		// Notify window to be shown
 		assert(gui);
@@ -1620,7 +1663,7 @@ bool check_pos_win(event_t *ev,bool modal)
 
 	// click in main menu?
 	const scr_size screen = gfx->get_screen_size();
-	scr_coord menuoffset((env_t::menupos == MENU_RIGHT) * (screen.w - env_t::iconsize.w), (env_t::menupos == MENU_BOTTOM) * (screen.h - env_t::iconsize.h) - D_TITLEBAR_HEIGHT);
+	const scr_coord menuoffset = main_menu_offset();
 
 	if (!tool_t::toolbar_tool.empty()  &&
 		tool_t::toolbar_tool[0]->get_tool_selector()  &&
@@ -2110,6 +2153,7 @@ static void display_tool_context_bar(const scr_size &screen, bool show_ticker_no
 	{
 		scr_rect r( h_space, y, avail, line_h );
 		gfx->draw_text_ellipsis( r, primary_full, ALIGN_LEFT, SYSCOL_STATUSBAR_TEXT, true );
+		bar_node( BUILD_BAR, false, primary_full, r, gfx->calc_text_width( primary_full ) > avail ? "clipped" : NULL );
 	}
 
 	if(  hint_count > 0  ) {
@@ -2129,9 +2173,11 @@ static void display_tool_context_bar(const scr_size &screen, bool show_ticker_no
 			else {
 				gfx->draw_text( x, y, key, ALIGN_LEFT, SYSCOL_STATUSBAR_TEXT, true );
 			}
+			const scr_coord_val hint_x = x;
 			x += key_w;
 			x += gfx->draw_text( x, y, ": ", ALIGN_LEFT, SYSCOL_STATUSBAR_TEXT, true );
 			x += gfx->draw_text( x, y, text, ALIGN_LEFT, SYSCOL_STATUSBAR_TEXT, true );
+			bar_node( BUILD_BAR, false, (std::string( key ) + ": " + text).c_str(), scr_rect( hint_x, y, x - hint_x, line_h ), hints[i].active ? "held" : NULL );
 			if(  i + 1 < hint_count  ) {
 				x += gfx->draw_text( x, y, mod_sep, ALIGN_LEFT, SYSCOL_STATUSBAR_TEXT, true );
 			}
@@ -2149,6 +2195,7 @@ static void display_tool_context_bar(const scr_size &screen, bool show_ticker_no
 void win_display_flush(double konto)
 {
 	const scr_size screen = gfx->get_screen_size();
+	bar_nodes.clear();
 
 	// display main menu
 	tool_selector_t *main_menu = tool_t::toolbar_tool[0]->get_tool_selector();
@@ -2318,8 +2365,9 @@ void win_display_flush(double konto)
 
 	// season icon
 	gfx->draw_color_img( skinverwaltung_t::seasons_icons->get_image_id(wl->get_season()), left_border, status_bar_icon_y, 0, false, true CLIP_NUM_DEFAULT);
+	static char const* const seasons[] = { "q2", "q3", "q4", "q1" };
+	bar_node( STATUS_BAR, true, translator::translate(seasons[wl->get_season()]), scr_rect( left_border, status_bar_icon_y, 14, 15 ) );
 	if(  tooltip_check  &&  tooltip_xpos<14  ) {
-		static char const* const seasons[] = { "q2", "q3", "q4", "q1" };
 		tooltip_text = translator::translate(seasons[wl->get_season()]);
 		tooltip_check = false;
 	}
@@ -2331,6 +2379,7 @@ void win_display_flush(double konto)
 	if(  wl->use_timeline()  &&  skinverwaltung_t::timelinesymbol  ) {
 		right_border -= 14;
 		gfx->draw_color_img( skinverwaltung_t::timelinesymbol->get_image_id(0), right_border, status_bar_icon_y, 0, false, true CLIP_NUM_DEFAULT);
+		bar_node( STATUS_BAR, true, translator::translate("timeline"), scr_rect( right_border, status_bar_icon_y, 14, 15 ) );
 		if(  tooltip_check  &&  tooltip_xpos>=right_border  ) {
 			tooltip_text = translator::translate("timeline");
 			tooltip_check = false;
@@ -2341,6 +2390,7 @@ void win_display_flush(double konto)
 	if(  env_t::networkmode  &&  skinverwaltung_t::networksymbol  ) {
 		right_border -= 14;
 		gfx->draw_color_img( skinverwaltung_t::networksymbol->get_image_id(0), right_border, status_bar_icon_y, 0, false, true CLIP_NUM_DEFAULT);
+		bar_node( STATUS_BAR, true, translator::translate("Connected with server"), scr_rect( right_border, status_bar_icon_y, 14, 15 ) );
 		if(  tooltip_check  &&  tooltip_xpos>=right_border  ) {
 			tooltip_text = translator::translate("Connected with server");
 			tooltip_check = false;
@@ -2351,6 +2401,7 @@ void win_display_flush(double konto)
 	if(  wl->is_paused()  &&  skinverwaltung_t::pausesymbol  ) {
 		right_border -= 14;
 		gfx->draw_color_img( skinverwaltung_t::pausesymbol->get_image_id(0), right_border, status_bar_icon_y, 0, false, true CLIP_NUM_DEFAULT);
+		bar_node( STATUS_BAR, true, translator::translate("GAME PAUSED"), scr_rect( right_border, status_bar_icon_y, 14, 15 ) );
 		if(  tooltip_check  &&  tooltip_xpos>=right_border  ) {
 			tooltip_text = translator::translate("GAME PAUSED");
 			tooltip_check = false;
@@ -2361,6 +2412,7 @@ void win_display_flush(double konto)
 	if(  wl->is_fast_forward()  &&  skinverwaltung_t::fastforwardsymbol  ) {
 		right_border -= 14;
 		gfx->draw_color_img( skinverwaltung_t::fastforwardsymbol->get_image_id(0), right_border, status_bar_icon_y, 0, false, true CLIP_NUM_DEFAULT);
+		bar_node( STATUS_BAR, true, translator::translate("Fast forward"), scr_rect( right_border, status_bar_icon_y, 14, 15 ) );
 		if(  tooltip_check  &&  tooltip_xpos>=right_border  ) {
 			tooltip_text = translator::translate("Fast forward");
 			tooltip_check = false;
@@ -2414,8 +2466,12 @@ void win_display_flush(double konto)
 	}
 #endif
 
-	left_border  += 4 + gfx->draw_text(left_border,  status_bar_text_y, time, ALIGN_LEFT,  SYSCOL_STATUSBAR_TEXT, true);
-	right_border -= 4 + gfx->draw_text(right_border, status_bar_text_y, info, ALIGN_RIGHT, SYSCOL_STATUSBAR_TEXT, true);
+	const scr_coord_val time_w = gfx->draw_text(left_border,  status_bar_text_y, time, ALIGN_LEFT,  SYSCOL_STATUSBAR_TEXT, true);
+	bar_node( STATUS_BAR, false, time, scr_rect( left_border, status_bar_text_y, time_w, LINESPACE ) );
+	left_border  += 4 + time_w;
+	const scr_coord_val info_w = gfx->draw_text(right_border, status_bar_text_y, info, ALIGN_RIGHT, SYSCOL_STATUSBAR_TEXT, true);
+	bar_node( STATUS_BAR, false, info, scr_rect( right_border - info_w, status_bar_text_y, info_w, LINESPACE ) );
+	right_border -= 4 + info_w;
 
 	/* Since the visual center jumps left and right with proportional fonts, we quantisze by 16 pixel
 	 */
@@ -2438,8 +2494,11 @@ void win_display_flush(double konto)
 		if (textwidth_mn + textwidth_pl < right_border - left_border) {
 			// everything fits
 			left_border += ( (right_border - left_border) - (textwidth_mn + textwidth_pl)  ) / 2;
-			left_border += D_H_SPACE + gfx->draw_text(left_border, status_bar_text_y, wl->get_active_player()->get_name(), ALIGN_LEFT, PLAYER_FLAG | gfx->palette_lookup(wl->get_active_player()->get_player_color1() + env_t::gui_player_color_dark), true);
-			gfx->draw_text(left_border, status_bar_text_y, buffer, ALIGN_LEFT, konto >= 0.0 ? MONEY_PLUS : MONEY_MINUS, true);
+			const scr_coord_val name_w = gfx->draw_text(left_border, status_bar_text_y, wl->get_active_player()->get_name(), ALIGN_LEFT, PLAYER_FLAG | gfx->palette_lookup(wl->get_active_player()->get_player_color1() + env_t::gui_player_color_dark), true);
+			bar_node( STATUS_BAR, false, wl->get_active_player()->get_name(), scr_rect( left_border, status_bar_text_y, name_w, LINESPACE ) );
+			left_border += D_H_SPACE + name_w;
+			const scr_coord_val money_w = gfx->draw_text(left_border, status_bar_text_y, buffer, ALIGN_LEFT, konto >= 0.0 ? MONEY_PLUS : MONEY_MINUS, true);
+			bar_node( STATUS_BAR, false, buffer, scr_rect( left_border, status_bar_text_y, money_w, LINESPACE ), konto >= 0.0 ? NULL : "negative" );
 		}
 		else {
 			// no space => only money
@@ -2448,9 +2507,11 @@ void win_display_flush(double konto)
 			if (width_left > 50) {
 				scr_rect r(left_border, status_bar_text_y, width_left-D_H_SPACE, LINESPACE);
 				gfx->draw_text_ellipsis(r, wl->get_active_player()->get_name(), ALIGN_LEFT, PLAYER_FLAG | gfx->palette_lookup(wl->get_active_player()->get_player_color1() + env_t::gui_player_color_dark), true);
+				bar_node( STATUS_BAR, false, wl->get_active_player()->get_name(), r, gfx->calc_text_width( wl->get_active_player()->get_name() ) > r.w ? "clipped" : NULL );
 				left_border += width_left;
 				// normal color
-				gfx->draw_text(left_border, status_bar_text_y, buffer, ALIGN_LEFT, konto >= 0.0 ? MONEY_PLUS : MONEY_MINUS, true);
+				const scr_coord_val money_w = gfx->draw_text(left_border, status_bar_text_y, buffer, ALIGN_LEFT, konto >= 0.0 ? MONEY_PLUS : MONEY_MINUS, true);
+				bar_node( STATUS_BAR, false, buffer, scr_rect( left_border, status_bar_text_y, money_w, LINESPACE ), konto >= 0.0 ? NULL : "negative" );
 			}
 			else {
 				// just money in player color, no player name
@@ -2462,7 +2523,8 @@ void win_display_flush(double konto)
 					number_to_string_fit(buffer, konto, 0, 5);
 					strcat(buffer, "$");
 				}
-				gfx->draw_text(left_border, status_bar_text_y, buffer, ALIGN_LEFT, konto >= 0.0 ? gfx->palette_lookup(wl->get_active_player()->get_player_color1() + env_t::gui_player_color_dark) : MONEY_MINUS, true);
+				const scr_coord_val money_w = gfx->draw_text(left_border, status_bar_text_y, buffer, ALIGN_LEFT, konto >= 0.0 ? gfx->palette_lookup(wl->get_active_player()->get_player_color1() + env_t::gui_player_color_dark) : MONEY_MINUS, true);
+				bar_node( STATUS_BAR, false, buffer, scr_rect( left_border, status_bar_text_y, money_w, LINESPACE ), konto >= 0.0 ? NULL : "negative" );
 			}
 		}
 	}
@@ -2807,4 +2869,179 @@ void modal_dialogue(gui_frame_t* gui, ptrdiff_t magic, karte_t* welt, bool (*qui
 
 	// restore autosave
 	env_t::autosave = old_autosave;
+}
+
+
+// ---------------------------------------------------------------- accessibility
+
+static void a11y_window(const simwin_t &win, a11y_tree_t &tree)
+{
+	const scr_size size = win.gui->get_windowsize();
+	if(  win.flags.title  ) {
+		// the bar a window is dragged by, between the gadgets
+		tree.add( "title", translator::translate( win.gui->get_name() ), scr_rect( win.pos.x + size.w / 3, win.pos.y, size.w / 3, D_TITLEBAR_HEIGHT ) );
+		// the gadgets, from the corner inwards in the order display_gadget_boxes() draws them
+		const struct { bool shown; const char *name; bool pressed; } gadgets[] = {
+			{ win.flags.close, "close", false },
+			{ win.flags.size, "smallest size", false },
+			{ win.flags.help, "help", false },
+			{ win.flags.prev, "previous", false },
+			{ win.flags.next, "next", false },
+			{ win.flags.gotopos, "go to", win.gui->is_weltpos() },
+			{ win.flags.sticky, "pin", win.sticky },
+		};
+		scr_coord_val x = win.pos.x + (REVERSE_GADGETS ? 0 : size.w - D_GADGET_WIDTH);
+		for(  auto const &g : gadgets  ) {
+			if(  g.shown  ) {
+				tree.add( "gadget", g.name, scr_rect( x, win.pos.y, D_GADGET_WIDTH, D_TITLEBAR_HEIGHT ), g.pressed ? "pressed" : NULL );
+				x += REVERSE_GADGETS ? D_GADGET_WIDTH : -D_GADGET_WIDTH;
+			}
+		}
+	}
+	if(  win.rollup  ) {
+		return;
+	}
+	if(  win.gui->get_resizemode() != gui_frame_t::no_resize  ) {
+		// the corner a window is resized by
+		tree.add( "resize", NULL, scr_rect( win.pos.x + size.w - D_DRAGGER_WIDTH, win.pos.y + size.h - D_DRAGGER_HEIGHT, D_DRAGGER_WIDTH, D_DRAGGER_HEIGHT ) );
+	}
+	win.gui->a11y( tree, win.pos );
+}
+
+
+/*
+ * Accessibility reads the main menu as window 0, drawn under all the others;
+ * a layer is the main menu (0) or wins[layer - 1], from the bottom up.
+ */
+
+static tool_selector_t *a11y_main_menu()
+{
+	return tool_t::toolbar_tool.empty() ? NULL : tool_t::toolbar_tool[0]->get_tool_selector();
+}
+
+
+static uint32 a11y_layers()
+{
+	return wins.get_count() + 1;
+}
+
+
+static bool a11y_shown(uint32 layer)
+{
+	return layer > 0  ||  a11y_main_menu();
+}
+
+
+static uint32 a11y_layer_id(uint32 layer)
+{
+	return layer == 0 ? 0 : wins[layer - 1].a11y_id;
+}
+
+
+/// the part of the screen @p layer takes
+static scr_rect a11y_layer_rect(uint32 layer)
+{
+	if(  layer == 0  ) {
+		if(  !a11y_main_menu()  ) {
+			return scr_rect();
+		}
+		const scr_size screen = gfx->get_screen_size();
+		const scr_coord menu = main_menu_offset() + scr_coord( 0, D_TITLEBAR_HEIGHT );
+		return env_t::menupos == MENU_TOP  ||  env_t::menupos == MENU_BOTTOM
+			? scr_rect( menu.x, menu.y, screen.w, env_t::iconsize.h )
+			: scr_rect( menu.x, menu.y, env_t::iconsize.w, screen.h );
+	}
+	simwin_t const &win = wins[layer - 1];
+	const scr_size size = win.gui->get_windowsize();
+	return scr_rect( win.pos, size.w, win.rollup ? D_TITLEBAR_HEIGHT : size.h );
+}
+
+
+/// the nodes of @p layer, hidden where the layers above it cover them
+static void a11y_layer_walk(uint32 layer, a11y_tree_t &tree)
+{
+	for(  uint32 above = layer + 1;  above < a11y_layers();  above++  ) {
+		tree.cover( a11y_layer_rect( above ) );
+	}
+	if(  layer == 0  ) {
+		a11y_main_menu()->a11y( tree, main_menu_offset() );
+	}
+	else {
+		a11y_window( wins[layer - 1], tree );
+	}
+}
+
+
+bool win_a11y_walk(int id, a11y_tree_t &tree)
+{
+	for(  uint32 layer = 0;  layer < a11y_layers();  layer++  ) {
+		if(  a11y_shown( layer )  &&  (int)a11y_layer_id( layer ) == id  ) {
+			a11y_layer_walk( layer, tree );
+			return true;
+		}
+	}
+	return false;
+}
+
+
+void win_a11y_bars(cbuffer_t &buf)
+{
+	std::vector<bar_node_t> nodes( bar_nodes );
+	std::stable_sort( nodes.begin(), nodes.end(), []( bar_node_t const &a, bar_node_t const &b ) {
+		return a.r.y / LINESPACE != b.r.y / LINESPACE ? a.r.y < b.r.y : a.r.x < b.r.x;
+	} );
+	// one line per bar, its nodes as they read from left to right
+	const char *bar = NULL;
+	for(  bar_node_t const &n : nodes  ) {
+		if(  n.bar != bar  ) {
+			buf.printf( "%s%s:", bar ? "\n" : "", n.bar );
+			bar = n.bar;
+		}
+		buf.printf( n.icon ? " [%s]" : " \"%s\"", n.text.c_str() );
+		if(  n.state  ) {
+			buf.printf( " [%s]", n.state );
+		}
+	}
+	if(  bar  ) {
+		buf.append( "\n" );
+	}
+}
+
+
+uint32 win_a11y_last_id()
+{
+	return a11y_last_id;
+}
+
+
+void win_a11y_list(cbuffer_t &buf, uint32 tree_from, int tree_also)
+{
+	for(  uint32 layer = a11y_layers();  layer-- > 0;  ) {
+		const uint32 layer_id = a11y_layer_id( layer );
+		if(  !a11y_shown( layer )  ) {
+			continue;
+		}
+		const scr_rect r = a11y_layer_rect( layer );
+		const bool rolled = layer > 0  &&  wins[layer - 1].rollup;
+		buf.printf( "window %u \"%s\"%s%s at %d,%d size %d,%d\n", layer_id,
+			layer == 0 ? "main menu" : translator::translate( wins[layer - 1].gui->get_name() ),
+			layer + 1 == a11y_layers() ? " [top]" : "", rolled ? " [rolled up]" : "", r.x, r.y, r.w, r.h );
+		if(  layer_id >= tree_from  ||  (int)layer_id == tree_also  ) {
+			a11y_tree_t tree;
+			a11y_layer_walk( layer, tree );
+			tree.print( buf );
+		}
+	}
+}
+
+
+bool win_a11y_covers_map(scr_coord p)
+{
+	for(  uint32 layer = 0;  layer < a11y_layers();  layer++  ) {
+		if(  a11y_layer_rect( layer ).contains( p )  ) {
+			return true;
+		}
+	}
+	// the status bar is drawn over the map too
+	return p.y >= gfx->get_screen_size().h - win_get_statusbar_height();
 }

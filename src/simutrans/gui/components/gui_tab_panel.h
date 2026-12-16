@@ -82,6 +82,9 @@ public:
 	 */
 	void draw(scr_coord offset) OVERRIDE;
 
+	/// a node per tab header, laid out as draw() does, then the active tab's content
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 	/**
 	 * Resizing must be propagated!
 	 */

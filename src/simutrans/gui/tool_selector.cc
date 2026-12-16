@@ -14,6 +14,7 @@
 #include "../simskin.h"
 #include "gui_frame.h"
 #include "simwin.h"
+#include "a11y.h"
 #include "tool_selector.h"
 
 #define MIN_WIDTH (80)
@@ -328,14 +329,7 @@ void tool_selector_t::draw(scr_coord pos, scr_size sz)
 
 	for(  uint i = tool_icon_disp_start;  i < tool_icon_disp_end;  i++  ) {
 		const image_id icon_img = tools[i].tool->get_icon(player);
-#if COLOUR_DEPTH != 0
-		const scr_coord_val additional_xoffset = ( (i-tool_icon_disp_start)%(tool_icon_width+(offset.x!=0)) )*env_t::iconsize.w;
-		const scr_coord_val additional_yoffset = D_TITLEBAR_HEIGHT+( (i-tool_icon_disp_start)/(tool_icon_width+(offset.x!=0)) )*env_t::iconsize.h;
-#else
-		const scr_coord_val additional_xoffset = 0;
-		const scr_coord_val additional_yoffset = 0;
-#endif
-		const scr_coord draw_pos = pos + offset + scr_coord(additional_xoffset, additional_yoffset);
+		const scr_coord draw_pos = pos + icon_pos( i );
 		const char *param = tools[i].tool->get_default_param();
 
 		// we don't draw in main menu as it is already made in simwin.cc
@@ -421,4 +415,31 @@ bool tool_selector_t::empty(player_t *player) const
 		}
 	}
 	return true;
+}
+
+
+scr_coord tool_selector_t::icon_pos(uint i) const
+{
+#if COLOUR_DEPTH != 0
+	const scr_coord_val additional_xoffset = ( (i-tool_icon_disp_start)%(tool_icon_width+(offset.x!=0)) )*env_t::iconsize.w;
+	const scr_coord_val additional_yoffset = D_TITLEBAR_HEIGHT+( (i-tool_icon_disp_start)/(tool_icon_width+(offset.x!=0)) )*env_t::iconsize.h;
+	return offset + scr_coord(additional_xoffset, additional_yoffset);
+#else
+	(void)i;
+	return offset;
+#endif
+}
+
+
+void tool_selector_t::a11y(a11y_tree_t &tree, scr_coord pos)
+{
+	player_t *player = welt->get_active_player();
+	for(  uint i = 0;  i < tools.get_count();  i++  ) {
+		const char *tip = tools[i].tool->get_tooltip( player );
+		const bool shown = i >= tool_icon_disp_start  &&  i < tool_icon_disp_end;
+		// a tool paged out of the bar is put off the screen, which reads as scrolled out
+		const scr_rect r = shown ? scr_rect( pos + icon_pos( i ), env_t::iconsize ) : scr_rect( -1, -1, 1, 1 );
+		const char *state = tools[i].tool->is_selected() ? "selected" : (tools[i].tool->get_icon( player ) == IMG_EMPTY ? "separator" : NULL);
+		tree.add( "tool", tip ? tip : "", r, state );
+	}
 }

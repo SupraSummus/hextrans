@@ -14,8 +14,13 @@
 #include "dataobj/environment.h"
 #include "simticker.h"
 #include "gui/simwin.h"
+#include "dataobj/translator.h"
+#include "utils/cbuffer.h"
 #include "gui/gui_theme.h"
 #include "tpl/slist_tpl.h"
+
+
+loadingscreen_t *loadingscreen_t::shown = NULL;
 
 
 loadingscreen_t::loadingscreen_t( const char *w, uint32 max_p, bool logo, bool continueflag )
@@ -26,6 +31,8 @@ loadingscreen_t::loadingscreen_t( const char *w, uint32 max_p, bool logo, bool c
 	max_progress = max_p;
 	last_bar_len = -1;
 	show_logo = logo;
+	outer = shown;
+	shown = this;
 
 	if(  !gfx->is_display_init()  ||  continueflag  ) {
 		return;
@@ -151,6 +158,7 @@ void loadingscreen_t::set_progress( uint32 progress )
 
 loadingscreen_t::~loadingscreen_t()
 {
+	shown = outer;
 	if (gfx->is_display_init()) {
 		win_redraw_world();
 		gfx->mark_screen_dirty();
@@ -160,4 +168,15 @@ loadingscreen_t::~loadingscreen_t()
 	while(  !queued_events.empty()  ) {
 		queue_event( queued_events.remove_first() );
 	}
+}
+
+
+bool loadingscreen_t::describe( cbuffer_t &buf )
+{
+	if(  !shown  ) {
+		return false;
+	}
+	buf.printf( "loading \"%s\"%s%s%s %u/%u\n", shown->what ? translator::translate( shown->what ) : "",
+		shown->info ? " (" : "", shown->info ? shown->info : "", shown->info ? ")" : "", shown->progress, shown->max_progress );
+	return true;
 }

@@ -90,6 +90,9 @@ public:
 	 */
 	void draw(scr_coord offset) OVERRIDE;
 
+	/// a node per image, named by its text
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 	/**
 	 * Looks for the image at given position.
 	 * xpos and ypos relative to parent window.

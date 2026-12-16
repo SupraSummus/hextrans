@@ -52,6 +52,8 @@ class gui_map_preview_t : public gui_component_t
 		/**
 		 * Draws the component.
 		 */
+		void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 		void draw(scr_coord offset) OVERRIDE {
 			gfx->draw_box3d_clipped(pos.x + offset.x, pos.y + offset.y, size.w, size.h, gfx->palette_lookup(MN_GREY0), gfx->palette_lookup(MN_GREY4));
 

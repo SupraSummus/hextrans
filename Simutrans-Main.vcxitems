@@ -94,6 +94,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\ground\monorailboden.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\ground\tunnelboden.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\ground\wasser.cc" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\gui\a11y.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\gui\ai_option.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\gui\ai_selector.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\simutrans\gui\banner.cc" />

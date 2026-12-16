@@ -64,6 +64,8 @@ public:
 	*/
 	void draw(scr_coord offset) OVERRIDE;
 
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 	/**
 	* Removes all Components in the Container.
 	*/

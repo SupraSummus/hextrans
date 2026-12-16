@@ -104,6 +104,8 @@ public:
 	 */
 	void draw(scr_coord offset) OVERRIDE;
 
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 	void set_show_scroll_x(bool yesno) { b_show_scroll_x = yesno; }
 
 	void set_show_scroll_y(bool yesno) { b_show_scroll_y = yesno; }

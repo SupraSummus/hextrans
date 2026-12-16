@@ -7,6 +7,7 @@
 
 #include "../gui_theme.h"
 #include "gui_fixedwidth_textarea.h"
+#include "../a11y.h"
 #include "../../dataobj/translator.h"
 #include "../../utils/cbuffer.h"
 #include "../../utils/unicode.h"
@@ -200,4 +201,10 @@ scr_size gui_fixedwidth_textarea_t::calc_display_text(const scr_coord offset, co
 void gui_fixedwidth_textarea_t::draw(scr_coord offset)
 {
 	size = calc_display_text(offset + get_pos(), true);
+}
+
+
+void gui_fixedwidth_textarea_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "text", buf ? buf->get_str() : NULL, scr_rect( offset + get_pos(), get_size() ) );
 }

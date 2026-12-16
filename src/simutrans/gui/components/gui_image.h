@@ -40,6 +40,8 @@ public:
 	//// Draw the component
 	void draw( scr_coord offset ) OVERRIDE;
 
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 	scr_size get_min_size() const OVERRIDE;
 
 	scr_size get_max_size() const OVERRIDE { return get_min_size(); }

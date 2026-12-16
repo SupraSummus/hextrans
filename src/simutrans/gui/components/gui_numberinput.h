@@ -107,6 +107,9 @@ public:
 
 	void draw(scr_coord offset) OVERRIDE;
 
+	/// its value and range, then the field and the arrows that change it
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 	bool action_triggered(gui_action_creator_t*, value_t) OVERRIDE;
 
 	void enable() { b_enabled = true; set_focusable(true); bt_left.enable(); bt_right.enable(); set_value(value); }

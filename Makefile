@@ -427,6 +427,7 @@ SOURCES += src/simutrans/gui/components/gui_textinput.cc
 SOURCES += src/simutrans/gui/components/gui_timeinput.cc
 SOURCES += src/simutrans/gui/components/gui_waytype_tab_panel.cc
 SOURCES += src/simutrans/gui/components/gui_world_view.cc
+SOURCES += src/simutrans/gui/a11y.cc
 SOURCES += src/simutrans/gui/ai_option.cc
 SOURCES += src/simutrans/gui/ai_selector.cc
 SOURCES += src/simutrans/gui/banner.cc
