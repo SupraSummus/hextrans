@@ -264,6 +264,7 @@ corners: `footprint_t::distance` is the hex distance to the footprint,
 and `footprint_ring` walks the tiles that touch it.
 Around any other set of tiles, such as a town,
 `hex_hull_t` is the hexagon to measure from.
+Scripts have `hex_disc` and `coord_distance` in `simutrans/script/script_base.nut`.
 Refresh from PR #201 if a finer symmetry question arises.
 
 ## Prose line breaks

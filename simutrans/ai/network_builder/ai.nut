@@ -56,17 +56,6 @@ function log(msg)
 
 // ---------------------------------------------------------------- hex helpers
 
-// koord::neighbours order: SE, S, SW, NW, N, NE
-dirs <- [dir.southeast, dir.south, dir.southwest, dir.northwest, dir.north, dir.northeast]
-
-function hex_dist(a, b)
-{
-	local dx = a.x - b.x
-	local dz = a.y - b.y
-	local dy = -dx - dz
-	return (abs(dx) + abs(dy) + abs(dz)) / 2
-}
-
 // The flat-top hex centre of an axial offset, on a unit-edge plane.
 function cart(x, y)
 {
@@ -263,7 +252,7 @@ function next_pair()
 			if (ka >= kb  ||  (pair_key(ka, kb) in persistent.tried)) {
 				continue
 			}
-			local d = hex_dist(a, b)
+			local d = coord_distance(a, b)
 			if (d < MIN_LINK  ||  d > persistent.reach) {
 				continue
 			}
@@ -301,25 +290,23 @@ function find_site(town, target)
 	local toward = coord(target.x - town.x, target.y - town.y)
 	local best = null
 	local best_score = 0
-	for (local dx = -SITE_RADIUS; dx <= SITE_RADIUS; dx++) {
-		for (local dy = max(-SITE_RADIUS, -dx - SITE_RADIUS); dy <= min(SITE_RADIUS, -dx + SITE_RADIUS); dy++) {
-			local r = hex_dist(coord(0, 0), coord(dx, dy))
-			foreach (d in dirs) {
-				local s = dir.to_coord(d)
-				local c = cos_between(s, toward)
-				if (c < 0.4) {
-					continue // the exit must face the target town
-				}
-				// near the centre; facing the target straight beats 60 degrees off by two tiles
-				local score = r - 4.0 * c
-				if (best != null  &&  score >= best_score) {
-					continue
-				}
-				local site = free_run(town.x + dx, town.y + dy, s)
-				if (site) {
-					best = site
-					best_score = score
-				}
+	foreach (o in hex_disc(SITE_RADIUS)) {
+		local r = coord_distance(coord(0, 0), o)
+		foreach (d in dir.nsew) {
+			local s = dir.to_coord(d)
+			local c = cos_between(s, toward)
+			if (c < 0.4) {
+				continue // the exit must face the target town
+			}
+			// near the centre; facing the target straight beats 60 degrees off by two tiles
+			local score = r - 4.0 * c
+			if (best != null  &&  score >= best_score) {
+				continue
+			}
+			local site = free_run(town.x + o.x, town.y + o.y, s)
+			if (site) {
+				best = site
+				best_score = score
 			}
 		}
 	}
@@ -438,7 +425,7 @@ function check_connected(a, b, what)
 		if (i > 0  &&  dir.is_single(dirs_here)  &&  t.get_depot() == null) {
 			loose.append("dead end " + coord3d(t.x, t.y, t.z))
 		}
-		foreach (d in dirs) {
+		foreach (d in dir.nsew) {
 			if ((dirs_here & d) == 0) {
 				continue
 			}

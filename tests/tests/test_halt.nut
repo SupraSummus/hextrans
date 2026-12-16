@@ -1746,14 +1746,14 @@ function test_halt_name_zone_is_a_disc()
 		local n = c[0], suburb = c[1]
 		for (local dq = -n; dq <= n; dq++) {
 			for (local dr = -n; dr <= n; dr++) {
-				if (hex_distance(0, 0, dq, dr) != n) {
+				if (coord_distance(coord(0, 0), coord(dq, dr)) != n) {
 					continue
 				}
 				local k = coord3d(townhall.x + dq, townhall.y + dr, 0)
 				// a road leading away from the town
 				local end = null
 				foreach (s in steps) {
-					if (end == null  &&  hex_distance(0, 0, dq + s.x, dr + s.y) > n) {
+					if (end == null  &&  coord_distance(coord(0, 0), coord(dq + s.x, dr + s.y)) > n) {
 						end = coord3d(k.x + s.x, k.y + s.y, 0)
 					}
 				}

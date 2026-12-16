@@ -502,7 +502,7 @@ function test_factory_fields_fill_hex_shells()
 		// listed in the order they were laid
 		local prev = 1
 		foreach (i, t in fields) {
-			local d = hex_distance(t.x, t.y, 7, 7)
+			local d = coord_distance(t, coord(7, 7))
 			ASSERT_TRUE(d >= prev)
 			prev = d
 			if (i < 6) {
@@ -542,7 +542,7 @@ function test_factory_fields_follow_rotated_footprint()
 		foreach (f in fields) {
 			local d = 99
 			foreach (t in tiles) {
-				d = min(d, hex_distance(f.x, f.y, t.x, t.y))
+				d = min(d, coord_distance(f, t))
 			}
 			ASSERT_EQUAL(d, 1)
 		}

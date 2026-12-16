@@ -16,18 +16,6 @@
 //
 
 
-// the hex distance (koord_distance) of two tiles
-function route_hex_distance(x0, y0, x1, y1)
-{
-	local dx = x1 - x0
-	local dy = y1 - y0
-	local abs_dx = dx < 0 ? -dx : dx
-	local abs_dy = dy < 0 ? -dy : dy
-	local abs_sum = (dx + dy) < 0 ? -(dx + dy) : (dx + dy)
-	return (abs_dx + abs_dy + abs_sum) / 2
-}
-
-
 // all road tiles on the map, as one list of [x, y]
 function route_road_tiles()
 {
@@ -88,7 +76,7 @@ function test_route_heuristics_way_axes()
 			local x1 = reversed ? axis[0] : axis[2]
 			local y1 = reversed ? axis[1] : axis[3]
 
-			local length = route_hex_distance(x0, y0, x1, y1) + 1
+			local length = coord_distance(coord(x0, y0), coord(x1, y1)) + 1
 			ASSERT_EQUAL(route_build_road(pl, x0, y0, x1, y1), length)
 
 			// and every one of them is on the line
@@ -126,7 +114,7 @@ function test_route_heuristics_way_open_ground_shortest()
 	]
 
 	foreach (p in pairs) {
-		ASSERT_EQUAL(route_build_road(pl, p[0], p[1], p[2], p[3]), route_hex_distance(p[0], p[1], p[2], p[3]) + 1)
+		ASSERT_EQUAL(route_build_road(pl, p[0], p[1], p[2], p[3]), coord_distance(coord(p[0], p[1]), coord(p[2], p[3])) + 1)
 		route_clear_roads(pl)
 	}
 	RESET_ALL_PLAYER_FUNDS()
@@ -174,7 +162,7 @@ function test_route_heuristics_water_route_is_connected()
 		local prev = sroute_tile(0)
 		for (local i = 1; i < sroute_len(); ++i) {
 			local tile = sroute_tile(i)
-			local steps = route_hex_distance(prev.x, prev.y, tile.x, tile.y)
+			local steps = coord_distance(prev, tile)
 			if (steps > 1) {
 				print("ship route from " + from + " to " + to + " jumps " + steps + " tiles from " + prev + " to " + tile)
 			}
