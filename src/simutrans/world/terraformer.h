@@ -166,6 +166,7 @@ private:
 	/**
 	 * Once the ground in the grid has moved:
 	 * sets the water of the tile, clears it and shows it.
+	 * A foundation shows its floor, not the grid, so it stays as it is.
 	 */
 	void settle_tile(const move_t &m);
 

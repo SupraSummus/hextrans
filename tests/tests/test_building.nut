@@ -247,6 +247,31 @@ function test_building_build_multi_tile_sloped()
 }
 
 
+// The stadium's floor is below a corner of the ground under it.
+// Lowering that corner from outside the stadium leaves the stadium standing.
+function test_building_lower_under_multi_tile()
+{
+	local public_pl = player_x(1)
+	local building_desc = building_desc_x("STADIUM2") // 3x2 size
+
+	ASSERT_EQUAL(command_x.grid_raise(public_pl, coord3d(5, 2, 0)), null) // (4, 2).E
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(3, 1, 0), "11" + building_desc.get_name()), null)
+
+	ASSERT_EQUAL(command_x.grid_lower(public_pl, coord3d(5, 2, 1)), null)
+	ASSERT_TRUE(tile_x(4, 2, 0).find_object(mo_building) != null)
+
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(3, 1, 0)), null)
+	ASSERT_EQUAL(aitest_terrain_faults(coord(2, 0), coord(6, 4)), "")
+	ASSERT_EQUAL(tile_x(4, 2, 0).get_slope(), slope.flat)
+
+	// clean up
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 8, 0)), null); // remove city
+	clear_seed_roads(public_pl, 8, 8); // founding road seeds on a random hex face
+	RESET_ALL_PLAYER_FUNDS();
+}
+
+
 function test_building_buy_house_invalid_param()
 {
 	local pl = player_x(0)
