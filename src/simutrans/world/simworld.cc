@@ -304,7 +304,7 @@ void karte_t::recalc_season_snowline(bool set_pending)
 }
 
 
-sint32 karte_t::perlin_hoehe(settings_t const* const sets, koord tile, hex_corner_t::type c, koord const size)
+sint32 karte_t::perlin_hoehe(settings_t const* const sets, koord tile, hex_corner_t::type c, map_shape_t const &shape)
 {
 	// Amplitude is the top highness of the mountains; frequency is
 	// landscape 'roughness'; amplitude may not be greater than 160.0.
@@ -312,35 +312,26 @@ sint32 karte_t::perlin_hoehe(settings_t const* const sets, koord tile, hex_corne
 	// Frequency values of 0.5 .. 0.7 seem to be ok, less is boring
 	// flat, more is too crumbled.  Old defaults: f=0.6, a=160.0.
 	//
-	// The noise is sampled in the frame of the unrotated map: turn the
-	// vertex back by the half turn of a map with extents @p size.
-	// karte_t::can_rotate90 allows no other rotation.
-	switch( sets->get_rotation() ) {
-		case 0: break;
-		case 3:
-			tile = koord(size.x - 1 - tile.x, size.y - 1 - tile.y);
-			c = (hex_corner_t::type)((c + 3) % hex_corner_t::count);
-			break;
-		default:
-			dbg->fatal( "karte_t::perlin_hoehe", "map rotation %d is no half turn", sets->get_rotation() );
-	}
-	tile = tile + koord(sets->get_origin_x(), sets->get_origin_y());
+	// The noise is sampled in the frame of the unrotated map, as
+	// coordinate_transform_t::koord_w2sq turns a tile back.
+	hex_vertex_t v = shape.rotate_vertex( { tile, c }, -(int)sets->get_rotation() );
+	v.tile = v.tile + koord(sets->get_origin_x(), sets->get_origin_y());
 
-	const hex_pos_t p = hex_vertex_pos({tile, c});
+	const hex_pos_t p = hex_vertex_pos(v);
 	return ((int)(perlin_noise_2D(p.x, p.y, sets->get_map_roughness()) * (double)sets->get_max_mountain_height())) / 16;
 }
 
 
-void karte_t::set_vertex_heights_from_perlin(koord tile, koord rot_size)
+void karte_t::set_vertex_heights_from_perlin(koord tile, map_shape_t const &shape)
 {
-	set_vertex_height_from_perlin(tile, hex_corner_t::E,  rot_size);
-	set_vertex_height_from_perlin(tile, hex_corner_t::SE, rot_size);
+	set_vertex_height_from_perlin(tile, hex_corner_t::E,  shape);
+	set_vertex_height_from_perlin(tile, hex_corner_t::SE, shape);
 }
 
 
-void karte_t::set_vertex_height_from_perlin(koord tile, hex_corner_t::type c, koord rot_size)
+void karte_t::set_vertex_height_from_perlin(koord tile, hex_corner_t::type c, map_shape_t const &shape)
 {
-	set_grid_hgt_nocheck(tile, c, (sint8) perlin_hoehe(&settings, tile, c, rot_size));
+	set_grid_hgt_nocheck(tile, c, (sint8) perlin_hoehe(&settings, tile, c, shape));
 }
 
 
@@ -356,7 +347,7 @@ void karte_t::perlin_hoehe_loop( sint16 x_min, sint16 x_max, sint16 y_min, sint1
 			if(  !map_shape_t::slot_near_map_cached(x - 1, y - 1, cached_cut_lo, cached_cut_hi)  ) {
 				continue; // inside a cut corner of the W x H x D hexagon, nothing reads it
 			}
-			set_vertex_heights_from_perlin(koord(x - 1, y - 1), koord(0, 0));
+			set_vertex_heights_from_perlin(koord(x - 1, y - 1), get_map_shape());
 		}
 	}
 }
@@ -371,7 +362,7 @@ void karte_t::fill_south_phantom_heights()
 	const sint16 H = cached_grid_size.y;
 	for (sint16 q = -1; q < cached_grid_size.x; q++) {
 		if(  map_shape_t::slot_near_map_cached(q, H, cached_cut_lo, cached_cut_hi)  ) {
-			set_vertex_heights_from_perlin(koord(q, H), koord(0, 0));
+			set_vertex_heights_from_perlin(koord(q, H), get_map_shape());
 		}
 	}
 }
@@ -1919,7 +1910,8 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 			// HEX-PORT: generate the canonical slots that the copy loop
 			// above did not keep, those the new hexagon reads that are not
 			// vertices of the old one, and the south-phantom row.
-			const koord rot_size(old_size.x, old_size.y);
+			// sampled in the frame of the old hexagon until the origin
+			// below moves to the new one
 			for (sint16 r = -1; r <= new_size.y; r++) {
 				for (sint16 q = -1; q < new_size.x; q++) {
 					if (!new_shape.slot_near_map(q, r)) {
@@ -1927,10 +1919,10 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 					}
 					const koord tile(q, r);
 					if (!keeps_slot(tile, hex_corner_t::E)) {
-						set_vertex_height_from_perlin(tile, hex_corner_t::E, rot_size);
+						set_vertex_height_from_perlin(tile, hex_corner_t::E, old_shape);
 					}
 					if (!keeps_slot(tile, hex_corner_t::SE)) {
-						set_vertex_height_from_perlin(tile, hex_corner_t::SE, rot_size);
+						set_vertex_height_from_perlin(tile, hex_corner_t::SE, old_shape);
 					}
 				}
 				ls.set_progress( ((r + 1) * 16) / (new_size.y + 2) );
@@ -2088,11 +2080,13 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 	}
 	humidity_map.clear();
 
-	// eventual update origin: at 180° the map grew on the far side of
-	// the unrotated frame (see perlin_hoehe)
-	if(  settings.get_rotation() == 3  ) {
-		settings.set_origin_x( settings.get_origin_x() - new_size.x + old_size.x );
-		settings.set_origin_y( settings.get_origin_y() - new_size.y + old_size.y );
+	// The old tiles keep their coordinates, but in the unrotated frame of
+	// perlin_hoehe they move with the shape: the origin moves them back.
+	if(  !new_world  ) {
+		const int back = -(int)settings.get_rotation();
+		const koord shift = old_shape.rotate_tile( koord(0, 0), back ) - new_shape.rotate_tile( koord(0, 0), back );
+		settings.set_origin_x( settings.get_origin_x() + shift.x );
+		settings.set_origin_y( settings.get_origin_y() + shift.y );
 	}
 
 	distribute_groundobjs(old_shape);

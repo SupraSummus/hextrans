@@ -327,8 +327,9 @@ the old map as it is, outlined in white along its far sides, then the
 noise of the new part, and the towns to add scale with the tile counts.
 Shrinking stays unsupported, as upstream.
 `debug.enlarge_map(w, h, cities)` grows the map from a script
-and returns the shift of the script's coordinates, nonzero after a half turn,
-where the new part lies at the script's near sides;
+and returns the shift of the script's coordinates,
+nonzero on a turned map,
+where the new part lies on other sides of the script's frame;
 `debug.enlarge_dialog(open)` opens the dialog.
 
 ## Rotation

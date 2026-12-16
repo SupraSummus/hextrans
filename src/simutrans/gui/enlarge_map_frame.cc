@@ -25,18 +25,6 @@
 #include "../utils/simrandom.h"
 
 
-koord enlarge_map_frame_t::koord_from_rotation(settings_t const* const sets, sint16 const x, sint16 const y, sint16 const w, sint16 const h)
-{
-	koord offset( sets->get_origin_x(), sets->get_origin_y() );
-	// the map turns by half turns only (karte_t::can_rotate90)
-	switch( sets->get_rotation() ) {
-		default:
-		case 0: return offset+koord(x,y);
-		case 3: return offset+koord(w-x,h-y);
-	}
-}
-
-
 enlarge_map_frame_t::enlarge_map_frame_t() :
 	gui_frame_t( translator::translate("enlarge map") ),
 	sets(new settings_t(welt->get_settings())), // Make a copy.
@@ -191,7 +179,6 @@ void enlarge_map_frame_t::update_preview()
 	// "welt" still knows the old shape. The new one is saved in "sets".
 	const map_shape_t old_shape = welt->get_map_shape();
 	const map_shape_t new_shape = sets->get_map_shape();
-	const koord old_size = welt->get_size();
 
 	const scr_size map_size = gui_map_preview_t::get_preview_size(new_shape);
 	map.resize( map_size.w, map_size.h );
@@ -222,7 +209,7 @@ void enlarge_map_frame_t::update_preview()
 			}
 			else {
 				// new part
-				const sint16 height = karte_t::perlin_hoehe(sets, tile, hex_corner_t::E, old_size );
+				const sint16 height = karte_t::perlin_hoehe(sets, tile, hex_corner_t::E, old_shape );
 				map.at(x,y) = minimap_t::calc_height_color(height, sets->get_groundwater());
 			}
 		}
