@@ -898,7 +898,13 @@ char* haltestelle_t::create_name(koord const k, char const* const typ)
 				else if (gb->is_townhall() ||
 					gb->get_tile()->get_desc()->get_type() == building_desc_t::attraction_land || // land attraction
 					gb->get_tile()->get_desc()->get_type() == building_desc_t::attraction_city) { // town attraction
-					building_name = make_single_line_string(translator::translate(gb->get_tile()->get_desc()->get_name(),lang), 2);
+					const char *key = gb->get_tile()->get_desc()->get_name();
+					const char *translated = translator::translate(key,lang);
+					if(  translated == key  ) {
+						// a pak's internal name, such as 01_CITYrmax, is no name for a stop
+						continue;
+					}
+					building_name = make_single_line_string(translated, 2);
 				}
 				else {
 					// normal town house => not suitable for naming
