@@ -63,6 +63,8 @@ The other harnesses are not in it yet;
 A finding fails the night's job,
 and GitHub mails whoever last changed the workflow's schedule.
 The run's artifacts hold the crashing input.
+Each job's summary shows libFuzzer's first and last status line,
+so a night that added no coverage reads at a glance.
 
 ## When a campaign finds something
 

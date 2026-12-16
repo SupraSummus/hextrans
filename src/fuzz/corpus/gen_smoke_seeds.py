@@ -87,8 +87,7 @@ def nwc_tool_body(tool_id: int, custom_data: bytes) -> bytes:
     #                          flags (u8)
     #                          callback_id (u32)
     #                          custom_data tail (consumed by
-    #                          tool->rdwr_custom_data — fixed-size per
-    #                          override, see network_cmd_ingame.cc:1133)
+    #                          tool->rdwr_custom_data, see CUSTOM_* below)
     body  = struct.pack("<I", 0)                  # client_id
     body += struct.pack("<II", 0, 0)              # sync_step, map_counter
     body += struct.pack("<B", 0)                  # exec
@@ -106,25 +105,28 @@ def nwc_tool_body(tool_id: int, custom_data: bytes) -> bytes:
     return body
 
 
-# Per-tool custom_data payloads for the four rdwr_custom_data overrides
-# documented at network_cmd_ingame.cc:1133.  Sizes match the comment.
+# custom_data payloads, laid out as each rdwr_custom_data override reads it.
 
 # tool_t::rdwr_custom_data (base — empty)
 CUSTOM_BASE = b""
 
-# two_click_tool_t::rdwr_custom_data (simmenu.cc:1341):
+# two_click_tool_t::rdwr_custom_data:
 #   first_click_var (bool) + start.x (s16) + start.y (s16) + start.z (s8)
 CUSTOM_TWO_CLICK = struct.pack("<Bhhb", 0, 0, 0, 0)
 
-# tool_raise_lower_base_t::rdwr_custom_data (simtool.cc:1080):
+# tool_raise_lower_base_t::rdwr_custom_data:
 #   cursor_corner (u8) — clamped against hex_corner_t::count
 CUSTOM_RAISE_LOWER = struct.pack("<B", 0)
 
-# tool_build_bridge_t::rdwr_custom_data (simtool.cc:3113):
+# tool_build_way_t::rdwr_custom_data:
+#   two_click + terraform_only (bool)
+CUSTOM_BUILD_WAY = CUSTOM_TWO_CLICK + struct.pack("<B", 0)
+
+# tool_build_bridge_t::rdwr_custom_data:
 #   two_click + ribi (u8)
 CUSTOM_BRIDGE = CUSTOM_TWO_CLICK + struct.pack("<B", 0)
 
-# tool_build_roadsign_t::rdwr_custom_data (simtool.cc:5365):
+# tool_build_roadsign_t::rdwr_custom_data:
 #   two_click + spacing (u8) + remove_intermediate (bool) + replace_other (bool)
 CUSTOM_ROADSIGN = CUSTOM_TWO_CLICK + struct.pack("<BBB", 0, 0, 0)
 
@@ -239,16 +241,15 @@ def main() -> None:
         packet(NWC_SERVICE, nwc_service_login_body())
     )
 
-    # One seed per nwc_tool_t rdwr_custom_data override (the four that
-    # `network_cmd_ingame.cc:1133` enumerates), plus a tool that uses
-    # only the empty base override.  Starting libFuzzer from well-formed
+    # Every rdwr_custom_data override, the empty base included, is
+    # reached by at least one seed.  Starting libFuzzer from well-formed
     # NWC_TOOL packets covering every tool family it can construct
     # short-circuits the wire-format discovery phase and gets the
     # mutator into the per-tool branch logic.
     preauth_tool_seeds = [
         ("smoke_tool_remover",        TOOL_REMOVER,        CUSTOM_BASE),
         ("smoke_tool_raise_land",     TOOL_RAISE_LAND,     CUSTOM_RAISE_LOWER),
-        ("smoke_tool_build_way",      TOOL_BUILD_WAY,      CUSTOM_TWO_CLICK),
+        ("smoke_tool_build_way",      TOOL_BUILD_WAY,      CUSTOM_BUILD_WAY),
         ("smoke_tool_build_bridge",   TOOL_BUILD_BRIDGE,   CUSTOM_BRIDGE),
         ("smoke_tool_build_roadsign", TOOL_BUILD_ROADSIGN, CUSTOM_ROADSIGN),
     ]

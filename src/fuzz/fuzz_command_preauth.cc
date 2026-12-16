@@ -13,8 +13,8 @@
  * directly — the same call `nwc_tool_t::clone()` makes before its
  * auth check, exposing `create_tool(attacker_tool_id)`
  * and the per-tool `rdwr_custom_data` overrides to attacker bytes.
- * See the "Pre-auth parse surface" note above `nwc_tool_t::init_tool`
- * in network_cmd_ingame.cc for the current overrides.
+ * The "Pre-auth parse surface" note above `nwc_tool_t::init_tool`
+ * in network_cmd_ingame.cc says what keeps that surface safe.
  *
  * No `karte_t`, no pakset.  Standup is `dbg` + null `gfx`, plus the
  * minimum global state a real server exposes to the wire parser:
