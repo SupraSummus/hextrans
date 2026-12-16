@@ -182,7 +182,7 @@ static_assert(sizeof(NETWORK_PIXVAL) == 2, "gameinfo map colour must stay 16 bit
 #define COL_WEALTH          95
 
 #define COL_CONVOI_COUNT    COL_LIGHT_TURQUOISE
-#define COL_FREE_CAPACITY   COL_TOLL
+#define COL_FREE_CAPACITY   COL_LIGHT_PURPLE // not COL_TOLL: the vehicle and line charts show both
 #define COL_DISTANCE        COL_OPS_PROFIT
 
 #define COL_CITIZENS        COL_WHITE
