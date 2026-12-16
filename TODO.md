@@ -251,10 +251,10 @@ or to mark them world-frame and keep them out of the rotated run.
 only run out of opcodes in `include()` in the rotated run,
 where the generator tests that sleep before them are left out;
 they come back with them.
-`test_trees_plant_forest` and `test_way_tunnel_planner_no_exit`
-meet the map edge differently on the far side:
-next move is to read the edge test of `tree_builder_t::plant_forest`
-and `tunnel_builder_t::find_end_pos` against `get_edge_distance`.
+`test_way_tunnel_planner_no_exit`
+meets the map edge differently on the far side:
+next move is to read the edge test of
+`tunnel_builder_t::find_end_pos` against `get_edge_distance`.
 `test_way_bridge_over_building` passes turned
 but leaves tile (3,1) one level down
 after its `set_slope(all_down_slope)` cleanup,
