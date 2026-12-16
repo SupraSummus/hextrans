@@ -97,6 +97,52 @@ function test_ai_scripted_shipped_sqai_smoke()
 }
 
 
+// Runs code in the vm of the AI in slot, which reports through aitest_note,
+// and returns the note.  The AI may suspend the code and go on in later world steps.
+function ai_eval(slot, code)
+{
+	aitest_reset_notes()
+	ASSERT_EQUAL(aitest_eval(slot, code), null)
+	for (local i = 0; i < 1000  &&  aitest_note_count() == 0; i++) {
+		sleep()
+	}
+	ASSERT_EQUAL(aitest_note_count(), 1)
+	return aitest_get_note()
+}
+
+
+// sqai's own road builder reaches a target in each of the six directions,
+// straight along the axis.
+function test_ai_scripted_sqai_road_all_directions()
+{
+	local slot    = make_scripted_ai()
+	ASSERT_EQUAL(aitest_attach(slot, "sqai"), null)
+	local pl      = player_x(slot)
+	local remover = command_x(tool_remove_way)
+	local start   = coord3d(7, 7, 0)
+	local len     = 5
+
+	foreach (d in dir.nsew) {
+		local target = start + dir.to_coord(d) * len
+		local err = ai_eval(slot, format(@"
+			local way = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+			local err = road_connector_t().construct_road(our_player, [tile_x(%d, %d, %d)], [tile_x(%d, %d, %d)], way)
+			aitest_note(err ? err : """")",
+			start.x, start.y, start.z, target.x, target.y, target.z))
+		ASSERT_EQUAL(err, "")
+
+		for (local i = 0; i <= len; i++) {
+			local c = start + dir.to_coord(d) * i
+			local ribi = i == 0 ? d : (i == len ? dir.backward(d) : dir.double(d))
+			ASSERT_EQUAL(tile_x(c.x, c.y, c.z).get_way_dirs(wt_road), ribi)
+		}
+		ASSERT_EQUAL(remover.work(pl, tile_x(start.x, start.y, start.z), target, "" + wt_road), null)
+	}
+
+	drop_scripted_ai(slot)
+}
+
+
 // Negative control: attachment fails for the intended reason and nothing runs.
 function test_ai_scripted_attach_missing_ai_fails()
 {

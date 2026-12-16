@@ -467,6 +467,7 @@ all_tests <- [
 	test_schedule_route_corner_terminus,
 	test_ai_scripted_fixture_start_dispatched,
 	test_ai_scripted_shipped_sqai_smoke,
+	test_ai_scripted_sqai_road_all_directions,
 	test_ai_scripted_attach_missing_ai_fails,
 	test_ai_scripted_attach_empty_name_fails,
 	test_ai_scripted_attach_network_policy,

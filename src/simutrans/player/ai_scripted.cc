@@ -76,6 +76,12 @@ const char* ai_scripted_t::init( const char *ai_base, const char *ai_name_)
 }
 
 
+const char* ai_scripted_t::eval_string(const char* squirrel_string) const
+{
+	return script ? script->eval_string(squirrel_string) : "";
+}
+
+
 bool ai_scripted_t::load_script(const char* filename)
 {
 	cbuffer_t buf;
