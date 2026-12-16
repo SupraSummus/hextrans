@@ -104,10 +104,10 @@ void parse_images_numbered_variant(slist_tpl<std::string>& keys, tabfileobj_t& o
 }
 
 
-// parse "lightimage[<arms>][<state>]" into the light list, laid out as
+// parse "<name>[<arms>][<state>]" into a light list, laid out as
 // roadsign_desc_t::get_light_image_id reads it; a set of arms without a key
 // has no image. Leaves the list empty and returns false if no key is there
-static bool parse_light_images(slist_tpl<std::string>& keys, tabfileobj_t& obj)
+static bool parse_light_images(slist_tpl<std::string>& keys, tabfileobj_t& obj, const char* name)
 {
 	bool any = false;
 	for(  uint8 state = 0;  state < roadsign_desc_t::LIGHT_STATES;  state++  ) {
@@ -118,7 +118,7 @@ static bool parse_light_images(slist_tpl<std::string>& keys, tabfileobj_t& obj)
 				continue;
 			}
 			char buf[64];
-			sprintf(buf, "lightimage[%s][%i]", way_image_keys::ribi_key(arms).c_str(), state);
+			sprintf(buf, "%s[%s][%i]", name, way_image_keys::ribi_key(arms).c_str(), state);
 			const char* img = obj.get(buf);
 			any |= *img != 0;
 			keys.append(img);
@@ -196,11 +196,14 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	// is also what decides whether a sign is a traffic light
 	const bool plain_or_traffic_light = (flags & (roadsign_desc_t::SIGN_SIGNAL|roadsign_desc_t::SIGN_PRE_SIGNAL|roadsign_desc_t::SIGN_PRIORITY_SIGNAL|roadsign_desc_t::SIGN_LONGBLOCK_SIGNAL|roadsign_desc_t::PRIVATE_ROAD)) == 0;
 	// the optional lists, ordered as roadsign_desc_t::optional_children names them
-	slist_tpl<std::string> optional[12];
+	slist_tpl<std::string> optional[13];
 
 	// a traffic light has either the light list, or square-grid art in the
 	// normal list, image[n..ne][phase]; with the light list the normal list is not needed
-	const bool hex_light = plain_or_traffic_light  &&  parse_light_images(optional[11], obj);
+	const bool hex_light = plain_or_traffic_light  &&  parse_light_images(optional[11], obj, "lightimage");
+	if(  hex_light  ) {
+		parse_light_images(optional[12], obj, "lightimage_left");
+	}
 	const bool traffic_light = hex_light  ||  (plain_or_traffic_light  &&  *obj.get("image[ne][0]"));
 	const bool plain_sign = plain_or_traffic_light  &&  !traffic_light;
 
@@ -271,7 +274,7 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 	cursorkeys.append(i);
 
 	int last_list = -1;
-	for(  int j=0;  j<12;  j++  ) {
+	for(  int j=0;  j<(int)lengthof(optional);  j++  ) {
 		if(  !optional[j].empty()  ) {
 			last_list = j;
 		}

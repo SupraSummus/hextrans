@@ -16,6 +16,7 @@
 #include "../../world/simworld.h"
 #include "../../dataobj/environment.h"
 #include "../../dataobj/settings.h"
+#include "../../vehicle/vehicle_base.h"
 #include "../api_param.h"
 
 namespace script_api {
@@ -56,6 +57,16 @@ namespace script_api {
 			return false;
 		}
 		welt->get_settings().set_way_height_clearance(clearance);
+		return true;
+	}
+
+	bool set_drive_on_left(bool left)
+	{
+		if (env_t::networkmode) {
+			return false;
+		}
+		welt->get_settings().set_drive_left(left);
+		vehicle_base_t::set_overtaking_offsets(left);
 		return true;
 	}
 
@@ -197,6 +208,15 @@ void export_control(HSQUIRRELVM vm)
 	 * @returns true when the clearance was set.
 	 */
 	STATIC register_method(vm, &set_way_height_clearance, "set_way_height_clearance", false, true);
+
+	/**
+	 * Switches drive-on-left on or off.
+	 * Signs and vehicles built afterwards take the new side;
+	 * those already there keep theirs.
+	 * Does not work in network games.
+	 * @returns true when the side was set.
+	 */
+	STATIC register_method(vm, &set_drive_on_left, "set_drive_on_left", false, true);
 
 	/**
 	 * Opens (@p open true) or closes the enlarge-map dialog, which shows the
