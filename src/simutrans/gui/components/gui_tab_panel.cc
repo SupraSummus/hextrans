@@ -5,6 +5,7 @@
 
 
 #include "gui_tab_panel.h"
+#include "../a11y.h"
 #include "../gui_frame.h"
 #include "../../simevent.h"
 #include "../../dataobj/environment.h"
@@ -368,4 +369,38 @@ void gui_tab_panel_t::rdwr( loadsave_t *file )
 	if (file->is_loading()) {
 		set_active_tab_index(a);
 	}
+}
+
+
+void gui_tab_panel_t::a11y(a11y_tree_t &tree, scr_coord parent_pos)
+{
+	int xpos = parent_pos.x + pos.x;
+	const int ypos = parent_pos.y + pos.y;
+	const bool arrows = required_size.w > size.w  ||  tab_offset_x > 0;
+	if(  arrows  ) {
+		left.a11y( tree, parent_pos + pos );
+		right.a11y( tree, parent_pos + pos );
+		xpos += D_ARROW_LEFT_WIDTH;
+	}
+	const int xx = required_size.w > get_size().w ? get_size().w - (D_ARROW_LEFT_WIDTH + 2 + D_ARROW_RIGHT_WIDTH) : get_size().w;
+	const scr_rect old = tree.push_clip( scr_rect( xpos, ypos, xx, required_size.h ) );
+	int text_x = xpos + D_H_SPACE - tab_offset_x;
+	int i = 0;
+	for(  tab const &iter : tabs  ) {
+		if(  !iter.component->is_visible()  ) {
+			continue;
+		}
+		cbuffer_t state;
+		if(  i == active_tab  ) {
+			a11y_state( state, "selected" );
+		}
+		if(  iter.tooltip  &&  *iter.tooltip  ) {
+			a11y_state( state, "tooltip: %s", iter.tooltip );
+		}
+		tree.add( "tab", iter.title, scr_rect( text_x, ypos, iter.width, required_size.h ), state );
+		text_x += iter.width;
+		i++;
+	}
+	tree.pop_clip( old );
+	get_aktives_tab()->a11y( tree, parent_pos + pos );
 }

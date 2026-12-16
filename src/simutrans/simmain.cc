@@ -23,6 +23,7 @@
 #include "display/simview.h"
 #include "display/viewport.h"
 #include "gui/simwin.h"
+#include "gui/a11y.h"
 #include "gui/gui_theme.h"
 #include "gui/messagebox.h"
 #include "simhalt.h"
@@ -393,6 +394,8 @@ void print_help()
 		"  by Hansjörg Malthaner et. al.\n"
 		"---------------------------------------\n"
 		"command line parameters available: \n"
+		" -a11y DIR          reads the screen out and takes input through files in DIR (absolute)\n"
+		" -a11y_oracle       with -a11y, marks where the screen leaves out what the world has\n"
 		" -addons             loads also addons (with -objects)\n"
 		" -async              asynchronous images, only for SDL\n"
 		" -borderless         emulate fullscreen as borderless window\n"
@@ -1031,6 +1034,12 @@ int simu_main(int argc, char** argv)
 	std::set_new_handler(sim_new_handler);
 
 	args_t args(argc, argv);
+
+	// -a11y DIR: the screen as text and input from a program, through files
+	// in DIR (gui/a11y.h, tools/a11y.py)
+	if(  const char *dir = args.gimme_arg("-a11y", 1)  ) {
+		a11y_init( dir, args.has_arg("-a11y_oracle") );
+	}
 
 	const bool ai_soak = args.has_arg("-ai_soak");
 	if(  ai_soak  ) {

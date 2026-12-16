@@ -111,6 +111,7 @@ target_sources(simutrans PRIVATE
 	src/simutrans/gui/components/gui_timeinput.cc
 	src/simutrans/gui/components/gui_waytype_tab_panel.cc
 	src/simutrans/gui/components/gui_world_view.cc
+	src/simutrans/gui/a11y.cc
 	src/simutrans/gui/ai_option.cc
 	src/simutrans/gui/ai_selector.cc
 	src/simutrans/gui/banner.cc

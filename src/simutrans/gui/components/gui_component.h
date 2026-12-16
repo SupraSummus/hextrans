@@ -15,6 +15,7 @@
 
 struct event_t;
 class karte_ptr_t;
+class a11y_tree_t;
 
 /**
  * Base class for all GUI components.
@@ -178,6 +179,13 @@ public:
 	virtual void draw(scr_coord offset) = 0;
 
 	/**
+	 * Accessibility: adds what this component shows to @p tree (gui/a11y.h),
+	 * @p offset as for draw().  A component that has not said what it is
+	 * is listed by its class name, so the gaps show up.
+	 */
+	virtual void a11y(a11y_tree_t &tree, scr_coord offset);
+
+	/**
 	 * returns the element that has focus.
 	 * child classes like scrolled list of tabs should
 	 * return a child component.
@@ -235,6 +243,7 @@ public:
 	gui_empty_t(gui_component_t* r = NULL): ref(r) {}
 
 	void draw(scr_coord) OVERRIDE { }
+	void a11y(a11y_tree_t &, scr_coord) OVERRIDE { }
 
 	void set_ref(gui_component_t* r) { ref = r; }
 
@@ -255,6 +264,7 @@ public:
 	gui_fill_t(bool x=true, bool y=false) : fill_x(x), fill_y(y) {}
 
 	void draw(scr_coord) OVERRIDE { }
+	void a11y(a11y_tree_t &, scr_coord) OVERRIDE { }
 
 	scr_size get_min_size() const OVERRIDE { return scr_size(0,0); }
 
@@ -272,6 +282,7 @@ public:
 	gui_margin_t(uint margin_x = D_H_SPACE, uint margin_y = D_V_SPACE) : width(margin_x), height(margin_y) {}
 
 	void draw(scr_coord) OVERRIDE { }
+	void a11y(a11y_tree_t &, scr_coord) OVERRIDE { }
 
 	scr_size get_min_size() const OVERRIDE { return scr_size(width, height); }
 	scr_size get_max_size() const OVERRIDE { return scr_size(width, height); }

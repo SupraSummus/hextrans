@@ -4,6 +4,7 @@
  */
 
 #include "gui_numberinput.h"
+#include "../a11y.h"
 
 #include "../gui_frame.h"
 #include "../simwin.h"
@@ -376,4 +377,17 @@ void gui_numberinput_t::draw(scr_coord offset)
 		const scr_coord tooltip_base_pos{ get_mouse_pos().x, new_offset.y + size.h };
 		win_set_tooltip(tooltip_base_pos + TOOLTIP_MOUSE_OFFSET, tooltip, this);
 	}
+}
+
+
+void gui_numberinput_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	char range[64];
+	sprintf( range, "%d..%d", min_value, max_value );
+	tree.add( "number", textinp.get_text(), scr_rect( offset + pos, size ), range );
+	tree.enter();
+	bt_left.a11y( tree, offset + pos );
+	textinp.a11y( tree, offset + pos );
+	bt_right.a11y( tree, offset + pos );
+	tree.leave();
 }

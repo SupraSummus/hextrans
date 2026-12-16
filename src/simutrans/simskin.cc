@@ -243,6 +243,26 @@ const skin_desc_t *skinverwaltung_t::get_extra( const char *str, int len, skinty
 }
 
 
+const char *skinverwaltung_t::symbol_name(image_id img)
+{
+	if(  img == IMG_EMPTY  ) {
+		return NULL;
+	}
+	for(  special_obj_tpl<skin_desc_t> const *list : { symbol_objekte, fakultative_objekte }  ) {
+		for(  int i = 0;  list[i].name;  i++  ) {
+			if(  skin_desc_t const *desc = *list[i].desc  ) {
+				for(  uint16 j = 0;  j < desc->get_count();  j++  ) {
+					if(  desc->get_image_id( j ) == img  ) {
+						return list[i].name;
+					}
+				}
+			}
+		}
+	}
+	return NULL;
+}
+
+
 void skinverwaltung_t::save_all_skins()
 {
 	for (int i = 0; symbol_objekte[i].name != 0;  i++) {

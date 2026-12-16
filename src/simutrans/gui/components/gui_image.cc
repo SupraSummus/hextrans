@@ -4,6 +4,9 @@
  */
 
 #include "gui_image.h"
+#include "../a11y.h"
+#include "../../simskin.h"
+#include "../../dataobj/translator.h"
 
 #include "../gui_frame.h"
 
@@ -101,4 +104,11 @@ void gui_image_t::draw( scr_coord offset ) {
 			gfx->draw_base_img( id, pos.x+offset.x+remove_offset.x, pos.y+offset.y+remove_offset.y, (sint8)player_nr, false, true CLIP_NUM_DEFAULT);
 		}
 	}
+}
+
+
+void gui_image_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	const char *name = skinverwaltung_t::symbol_name( id );
+	tree.add( "image", name ? translator::translate( name ) : NULL, scr_rect( offset + pos, size ) );
 }

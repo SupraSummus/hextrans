@@ -19,6 +19,7 @@
 #include "fabrik_info.h"
 #include "simwin.h"
 #include "minimap.h"
+#include "a11y.h"
 
 #include "../dataobj/translator.h"
 #include "../dataobj/settings.h"
@@ -1910,4 +1911,10 @@ bool minimap_t::is_matching_freight_catg(const minivec_tpl<uint8> &goods_catg_in
 	}
 	// all true
 	return true;
+}
+
+
+void minimap_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "image", "minimap", scr_rect( offset + pos, size ) );
 }

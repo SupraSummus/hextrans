@@ -80,6 +80,8 @@ public:
 
 	bool infowin_event(event_t const*) OVERRIDE;
 
+	void a11y(a11y_tree_t &tree, scr_coord offset) OVERRIDE;
+
 	/**
 	 * resize window in response to a resize event
 	 * need to recalculate the list of offsets

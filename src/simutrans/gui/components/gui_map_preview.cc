@@ -4,6 +4,7 @@
  */
 
 #include "gui_map_preview.h"
+#include "../a11y.h"
 #include "../../world/simworld.h"
 
 gui_map_preview_t::gui_map_preview_t() :
@@ -40,4 +41,10 @@ koord gui_map_preview_t::get_preview_tile(const map_shape_t &shape, const scr_si
 	const sint32 Y = ((2*y+1)*shape.get_image_rows()) / (2*size.h);
 	const sint32 X = ((2*x+1)*shape.get_image_cols()) / (2*size.w);
 	return koord((sint16)X, (sint16)shape.get_tile_row(X, Y));
+}
+
+
+void gui_map_preview_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "image", "map preview", scr_rect( offset + pos, size ) );
 }

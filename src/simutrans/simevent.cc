@@ -5,6 +5,7 @@
 
 #include "simevent.h"
 #include "sys/simsys.h"
+#include "gui/a11y.h"
 #include "tpl/slist_tpl.h"
 
 // system-independent event handling routines
@@ -279,7 +280,9 @@ void display_poll_event(event_t* const ev)
 	}
 	else {
 		last_meta_class = EVENT_NONE;
-		GetEvents();
+		if(  !a11y_poll( sys_event )  ) {
+			GetEvents();
+		}
 		fill_event(ev);
 		// prepare for next event
 		sys_event.type = SIM_NOEVENT;

@@ -90,6 +90,9 @@ public:
 
 	bool is_bottom() const { return total_size <= knob_offset + knob_size; }
 
+	sint32 get_knob_size() const { return knob_size; }
+	sint32 get_total_size() const { return total_size; }
+
 	void set_knob_offset(sint32 v) { knob_offset = v; reposition_buttons(); }
 
 	// repositioning sliders so it is always at the bottom until scrolled once

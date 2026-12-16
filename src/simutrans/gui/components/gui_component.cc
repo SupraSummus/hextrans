@@ -7,6 +7,9 @@
 #include "../../display/scr_coord.h"
 
 #include "../../world/simworld.h"
+#include "../a11y.h"
+
+#include <typeinfo>
 
 karte_ptr_t gui_world_component_t::welt;
 
@@ -27,4 +30,10 @@ void gui_component_t::align_to(gui_component_t* component_par, scr_coord offset_
 		set_size(new_size);
 	}
 
+}
+
+
+void gui_component_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "?", typeid(*this).name(), scr_rect( offset + pos, size ) );
 }

@@ -11,6 +11,7 @@
 #include "../../obj/simobj.h"
 #include "../../obj/zeiger.h"
 #include "../../display/simgraph.h"
+#include "../a11y.h"
 #include "../../display/hex_proj.h"
 #include "../../simcolor.h"
 #include "../../ground/grund.h"
@@ -290,4 +291,11 @@ void world_view_t::calc_offsets(scr_size size, sint16 dy_off)
 	}
 
 	display_rect = rect_t(offset_extent_min, offset_extent_max - offset_extent_min + koord(1, 1));
+}
+
+
+/// a picture of the world, which a person tells apart only by looking
+void world_view_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "view", NULL, scr_rect( offset + pos, size ) );
 }

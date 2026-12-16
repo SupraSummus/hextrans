@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "gui_textarea.h"
+#include "../a11y.h"
 #include "../../display/simgraph.h"
 #include "../../simdebug.h"
 #include "../../simcolor.h"
@@ -127,4 +128,10 @@ void gui_textarea_t::draw(scr_coord offset)
 	if(  size!=get_size()  ) {
 		set_size(size);
 	}
+}
+
+
+void gui_textarea_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "text", buf ? buf->get_str() : NULL, scr_rect( offset + get_pos(), get_size() ) );
 }

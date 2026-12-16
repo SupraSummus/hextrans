@@ -4,6 +4,7 @@
  */
 
 #include "gui_label.h"
+#include "../a11y.h"
 #include "../gui_frame.h"
 #include "../../dataobj/translator.h"
 #include "../../utils/simstring.h"
@@ -177,4 +178,10 @@ void gui_label_buf_t::append_money(double money)
 {
 	buffer_write.append_money(money);
 	set_color(money >= 0 ? MONEY_PLUS : MONEY_MINUS);
+}
+
+
+void gui_label_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	tree.add( "label", text, scr_rect( offset + get_pos(), get_size() ), tooltip );
 }

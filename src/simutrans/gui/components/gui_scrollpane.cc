@@ -4,6 +4,7 @@
  */
 
 #include "../../simdebug.h"
+#include "../a11y.h"
 
 #include "../gui_frame.h"
 #include "gui_scrollpane.h"
@@ -330,5 +331,31 @@ void gui_scrollpane_t::rdwr( loadsave_t *file )
 	file->rdwr_long(y);
 	if (file->is_loading()) {
 		set_scroll_position(x, y);
+	}
+}
+
+
+void gui_scrollpane_t::a11y(a11y_tree_t &tree, scr_coord offset)
+{
+	const scr_rect client = get_client() + offset;
+	// a pane says so when it has a scrollbar, and how far it is scrolled, as the knob shows
+	bool pane = false;
+	for(  scrollbar_t const *bar : { &scroll_y, &scroll_x }  ) {
+		if(  bar->is_visible()  &&  bar->get_total_size() > bar->get_knob_size()  ) {
+			char state[96];
+			sprintf( state, "%s %d-%d of %d", bar == &scroll_y ? "rows" : "columns", (int)bar->get_knob_offset(),
+				(int)min( bar->get_knob_offset() + bar->get_knob_size(), bar->get_total_size() ), (int)bar->get_total_size() );
+			if(  !pane  ) {
+				tree.add( "pane", NULL, client, state );
+				tree.enter();
+				pane = true;
+			}
+		}
+	}
+	const scr_rect old = tree.push_clip( client );
+	comp->a11y( tree, client.get_pos() - scr_coord( scroll_x.get_knob_offset(), scroll_y.get_knob_offset() ) );
+	tree.pop_clip( old );
+	if(  pane  ) {
+		tree.leave();
 	}
 }

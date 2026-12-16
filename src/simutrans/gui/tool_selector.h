@@ -40,6 +40,9 @@ private:
 
 	scr_coord offset, old_offset;
 
+	/// where icon @p i is drawn, relative to the window
+	scr_coord icon_pos(uint i) const;
+
 	uint16 tool_icon_disp_start;
 	uint16 tool_icon_disp_end;
 
@@ -96,6 +99,9 @@ public:
 	 * component is displayed.
 	 */
 	void draw(scr_coord pos, scr_size size) OVERRIDE;
+
+	/// one node per tool, its tooltip and where its icon is
+	void a11y(a11y_tree_t &tree, scr_coord pos) OVERRIDE;
 
 	// since no information are needed to be saved to restore this, returning magic is enough
 	uint32 get_rdwr_id() OVERRIDE { return magic_toolbar+toolbar_id; }
