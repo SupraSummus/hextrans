@@ -599,6 +599,8 @@ bool convoi_info_t::action_triggered( gui_action_creator_t *comp, value_t v)
 				// set state to EDIT_SCHEDULE, calls cnv->schedule->start_editing(), reset in gui_schedule_t::~gui_schedule_t
 				cnv->call_convoi_tool('s', "1");
 				scd.init(cnv->get_schedule(), cnv->get_owner(), cnv, cnv->get_line());
+				// clicks on the map add stops from now on, not only once the window comes back on top
+				scd.highlight_schedule( true );
 				reset_min_windowsize();
 			}
 		}
