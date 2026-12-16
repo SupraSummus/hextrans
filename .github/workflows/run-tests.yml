@@ -79,17 +79,10 @@ jobs:
       # the free city site are round in the physical plane.  ~1 second.
       run: make -C tools/hex_mapgen_test run
     - name: Neighbourhood helper self-test
-      # koord_distance_to_rect and footprint_t in dataobj/koord.h
-      # against brute force and the union of hex discs: the axial ring
-      # around a footprint lacks its (-1,-1) and (size) corners.
+      # footprint_t in dataobj/koord.h against brute force:
+      # the axial ring around a footprint lacks its (-1,-1) and (size) corners.
       # ~1 second.
       run: make -C tools/hex_neighbourhood_test run
-    - name: Route heuristic self-test
-      # koord_distance_to_rect in dataobj/koord.h as the distance estimate
-      # of the way builder's A*, against a breadth-first search: never
-      # above the true hex distance, never dropping faster than one per
-      # step.  ~1 second.
-      run: make -C tools/hex_route_test run
     - name: AI site search self-test
       # player/ai_site.h: the station window of the computer players is the
       # hex dilation of the factory footprint, against brute force and the

@@ -1586,20 +1586,6 @@ void way_builder_t::init_builder(bautyp_t wt, const way_desc_t *b, const tunnel_
 }
 
 
-static void get_mini_maxi( const vector_tpl<koord3d> &ziel, koord3d &mini, koord3d &maxi )
-{
-	mini = maxi = ziel[0];
-	for(koord3d const& current : ziel) {
-		if     ( current.x < mini.x ) { mini.x = current.x; }
-		else if( current.x > maxi.x ) { maxi.x = current.x; }
-		if     ( current.y < mini.y ) { mini.y = current.y; }
-		else if( current.y > maxi.y ) { maxi.y = current.y; }
-		if     ( current.z < mini.z ) { mini.z = current.z; }
-		else if( current.z > maxi.z ) { maxi.z = current.z; }
-	}
-}
-
-
 /**
  * this routine uses A* to calculate the best route
  * beware: change the cost and you will mess up the system!
@@ -1641,10 +1627,6 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 		}
 	}
 
-	// calculate the minimal cuboid containing 'ziel'
-	koord3d mini, maxi;
-	get_mini_maxi( ziel, mini, maxi );
-
 	// memory in static list ...
 	if(route_t::nodes==NULL) {
 		route_t::MAX_STEP = welt->get_settings().get_max_route_steps(); // may need very much memory => configurable
@@ -1684,7 +1666,7 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 
 		tmp->parent = NULL;
 		tmp->gr = gr;
-		tmp->f = calc_distance(i, mini, maxi);
+		tmp->f = calc_distance(i, ziel);
 		tmp->g = 0;
 		tmp->dir = 0;
 		tmp->count = 0;
@@ -1892,7 +1874,7 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 				 current_dir = ribi_type( gr->get_pos(), to->get_pos() );
 			}
 
-			const uint32 new_dist = calc_distance( to->get_pos(), mini, maxi );
+			const uint32 new_dist = calc_distance( to->get_pos(), ziel );
 
 			// special check for kinks at the end
 			if(new_dist==0  &&  current_dir!=tmp->dir) {
@@ -2256,6 +2238,8 @@ sint32 way_builder_t::intern_calc_route_elevated(const koord3d start, const koor
 	terraform_index.clear();
 
 	const koord3d koordup(0, 0, welt->get_settings().get_way_height_clearance());
+	vector_tpl<koord3d> targets(1);
+	targets.append( ziel );
 
 	// check for existing koordinates
 	const grund_t *ziel_gr = welt->lookup(ziel);
@@ -2295,7 +2279,7 @@ sint32 way_builder_t::intern_calc_route_elevated(const koord3d start, const koor
 		step ++;
 		tmp->parent = NULL;
 		tmp->gr = gr;
-		tmp->f = calc_distance(start, ziel, ziel);
+		tmp->f = calc_distance(start, targets);
 		tmp->g = 0;
 		tmp->dir = 0;
 
@@ -2311,7 +2295,7 @@ sint32 way_builder_t::intern_calc_route_elevated(const koord3d start, const koor
 		step ++;
 		tmp->parent = NULL;
 		tmp->gr = gu;
-		tmp->f = calc_distance(start, ziel, ziel);
+		tmp->f = calc_distance(start, targets);
 		tmp->g = 0;
 		tmp->dir = 0;
 
@@ -2481,7 +2465,7 @@ DBG_DEBUG("insert to close","(%i,%i,%i)  f=%i",gr->get_pos().x,gr->get_pos().y,g
 				 current_dir = ribi_type( gr_pos, to->get_pos() );
 			}
 
-			const uint32 new_dist = calc_distance( to->get_pos(), ziel, ziel );
+			const uint32 new_dist = calc_distance( to->get_pos(), targets );
 
 			// special check for kinks at the end
 			if(new_dist==0  &&  current_dir!=tmp->dir) {
@@ -3682,16 +3666,15 @@ DBG_MESSAGE("way_builder_t::build", "took %u ms", dr_time() - ms );
 }
 
 
-uint32 way_builder_t::calc_distance( const koord3d &pos, const koord3d &mini, const koord3d &maxi )
+uint32 way_builder_t::calc_distance( const koord3d &pos, const vector_tpl<koord3d> &targets ) const
 {
 	settings_t const& settings = welt->get_settings();
-	// hex steps to the nearest tile of the box; |dx| + |dy| of the out-of-box
-	// deltas is up to twice that along NE-SW and overestimates
-	uint32 dist = koord_distance_to_rect(pos.get_2d(), mini.get_2d(), (maxi - mini).get_2d() + koord(1, 1));
-	dist *= settings.way_count_straight;
-
-	if     ( pos.z < mini.z ) { dist += (mini.z - pos.z) * settings.way_count_slope; }
-	else if( pos.z > maxi.z ) { dist += (pos.z - maxi.z) * settings.way_count_slope; }
-
-	return dist;
+	uint32 best = UINT32_MAX;
+	for(  koord3d const& t : targets  ) {
+		const uint32 dist = koord_distance( pos, t ) * settings.way_count_straight + abs( pos.z - t.z ) * settings.way_count_slope;
+		if(  dist < best  ) {
+			best = dist;
+		}
+	}
+	return best;
 }
