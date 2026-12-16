@@ -46,7 +46,7 @@ obj_desc_t *roadsign_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 	const int version = v & 0x8000 ? v & 0x7FFF : 0;
 	roadsign_desc_t *desc = new roadsign_desc_t();
 
-	if (version == 6) {
+	if (version == 7  ||  version == 6) {
 		// cost as sint64, maintenance added
 		desc->min_speed   = kmh_to_speed(decode_uint16(p));
 		desc->price       = decode_sint64(p);
@@ -107,10 +107,16 @@ obj_desc_t *roadsign_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 		dbg->fatal( "roadsign_reader_t::read_node()", "Cannot handle too new node version %i", version );
 	}
 
-	// the optional image lists (diagonal, front, drive-on-left) are additional
-	// nodes behind the cursor, found by their position; the child count says
-	// how many of them are there
-	desc->children = (uint8)node.nchildren;
+	// the optional image lists are additional nodes behind the cursor, found
+	// by their position; the child count says how many of them are there.
+	// Version 6 is upstream's, with square diagonal lists between them
+	desc->square = version < 7;
+	static const uint8 child_v7[roadsign_desc_t::LISTS] = { 4, 5, 6, 7, 8 };
+	static const uint8 child_v6[roadsign_desc_t::LISTS] = { 5, 7, 9, 0, 0 };
+	for(  int list = 0;  list < roadsign_desc_t::LISTS;  list++  ) {
+		const uint8 child = (desc->square ? child_v6 : child_v7)[list];
+		desc->list_child[list] = child < node.nchildren ? child : 0;
+	}
 
 	if(  version<=3  &&  (  desc->is_choose_sign() ||  desc->is_private_way()  )  &&  desc->get_waytype() == road_wt  ) {
 		// do not shift these signs to the left for compatibility

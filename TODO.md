@@ -137,21 +137,6 @@ A way-object node older than version 3,
 such as the catenary of the CI pak64,
 still loads and draws its square images in the hex slots.
 
-## Sign keys still square
-
-`roadsign_writer.cc` reads a sign by the square keys
-`image[n|s|w|e][<state>]`, where `w` and `e` stand for NW and SE,
-and its NE and SW art by number, `image_ne_sw[<i>]`.
-`image[ne][0]` marks a traffic light with square art,
-so the hex edge keys are taken.
-Hex keys never name `e` or `w`, which tells the two apart.
-Next move: read a sign without `image[e][0]`
-by its six edges, `image[<edge>][<state>]`,
-into the normal list (n, s, nw, se) and the NE-SW lists (ne, sw),
-the layout unchanged;
-move `test_sign_ne_sw.dat` and the pakset's sign `.dat` files to the edge keys
-and drop `image_ne_sw`.
-
 ## Climate generator wind direction
 
 `karte_t::calc_humidity_map_region` branches on `ribi_t::northwest`

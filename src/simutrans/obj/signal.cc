@@ -47,15 +47,13 @@ void signal_t::calc_image()
 {
 	foreground_image = IMG_EMPTY;
 	image_id image = IMG_EMPTY;
-	uint16 diag[6] = { roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL };
 
 	after_xoffset = 0;
 	after_yoffset = 0;
 	sint8 xoff = 0, yoff = 0;
 	const bool left_swap = welt->get_settings().is_signals_left()  &&  desc->get_offset_left();
 	// use the drive-on-left variant lists when the pak has them and signals
-	// stand on the left; the lists repeat the layout of the normal one, so
-	// the state and electrification arithmetic below applies unchanged
+	// stand on the left
 	const bool left_variant = welt->get_settings().is_signals_left()  &&  desc->has_left_images();
 
 	grund_t *gr = welt->lookup(get_pos());
@@ -69,16 +67,12 @@ void signal_t::calc_image()
 
 		weg_t *sch = gr->get_weg(desc->get_wtyp()!=tram_wt ? desc->get_wtyp() : track_wt);
 		if(sch) {
-			uint16 offset=0;
 			ribi_t::ribi dir = sch->get_ribi_unmasked() & (~calc_mask());
-			if(sch->is_electrified()  &&  (desc->get_count()/8)>1) {
-				offset = (desc->is_pre_signal()  ||  desc->is_priority_signal()) ? 12 : 8;
-			}
-
-			// the bend comes from the unmasked ribi: a one way signal masks a direction away,
-			// and a single direction is not a bend. The diagonal rows are twice as long
-			if(  sch->is_diagonal()  &&  desc->has_diagonal_image()  ) {
-				calc_diagonal_index( diag, sch->get_ribi_unmasked(), state*8 + offset*2 );
+			// an electrified signal has a second set of states after the plain ones
+			uint16 row = state;
+			const uint16 plain_states = (desc->is_pre_signal()  ||  desc->is_priority_signal()) ? 3 : 2;
+			if(  sch->is_electrified()  &&  desc->get_states() >= 2*plain_states  ) {
+				row += plain_states;
 			}
 
 			// vertical offset of the signal positions
@@ -107,11 +101,8 @@ void signal_t::calc_image()
 				temp_dir &= ~ribi_type( gr->get_grund_hang() );
 			}
 
-			// no NE and SW art: they look like N and S
-			temp_dir = desc->get_drawn_dirs( temp_dir );
-
 			// signs for left side need other offsets and other front/back order
-			calc_dir_images( temp_dir, state*4+offset, diag, left_swap, left_variant, image, xoff, yoff );
+			calc_dir_images( temp_dir, row, left_swap, left_variant, image, xoff, yoff );
 		}
 	}
 	set_xoff( xoff );

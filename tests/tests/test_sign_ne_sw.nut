@@ -7,14 +7,13 @@
 //
 // Signs, signals and traffic lights on the NE-SW axis
 //
-// A sign has art for four directions (N, S, NW and SE) in the pakset, and the
-// engine shows NE and SW with the art of N and S, unless the sign has NE and
-// SW art of its own. pak64 has none, so most of these tests compare what a
-// sign on the NE-SW axis shows with what the same sign shows on the N-S axis:
-// whether an image is there and in which of the two layers, the one behind
-// the vehicles and the one before them. The signs of
-// tests/test-pak/test_sign_ne_sw.dat get their art from the NE and SW lists
-// only, and are told apart by having an image or none.
+// A pak64 sign has art for four directions (N, S, NW and SE), and the
+// engine shows NE and SW with the art of N and S. So most of these tests
+// compare what a sign on the NE-SW axis shows with what the same sign shows
+// on the N-S axis: whether an image is there and in which of the two layers,
+// the one behind the vehicles and the one before them. The signs of
+// tests/test-pak/test_sign_ne_sw.dat have art for NE and SW only, and are
+// told apart by having an image or none.
 //
 // The images are looked at through get_image and get_front_image, which is
 // -1 for no image. A build without graphics gives every image that has data
@@ -138,7 +137,7 @@ function test_sign_signal_ne_sw()
 }
 
 
-// A signal with art in the NE and SW lists only: the NE image of the red state
+// A signal with art for NE and SW only: the NE image of the red state
 // is the one image there is, and it has to be found where the NE-SW signal
 // looks for it and nowhere else.
 function test_sign_signal_ne_sw_art()
@@ -236,8 +235,8 @@ function test_sign_oneway_ne_sw()
 
 
 // A sign with a front image list: facing one direction it shows the back
-// image from the NE and SW list, and the front image from the NE and SW front
-// list. Only the back image of NE and the front image of SW exist.
+// image from the image list and the front image from the front list. Only
+// the back image of NE and the front image of SW exist.
 function test_sign_oneway_ne_sw_art()
 {
 	local pl = player_x(0)
@@ -262,7 +261,7 @@ function test_sign_oneway_ne_sw_art()
 	ASSERT_EQUAL(tile_x(ne_sw.x, ne_sw.y, ne_sw.z).find_object(mo_roadsign).get_dirs(), dir.northeast)
 	ASSERT_SIGN_DRAWN(ne_sw, true, false)
 
-	// the lists of the four old directions have no image
+	// N, S, NW and SE have no image
 	for (local i = 0; i < 2; i++) {
 		ASSERT_EQUAL(command_x.build_sign_at(pl, n_s, sign), null)
 		ASSERT_SIGN_DRAWN(n_s, false, false)
@@ -278,7 +277,7 @@ function test_sign_oneway_ne_sw_art()
 
 
 // Under drive-on-left a one-way sign draws NE and SW from the [..][1] lists
-// of image_ne_sw and frontimage_ne_sw, and falls back to the right-hand
+// of image and frontimage, and falls back to the right-hand
 // image where they have none: both directions show both images.
 function test_sign_oneway_ne_sw_art_left()
 {

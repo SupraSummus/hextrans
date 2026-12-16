@@ -52,7 +52,7 @@ roadsign_t::roadsign_t(loadsave_t *file) : obj_t ()
 		/* if more than one state, we will switch direction and phase for traffic lights
 		 * however also gate signs need indications
 		 */
-		automatic = (desc->is_traffic_light()  &&  desc->get_wtyp()==road_wt)  ||  (desc->get_count()>2  &&  desc->is_private_way());
+		automatic = (desc->is_traffic_light()  &&  desc->get_wtyp()==road_wt)  ||  (desc->get_states()>1  &&  desc->is_private_way());
 	}
 	else {
 		automatic = false;
@@ -95,7 +95,7 @@ roadsign_t::roadsign_t(player_t *player, koord3d pos, ribi_t::ribi dir, const ro
 	/* if more than one state, we will switch direction and phase for traffic lights
 	 * however also gate signs need indications
 	 */
-	automatic = (desc->is_traffic_light()  &&  desc->get_wtyp()==road_wt)  ||  (desc->get_count()>2  &&  desc->is_private_way());
+	automatic = (desc->is_traffic_light()  &&  desc->get_wtyp()==road_wt)  ||  (desc->get_states()>1  &&  desc->is_private_way());
 	// only traffic light need switches
 	if(  automatic  ) {
 		welt->sync_roadsigns.add(this);
@@ -236,16 +236,7 @@ void roadsign_t::info(cbuffer_t & buf) const
 }
 
 
-void roadsign_t::calc_diagonal_index(uint16 idx[6], ribi_t::ribi, uint16)
-{
-	// Upstream numbers square bends (ribi/3-1) into the diagonal image rows.
-	// weg_t::is_diagonal() stays false under hex, so the callers never get here.
-	(void)idx;
-	dbg->fatal("roadsign_t::calc_diagonal_index", "no diagonal sign images under hex");
-}
-
-
-void roadsign_t::calc_dir_images(ribi_t::ribi dirs, uint16 base, const uint16 diag[6], bool left_offsets, bool left_variant, image_id &back_image, sint8 &xoff, sint8 &yoff)
+void roadsign_t::calc_dir_images(ribi_t::ribi dirs, uint16 state, bool left_offsets, bool left_variant, image_id &back_image, sint8 &xoff, sint8 &yoff)
 {
 	const sint16 XOFF = 2*desc->get_offset_left();
 	const sint16 YOFF = desc->get_offset_left();
@@ -260,24 +251,23 @@ void roadsign_t::calc_dir_images(ribi_t::ribi dirs, uint16 base, const uint16 di
 	// NE and SW, which lead along the screen, straight up and down.
 	static const struct {
 		ribi_t::ribi dir;
-		uint8        slot;
 		bool         front;
 		bool         hard;
 		sint8        ox, oy;
 	} places[6] = {
-		{ ribi_t::southeast, roadsign_desc_t::SLOT_SE, true,  true,   1, -1 },
-		{ ribi_t::north,     roadsign_desc_t::SLOT_N,  true,  false, -1, -1 },
-		{ ribi_t::northeast, roadsign_desc_t::SLOT_NE, true,  false,  0, -1 },
-		{ ribi_t::northwest, roadsign_desc_t::SLOT_NW, false, true,  -1,  1 },
-		{ ribi_t::south,     roadsign_desc_t::SLOT_S,  false, false,  1,  1 },
-		{ ribi_t::southwest, roadsign_desc_t::SLOT_SW, false, false,  0,  1 }
+		{ ribi_t::southeast, true,  true,   1, -1 },
+		{ ribi_t::north,     true,  false, -1, -1 },
+		{ ribi_t::northeast, true,  false,  0, -1 },
+		{ ribi_t::northwest, false, true,  -1,  1 },
+		{ ribi_t::south,     false, false,  1,  1 },
+		{ ribi_t::southwest, false, false,  0,  1 }
 	};
 
 	for(  const auto &place : places  ) {
 		if(  !(dirs & place.dir)  ) {
 			continue;
 		}
-		const image_id img = desc->get_dir_image_id( base, place.slot, diag[place.slot], left_variant );
+		const image_id img = desc->get_image_id( state, place.dir, left_variant );
 		bool to_front = place.front != left_offsets;
 		if(  !place.hard  &&  (to_front ? foreground_image : back_image) != IMG_EMPTY  ) {
 			to_front = !to_front;
@@ -302,7 +292,10 @@ void roadsign_t::calc_dir_images(ribi_t::ribi dirs, uint16 base, const uint16 di
 
 image_id roadsign_t::get_private_image() const
 {
-	return desc->get_private_image_id( dir, ((1<<welt->get_active_player_nr()) & get_player_mask()) != 0 );
+	// a gate closes an axis; off a straight way it shows the N-S one
+	const ribi_t::ribi axis = ribi_t::straight_axis( dir );
+	const bool open = ((1<<welt->get_active_player_nr()) & get_player_mask()) != 0;
+	return desc->get_image_id( open, axis != ribi_t::none ? axis : (ribi_t::ribi)ribi_t::north, false );
 }
 
 
@@ -315,14 +308,6 @@ void roadsign_t::calc_image()
 	const grund_t *gr=welt->lookup(get_pos());
 	if(gr==NULL  ||  desc==NULL) {
 		return;
-	}
-
-	// signs on a bend use the diagonal images. The bend comes from the unmasked ribi:
-	// a one way sign masks a direction away, and a single direction is not a bend
-	uint16 diag[6] = { roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL, roadsign_desc_t::NO_DIAGONAL };
-	const weg_t *w = gr->get_weg(desc->get_wtyp()!=tram_wt ? desc->get_wtyp() : track_wt);
-	if(  w != NULL  &&  w->is_diagonal()  &&  desc->has_diagonal_image()  ) {
-		calc_diagonal_index( diag, w->get_ribi_unmasked(), 0 );
 	}
 
 	after_xoffset = 0;
@@ -393,20 +378,16 @@ void roadsign_t::calc_image()
 			temp_dir &= ~ribi_type( gr->get_grund_hang() );
 		}
 
-		// no NE and SW art: they look like N and S
-		temp_dir = desc->get_drawn_dirs( temp_dir );
-
 		// signs for left side need other offsets and other front/back order
-		calc_dir_images( temp_dir, 0, diag, left_offsets, left_variant, tmp_image, xoff, yoff );
+		calc_dir_images( temp_dir, 0, left_offsets, left_variant, tmp_image, xoff, yoff );
 
 		// a pak that defines front images wants image[] drawn behind the
 		// vehicles and frontimage[] before them, instead of the position
 		// heuristics above. Only a sign showing a single direction has both
 		// slots free for that; two-direction signs keep the pairing above
-		const uint8 front_i = roadsign_desc_t::get_slot( temp_dir );
-		if(  front_i != roadsign_desc_t::SLOT_NONE  &&  desc->has_front_images(left_variant)  ) {
-			tmp_image        = desc->get_dir_image_id( 0, front_i, diag[front_i], left_variant );
-			foreground_image = desc->get_dir_front_image_id( 0, front_i, diag[front_i], left_variant );
+		if(  ribi_t::is_single( temp_dir )  &&  desc->has_front_images(left_variant)  ) {
+			tmp_image        = desc->get_image_id( 0, temp_dir, left_variant );
+			foreground_image = desc->get_front_image_id( 0, temp_dir, left_variant );
 		}
 
 		// some signs on roads must not have a background (but then they have only two rotations)
@@ -426,10 +407,13 @@ void roadsign_t::calc_image()
 			tmp_image        = desc->get_light_image_id( state, arms & ribi_t::upper_half, left_variant );
 		}
 		else if(str) {
-			// square-grid art: images of the N, S, SE and NW arms in the
+			// square-grid art of a node version up to 6: images of the N, S, SE and NW arms in the
 			// phases {SE-NW, N-S} x {green, yellow}. The NE and SW arms are
 			// drawn as the N and S ones, and NE-SW green and yellow as N-S
-			const uint8 weg_dir = roadsign_desc_t::fold_ne_sw( str->get_ribi_unmasked() );
+			const ribi_t::ribi arms = str->get_ribi_unmasked();
+			const uint8 weg_dir = (arms & ~(ribi_t::northeast | ribi_t::southwest))
+				| ((arms & ribi_t::northeast) ? ribi_t::north : 0)
+				| ((arms & ribi_t::southwest) ? ribi_t::south : 0);
 			static const uint8 state_to_direction[NUM_TRAFFIC_LIGHT_STATES] = {
 				/* NS green    */ 1,
 				/* SE-NW green */ 0,
