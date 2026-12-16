@@ -38,14 +38,6 @@ air_default_waypoint <- coord3d(14, 1, 0)
 air_flights <- {}
 
 
-function air_hexdist(ax, ay, bx, by)
-{
-	local dx = ax - bx
-	local dy = ay - by
-	return (abs(dx) + abs(dy) + abs(dx + dy)) / 2
-}
-
-
 // Offset on the (flat-top) map plane of an axial displacement, in hex circumradii.
 function air_phys(dq, dr)
 {
@@ -116,7 +108,7 @@ function air_fly(ap, wp, full)
 			last_y = pos.y
 		}
 
-		if (near_step < 0  &&  air_hexdist(pos.x, pos.y, wp.x, wp.y) <= 1) {
+		if (near_step < 0  &&  coord_distance(pos, wp) <= 1) {
 			near_step = step
 		}
 		if (!full  &&  near_step >= 0  &&  step >= near_step + 12) {
@@ -137,7 +129,7 @@ function air_fly(ap, wp, full)
 	// the checks need to see every tile the plane flies over, which the fixed time steps
 	// of fast-forward give; a coarser clock lets the plane skip tiles between two steps
 	for (local i = 0; i + 1 < trace.len(); i++) {
-		if (air_hexdist(trace[i][0], trace[i][1], trace[i + 1][0], trace[i + 1][1]) != 1) {
+		if (coord_distance(coord(trace[i][0], trace[i][1]), coord(trace[i + 1][0], trace[i + 1][1])) != 1) {
 			throw ap.name + " runway: plane seen on non-adjacent tiles " + air_trace_str(trace, i, 2) + " (script steps too coarse, tests are meant to run with -fast)"
 		}
 	}
@@ -168,7 +160,7 @@ function air_trace_str(trace, from, count)
 function air_takeoff_run(flight, ap)
 {
 	local trace = flight.trace
-	local len = air_hexdist(ap.rw_a.x, ap.rw_a.y, ap.rw_b.x, ap.rw_b.y)
+	local len = coord_distance(ap.rw_a, ap.rw_b)
 	local ux = (ap.rw_b.x - ap.rw_a.x) / len
 	local uy = (ap.rw_b.y - ap.rw_a.y) / len
 
@@ -269,7 +261,7 @@ function air_check_straight_leg(flight, ap, wp)
 {
 	local trace = flight.trace
 	local i = 0
-	while (i < trace.len()  &&  air_hexdist(trace[i][0], trace[i][1], wp.x, wp.y) > 3) {
+	while (i < trace.len()  &&  coord_distance(coord(trace[i][0], trace[i][1]), wp) > 3) {
 		i++
 	}
 	if (i >= trace.len()) {
@@ -278,8 +270,8 @@ function air_check_straight_leg(flight, ap, wp)
 
 	local start = i
 	for (; i + 1 < trace.len(); i++) {
-		local d0 = air_hexdist(trace[i][0], trace[i][1], wp.x, wp.y)
-		local d1 = air_hexdist(trace[i + 1][0], trace[i + 1][1], wp.x, wp.y)
+		local d0 = coord_distance(coord(trace[i][0], trace[i][1]), wp)
+		local d1 = coord_distance(coord(trace[i + 1][0], trace[i + 1][1]), wp)
 		if (d1 > d0) {
 			break // passed the waypoint
 		}
@@ -300,7 +292,7 @@ function air_check_landing_roll(flight, ap)
 	local trace = flight.trace
 	local run = air_takeoff_run(flight, ap)
 	local step = air_neighbours[run.heading]
-	local len = air_hexdist(ap.rw_a.x, ap.rw_a.y, ap.rw_b.x, ap.rw_b.y)
+	local len = coord_distance(ap.rw_a, ap.rw_b)
 	local ex = run.end.x - len * step[0]
 	local ey = run.end.y - len * step[1]
 

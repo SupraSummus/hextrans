@@ -35,14 +35,6 @@ vehicle_bend <- coord3d(8, 8, 0)
 const vehicle_leg = 5
 
 
-function vehicle_hex_dist(a, b)
-{
-	local dx = b.x - a.x
-	local dy = b.y - a.y
-	return (abs(dx) + abs(dy) + abs(dx + dy)) / 2
-}
-
-
 // A road that comes in along edge `i` to the bend tile and leaves along the
 // edge `turn` steps clockwise from it.
 function vehicle_bent_road(i, turn)
@@ -76,9 +68,9 @@ function vehicle_cross_times(road)
 	local to = path[path.len() - 1]
 	local len = 0
 	for (local i = 1; i < path.len(); i++) {
-		len += vehicle_hex_dist(path[i - 1], path[i])
+		len += coord_distance(path[i - 1], path[i])
 	}
-	local first = vehicle_hex_dist(path[0], path[1])
+	local first = coord_distance(path[0], path[1])
 	local near = coord3d(from.x + (path[1].x - from.x) / first, from.y + (path[1].y - from.y) / first, 0)
 
 	for (local i = 1; i < path.len(); i++) {
@@ -103,8 +95,7 @@ function vehicle_cross_times(road)
 
 		local pos = cnv.get_pos()
 		if (pos.x != last_x  ||  pos.y != last_y) {
-			local d = abs(pos.x - last_x) + abs(pos.y - last_y) + abs(pos.x - last_x + pos.y - last_y)
-			if (d != 2) {
+			if (coord_distance(pos, coord(last_x, last_y)) != 1) {
 				throw road.name + " road: bus seen on non-adjacent tiles (" + last_x + "," + last_y + ") and (" + pos.x + "," + pos.y + ")"
 			}
 			seen.append(step)

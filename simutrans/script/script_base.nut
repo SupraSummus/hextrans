@@ -9,6 +9,32 @@ function min(a, b) { return a < b ? a : b }
 function max(a, b) { return a > b ? a : b }
 
 /**
+ * Hex steps between the axial tiles a and b, as koord_distance counts them:
+ * (1, -1) is one step, (1, 1) two.
+ */
+function coord_distance(a, b)
+{
+	local dx = a.x - b.x
+	local dy = a.y - b.y
+	return (abs(dx) + abs(dy) + abs(dx + dy)) / 2
+}
+
+/**
+ * The offsets of the tiles at most r hex steps away, centre included,
+ * as koord.h's hex_disc.  An axial square (-r..r)^2 is not a hex disc.
+ */
+function hex_disc(r)
+{
+	local disc = []
+	for (local dx = -r; dx <= r; dx++) {
+		for (local dy = max(-r, -r - dx); dy <= min(r, r - dx); dy++) {
+			disc.append(coord(dx, dy))
+		}
+	}
+	return disc
+}
+
+/**
  * load / save support
  * the persistent table will be written / restored during save / load
  * only plain data is saved: no classes / instances / functions, no cyclic references
