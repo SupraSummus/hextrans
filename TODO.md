@@ -278,10 +278,6 @@ or to mark them world-frame and keep them out of the rotated run.
 only run out of opcodes in `include()` in the rotated run,
 where the generator tests that sleep before them are left out;
 they come back with them.
-The `test_ai_site_*` tests call the test-only probes of
-`script/api/api_ai_test.cc`, which take and return world coordinates;
-next move is to pass their coordinates through the script transform
-like the rest of the API.
 `test_trees_plant_forest` and `test_way_tunnel_planner_no_exit`
 meet the map edge differently on the far side:
 next move is to read the edge test of `tree_builder_t::plant_forest`

@@ -74,6 +74,16 @@ namespace script_api {
 		}
 	}
 
+	void coordinate_transform_t::vector_w2sq(koord &v)
+	{
+		v = hex_axial_rotate_inv(v, get_rotation());
+	}
+
+	void coordinate_transform_t::vector_sq2w(koord &v)
+	{
+		v = hex_axial_rotate(v, get_rotation());
+	}
+
 	void coordinate_transform_t::ribi_w2sq(ribi_t::ribi &r)
 	{
 		if (const uint8 steps = get_rotation()) {

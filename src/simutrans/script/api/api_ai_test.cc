@@ -307,6 +307,8 @@ static SQInteger aitest_push_site(HSQUIRRELVM vm, const ai_t* ai, bool found, ko
 	if (ai == NULL) {
 		return param<const char*>::push(vm, "");
 	}
+	coordinate_transform_t::koord_w2sq(start);
+	coordinate_transform_t::vector_w2sq(run);
 	cbuffer_t buf;
 	buf.printf("%d,%d,%d,%d,%d", found ? 1 : 0, start.x, start.y, run.x, run.y);
 	return param<const char*>::push(vm, (const char*)buf);
@@ -322,11 +324,20 @@ static SQInteger aitest_suche_platz(HSQUIRRELVM vm)
 {
 	ai_t* ai = aitest_get_cpp_ai(param<uint8>::get(vm, 2));
 	koord start = param<koord>::get(vm, 3);
-	const koord off = param<koord>::get(vm, 4);
+	// a size, not a tile: no transform
+	koord off(1, 1);
+	get_slot(vm, "x", off.x, 4);
+	get_slot(vm, "y", off.y, 4);
 	const koord target = param<koord>::get(vm, 5);
 	koord run(param<sint16>::get(vm, 6), 0);
+	// the script's axial rectangle at start, its axes turned with the world;
+	// unlike a layout's, they may point north, which the search does not mind
+	koord u(1, 0), v(0, 1);
+	coordinate_transform_t::vector_sq2w(u);
+	coordinate_transform_t::vector_sq2w(v);
+	const footprint_t fp(off, u, v);
 
-	const bool found = ai != NULL  &&  ai->suche_platz(start, run, target, footprint_t(off));
+	const bool found = ai != NULL  &&  ai->suche_platz(start, run, target, fp);
 	return aitest_push_site(vm, ai, found, start, run);
 }
 
@@ -349,7 +360,7 @@ static SQInteger aitest_find_harbour(HSQUIRRELVM vm)
 
 
 /**
- * The water height of the tile at (x, y), and setting it.  A shore tile for
+ * The water height of the tile at @p pos, and setting it.  A shore tile for
  * ai_t::find_harbour has the height of its own water, which on the suite's
  * map of dry land at z = 0 is the ground water level far below; setting it
  * lets a test shape a coast without digging down to that.  The caller puts it
@@ -357,7 +368,7 @@ static SQInteger aitest_find_harbour(HSQUIRRELVM vm)
  */
 static SQInteger aitest_get_water_hgt(HSQUIRRELVM vm)
 {
-	const koord k(param<sint16>::get(vm, 2), param<sint16>::get(vm, 3));
+	const koord k = param<koord>::get(vm, 2);
 	if (!welt->is_within_limits(k)) {
 		return param<sint16>::push(vm, (sint16)0);
 	}
@@ -367,8 +378,8 @@ static SQInteger aitest_get_water_hgt(HSQUIRRELVM vm)
 
 static SQInteger aitest_set_water_hgt(HSQUIRRELVM vm)
 {
-	const koord k(param<sint16>::get(vm, 2), param<sint16>::get(vm, 3));
-	const sint8 hgt = param<sint8>::get(vm, 4);
+	const koord k = param<koord>::get(vm, 2);
+	const sint8 hgt = param<sint8>::get(vm, 3);
 	if (welt->is_within_limits(k)) {
 		welt->set_water_hgt_nocheck(k, hgt);
 	}
@@ -522,8 +533,8 @@ void export_ai_test(HSQUIRRELVM vm, bool scenario)
 	register_function(vm, aitest_find_harbour,      "aitest_find_harbour",      5, ".i..i");
 	register_function(vm, aitest_random_dock,       "aitest_random_dock",       2, ".i");
 	register_function(vm, aitest_build_airport,     "aitest_build_airport",     4, ".i..");
-	register_function(vm, aitest_get_water_hgt,     "aitest_get_water_hgt",     3, ".ii");
-	register_function(vm, aitest_set_water_hgt,     "aitest_set_water_hgt",     4, ".iii");
+	register_function(vm, aitest_get_water_hgt,     "aitest_get_water_hgt",     2, "..");
+	register_function(vm, aitest_set_water_hgt,     "aitest_set_water_hgt",     3, "..i");
 	register_function(vm, aitest_flatten_tile,      "aitest_flatten_tile",      3, "..i");
 	register_function(vm, aitest_terrain_faults,    "aitest_terrain_faults",    3, "...");
 }
