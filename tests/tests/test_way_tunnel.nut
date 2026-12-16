@@ -476,8 +476,7 @@ function test_way_tunnel_build_nw_double_axis_slope()
 
 
 // A tunnel built between two planar-double mouths facing each other
-// must not terraform any tile — both mouths are valid on their own
-// (`test_tunnel_double` opts in to `has_double_slopes`).
+// must not terraform any tile — both mouths are valid on their own.
 function test_way_tunnel_build_does_not_terraform_double_mouth()
 {
 	local digger = command_x(tool_build_tunnel)
@@ -561,8 +560,58 @@ function test_way_tunnel_build_onto_wide_mouth_with_way()
 }
 
 
+// A tunnel starts only on a ramp at least as high as `way_height_clearance`,
+// in the tunnel tool and in the way builder alike.
+// The crest between the two ramps is too steep for a way,
+// so the way builder either tunnels or goes round.
+function test_way_tunnel_mouth_height_clearance()
+{
+	local pl = player_x(0)
+	local setslope = command_x.set_slope
+	local remove_way = command_x(tool_remove_way)
+	local tunnel = tunnel_desc_x("test_tunnel_double")
+	local bridge = bridge_desc_x.get_available_bridges(wt_road)[0]
+	// not straight: only the route search plans tunnels
+	local param = "test_road_double,,16," + bridge.get_name() + "," + tunnel.get_name()
+	local clearance = settings.get_way_height_clearance()
+
+	foreach (c in [1, 2]) {
+		ASSERT_TRUE(debug.set_way_height_clearance(c))
+		foreach (s in ["narrow", "wide", "double"]) {
+			local h = s == "double" ? 2 : 1
+			local fits = h >= c
+			ASSERT_EQUAL(setslope(pl, coord3d(3, 3, 0), slope["north_" + s]), null)
+			ASSERT_EQUAL(setslope(pl, coord3d(3, 5, 0), slope["south_" + s]), null)
+			ASSERT_EQUAL(setslope(pl, coord3d(3, 4, 0), h * slope.raised), null)
+			ASSERT_EQUAL(setslope(pl, coord3d(3, 4, h), 2 * (slope.raised_E + slope.raised_W)), null)
+
+			local err = command_x(tool_build_tunnel).work(pl, coord3d(3, 3, 0), tunnel.get_name())
+			ASSERT_EQUAL(err, fits ? null : "Tunnel muss an\neinfachem\nHang beginnen!\n")
+			ASSERT_EQUAL(tile_x(3, 5, 0).find_object(mo_tunnel) != null, fits)
+			if (fits) {
+				ASSERT_EQUAL(remove_way.work(pl, coord3d(3, 3, 0), coord3d(3, 5, 0), "" + wt_road), null)
+			}
+
+			ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(3, 1, 0), coord3d(3, 7, 0), param), null)
+			ASSERT_EQUAL(tile_x(3, 5, 0).find_object(mo_tunnel) != null, fits)
+			ASSERT_EQUAL(remove_way.work(pl, coord3d(3, 1, 0), coord3d(3, 7, 0), "" + wt_road), null)
+
+			ASSERT_EQUAL(setslope(pl, coord3d(3, 4, h), slope.flat), null)
+			for (local z = h; z > 0; z--) {
+				ASSERT_EQUAL(setslope(pl, coord3d(3, 4, z), slope.all_down_slope), null)
+			}
+			ASSERT_EQUAL(setslope(pl, coord3d(3, 3, 0), slope.flat), null)
+			ASSERT_EQUAL(setslope(pl, coord3d(3, 5, 0), slope.flat), null)
+			ASSERT_EQUAL(pl.get_current_maintenance(), 0)
+		}
+	}
+	ASSERT_TRUE(debug.set_way_height_clearance(clearance))
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // A tunnel mouth on a planar `*_double` ramp has a portal image, as
-// one on a `*_narrow` ramp does.  At the default `way_height_clearance`
+// one on a `*_narrow` ramp does.  At `way_height_clearance`
 // 2 the tunnel tool only starts a tunnel on a double ramp and the
 // builder cuts the far mouth into one, but `tunnel_desc_t::slope_index`
 // had no entry for them, so no portal drew.  `test_tunnel_portals`

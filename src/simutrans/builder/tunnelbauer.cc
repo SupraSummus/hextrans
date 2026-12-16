@@ -41,21 +41,20 @@ karte_ptr_t tunnel_builder_t::welt;
 static stringhashtable_tpl<tunnel_desc_t *> tunnel_by_name;
 
 
-// Acceptable mouth slope facing @p zv.  An existing axis ramp (narrow or
-// wide always, as tunnel_builder_t::build takes at the start; planar
-// double if the way opts in) needs no terraforming and is preserved;
-// otherwise fall back to a clearance-derived shape.
-static slope_t::type tunnel_mouth_slope(slope_t::type existing, koord zv, const way_desc_t* way_desc, uint8 height_clearance)
+bool tunnel_builder_t::is_mouth_slope(slope_t::type slope)
 {
-	const slope_t::type narrow = slope_type(-zv);
-	const slope_t::type planar = slope_t::narrow_to_double(narrow);
-	if (slope_t::is_axis_slope(existing)  &&  ribi_type(existing) == ribi_type(narrow)) {
+	return slope_t::is_axis_ramp(slope)  &&  slope_t::max_diff(slope) >= welt->get_settings().get_way_height_clearance();
+}
+
+
+// The far mouth keeps a ramp that is already one, and is cut to a ramp as
+// high as the clearance otherwise.
+slope_t::type tunnel_builder_t::end_mouth_slope(slope_t::type existing, koord zv)
+{
+	if (is_mouth_slope(existing)  &&  ribi_type(existing) == ribi_type(-zv)) {
 		return existing;
 	}
-	if (existing == planar  &&  way_desc  &&  way_desc->has_double_slopes()) {
-		return planar;
-	}
-	return height_clearance == 2 ? planar : narrow;
+	return slope_type(-zv, welt->get_settings().get_way_height_clearance());
 }
 
 
@@ -262,9 +261,7 @@ koord3d tunnel_builder_t::find_end_pos(player_t *player, koord3d pos, koord zv, 
 				}
 			}
 			const slope_t::type slope = gr->get_grund_hang();
-			const slope_t::type new_slope = tunnel_mouth_slope(
-				slope, zv, desc->get_way_desc(),
-				welt->get_settings().get_way_height_clearance());
+			const slope_t::type new_slope = end_mouth_slope(slope, zv);
 
 			if(  gr->ist_karten_boden()  &&  ( slope!=new_slope  ||  pos.z!=gr->get_pos().z )  ) {
 				// lower terrain to match - most of time shouldn't need to raise
@@ -379,7 +376,7 @@ const char *tunnel_builder_t::build( player_t *player, koord pos, const tunnel_d
 			return "Tunnel must start on single way!";
 		}
 	}
-	if(  !slope_t::is_axis_ramp(slope)  ) {
+	if(  !is_mouth_slope(slope)  ) {
 		return "Tunnel muss an\neinfachem\nHang beginnen!\n";
 	}
 
@@ -432,9 +429,7 @@ const char *tunnel_builder_t::build( player_t *player, koord pos, const tunnel_d
 
 	slope_t::type existing_end_slope = slope_t::flat;
 	if (end_gr) existing_end_slope = end_gr->get_grund_hang();
-	slope_t::type end_slope = tunnel_mouth_slope(
-		existing_end_slope, zv, desc->get_way_desc(),
-		welt->get_settings().get_way_height_clearance());
+	slope_t::type end_slope = end_mouth_slope(existing_end_slope, zv);
 	if(  full_tunnel  &&  existing_end_slope != end_slope  ) {
 		// end slope not at correct height - we have already checked in find_end_pos that we can change this
 		sint8 hE  = end.z + corner_e (end_slope);

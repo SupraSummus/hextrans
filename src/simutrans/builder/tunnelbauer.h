@@ -10,6 +10,7 @@
 #include "../simtypes.h"
 #include "../dataobj/koord.h"
 #include "../dataobj/koord3d.h"
+#include "../dataobj/ribi.h"
 
 class karte_ptr_t;
 class player_t;
@@ -28,11 +29,16 @@ private:
 	static karte_ptr_t welt;
 
 	static bool build_tunnel(player_t *player, koord3d pos, koord3d end, koord zv, const tunnel_desc_t *desc);
+	static slope_t::type end_mouth_slope(slope_t::type existing, koord zv);
 	static void build_tunnel_portal(player_t *player, koord3d end, koord zv, const tunnel_desc_t *desc, const way_desc_t *way_desc, sint64 &cost, bool connect_inside);
 
 	tunnel_builder_t() {} // private -> no instance please
 
 public:
+	/// A ramp a tunnel may enter: an axis ramp at least as high as
+	/// `way_height_clearance`, the headroom the ground just past it leaves.
+	static bool is_mouth_slope(slope_t::type slope);
+
 	static koord3d find_end_pos(player_t *player, koord3d pos, koord zv, const tunnel_desc_t *desc, bool full_tunnel=true, const char** msg=NULL);
 
 	static void register_desc(tunnel_desc_t *desc);
