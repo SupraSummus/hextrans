@@ -262,14 +262,6 @@ each of those fails turned but passes unturned,
 so it shows a direction or anchor the engine still takes from the world frame.
 Rerun a class with `tools/test.py --rotate =<name>` after its fix
 and drop the names that pass.
-Two tests break a tie in the world frame:
-a stop between two halts joins the one it scans first
-(`test_halt_build_separate`),
-and a halt lists its factories in scan order
-(`test_halt_build_near_factories`);
-next move is to pick the joined halt by a frame-free rule
-(the older halt, the one with more tiles)
-and to sort the factory list by name, or to compare it as a set.
 The sign and signal tests see `get_dirs_masked` flip:
 `roadsign_t` picks a new sign's first direction by ribi bit order in the
 world frame;

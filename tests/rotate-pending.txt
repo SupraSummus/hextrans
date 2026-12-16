@@ -3,11 +3,6 @@
 # One name per line, `#` starts a comment.  The classes and their next
 # moves are in TODO.md, "Rotated suite".
 
-# The engine breaks a tie in the world frame: a stop between two halts
-# joins the first it scans, a halt lists its factories in scan order.
-test_halt_build_separate
-test_halt_build_near_factories
-
 # Tools pick a default direction by ribi bit order in the world frame.
 test_sign_build_oneway
 test_sign_build_oneway_at_crossing
