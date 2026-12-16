@@ -128,16 +128,21 @@ namespace script_api {
 		return layout_sq2w(desc, layout);
 	}
 
-	koord coordinate_transform_t::factory_corner(const fabrik_t *fab)
+	koord coordinate_transform_t::factory_tile(const fabrik_t *fab)
 	{
-		const footprint_t fp = fab->get_desc()->get_building()->get_footprint(fab->get_rotate());
-		return footprint_corner(fab->get_pos_origin().get_2d(), fp, is_half_turned());
+		const building_desc_t *desc = fab->get_desc()->get_building();
+		const uint8 layout = fab->get_rotate();
+		// the script sees the half turn of the world's layout, whose offset d
+		// is the far corner minus d here (gebaeude_t::rotate90)
+		const footprint_t fp = desc->get_footprint(is_half_turned() ? desc->get_half_turn_layout(layout) : layout);
+		const koord first = fp.at(fp.first());
+		return fab->get_pos_origin().get_2d() + (is_half_turned() ? fp.far_corner() - first : first);
 	}
 
 	// a factory as the script names it
 	static koord3d factory_pos_w2sq(const fabrik_t *fab)
 	{
-		koord k = coordinate_transform_t::factory_corner(fab);
+		koord k = coordinate_transform_t::factory_tile(fab);
 		coordinate_transform_t::koord_w2sq(k);
 		return koord3d(k, fab->get_pos().z);
 	}

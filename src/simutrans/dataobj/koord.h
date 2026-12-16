@@ -511,6 +511,11 @@ public:
  * The index y*size.x + x of tile (x, y) is the order of a layout's tiles
  * in the pak.
  *
+ * With @p cells, one flag per index, the building stands only on the tiles
+ * flagged, and the parallelogram is their bounding box.  The flags belong to
+ * the caller, which keeps them as long as the footprint (a building_desc_t
+ * holds those of its layouts).
+ *
  *   for (koord d : footprint) { ... origin + d ... }
  */
 class footprint_t
@@ -518,17 +523,37 @@ class footprint_t
 public:
 	koord u, v;
 	koord size;
+	const uint8 *cells;
 
-	explicit footprint_t(koord size_ = koord(1, 1), koord u_ = koord(1, 0), koord v_ = koord(0, 1)) :
-		u(u_), v(v_), size(size_) {}
+	explicit footprint_t(koord size_ = koord(1, 1), koord u_ = koord(1, 0), koord v_ = koord(0, 1), const uint8 *cells_ = NULL) :
+		u(u_), v(v_), size(size_), cells(cells_) {}
 
-	uint32 count() const { return (uint32)size.x * (uint32)size.y; }
+	/// Number of tiles of the bounding parallelogram, the indices of a layout.
+	uint32 area() const { return (uint32)size.x * (uint32)size.y; }
+
+	/// Number of tiles the building stands on.
+	uint32 count() const
+	{
+		uint32 n = 0;
+		for (uint32 i = 0; i < area(); i++) {
+			n += has(i);
+		}
+		return n;
+	}
+
+	/// Whether the tile at index @p i is part of the footprint.
+	bool has(uint32 i) const { return i < area()  &&  (cells == NULL  ||  cells[i]); }
+
+	bool has(sint16 x, sint16 y) const
+	{
+		return 0 <= x  &&  x < size.x  &&  0 <= y  &&  y < size.y  &&  has((uint32)(y * size.x + x));
+	}
 
 	koord at(sint16 x, sint16 y) const { return u * x + v * y; }
 
 	koord at(uint32 index) const { return at((sint16)(index % size.x), (sint16)(index / size.x)); }
 
-	/// The tile opposite the origin.
+	/// The tile opposite the origin, the corner of the bounding parallelogram.
 	koord far_corner() const { return at((sint16)(size.x - 1), (sint16)(size.y - 1)); }
 
 	/// The tile (x, y) at offset @p d, which may lie outside the footprint.
@@ -543,7 +568,7 @@ public:
 	bool contains(koord d) const
 	{
 		const koord t = tile_at(d);
-		return 0 <= t.x  &&  t.x < size.x  &&  0 <= t.y  &&  t.y < size.y;
+		return has(t.x, t.y);
 	}
 
 	/// Whether offset @p d is next to the footprint on its side towards
@@ -553,30 +578,59 @@ public:
 	/// Hex distance from offset @p d to the nearest tile.
 	uint32 distance(koord d) const
 	{
-		// Clamping into the parallelogram, as koord_distance_to_rect does, finds
-		// the nearest tile when the axes meet at 60°: a hex symmetry takes them
-		// to SE and S.  At a 120° origin, clamp from the 60° corner next to it.
-		koord corner(0, 0), a = u;
-		if(  physical_dot_x2(u, v) < 0  ) {
-			corner = at((sint16)(size.x - 1), 0);
-			a = -u;
+		uint32 best = 0xFFFFFFFFu;
+		for (koord c : *this) {
+			const uint32 dc = koord_distance(d, c);
+			if (dc < best) {
+				best = dc;
+			}
 		}
-		const footprint_t acute(size, a, v);
-		const koord t = acute.tile_at(d - corner);
-		return koord_distance(d, corner + acute.at(clamp<sint16>(t.x, 0, size.x - 1), clamp<sint16>(t.y, 0, size.y - 1)));
+		return best;
 	}
 
 	/// The axial bounding rectangle: lowest and highest q and r of a tile.
 	koord min_offset() const
 	{
-		const koord a = u * (sint16)(size.x - 1), b = v * (sint16)(size.y - 1);
-		return koord((sint16)(min(a.x, 0) + min(b.x, 0)), (sint16)(min(a.y, 0) + min(b.y, 0)));
+		koord lo = at(first());
+		for (koord c : *this) {
+			lo = koord(min(lo.x, c.x), min(lo.y, c.y));
+		}
+		return lo;
 	}
 
 	koord max_offset() const
 	{
-		const koord a = u * (sint16)(size.x - 1), b = v * (sint16)(size.y - 1);
-		return koord((sint16)(max(a.x, 0) + max(b.x, 0)), (sint16)(max(a.y, 0) + max(b.y, 0)));
+		koord hi = at(first());
+		for (koord c : *this) {
+			hi = koord(max(hi.x, c.x), max(hi.y, c.y));
+		}
+		return hi;
+	}
+
+	/// Whether the tiles are all those inside the hexagon round them
+	/// (hex_hull_t), which pos_list_wh_t needs.  A parallelogram is.
+	bool is_convex() const
+	{
+		hex_hull_t hull(at(first()));
+		for (koord d : *this) {
+			hull.include(d);
+		}
+		for (uint32 i = 0; i < area(); i++) {
+			if (has(i) != (hull.distance(at(i)) == 0)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/// The index of the first tile in the footprint at or after @p i,
+	/// area() if there is none.
+	uint32 first(uint32 i = 0) const
+	{
+		while (i < area()  &&  !has(i)) {
+			i++;
+		}
+		return i;
 	}
 
 	class iterator
@@ -585,14 +639,14 @@ public:
 		uint32 index;
 
 	public:
-		iterator(const footprint_t *f, uint32 i) : fp(f), index(i) {}
+		iterator(const footprint_t *f, uint32 i) : fp(f), index(f->first(i)) {}
 		koord operator * () const { return fp->at(index); }
 		bool operator != (const iterator &other) const { return index != other.index; }
-		iterator &operator ++ () { index++; return *this; }
+		iterator &operator ++ () { index = fp->first(index + 1); return *this; }
 	};
 
 	iterator begin() const { return iterator(this, 0); }
-	iterator end()   const { return iterator(this, count()); }
+	iterator end()   const { return iterator(this, area()); }
 };
 
 /// Whether two footprints have the same tiles, which a single row has along
@@ -668,10 +722,5 @@ public:
 static inline koord footprint_origin(const koord corner, const footprint_t &fp, const bool far_corner)
 {
 	return far_corner ? corner - fp.far_corner() : corner;
-}
-
-static inline koord footprint_corner(const koord origin, const footprint_t &fp, const bool far_corner)
-{
-	return far_corner ? origin + fp.far_corner() : origin;
 }
 #endif

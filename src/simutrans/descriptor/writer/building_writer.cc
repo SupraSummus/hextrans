@@ -20,10 +20,11 @@ using std::string;
 
 void tile_writer_t::write_obj(FILE* fp, obj_node_t& parent, int index, int seasons,
 	slist_tpl<slist_tpl<slist_tpl<string> > >& backkeys,
-	slist_tpl<slist_tpl<slist_tpl<string> > >& frontkeys
+	slist_tpl<slist_tpl<slist_tpl<string> > >& frontkeys,
+	bool in_footprint
 )
 {
-	obj_node_t node(this, 7, &parent);
+	obj_node_t node(this, 8, &parent);
 
 	uint8 phases = 0;
 	for (int i = 0; i < seasons; i++) {
@@ -45,11 +46,12 @@ void tile_writer_t::write_obj(FILE* fp, obj_node_t& parent, int index, int seaso
 	}
 
 	// write version data
-	node.write_version(fp, 2);
+	node.write_version(fp, 3);
 
 	node.write_uint16(fp, (uint16)phases);
 	node.write_uint16(fp, (uint16)index);
 	node.write_uint8 (fp, (uint8)seasons);
+	node.write_uint8 (fp, in_footprint);
 
 	node.check_and_write_header(fp);
 }
@@ -342,7 +344,10 @@ void building_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 						}
 					}
 				}
-				tile_writer_t::instance()->write_obj(fp, node, tile_index++, seasons, backkeys, frontkeys);
+				// cell[l][y][x]=0: the building leaves this tile of its dims out
+				char cell[64];
+				sprintf(cell, "cell[%d][%d][%d]", l, y, x);
+				tile_writer_t::instance()->write_obj(fp, node, tile_index++, seasons, backkeys, frontkeys, obj.get_int(cell, 1) != 0);
 			}
 		}
 	}

@@ -122,13 +122,13 @@ vector_tpl<grund_t*> const& factory_get_fields_list(fabrik_t *fab)
 vector_tpl<halthandle_t> const& square_get_halt_list(planquadrat_t *plan); // api_tiles.cc
 
 // consumers and suppliers as the script names factories (factory_x)
-static vector_tpl<koord> const& factory_corners(vector_tpl<koord> const& positions)
+static vector_tpl<koord> const& factory_tiles(vector_tpl<koord> const& positions)
 {
 	static vector_tpl<koord> list;
 	list.clear();
 	for(koord k : positions) {
 		if(  const fabrik_t *f = fabrik_t::get_fab(k)  ) {
-			list.append(coordinate_transform_t::factory_corner(f));
+			list.append(coordinate_transform_t::factory_tile(f));
 		}
 	}
 	return list;
@@ -136,12 +136,12 @@ static vector_tpl<koord> const& factory_corners(vector_tpl<koord> const& positio
 
 vector_tpl<koord> const& factory_get_consumers(fabrik_t *fab)
 {
-	return factory_corners(fab->get_consumer());
+	return factory_tiles(fab->get_consumer());
 }
 
 vector_tpl<koord> const& factory_get_suppliers(fabrik_t *fab)
 {
-	return factory_corners(fab->get_suppliers());
+	return factory_tiles(fab->get_suppliers());
 }
 
 vector_tpl<halthandle_t> const& factory_get_halt_list(fabrik_t *fab)

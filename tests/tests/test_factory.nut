@@ -552,3 +552,30 @@ function test_factory_fields_follow_rotated_footprint()
 
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+// A factory may leave out tiles of its dims.  TEST_TRIANGLE_FACTORY built
+// at (7,7) with layout 0 leaves that tile out: a road over it is kept when
+// the factory is built and removed, and the turns of the map, which take the
+// triangle to its other layouts, keep the factory on the same tiles.
+function test_factory_on_cells()
+{
+	local pl = player_x(0)
+	local public_pl = player_x(1)
+	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(7, 6, 0), coord3d(7, 7, 0), road, true), null)
+	ASSERT_EQUAL(build_factory(pl, coord3d(7, 7, 0), 1, 0, 1024, "TEST_TRIANGLE_FACTORY"), null)
+	ASSERT_EQUAL(factory_x(8, 8).get_tile_list().len(), 3)
+	ASSERT_TRUE(tile_x(7, 7, 0).find_object(mo_building) == null)
+
+	local before = rotate_snapshot()
+	ASSERT_TRUE(debug.rotate_map())
+	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
+	ASSERT_TRUE(debug.rotate_map())
+	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
+
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 8, 0)), null)
+	ASSERT_TRUE(tile_x(7, 7, 0).get_way(wt_road) != null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(7, 6, 0), coord3d(7, 7, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}

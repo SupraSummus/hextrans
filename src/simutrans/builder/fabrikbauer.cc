@@ -132,7 +132,7 @@ public:
 		uint16 condmet = 0;
 		switch(site) {
 			case factory_desc_t::forest:
-				mincond = fp.size.x*fp.size.y+fp.size.x+fp.size.y; // at least w*h+w+h trees, i.e. few tiles with more than one tree
+				mincond = fp.count()+fp.size.x+fp.size.y; // at least a tree per tile and w+h more, i.e. few tiles with more than one tree
 				break;
 
 			case factory_desc_t::shore:

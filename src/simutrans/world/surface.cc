@@ -210,7 +210,7 @@ bool surface_t::tile_is_free(koord k_check, sint16 platz_base_h, sint16 platz_ma
 
 bool surface_t::footprint_is_free(koord pos, const footprint_t &fp, climate_bits cl) const
 {
-	grund_t *gr = lookup_kartenboden(pos);
+	grund_t *gr = lookup_kartenboden(pos + fp.at(fp.first()));
 	if(  !gr  ) {
 		// off the map, or an off-map cell of the W x H x D hexagon
 		return false;

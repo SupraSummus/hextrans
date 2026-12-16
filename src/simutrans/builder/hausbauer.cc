@@ -281,6 +281,7 @@ bool hausbauer_t::register_desc(building_desc_t *desc)
 	for( int i=0;  i<max_index;  i++  ) {
 		const_cast<building_tile_desc_t *>(desc->get_tile(i))->set_desc(desc);
 	}
+	desc->init_cells();
 
 	return true;
 }
@@ -471,28 +472,22 @@ void hausbauer_t::remove( player_t *player, gebaeude_t *gb )
 gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, const building_desc_t* desc, void* param)
 {
 	gebaeude_t* first_building = NULL;
-	koord k;
-	koord dim;
 
 	uint8 layout = desc->adjust_layout(org_layout);
 	// the footprint of the folded layout, which the tiles it gets fit:
-	// tile k of the layout stands at pos + fp.at(k)
+	// tile (x, y) of the layout stands at pos + fp.at(x, y)
 	const footprint_t fp = desc->get_footprint(layout);
-	dim = fp.size;
 	bool needs_ground_recalc = false;
 
 	if (desc->is_city_building()) {
 		grund_t* gr = welt->lookup_kartenboden(pos);
 		sint8 base_height = gr->get_hoehe() + slope_t::max_diff(gr->get_grund_hang());
 		stadt_t* city = static_cast<stadt_t*>(param);
-		for (k.y = 0; k.y < dim.y; k.y++) {
-			for (k.x = 0; k.x < dim.x; k.x++) {
-				const koord d = fp.at(k.x, k.y);
-				if (!city->check_ground_tile_for_house(welt->lookup_kartenboden(pos + d),base_height)) {
-					dbg->error("hausbauer_t::build", "check_ground_tile_for_house failed at (%s)", (pos + d).get_str());
-					// cannot build here!
-					return NULL;
-				}
+		for (koord d : fp) {
+			if (!city->check_ground_tile_for_house(welt->lookup_kartenboden(pos + d),base_height)) {
+				dbg->error("hausbauer_t::build", "check_ground_tile_for_house failed at (%s)", (pos + d).get_str());
+				// cannot build here!
+				return NULL;
 			}
 		}
 		// now build it
@@ -502,21 +497,18 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 
 	sint8 base_h = -128;
 	if(desc->get_area() > 1) {
-		for( k.y = 0; k.y < dim.y; k.y++ ) {
-			for( k.x = 0; k.x < dim.x; k.x++ ) {
-				const koord d = fp.at(k.x, k.y);
-				if( grund_t* gr = welt->lookup_kartenboden( pos + d ) ) {
-					base_h = max( base_h, gr->get_hoehe() );
-					if( gr->get_hoehe()!=base_h  &&  welt->lookup( koord3d( pos+d, base_h ) ) ) {
-						// there is already a ground here!
-						dbg->error("hausbauer_t::build","Fail to create new ground at (%s): There is already a ground above!", (pos+d).get_str() );
-						return NULL;
-					}
-				}
-				else {
-					dbg->error("hausbauer_t::build", "Not on the map at %s", (pos+d).get_str());
+		for( koord d : fp ) {
+			if( grund_t* gr = welt->lookup_kartenboden( pos + d ) ) {
+				base_h = max( base_h, gr->get_hoehe() );
+				if( gr->get_hoehe()!=base_h  &&  welt->lookup( koord3d( pos+d, base_h ) ) ) {
+					// there is already a ground here!
+					dbg->error("hausbauer_t::build","Fail to create new ground at (%s): There is already a ground above!", (pos+d).get_str() );
 					return NULL;
 				}
+			}
+			else {
+				dbg->error("hausbauer_t::build", "Not on the map at %s", (pos+d).get_str());
+				return NULL;
 			}
 		}
 	}
@@ -527,109 +519,106 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 	}
 	// now we must raise all grounds to base_h during construction
 
-	for(k.y = 0; k.y < dim.y; k.y ++) {
-		for(k.x = 0; k.x < dim.x; k.x ++) {
-//DBG_DEBUG("hausbauer_t::build()","get_tile() at %i,%i",k.x,k.y);
-			const koord d = fp.at(k.x, k.y);
-			const building_tile_desc_t *tile = desc->get_tile(layout, k.x, k.y);
+	for(koord d : fp) {
+		const koord k = fp.tile_at(d);
+		const building_tile_desc_t *tile = desc->get_tile(layout, k.x, k.y);
 
-			// skip empty tiles
-			if (tile == NULL || (
-						!(desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock)  &&
-						tile->get_background(0, 0, 0) == IMG_EMPTY &&
-						tile->get_foreground(0, 0)    == IMG_EMPTY
-					)) {
-						// may have a rotation that is not recoverable
-						DBG_MESSAGE("hausbauer_t::build()","get_tile() empty at %i,%i",k.x,k.y);
-				continue;
-			}
-			gebaeude_t *gb = new gebaeude_t(koord3d(pos + d,base_h), player, tile);
-			if (first_building == NULL) {
-				first_building = gb;
-			}
-
-			if(desc->is_factory()) {
-				gb->set_fab((fabrik_t *)param);
-			}
-			// try to fake old building
-			else if(welt->get_ticks() < 2) {
-				// after staring a new map, build fake old buildings
-				gb->add_alter(10000);
-			}
-
-			grund_t *gr = welt->lookup_kartenboden(pos + d);
-			if(gr->is_water()) {
-				gr->obj_add(gb);
-			}
-			else if(  desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock  ) {
-				// it's a dock!
-				gr->obj_add(gb);
-			}
-			else {
-				if (gr->get_typ() == grund_t::fundament) {
-					// here is an old building
-					gebaeude_t* old_gb = gr->find<gebaeude_t>();
-					DBG_MESSAGE("hausbauer_t::build", "Destroy old building at %s", old_gb->get_pos().get_str());
-					hausbauer_t::remove(player, old_gb);
-					gr = welt->lookup_kartenboden(pos + d); // since it is normal ground right now
-					// in principle, we could just update the tile on 1x1 buildings (and do some additional housekeeping) but this is safer
-				}
-
-				// mostly remove everything
-				vector_tpl<obj_t *> keptobjs;
-				if(!gr->hat_wege()) {
-					// save certain object types
-					for(  uint8 i = 0;  i < gr->obj_count();  i++  ) {
-						obj_t *const obj = gr->obj_bei(i);
-						obj_t::typ const objtype = obj->get_typ();
-						if(  objtype == obj_t::leitung  ||  objtype == obj_t::pillar  ||  objtype==obj_t::air_vehicle  ) {
-							keptobjs.append(obj);
-						}
-					}
-					for(  size_t i = 0;  i < keptobjs.get_count();  i++  ) {
-						gr->obj_remove(keptobjs[i]);
-					}
-					// delete everything except vehicles
-					gr->obj_loesche_alle(player);
-				}
-
-				// build new foundation
-				needs_ground_recalc |= gr->get_grund_hang()!=slope_t::flat  ||  gr->get_hoehe()!=base_h;
-				grund_t *gr2 = new fundament_t( koord3d(pos+d,base_h), slope_t::flat);
-				welt->access(pos+d)->boden_ersetzen(gr, gr2);
-				gr = gr2;
-//DBG_DEBUG("hausbauer_t::build()","ground count now %i",gr->obj_count());
-				gr->obj_add( gb );
-
-				// restore saved objects
-				for(  size_t i = 0;  i < keptobjs.get_count();  i++  ) {
-					gr->obj_add(keptobjs[i]);
-				}
-
-				if(needs_ground_recalc) {
-					grund_t::recalc_back_wall_dependants(pos+d);
-				}
-			}
-			gb->set_pos( gr->get_pos() );
-			if(desc->is_attraction()) {
-				welt->add_attraction( gb );
-			}
-			if (!desc->is_city_building()) {
-				if(station_building.is_contained(desc)) {
-					(*static_cast<halthandle_t *>(param))->add_grund(gr);
-				}
-				if(  desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock  ) {
-					// its a dock!
-					gb->set_yoff(0);
-
-					if (wasser_t* sea = dynamic_cast<wasser_t*>(gr)) {
-						sea->recalc_water_neighbours();
-					}
-				}
-			}
-			gr->calc_image();
-			minimap_t::get_instance()->calc_map_pixel(gr->get_pos().get_2d());
+		// skip empty tiles
+		if (tile == NULL || (
+					!(desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock)  &&
+					tile->get_background(0, 0, 0) == IMG_EMPTY &&
+					tile->get_foreground(0, 0)    == IMG_EMPTY
+				)) {
+					// may have a rotation that is not recoverable
+					DBG_MESSAGE("hausbauer_t::build()","get_tile() empty at %i,%i",k.x,k.y);
+			continue;
 		}
+		gebaeude_t *gb = new gebaeude_t(koord3d(pos + d,base_h), player, tile);
+		if (first_building == NULL) {
+			first_building = gb;
+		}
+
+		if(desc->is_factory()) {
+			gb->set_fab((fabrik_t *)param);
+		}
+		// try to fake old building
+		else if(welt->get_ticks() < 2) {
+			// after staring a new map, build fake old buildings
+			gb->add_alter(10000);
+		}
+
+		grund_t *gr = welt->lookup_kartenboden(pos + d);
+		if(gr->is_water()) {
+			gr->obj_add(gb);
+		}
+		else if(  desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock  ) {
+			// it's a dock!
+			gr->obj_add(gb);
+		}
+		else {
+			if (gr->get_typ() == grund_t::fundament) {
+				// here is an old building
+				gebaeude_t* old_gb = gr->find<gebaeude_t>();
+				DBG_MESSAGE("hausbauer_t::build", "Destroy old building at %s", old_gb->get_pos().get_str());
+				hausbauer_t::remove(player, old_gb);
+				gr = welt->lookup_kartenboden(pos + d); // since it is normal ground right now
+				// in principle, we could just update the tile on 1x1 buildings (and do some additional housekeeping) but this is safer
+			}
+
+			// mostly remove everything
+			vector_tpl<obj_t *> keptobjs;
+			if(!gr->hat_wege()) {
+				// save certain object types
+				for(  uint8 i = 0;  i < gr->obj_count();  i++  ) {
+					obj_t *const obj = gr->obj_bei(i);
+					obj_t::typ const objtype = obj->get_typ();
+					if(  objtype == obj_t::leitung  ||  objtype == obj_t::pillar  ||  objtype==obj_t::air_vehicle  ) {
+						keptobjs.append(obj);
+					}
+				}
+				for(  size_t i = 0;  i < keptobjs.get_count();  i++  ) {
+					gr->obj_remove(keptobjs[i]);
+				}
+				// delete everything except vehicles
+				gr->obj_loesche_alle(player);
+			}
+
+			// build new foundation
+			needs_ground_recalc |= gr->get_grund_hang()!=slope_t::flat  ||  gr->get_hoehe()!=base_h;
+			grund_t *gr2 = new fundament_t( koord3d(pos+d,base_h), slope_t::flat);
+			welt->access(pos+d)->boden_ersetzen(gr, gr2);
+			gr = gr2;
+//DBG_DEBUG("hausbauer_t::build()","ground count now %i",gr->obj_count());
+			gr->obj_add( gb );
+
+			// restore saved objects
+			for(  size_t i = 0;  i < keptobjs.get_count();  i++  ) {
+				gr->obj_add(keptobjs[i]);
+			}
+
+			if(needs_ground_recalc) {
+				grund_t::recalc_back_wall_dependants(pos+d);
+			}
+		}
+		gb->set_pos( gr->get_pos() );
+		if(desc->is_attraction()) {
+			welt->add_attraction( gb );
+		}
+		if (!desc->is_city_building()) {
+			if(station_building.is_contained(desc)) {
+				(*static_cast<halthandle_t *>(param))->add_grund(gr);
+			}
+			if(  desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock  ) {
+				// its a dock!
+				gb->set_yoff(0);
+
+				if (wasser_t* sea = dynamic_cast<wasser_t*>(gr)) {
+					sea->recalc_water_neighbours();
+				}
+			}
+		}
+		gr->calc_image();
+		minimap_t::get_instance()->calc_map_pixel(gr->get_pos().get_2d());
 	}
 	// remove only once ...
 	if(desc->get_type()==building_desc_t::monument) {

@@ -36,6 +36,7 @@ class building_tile_desc_t : public obj_desc_t {
 	uint8  seasons;
 	uint8  phases;  ///< number of animation phases
 	uint16 index;
+	bool   in_footprint; ///< false for a tile of dims the building leaves out
 
 public:
 	void set_desc(const building_desc_t *building_desc) { building = building_desc; }
@@ -43,6 +44,7 @@ public:
 	const building_desc_t *get_desc() const { return building; }
 
 	uint16 get_index() const { return index; }
+	bool is_in_footprint() const { return in_footprint; }
 	uint8 get_seasons() const { return seasons; }
 	uint8 get_phases() const { return phases; }
 
@@ -247,7 +249,12 @@ private:
 
 	tool_t *builder;
 
+	/// One flag per tile index, whether the building stands on that tile;
+	/// NULL when it stands on all of them.
+	uint8 *cells = NULL;
+
 public:
+	~building_desc_t() { delete [] cells; }
 
 	koord get_size(uint8 layout = 0) const {
 		return (layout & 1) ? koord(size.y, size.x) : size;
@@ -275,6 +282,10 @@ public:
 	 * The tiles are numbered as makeobj stores them, per get_size(layout).
 	 */
 	footprint_t get_footprint(uint8 layout) const;
+
+	/// Collects which tiles the building stands on from its tiles, and
+	/// fails on a set the engine cannot place (hausbauer_t::register_desc).
+	void init_cells();
 
 	/// The first layout of each different footprint, in layout order, into
 	/// @p first; returns how many there are, at most three.

@@ -581,8 +581,9 @@ namespace script_api {
 		static uint8 layout_sq2w(const building_desc_t *desc, uint8 layout);
 		static uint8 layout_w2sq(const building_desc_t *desc, uint8 layout);
 
-		/// world tile of the corner the script names @p fab by
-		static koord factory_corner(const fabrik_t *fab);
+		/// world tile the script names @p fab by: the first tile it stands
+		/// on, in the script's own frame
+		static koord factory_tile(const fabrik_t *fab);
 
 		/// 60° steps the world turned since the script started, 0..5
 		static uint8 get_rotation() { return rotation == invalid_rotation ? 0 : rotation % 6; }
