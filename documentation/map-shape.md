@@ -376,7 +376,7 @@ and turns the tile it tests back, so they need no turn.
 So the world turns by any number of steps from any rotation;
 `building_desc_t::init_cells` refuses a pak
 whose holes in a layout are not those of the turned layout.
-The rotate tool turns by three steps, offline only, as upstream.
+The rotate tool takes one step, offline only, as upstream.
 
 Generation samples the noise in the frame of rotation 0:
 `karte_t::perlin_hoehe` turns a vertex back over the map shape,

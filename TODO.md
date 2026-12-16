@@ -205,10 +205,15 @@ built on upstream's `karte_t::rotate90` cascade
 (`documentation/map-shape.md`, "Rotation").
 One call of the cascade is one 60° step of every stateful object,
 positions through `koord::rotate90(shape)` = `map_shape_t::rotate_tile`.
-The rotate tool turns by three steps, offline,
-because the compass has only four states;
-next move: give `settings_t::get_compass_rotation` and its skin images six,
-then let the tool take single steps.
+The rotate tool takes single steps, offline,
+and the compass skins hold an image per step (`simskin.h`).
+pak64 and the `themes.src/pak64german` theme still carry four square images,
+so their compass points wrong at every rotation but 0;
+hextrans-pak128 has none.
+Next move: give the theme six images each in `compass-iso.png` and `compass-map.png`
+(twelve for the map, flat and isometric),
+the needle on the edge that was N at rotation 0,
+listed in `sim-symbols.dat` and `files_large`.
 `objlist_t::rotate90_moving` still reorders movers with the square
 heading sets (`append_dirs`, `rotated_append_dirs`, `rotated_mirror_dirs`);
 its hex body takes both append tests from `hex_heading_climbs_screen`,
