@@ -751,22 +751,20 @@ and fail on NE-SW shores the same way;
 pass the `max_length` that `create_ship_transport_vehicle` passes,
 together with the harbour reuse fix below.
 
-The scripted AIs in `simutrans/ai/` are untouched,
-but the script API's `dir` is already 6-way (`test_dir.nut`),
-so `sqai` is a mechanical port:
-its A* steps over `d = 1, 2, 4, 8` only
-(SE, S, SW, NW, so targets to the north are unreachable),
-its state flags 0x10/0x20 collide with the N/NE bits,
-and its station search scans a square instead of the catchment disc.
 `sqai_rail` needs a redesign:
 its `check_station` reads the removed `dir.east` / `dir.west`,
 and its double-track and station-extension code
 is built on square offsets and the old straight ribis 5 / 10.
 Hide it from the AI picker until then.
-`test_ai_scripted.nut` (upstream #245/#246) attaches a fixture or shipped AI
-to a `world.create_player(slot, 4)` player,
-so the `sqai` port lands with a test there
-that reaches a target north of the start.
+
+`sqai`'s harbour code
+(`ship_connector_t.build_harbour`, `finder.check_harbour_place`)
+is ported by reading only:
+`tools/ai_soak.py --script sqai` never picks a ship link it can place.
+Next move: a test in `test_ai_scripted.nut`
+that builds a coast in each of the six directions,
+runs `ship_connector_t.find_anchorage` and `build_harbour` through `ai_eval`
+and asserts the dock and its water tiles.
 
 The passenger AI's hub test and hub search
 (`ai_passenger_t::get_our_hub` and `find_area_for_hub`)

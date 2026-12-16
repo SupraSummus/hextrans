@@ -53,6 +53,12 @@ public:
 
 	bool has_script() const { return script; }
 
+	/**
+	 * compiles and executes given string in the AI's vm, queued like its own calls
+	 * @returns error msg (or NULL if succeeded)
+	 */
+	const char* eval_string(const char* squirrel_string) const;
+
 	uint8 get_ai_id() const OVERRIDE { return AI_SCRIPTED; }
 
 	const char* get_ai_name() const { return ai_name; }

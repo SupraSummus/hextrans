@@ -28,6 +28,7 @@
 #include "api.h"
 
 #include "../api_function.h"
+#include "../script.h"
 
 #include "../../builder/goods_manager.h"
 #include "../../builder/hausbauer.h"
@@ -254,6 +255,25 @@ static SQInteger aitest_reset_notes(HSQUIRRELVM vm)
 	bool res = true;
 
 	return param<bool>::push(vm, res);
+}
+
+
+/**
+ * Runs @p code in the vm of the scripted AI in slot @p nr.
+ * The call is queued behind the AI's own work and may be suspended like it,
+ * so the code reports through aitest_note() and the test sleeps until it has.
+ * @returns NULL once the code ran or got suspended, else the error
+ */
+static SQInteger aitest_eval(HSQUIRRELVM vm)
+{
+	ai_scripted_t* ai = aitest_get_ai(param<uint8>::get(vm, 2));
+	const char* code = param<const char*>::get(vm, 3);
+
+	const char* err = ai ? ai->eval_string(code) : "Not a scripted AI player";
+	if (script_vm_t::is_call_suspended(err)) {
+		err = NULL;
+	}
+	return param<const char*>::push(vm, err);
 }
 
 
@@ -493,6 +513,7 @@ void export_ai_test(HSQUIRRELVM vm, bool scenario)
 	register_function(vm, aitest_attach_as,         "aitest_attach_as",         5, ".bbis");
 	register_function(vm, aitest_attach_fixture_as, "aitest_attach_fixture_as", 5, ".bbis");
 	register_function(vm, aitest_has_script,        "aitest_has_script",        2, ".i");
+	register_function(vm, aitest_eval,              "aitest_eval",              3, ".is");
 	register_function(vm, aitest_get_note,          "aitest_get_note",          1, ".");
 	register_function(vm, aitest_note_count,        "aitest_note_count",        1, ".");
 	register_function(vm, aitest_reset_notes,       "aitest_reset_notes",       1, ".");

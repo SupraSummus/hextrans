@@ -11,16 +11,15 @@ class finder {
 
 		// generate a list of tiles that will reach the factory
 		local ftiles = factory.get_tile_list()
+		local disc = hex_disc(cov)
 		foreach (c in ftiles) {
-			for(local dx = -cov; dx <= cov; dx++) {
-				for(local dy = -cov; dy <= cov; dy++) {
-					if (dx==0 && dy==0) continue;
+			foreach (d in disc) {
+				if (d.x==0 && d.y==0) continue;
 
-					local x = c.x+dx
-					local y = c.y+dy
+				local x = c.x+d.x
+				local y = c.y+d.y
 
-					if (x>=0 && y>=0) area.append( (x << 16) + y );
-				}
+				if (x>=0 && y>=0) area.append( (x << 16) + y );
 			}
 		}
 		// sort
@@ -32,9 +31,6 @@ class finder {
 	static function find_empty_place(area, target)
 	{
 		// find place closest to target
-		local tx = target.x
-		local ty = target.y
-
 		local best = null
 		local dist = 10000
 		// check for flat and empty ground
@@ -50,7 +46,7 @@ class finder {
 				local tile = square_x(x, y).get_ground_tile()
 
 				if (tile.is_empty()  &&  tile.get_slope()==0) {
-					local d = abs(x - tx) + abs(y - ty)
+					local d = coord_distance({x=x, y=y}, target)
 					if (d < dist) {
 						dist = d
 						best = tile
@@ -158,6 +154,11 @@ class finder {
 	 */
 	static function check_harbour_place(pos, len, d /* direction */)
 	{
+		if (len > 1  &&  (d & dir.northeast_southwest)) {
+			// a dock longer than one tile cannot run NE-SW yet,
+			// see tool_build_station_t::dock_footprint_missing
+			return false
+		}
 		local from = pos
 		for(local i = 0; i<len; i++) {
 			local to = from.get_neighbour(i>0 ? wt_water : wt_all, d)

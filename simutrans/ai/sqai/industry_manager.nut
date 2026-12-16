@@ -369,10 +369,10 @@ class industry_manager_t extends manager_t
 				// not enough halts??
 				return false
 			}
-			dist = abs(halts.top().x - halts[0].x) + abs(halts.top().y - halts[0].y)
+			dist = coord_distance(halts.top(), halts[0])
 
 			for(local i=1; i < halts.len(); i++) {
-				dist = max(dist, abs(halts[i].x - halts[i-1].x) + abs(halts[i].y - halts[i-1].y) )
+				dist = max(dist, coord_distance(halts[i], halts[i-1]) )
 			}
 		}
 

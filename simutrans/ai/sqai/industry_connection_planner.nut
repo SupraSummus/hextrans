@@ -118,9 +118,7 @@ class industry_connection_planner_t extends manager_t
 	{
 		// compute correct distance
 		if (distance == 0) {
-			foreach(i in ["x", "y"]) {
-				distance += abs( (start ? start[i] : fsrc[i]) - (target ? target[i] : fdest[i]))
-			}
+			distance = coord_distance(start ? start : fsrc, target ? target : fdest)
 		}
 		if (distance == 0) {
 			// still zero? avoid division by zero in the prototyper

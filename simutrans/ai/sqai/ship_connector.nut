@@ -229,7 +229,7 @@ class ship_connector_t extends manager_t
 		// find places to build harbour
 		if (tile_list.len()>0) {
 			foreach(tile in tile_list) {
-				for(local d = 1; d<16; d*=2) {
+				foreach(d in dir.nsew) {
 					local to = tile.get_neighbour(wt_all, d)
 
 					if (to  &&  get_harbour_type_for_tile(to, planned_station, planned_harbour_flat, d) > 0) {
@@ -329,8 +329,8 @@ class ship_connector_t extends manager_t
 				case 1: {
 					// harbour on slope
 					local slope = dir.to_slope(d_water_to_land)
-					// terraform ??
-					if (tile.get_slope() != slope  &&  tile.get_slope() != 2*slope) {
+					// terraform ??  A dock stands on a single-height ramp.
+					if (tile.get_slope() != slope) {
 						err = command_x.set_slope(our_player, tile, slope )
 						if (err) gui.add_message_at(our_player, "Failed to change slope at " + coord_to_string(tile) +"\n" + err, tile)
 					}
@@ -350,18 +350,9 @@ class ship_connector_t extends manager_t
 						if (err) gui.add_message_at(our_player, "Failed to flatten slope at " + coord_to_string(tile) +"\n" + err, tile)
 					}
 					if (err == null) {
-						local rotation = 0
-						switch (dir.backward(d_water_to_land)) {
-							case 2:
-								rotation = 1
-								break
-							case 1:
-								rotation = 2
-								break
-							case 8:
-								rotation = 3
-							default:
-						}
+						// the layout facing the water, see ribi_t::layout_to_ribi
+						local layouts = [dir.south, dir.southeast, dir.north, dir.northwest, dir.northeast, dir.southwest]
+						local rotation = layouts.find(dir.backward(d_water_to_land))
 						err = command_x.build_station(our_player, tile, planned_harbour_flat, rotation)
 						if (err) gui.add_message_at(our_player, "Failed to build flat harbour at " + coord_to_string(tile) +"\n" + err, tile)
 					}
@@ -379,14 +370,20 @@ class ship_connector_t extends manager_t
 		local harbour_halt = halt_x.get_halt(tile, our_player)
 
 		water_arr.clear()
-		// all water tiles near harbour
+		// all water tiles next to the harbour, which runs from tile out into the water
+		local visited = {}
 		for(local l=0; l<len; l++) {
-			for(local off=-1; off<=1; off += (l==len-1?1:2)) {
-				local pos = { x = water.x - l*dif.x + off*dif.y,
-					        y = water.y - l*dif.y - off*dif.x }
-				//
-				local to = tile_x(pos.x, pos.y, water.z)
+			foreach(d in dir.nsew) {
+				local pos = coord(tile.x - l*dif.x, tile.y - l*dif.y) + dir.to_coord(d)
+				local key = coord_to_key(pos)
+				if (key in visited) {
+					continue
+				}
+				visited[key] <- 1
+
 				try {
+					// tiles under the harbour hold a building and do not count as water
+					local to = tile_x(pos.x, pos.y, water.z)
 					if (finder._tile_water(to)) {
 
 						local halt = halt_x.get_halt(to, our_player)
@@ -466,9 +463,9 @@ class route_finder_water extends astar
 		local back = dir.backward(cnode.dir)
 		local water_dir = from.get_way_dirs(wt_water)
 
-		local test_dir = cnode.previous ? (back ^ 0x0f) & cnode.flag : 0x0f
+		local test_dir = cnode.previous ? (back ^ dir.all) & cnode.flag : dir.all
 
-		for(local d = 1; d<16; d*=2) {
+		foreach(d in dir.nsew) {
 			// do not go backwards
 			if (( d &test_dir) ==0 ) {
 				continue
@@ -484,7 +481,7 @@ class route_finder_water extends astar
 					local cost   = cnode.cost + move
 					local weight = cost + dist
 					// use jump-point search (see dataobj/route.cc)
-					local jps = cnode.previous ? (water_dir ^ 0x0f) | d | cnode.dir | from.get_canal_ribi() : 0x0f
+					local jps = cnode.previous ? (water_dir ^ dir.all) | d | cnode.dir | from.get_canal_ribi() : dir.all
 
 					local node = ab_node(to, cnode, cost, dist, d, jps)
 					add_to_open(node, weight)

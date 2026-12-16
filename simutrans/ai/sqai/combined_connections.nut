@@ -147,18 +147,18 @@ class amphibious_pathfinder_t extends astar
 		local water_dir = from.get_way_dirs(wt_water)
 
 		// flags
-		// 0x0f -> jps
-		// 0x10 -> find flat place
-		// 0x20 -> flat place (mark next step with 0x40)
-		// 0x40 -> cannot go into water
-		if (cnode.flag == 0x10) {
+		// 0x3f -> jps, one bit per direction
+		// 0x40 -> find flat place
+		// 0x80 -> flat place (mark next step with 0x100)
+		// 0x100 -> cannot go into water
+		if (cnode.flag == 0x40) {
 			process_node_to_land(cnode, from)
 			return
 		}
 
-		local test_dir = cnode.previous ? (back ^ 0x0f) & (cnode.flag & 0x0f) : 0x0f
+		local test_dir = cnode.previous ? (back ^ dir.all) & (cnode.flag & dir.all) : dir.all
 
-		for(local d = 1; d<16; d*=2) {
+		foreach(d in dir.nsew) {
 			// do not go backwards
 			if (( d &test_dir) ==0 ) {
 				continue
@@ -193,9 +193,9 @@ class amphibious_pathfinder_t extends astar
 					local cost   = cnode.cost + move
 					local weight = cost + dist
 					// use jump-point search (see dataobj/route.cc)
-					local jps = to_water  &&  (cnode.previous) ? (water_dir ^ 0x0f) | d | cnode.dir | from.get_canal_ribi() : 0x0f
+					local jps = to_water  &&  (cnode.previous) ? (water_dir ^ dir.all) | d | cnode.dir | from.get_canal_ribi() : dir.all
 
-					if (cnode.flag & 0x20) jps = jps | 0x40;
+					if (cnode.flag & 0x80) jps = jps | 0x100;
 
 					local node = ab_node(to, cnode, cost, dist, d, jps)
 					add_to_open(node, weight)
@@ -207,7 +207,7 @@ class amphibious_pathfinder_t extends astar
 						local halt = ship_connector_t.get_harbour_halt(to)
 						if (halt) {
 							// create node as end node of water route
-							local harbour_node = ab_node(to, cnode, cnode.cost, cnode.dist, 0x0f, 0x0f)
+							local harbour_node = ab_node(to, cnode, cnode.cost, cnode.dist, dir.all, dir.all)
 							// now look for empty spots to connect to this halt
 							process_node_to_harbour(harbour_node, halt)
 						}
@@ -222,7 +222,7 @@ class amphibious_pathfinder_t extends astar
 					local cost   = cnode.cost + move
 					local weight = cost + dist
 
-					local node = ab_node(to, cnode, cost, dist, d, 0x10)
+					local node = ab_node(to, cnode, cost, dist, d, 0x40)
 
 					add_to_open(node, weight)
 				}
@@ -230,7 +230,7 @@ class amphibious_pathfinder_t extends astar
 					// land -> water
 					if (!to.is_water()
 						||  !can_place_harbour(from, dir.backward(d))
-						||  (cnode.flag & 0x60) )
+						||  (cnode.flag & 0x180) )
 					{
 						continue
 					}
@@ -247,7 +247,7 @@ class amphibious_pathfinder_t extends astar
 					local cost   = cnode.cost + move
 					local weight = cost + dist
 
-					local node = ab_node(to, cnode, cost, dist, d, 0x0f)
+					local node = ab_node(to, cnode, cost, dist, d, dir.all)
 					add_to_open(node, weight)
 				}
 			}
@@ -263,28 +263,25 @@ class amphibious_pathfinder_t extends astar
 	{
 		local pos = coord(cnode.x, cnode.y)
 
-		for(local d = 1; d<16; d++) {
-			// test all 8 neighbouring tiles
-			if (!dir.is_threeway(d)) {
+		foreach(d in dir.nsew) {
+			// test all 6 neighbouring tiles
+			local c = pos + dir.to_coord(d)
 
-				local c = pos + dir.to_coord(d)
+			try {
+				local to = square_x(c.x, c.y).get_ground_tile()
+				if (to  &&  to.is_empty()  &&  to.get_slope()==0) {
+					// can place station here
+					local move   = cost_road_stop
+					local dist   = estimate_distance(to)
 
-				try {
-					local to = square_x(c.x, c.y).get_ground_tile()
-					if (to  &&  to.is_empty()  &&  to.get_slope()==0) {
-						// can place station here
-						local move   = cost_road_stop
-						local dist   = estimate_distance(to)
+					local cost   = cnode.cost + move
+					local weight = cost + dist
 
-						local cost   = cnode.cost + move
-						local weight = cost + dist
-
-						local node = ab_node(to, cnode, cost, dist, 0x0f, 0x0f)
-						add_to_open(node, weight)
-					}
+					local node = ab_node(to, cnode, cost, dist, dir.all, dir.all)
+					add_to_open(node, weight)
 				}
-				catch(ev) {}
 			}
+			catch(ev) {}
 		}
 	}
 
@@ -294,7 +291,7 @@ class amphibious_pathfinder_t extends astar
 		// process all tiles of this halt
 		foreach(tile in halt.get_tile_list()) {
 			// check all neighbouring tiles for empty spots
-			for(local d = 1; d<16; d*=2) {
+			foreach(d in dir.nsew) {
 				local c = coord(tile.x, tile.y) + dir.to_coord(d)
 				try {
 					local to = square_x(c.x, c.y).get_ground_tile()
@@ -307,7 +304,7 @@ class amphibious_pathfinder_t extends astar
 						local cost   = cnode.cost + move
 						local weight = cost + dist
 
-						local node = ab_node(to, cnode, cost, dist, 0x0f, 0x0f)
+						local node = ab_node(to, cnode, cost, dist, dir.all, dir.all)
 						add_to_open(node, weight)
 
 						// mark as visited
@@ -329,17 +326,10 @@ class amphibious_pathfinder_t extends astar
 		// process all tiles of this halt
 		foreach(tile in halt.get_tile_list()) {
 			if (!tile.is_water()  &&  ship_connector_t.get_harbour_halt(tile)!=null) {
-				local harbour_node = ab_node(tile, cnode, cnode.cost, cnode.dist, 0x0f, 0x0f)
-				local d = 0
-				if (tile.get_slope()) {
-					// get direction from slope
-					d = dir.backward(slope.to_dir(tile.get_slope()))
-				}
-				else {
-					// flat dock, check all four neighbour tiles for water + harbour
-					d = 1
-				}
-				do {
+				local harbour_node = ab_node(tile, cnode, cnode.cost, cnode.dist, dir.all, dir.all)
+				// a dock on a slope faces downhill, a flat dock may face any neighbour
+				local dirs = tile.get_slope() ? [ dir.backward(slope.to_dir(tile.get_slope())) ] : dir.nsew
+				foreach(d in dirs) {
 					local to = coord3d(tile.x, tile.y, tile.z) + dir.to_coord(d)
 					if (world.is_coord_valid(to)) {
 						local move   = cost_road_stop
@@ -348,12 +338,10 @@ class amphibious_pathfinder_t extends astar
 						local cost   = cnode.cost + move
 						local weight = cost + dist
 
-						local node = ab_node(to, harbour_node, cost, dist, d, 0x0f)
+						local node = ab_node(to, harbour_node, cost, dist, d, dir.all)
 						add_to_open(node, weight)
 					}
-
-					d = d*2
-				} while (tile.get_slope()==0  &&  d<16)
+				}
 			}
 		}
 	}

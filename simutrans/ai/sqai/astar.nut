@@ -157,13 +157,14 @@ class astar
 	}
 
 	/**
-	 * Computes bounding box of all targets to speed up distance computation.
+	 * Computes bounding box of all targets to speed up distance computation:
+	 * the hexagon of the lowest and highest x, y and x+y, as hex_hull_t in koord.h.
 	 */
 	function compute_bounding_box()
 	{
 		if (targets.len()>0) {
 			local first = targets[0]
-			boundingbox = { xmin = first.x, xmax = first.x, ymin = first.y, ymax = first.y }
+			boundingbox = { xmin = first.x, xmax = first.x, ymin = first.y, ymax = first.y, smin = first.x+first.y, smax = first.x+first.y }
 
 			for(local i=1; i < targets.len(); i++) {
 				local t = targets[i]
@@ -171,6 +172,8 @@ class astar
 				if (boundingbox.xmax < t.x) boundingbox.xmax = t.x;
 				if (boundingbox.ymin > t.y) boundingbox.ymin = t.y;
 				if (boundingbox.ymax < t.y) boundingbox.ymax = t.y;
+				if (boundingbox.smin > t.x+t.y) boundingbox.smin = t.x+t.y;
+				if (boundingbox.smax < t.x+t.y) boundingbox.smax = t.x+t.y;
 			}
 		}
 	}
@@ -181,35 +184,19 @@ class astar
 	 */
 	function estimate_distance(c)
 	{
-		local d = 0
-		local curved = 0
+		// steps to the bounding box: as far as c lies beyond it along any axis
+		local b = boundingbox
+		local d = max(max( max(b.xmin - c.x, c.x - b.xmax), max(b.ymin - c.y, c.y - b.ymax) ),
+		              max(b.smin - c.x - c.y, c.x + c.y - b.smax) )
 
-		// distance to bounding box
-		local dx = boundingbox.xmin - c.x
-		if (dx <= 0) dx = c.x - boundingbox.xmax;
-		if (dx > 0) d += dx; else dx = 0;
-
-		local dy = boundingbox.ymin - c.y
-		if (dy <= 0) dy = c.y - boundingbox.ymax
-		if (dy > 0) d += dy; else dy = 0;
-
-		if (d > 0) {
-			// cost to bounding box
-			return cost_straight * d + (dx*dy > 0 ? cost_curve - cost_straight : 0);
-		}
-		else {
-			local t = targets[0]
-			d = abs(t.x-c.x) + abs(t.y-c.y)
-
-			// inside bounding box
+		if (d <= 0) {
+			// inside bounding box: steps to the nearest target
+			d = coord_distance(targets[0], c)
 			for(local i=1; i < targets.len(); i++) {
-				local t = targets[i]
-				local dx = abs(t.x-c.x)
-				local dy = abs(t.y-c.y)
-				d = min(d, cost_straight * (dx+dy) + (dx*dy > 0 ? cost_curve - cost_straight : 0))
+				d = min(d, coord_distance(targets[i], c))
 			}
 		}
-		return d
+		return cost_straight * d
 	}
 }
 
@@ -278,7 +265,7 @@ class astar_builder extends astar
 		local from = tile_x(cnode.x, cnode.y, cnode.z)
 		local back = dir.backward(cnode.dir)
 
-		for(local d = 1; d<16; d*=2) {
+		foreach(d in dir.nsew) {
 			// do not go backwards
 			if (d == back) {
 				continue
@@ -315,7 +302,7 @@ class astar_builder extends astar
 						if (to.x < 0  ||  is_closed(to)) {
 							break
 						}
-						local bridge_len = abs(from.x-to.x) + abs(from.y-to.y)
+						local bridge_len = coord_distance(from, to)
 
 						local move = bridge_len * cost_straight  * 3  /*extra bridge penalty */;
 						// set distance to 1 if at a target tile
