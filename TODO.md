@@ -205,30 +205,53 @@ built on upstream's `karte_t::rotate90` cascade
 (`documentation/map-shape.md`, "Rotation").
 One call of the cascade is one 60° step of every stateful object,
 positions through `koord::rotate90(shape)` = `map_shape_t::rotate_tile`.
-Layouts, pixel offsets and axial rectangles
-(city area, scenario rects) have no 60° form yet;
-a footprint has one, the footprint of the next facing,
-but a building with fewer than six layouts has no layout for that facing.
-They turn by 180° on the step that completes a half turn
-(`settings_t::is_half_turn_rotation`).
-So `karte_t::can_rotate90` allows whole half turns only,
+Objects with no 60° form yet turn by 180° on the step that completes a half turn
+(`settings_t::is_half_turn_rotation`),
+so `karte_t::can_rotate90` allows whole half turns only,
 from a world at 0° or 180°,
 and the rotate tool turns by three steps, offline;
 a lone `rotate90()` is fatal.
-The rotate-until-saveable retry loops in `fabrikbauer` and
-`karte_t::destroy` / `save` stay gated dead;
-next move (#281 step 4) is to revive them as half-turn retries
-or delete them, per site.
-Next move for the single step: give layouts and offsets a 60° body
-and widen `can_rotate90` to any step count;
-`perlin_hoehe`, `enlarge_map`'s origin shift, `enlarge_map_frame`,
-the compass and the script's footprint and layout transform
-(`coordinate_transform_t::is_half_turned`) handle 0° and 180° only.
-Rename `rotate90` to `rotate_one_step` in its own mechanical PR.
+So no 60° form can be tested before all of them exist.
+Next move: let `can_rotate90` allow a single step
+when the world holds nothing without a 60° form,
+and take single steps in `test_world_rotate_roundtrip`
+on a scene of ways, stops and depots, which turn exactly already.
+Each form below then widens the gate and gets its test as it lands.
+
+The 60° forms still missing, smallest first.
+`perlin_hoehe` and the origin shift of `enlarge_map` and `enlarge_map_frame`
+take a tile back to rotation 0 for the half turn only;
+the general form is `rotate_tile(k, -rotation)`,
+as in `coordinate_transform_t::koord_w2sq`.
+So does the cursor offset of a scripted tool (`tool_exec_script_t::init`).
+A city turns its axial box `lo` / `ur` by its two corners:
+call `recalc_city_size()` once its buildings have turned instead,
+and clear its passenger destination grid, which has no 60° form.
+A scenario's forbidden rect is an axial rectangle, which no 60° step keeps:
+store it in the script's frame and turn the tested tile back with `koord_w2sq`,
+so it needs no rotation at all;
+a save of a turned world converts its rects on load.
+Trees and clouds negate their free pixel offset on the half turn;
+place them anew on their tile instead
+(vehicles turn theirs exactly, `rotate_screen_lattice_vector`).
+Buildings and factories wait on *Building facing* below,
+and the script's layout transform (`coordinate_transform_t::is_half_turned`)
+goes with them.
+The compass needs six states.
 `objlist_t::rotate90_moving` still reorders movers with the square
 heading sets (`append_dirs`, `rotated_append_dirs`, `rotated_mirror_dirs`);
 its hex body takes both append tests from `hex_heading_climbs_screen`,
 on the heading before and after the step.
+It only orders drawing, so it can come last.
+
+The rotate-until-saveable retries in `fabrikbauer` and `karte_t::destroy` / `save`
+stay gated dead.
+They existed for a building with no layout for the turned rotation,
+which the facing below removes.
+Next move: let `can_rotate90` refuse a step a building cannot take,
+and delete the retries with `nosave`, `nosave_warning` and `cannot_save`.
+
+Rename `rotate90` to `rotate_one_step` in its own mechanical PR, last.
 The `ribi_t::rotate_for_map_rotate90` / `rotate_perpendicular` stubs
 (currently `rotate60`) stay until that rename.
 
