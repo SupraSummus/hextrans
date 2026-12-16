@@ -272,6 +272,12 @@ jobs:
         restore-keys: |
           ccache:${{ github.job }}:${{ github.ref }}
           ccache:${{ github.job }}
+    - name: Smoke seeds match their generator
+      run: |
+        python3 src/fuzz/corpus/gen_smoke_seeds.py
+        changed=$(git status --porcelain -- src/fuzz/corpus)
+        echo "$changed"
+        test -z "$changed"
     - name: Build fuzz harnesses
       run: |
         ccache --zero-stats
@@ -291,31 +297,16 @@ jobs:
     - name: Install language files
       run: tools/get_lang_files.sh
     - name: Replay fuzz corpora
-      # Replays each committed corpus of the libFuzzer harnesses under
-      # src/fuzz/ in one-shot mode (-runs=0): every file is
-      # consumed once, no mutation.  Any input that crashes / leaks /
-      # trips ASAN/UBSAN fails the job.  The corpus holds generated
-      # smoke seeds (build/wiring check) and minimized bug reproducers
-      # (each pins one fixed defect); active mutation is out-of-band via
-      # -max_total_time=N.  See documentation/fuzz-corpora.md.  The first
-      # three run with detect_leaks=1: fuzz_pak tears down the descriptor DAG
-      # per iteration (pakset_manager_t::free_all_descriptors), so the
-      # baseline is clean and a leak in replay is a real regression.
+      # Every committed input once, no mutation (-runs=0):
+      # a crash, leak or sanitizer hit fails the job.
+      # What the corpus holds, and why leaks count for every harness
+      # but fuzz_savegame: documentation/fuzz-corpora.md.
       run: |
         export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
-        ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=1" \
-          ./build-fuzz/src/fuzz/fuzz_nettool -runs=0 src/fuzz/corpus/nettool/
-        ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=1" \
-          ./build-fuzz/src/fuzz/fuzz_pak -runs=0 src/fuzz/corpus/pak/
-        # fuzz_command_preauth: detect_leaks=1.  The harness resets
-        # socket_list_t each iteration so the one standing client slot
-        # no longer leaks, and the fatal hook throws (like fuzz_pak)
-        # while read_from_packet is exception-safe (unique_ptr), so a
-        # command-driven fatal unwinds and frees the in-flight command/
-        # packet rather than leaking — leak detection holds under active
-        # mutation too, not just this replay.
-        ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=1" \
-          ./build-fuzz/src/fuzz/fuzz_command_preauth -runs=0 src/fuzz/corpus/command_preauth/
+        export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=1"
+        for h in nettool pak command_preauth; do
+          ./build-fuzz/src/fuzz/fuzz_$h -runs=0 src/fuzz/corpus/$h/
+        done
         # fuzz_savegame: each save in a process of its own, as a client
         # loads it (see fuzz_savegame.cc), against the pak64 installed above.
         # The harness changes into simutrans/, hence the absolute paths.

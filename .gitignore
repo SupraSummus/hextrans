@@ -56,3 +56,5 @@ src/android/AndroidAppSettings.cfg
 
 # profiling artifacts
 callgrind.out.*
+/fuzz-corpus
+/fuzz-crashes

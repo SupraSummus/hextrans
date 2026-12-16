@@ -24,6 +24,7 @@ instead of bouncing off the header parse.  They are *not* bug
 reproducers and do not pin a specific defect.  The bytes of each seed
 are spelled out and commented in the generator, so a seed stays
 readable and regenerable rather than an opaque blob.
+CI regenerates them and fails if the committed files differ.
 
 **Minimized reproducers** (named after the bug — `oom_image_len`,
 `double_free_shared_image_child`, `xref_unterminated_name`, …).  One
@@ -39,14 +40,29 @@ seeding a command, not by adding a coverage edge.
 
 ## Out-of-band: the evolving mutation corpus
 
-Active mutation (`-max_total_time=N <corpus-dir>`, or AFL++/Centipede)
-grows a working corpus of thousands of inputs.  That set is kept out
-of the repo: it churns on every campaign, its files are opaque, and it
-adds no regression value the minimized reproducers don't already give.
-This matches standard libFuzzer / OSS-Fuzz practice, where the
-coverage corpus lives in a bucket or queue dir, not in source control.
-Run campaigns from a scratch copy of the committed seeds; commit back
-only a finding, never the grown corpus.
+Active mutation grows a working corpus of thousands of inputs.
+That set is kept out of the repo:
+it churns on every campaign, its files are opaque,
+and it adds no regression value the minimized reproducers don't already give.
+This matches libFuzzer and OSS-Fuzz practice,
+where the coverage corpus lives in storage beside the source, not in it.
+
+`.github/workflows/fuzz-campaign.yml` runs the campaign every night
+for `nettool` and `command_preauth`,
+through `tools/fuzz_campaign.sh`,
+from the committed seeds plus the corpus of the night before.
+The corpus lives in the Actions cache, one entry per harness and run.
+The cache is not durable storage:
+an entry unused for a week is evicted,
+and the campaign then starts again from the seeds,
+so nothing the repo depends on lives there.
+A local or agent campaign runs the same script.
+The other harnesses are not in it yet;
+`TODO.md` says what each waits on.
+
+A finding fails the night's job,
+and GitHub mails whoever last changed the workflow's schedule.
+The run's artifacts hold the crashing input.
 
 ## When a campaign finds something
 
