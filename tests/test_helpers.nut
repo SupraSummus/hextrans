@@ -69,10 +69,17 @@ function ASSERT_FALSE(a)
 }
 
 
-// Set player funds (incl. non-cash assets) to some specific amount (in credit-cents)
+// Set player funds (incl. non-cash assets) to some specific amount (in credit-cents).
+// book_cash takes 32 bits, so a bigger change goes in steps.
 function SET_PLAYER_FUNDS(pl, amount)
 {
-	pl.book_cash(amount - pl.get_current_net_wealth())
+	local step = 0x7fffffff
+	local delta = amount - pl.get_current_net_wealth()
+	while (delta != 0) {
+		local d = delta > step ? step : (delta < -step ? -step : delta)
+		pl.book_cash(d)
+		delta -= d
+	}
 }
 
 

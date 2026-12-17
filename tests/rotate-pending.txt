@@ -29,4 +29,3 @@ test_toolkit_slope_commands
 # Passes, but leaves the turned map different from the unturned one:
 # the terraforming under it is not mirror symmetric.
 test_way_bridge_over_building
-test_city_road_fills_valley_tile
