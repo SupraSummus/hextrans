@@ -569,6 +569,58 @@ function test_city_building_3x2_faces_ne_sw()
 }
 
 
+// City growth puts a multi-tile building on any of the three pairs of axes,
+// over the tile it picked, wherever in the building that tile is.
+// Attractions round a TEST_RES_2x2 footprint leave no other footprint
+// over its tiles free, and no room for TEST_RES_3x2.
+// No side has a road in front,
+// so the building faces the first of its footprint's two layouts.
+function test_city_place_2x2_on_all_axes()
+{
+	local public_pl = player_x(1)
+	local site = coord(10, 10)
+
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(3, 3, 0), "0"), null)
+	local city = city_x(3, 3)
+
+	// the two axes of the footprint, and the layout it gets
+	foreach (c in [[dir.southeast, dir.south, 0], [dir.southeast, dir.southwest, 1], [dir.south, dir.southwest, 4]]) {
+		local u = dir.to_coord(c[0])
+		local v = dir.to_coord(c[1])
+		local tiles = [site, site + u, site + v, site + u + v]
+		local ring = []
+		foreach (d in hex_disc(3)) {
+			local steps = tiles.map(@(f) coord_distance(site + d, f))
+			if (steps.find(0) == null  &&  steps.find(1) != null) {
+				ring.append(coord3d(site.x + d.x, site.y + d.y, 0))
+			}
+		}
+		foreach (t in ring) {
+			ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, t, "1#A5_STONEHENGE"), null)
+		}
+
+		foreach (t in tiles) {
+			local where = "axes " + c[0] + " " + c[1] + " over " + t.x + "," + t.y
+			local pos = coord3d(t.x, t.y, 0)
+			ASSERT_EQUAL(where + ": " + citytest_place(city, pos, "TEST_RES_3x2"), where + ": false")
+			ASSERT_EQUAL(where + ": " + citytest_place(city, pos, "TEST_RES_2x2"), where + ": true")
+			foreach (f in tiles) {
+				local house = tile_x(f.x, f.y, 0).find_object(mo_building)
+				ASSERT_EQUAL(where + ": " + house.get_desc().get_name() + " " + house.get_layout(), where + ": TEST_RES_2x2 " + c[2])
+			}
+			ASSERT_EQUAL(command_x(tool_remover).work(public_pl, pos), null)
+		}
+
+		foreach (t in ring) {
+			ASSERT_EQUAL(command_x(tool_remover).work(public_pl, t), null)
+		}
+	}
+	clear_townhall_and_roads(public_pl, 3, 3)
+
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // stadt_t::test_and_build_cityroad lays a straight piece of city road along
 // any of the three hex axes, in either direction.  The founding of a
 // townhall only asks it for strips that run S or SE, so the tests call it

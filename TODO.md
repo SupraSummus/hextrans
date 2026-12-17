@@ -539,42 +539,25 @@ every shore tile drawn through this path produces wrong pixels.  Port
 the replication geometry to hex alongside the rest of the wasser
 display path.
 
-## Multi-tile building footprint
+## Buildings on cells
 
-`building_desc_t::get_footprint` lays a building's `dims` out as a parallelogram
-(`footprint_t` in `dataobj/koord.h`)
-turned with the facing of the layout,
-so layouts 4 and 5 run along the NE-SW axis,
-also for a description that draws them with the images of N and S
-(`adjust_layout`).
-
-City growth gives a multi-tile building an odd layout
-only when the building is one tile deep in it.
-`stadt_t::evaluate_size_res_com_ind` matches the free tiles
-against axial rectangles,
-and `orient_city_building` takes a layout only if its footprint lies in the rectangle found;
-the footprints of layouts 1 and 3 run SE and SW,
-those of 4 and 5 S and SW,
-so they lie in none unless they are a single row.
-Next move: replace the bit patterns by trying the footprints
-of the chosen building's layouts against the free tiles,
-on a window that reaches four rows south for layouts 4 and 5 of a 3x3 building.
+Epic: #404.
 
 Buildings other than factories on cells.
 A factory may leave tiles of its dims out (`cell[l][y][x]=0` in the `.dat`,
 `building_desc_t::init_cells`);
 any other building that does fails at load,
 because its code still lays out the whole parallelogram:
-`evaluate_size_res_com_ind` matches bit patterns of parallelograms,
+`stadt_t::build_city_house` walks every tile of it,
 the townhall shrinks, pads and lays its roads per side of the box,
 the monument pads the box for its road ring,
 station buildings try the box's corners,
 and the rotate tool refuses a building with holes.
+City growth already places a building by its cells (`city_site_t::fits`).
 Which tiles a building takes is up to the pak;
 the hex pak128 townhalls and coal mines would drop the yard tile of their rhombus.
 Next move, for the first pak that wants it:
-the rewrite of `evaluate_size_res_com_ind` planned in the entry above
-tries each layout's cells instead of its parallelogram,
+`build_city_house` walks the footprint's tiles,
 the townhall and the monument lay their roads round `footprint_ring`,
 and `init_cells` lets that type through.
 
@@ -1015,7 +998,7 @@ where `building_desc_t::adjust_layout` folds them onto S and SE
 as the townhall seed does,
 labelled with the `nordost` and `suedwest` keys;
 multi-tile extensions and docks also need descriptions with six layouts
-(see "Multi-tile building footprint"),
+(`building_desc_t::get_footprint`),
 and so does the meaning of layouts 4..7 on 8-layout descriptions.
 
 Tunnel-mound walls in the underground level view.

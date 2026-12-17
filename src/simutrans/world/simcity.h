@@ -22,6 +22,7 @@ class karte_ptr_t;
 struct map_shape_t;
 class player_t;
 class rule_t;
+class stadt_t;
 class way_desc_t;
 
 
@@ -99,11 +100,46 @@ static const uint8 pax_dest_status_colors[5] = {
 
 
 /**
+ * Where city growth may put a building over the tile pos
+ * (stadt_t::evaluate_size_res_com_ind): on free land as high as pos,
+ * on the town's own one-tile houses, and on the house on pos,
+ * which the building replaces; on each tile only as tall as a way
+ * or bridge over it lets it be.
+ */
+class city_site_t
+{
+	const stadt_t *city;
+	/// The house on pos, as offsets from pos, its origin.
+	footprint_t own;
+
+public:
+	koord pos;
+	/// The height a building stands at, that of pos.
+	sint8 z;
+
+	city_site_t() : city(NULL), own(koord(0, 0)), pos(koord::invalid), z(0) {}
+	city_site_t(const stadt_t *city_, koord pos_, sint8 z_, const footprint_t &own_) :
+		city(city_), own(own_), pos(pos_), z(z_) {}
+
+	/// How tall a building on tile @p k may be, -1 if none may stand there.
+	sint16 room(koord k) const;
+
+	/// Whether @p h with footprint @p fp fits with its origin at @p origin.
+	bool fits(const building_desc_t *h, const footprint_t &fp, koord origin) const;
+
+	/// Whether @p h fits over pos facing some side.
+	bool fits(const building_desc_t *h) const;
+};
+
+
+/**
  * Die Objecte der Klasse stadt_t bilden die Staedte in Simu. Sie
  * wachsen automatisch.
  */
 class stadt_t
 {
+	friend struct citytest_t; // script/api/api_city_test.cc
+
 	/**
 	* Kleine Hilfsklasse - speichert die beste Bewertung einer Position.
 	*/
@@ -396,14 +432,17 @@ private:
 	void check_bau_factory(bool);
 
 
-	// find out, what building matches best and return offset, if larger area needs offset
-	// extend_y : swap axis from max_size
-	koord evaluate_size_res_com_ind(const koord pos, int& ind_score, int& com_score, int& res_score, sint16& max_area, uint8& rotations, uint32& neighbor_building_clusters, vector_tpl<const building_desc_t*>& exclude);
+	// find out, what building matches best; false if nothing may be built on pos
+	bool evaluate_size_res_com_ind(const koord pos, int& ind_score, int& com_score, int& res_score, city_site_t& site, uint32& neighbor_building_clusters, vector_tpl<const building_desc_t*>& exclude);
 
 	/**
 	 * Builds a city building at Planquadrat (tile) x,y
 	 */
 	void build_city_building(koord pos);
+
+	/// Puts @p h, which fits on @p site, over its tile, facing the most roads
+	/// (orient_city_building).
+	void place_city_building(const city_site_t &site, const building_desc_t *h, uint32 cl, vector_tpl<const building_desc_t*> &exclude_desc);
 
 	/**
 	 * Renovates a city building at Planquadrat (tile) x,y
@@ -471,10 +510,11 @@ public:
 	factory_set_t& access_target_factories_for_mail() { return target_factories_mail; }
 
 	// calculated the "best" orietation of city buildings, also used by editor, thus public
-	/// @param area the footprint the building has to stay inside, NULL for no limit
-	/// @param steps @p k names the footprint as a frame that many 60° steps
-	/// behind the map does (building_desc_t::get_origin)
-	static int orient_city_building(const koord k, const building_desc_t *h, const footprint_t *area, uint8 steps = 0 );
+	/// @param site where city growth may build round @p k, NULL to place the
+	/// building as @p k names it, in a frame @p steps 60° steps behind the map
+	/// (building_desc_t::get_origin)
+	/// @param origin gets the origin of the building in the layout returned
+	static int orient_city_building(const koord k, const building_desc_t *h, const city_site_t *site, uint8 steps = 0, koord *origin = NULL);
 
 	// this function removes houses from the city house list
 	// (called when removed by player, or by town)
