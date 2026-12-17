@@ -15,8 +15,29 @@ from . import wire
 from .test_auth_player import build as build_auth
 
 
-# src/simutrans/tool/simmenu.h, src/simutrans/simconst.h
-TOOL_RENAME = 31 | 0x2000  # | SIMPLE_TOOL
+PLAYER_UNOWNED = 15  # src/simutrans/simconst.h
+
+
+# the tools the tests send, by the name the server logs them under
+GENERAL_TOOL, SIMPLE_TOOL = 0x1000, 0x2000  # src/simutrans/tool/simmenu.h
+TOOL = {
+    "TOOL_REMOVER": GENERAL_TOOL | 1,
+    "TOOL_RAISE_LAND": GENERAL_TOOL | 2,
+    "TOOL_SETSLOPE": GENERAL_TOOL | 4,
+    "TOOL_TRANSFORMER": GENERAL_TOOL | 8,
+    "TOOL_SCHEDULE_ADD": GENERAL_TOOL | 12,
+    "TOOL_SCHEDULE_INS": GENERAL_TOOL | 13,
+    "TOOL_BUILD_LAND_CHAIN": GENERAL_TOOL | 23,
+    "TOOL_CITY_CHAIN": GENERAL_TOOL | 24,
+    "TOOL_HEADQUARTER": GENERAL_TOOL | 27,
+    "TOOL_PLANT_GROUNDOBJ": GENERAL_TOOL | 44,
+    "TOOL_PAUSE": SIMPLE_TOOL | 0,
+    "TOOL_UNDO": SIMPLE_TOOL | 4,
+    "TOOL_QUIT": SIMPLE_TOOL | 17,
+    "TOOL_RENAME": SIMPLE_TOOL | 31,
+    "TOOL_LOAD_SCENARIO": SIMPLE_TOOL | 41,
+    "TOOL_WORK_WORLD": SIMPLE_TOOL | 44,
+}
 
 
 # nwc_tool_t wire layout (NETWORK_VERSION=1), built per
@@ -58,6 +79,26 @@ def build(*,
     return wire.pack_header(wire.NWC_TOOL, body)
 
 
+def tool_packet(srv: wire.Server, tool: str, player_nr: int = 0,
+                **fields) -> bytes:
+    """`tool` as a client sends it, for the server to run and broadcast
+    (exec 0): at the world's map_counter, in the phase the tool acts in,
+    init for a simple tool and work for the others.  `fields` go to
+    build()."""
+    return build(our_client_id=0, exec_flag=False,
+                 map_counter=wire.map_counter(srv),
+                 tool_id=TOOL[tool], player_nr=player_nr,
+                 init=bool(TOOL[tool] & SIMPLE_TOOL), **fields)
+
+
+def command(srv: wire.Server, tool: str, **fields) -> tuple[bytes, ...]:
+    """`tool` as player 0, after unlocking players 0 and 1, which have
+    no password on the starter map (map editor tools act as the public
+    player 1)."""
+    return (build_auth(player_nr=0), build_auth(player_nr=1),
+            tool_packet(srv, tool, **fields))
+
+
 class ToolTest(wire.ServerTestCase, unittest.TestCase):
 
     def test_forged_client_id_does_not_crash(self):
@@ -74,13 +115,6 @@ class ToolTest(wire.ServerTestCase, unittest.TestCase):
     def test_handle_id_past_table_does_not_crash(self):
         """Rename of convoy 1024, one past the 1024 entries a fresh
         world's handle tables hold: the server must read the id as
-        unbound, not index past the table.  Player 0 has no password
-        in the starter map; clone() refuses a tool without a player."""
-        wire.assert_survives_run(self.srv, build_auth(player_nr=0), build(
-            our_client_id=0,
-            exec_flag=False,
-            map_counter=wire.map_counter(self.srv),
-            tool_id=TOOL_RENAME,
-            player_nr=0,
-            default_param=b"c1024,x",
-        ))
+        unbound, not index past the table."""
+        wire.assert_survives_run(self.srv, *command(
+            self.srv, "TOOL_RENAME", default_param=b"c1024,x"))

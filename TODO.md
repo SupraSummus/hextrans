@@ -1198,7 +1198,8 @@ and `building_tile_desc_t::get_tile` aborts;
 `tool_build_station_t::get_desc` already range-checks its rotation.
 `tool_plant_groundobj_t::work` dereferences `desc` before checking it,
 so `"00,nonexistent"` is a NULL dereference
-(#363 exports this one for upstream).
+(#363 exports this one for upstream,
+`test_tool_params.py` pins it).
 `tool_add_city_t::work` writes through the NULL result of its second `strchr`,
 so a parameter with exactly one comma (`"5,nonexistent"`) writes to address 0.
 Next move: make the three `init()`s reject a rotation byte that is neither
@@ -1211,15 +1212,23 @@ and add an invalid-parameter test for each.
 `tool_quit_t`, `tool_load_scenario_t` and `tool_work_world_t`
 set `WFL_LOCAL | WFL_NO_CHK`,
 and `simmenu.h` says such calls never go to the server.
-But `nwc_tool_t::clone` clears `WFL_NO_CHK` only for non-server senders,
-skips the unlock check for `player_nr >= PLAYER_UNOWNED`,
+But `nwc_tool_t::clone` clears `WFL_NO_CHK` only for non-server senders
 and `do_command` then calls `init()`,
-so a connected client may make the server quit, load or save.
-`tools/nwc_protocol_test` sends tools with `exec=True`,
-which the server rejects before `clone()`, so it never covers this.
+so a client holding a company may make the server quit, load or save.
+`test_tool_local.py` pins this as it stands.
 #359 exports the fix for upstream
-(`tool_t::is_local_only()`, read by `set_tool_api()` and `clone()`)
-with a wire test, `test_tool_local.py`, that fails without it.
+(`tool_t::is_local_only()`, read by `set_tool_api()` and `clone()`).
+Next move: take it into `main` at the next upstream merge,
+or cherry-pick it if upstream declines it.
+
+*Two tool commands before `NWC_NICK`.*
+A socket can unlock a password-less company and send tool commands
+before it joins, while its nickname is still NULL.
+`nwc_tool_t::clone` records the sender in `company_active_clients`,
+and on the second command `append_unique` hands that NULL to `strcmp`
+in `connection_info_t::operator==`.
+`test_tool_nickname.py` pins the crash.
+#362 exports the fix for upstream: a NULL nickname compares as `""`.
 Next move: take it into `main` at the next upstream merge,
 or cherry-pick it if upstream declines it.
 
