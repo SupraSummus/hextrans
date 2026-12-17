@@ -133,6 +133,9 @@ files the hex port has already rewritten and are resolved by
 keeping the hex side; upstream-only files apply clean.
 An upstream save-format change conflicts in `simversion.h`
 and takes a new hex save version (the comment there says how).
+An upstream fix can fail a test that pins the bug as it stands;
+the merge rewrites the test to what the code does then
+(`tools/nwc_protocol_test/__init__.py`).
 
 ```sh
 git fetch https://github.com/simutrans/simutrans master

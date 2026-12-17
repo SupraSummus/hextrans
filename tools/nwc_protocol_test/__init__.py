@@ -14,3 +14,14 @@
 # Requires a built simutrans binary, a pak64-compatible pakset under
 # simutrans/pak/, and tests/empty-16x16.sve (the starter map leaves
 # player slots 2..14 unfilled, which the NULL-slot test relies on).
+#
+# A test passes best on something the server states, not on its
+# silence: assert_refuses waits for the line in which the server turns
+# the command down, then checks it still serves.  Survival alone
+# (assert_heartbeat, assert_survives_run) is left for the commands the
+# server turns down without a word.
+# A bug whose fix waits on upstream is tested as it stands:
+# assert_crashes waits for the sanitizer's report of that bug, so the
+# suite needs a sanitizer build, as CI has.  A fix silences the report
+# and the test fails; the change that brings the fix rewrites the test
+# to what the server does then.

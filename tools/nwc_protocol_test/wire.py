@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # Shared rig for the black-box tests in this package.  Server context
 # manager, 6-byte (size, version, id) framing helpers, and the
-# assert_heartbeat assertion used by the silent-absorb regression
-# tests.  Per-command wire layouts live in test_<command>.py.
+# assertions the tests share.  Per-command wire layouts live in
+# test_<command>.py.
 
 import fcntl
 import os
+import re
 import shutil
 import signal
 import socket
@@ -94,6 +95,7 @@ class Server:
         self.port = port if port is not None else _free_port()
         self.proc: subprocess.Popen | None = None
         self.userdir: Path | None = None
+        self._log = b""
 
     def __enter__(self) -> "Server":
         self.userdir = Path(tempfile.mkdtemp(prefix="nwc-e2e-"))
@@ -119,7 +121,7 @@ class Server:
             args, env=env,
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
         )
-        # Non-blocking so read_stderr_tail won't wait for a full read
+        # Non-blocking so log() won't wait for a full read
         # or process exit when called from an assertion message.
         fd = self.proc.stderr.fileno()
         fcntl.fcntl(fd, fcntl.F_SETFL,
@@ -171,14 +173,18 @@ class Server:
         except OSError:
             return False
 
-    def read_stderr_tail(self, limit: int = 4096) -> str:
-        if not self.proc or not self.proc.stderr:
-            return ""
-        try:
-            chunk = os.read(self.proc.stderr.fileno(), limit)
-        except BlockingIOError:
-            return ""
-        return chunk.decode(errors="replace")[-2000:]
+    def log(self) -> str:
+        """All the server has written to stderr so far."""
+        if self.proc and self.proc.stderr and not self.proc.stderr.closed:
+            try:
+                while chunk := os.read(self.proc.stderr.fileno(), 65536):
+                    self._log += chunk
+            except BlockingIOError:
+                pass
+        return self._log.decode(errors="replace")
+
+    def read_stderr_tail(self, limit: int = 2000) -> str:
+        return self.log()[-limit:]
 
 
 def pack_header(packet_id: int, body: bytes) -> bytes:
@@ -330,6 +336,66 @@ def assert_survives_run(srv: "Server", *pkts: bytes,
         f"no heartbeat past the command's sync step (run_at={run_at}); "
         f"stderr tail:\n{srv.read_stderr_tail()}"
     )
+
+
+def send_and_wait(srv: "Server", *pkts: bytes, until, timeout: float = 10.0):
+    """Send `pkts` in order on one connection and keep it open until
+    `until()` returns something true, which is returned; None if it
+    does not within `timeout`."""
+    deadline = time.monotonic() + timeout
+    with socket.create_connection(("127.0.0.1", srv.port),
+                                  timeout=2.0) as s:
+        s.sendall(b"".join(pkts))
+        s.setblocking(False)
+        while not (result := until()):
+            if time.monotonic() > deadline:
+                return None
+            try:
+                s.recv(65536)  # heartbeats, unread
+            except (BlockingIOError, OSError):
+                pass
+            time.sleep(0.1)
+        return result
+
+
+def _says(srv: "Server", pkts: tuple[bytes, ...], said: str,
+          timeout: float) -> bool:
+    """Send `pkts` in order on one connection; True once the server
+    writes a line matching the regex `said` to its log."""
+    since = len(srv.log())
+    return send_and_wait(srv, *pkts, timeout=timeout,
+                         until=lambda: re.search(said, srv.log()[since:])) is not None
+
+
+def assert_says(srv: "Server", *pkts: bytes, said: str,
+                timeout: float = 10.0) -> None:
+    """The server must say `said` in reply to `pkts`."""
+    if not _says(srv, pkts, said, timeout):
+        raise AssertionError(
+            f"server did not say {said!r}; stderr tail:\n"
+            f"{srv.read_stderr_tail()}")
+
+
+def assert_refuses(srv: "Server", *pkts: bytes, said: str,
+                   timeout: float = 10.0) -> None:
+    """The server must say `said`, turning the command down, and keep
+    serving."""
+    assert_says(srv, *pkts, said=said, timeout=timeout)
+    if not srv.alive():
+        raise AssertionError(
+            f"server said {said!r} but stopped serving; stderr tail:\n"
+            f"{srv.read_stderr_tail()}")
+
+
+def assert_crashes(srv: "Server", *pkts: bytes, report: str,
+                   timeout: float = 10.0) -> None:
+    """A sanitizer must report `report`: a bug that is still open."""
+    if not _says(srv, pkts, report, timeout):
+        raise AssertionError(
+            "no sanitizer report: either the bug is fixed, and the test "
+            "should now state what the server does instead, or this "
+            f"build has no sanitizer; stderr tail:\n"
+            f"{srv.read_stderr_tail()}")
 
 
 class ServerTestCase:
