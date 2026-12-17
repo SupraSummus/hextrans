@@ -257,16 +257,17 @@ def send_and_recv_exact(srv: "Server", pkt: bytes, n: int,
         return recv_exact(s, n, timeout=recv_timeout)
 
 
-def assert_heartbeat(srv: "Server", pkt: bytes,
+def assert_heartbeat(srv: "Server", *pkts: bytes,
                      drain_seconds: float = 3.0,
                      min_steps: int = 1) -> None:
-    """Send `pkt`, drain the reply, require ≥`min_steps` NWC_STEP
-    heartbeats and a still-alive server.  The "silently absorbs a
-    malicious packet and keeps ticking" assertion."""
+    """Send `pkts` in order on one connection, drain the reply,
+    require ≥`min_steps` NWC_STEP heartbeats and a still-alive server.
+    The "silently absorbs a malicious packet and keeps ticking"
+    assertion."""
     try:
         with socket.create_connection(("127.0.0.1", srv.port),
                                       timeout=2.0) as s:
-            s.sendall(pkt)
+            s.sendall(b"".join(pkts))
             packets = read_packets(s, timeout=drain_seconds, max_packets=16)
     except OSError as e:
         raise AssertionError(
@@ -300,14 +301,15 @@ def map_counter(srv: "Server") -> int:
     raise AssertionError("no NWC_STEP to read map_counter from")
 
 
-def assert_survives_run(srv: "Server", pkt: bytes,
+def assert_survives_run(srv: "Server", *pkts: bytes,
                         timeout: float = 10.0) -> None:
-    """Send a world command the server will run.  Its echo names the
-    sync step it runs at; require a heartbeat past that step."""
-    sent_id = unpack_header(pkt)[2]
+    """Send `pkts` in order on one connection, the last a world command
+    the server will run.  Its echo names the sync step it runs at;
+    require a heartbeat past that step."""
+    sent_id = unpack_header(pkts[-1])[2]
     with socket.create_connection(("127.0.0.1", srv.port),
                                   timeout=2.0) as s:
-        s.sendall(pkt)
+        s.sendall(b"".join(pkts))
         run_at = None
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
