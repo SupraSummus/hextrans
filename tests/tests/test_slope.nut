@@ -12,10 +12,9 @@ function test_slope_to_dir()
 	// slope.to_dir(sl) returns the ribi that walks UP the slope — see
 	// ribi_type(slope_t::type) in ribi.cc.  Each of the 6 hex axis edges
 	// carries a ribi mapping shared by its narrow (2-corner) and wide
-	// (4-corner) variants.  The 2 legacy square diagonals (slope.east /
-	// slope.west) keep their projection onto the closest hex direction.
-	// Flat, the 6 single-corner raises, and any other multi-corner
-	// slope map to dir.none.
+	// (4-corner) variants.  Flat, the 6 single-corner raises, and any
+	// other multi-corner slope, the legacy square diagonals slope.east
+	// and slope.west among them, map to dir.none.
 	local edges = {}
 	edges[slope.north_narrow]   <- { dir = dir.south,     wide = slope.north_wide }
 	edges[slope.south_narrow]   <- { dir = dir.north,     wide = slope.south_wide }
@@ -29,8 +28,6 @@ function test_slope_to_dir()
 		expected[sl]      <- e.dir
 		expected[e.wide]  <- e.dir
 	}
-	expected[slope.east]     <- dir.northwest  // W corners raised → uphill = NW hex edge (legacy)
-	expected[slope.west]     <- dir.southeast  // E corners raised → uphill = SE hex edge (legacy)
 
 	foreach (sl, d in expected) {
 		ASSERT_EQUAL(slope.to_dir(sl), d)

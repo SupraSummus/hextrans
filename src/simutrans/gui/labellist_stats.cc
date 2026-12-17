@@ -96,9 +96,9 @@ const label_t* labellist_stats_t::get_label() const
 }
 
 
-void labellist_stats_t::map_rotate90( const map_shape_t &from )
+void labellist_stats_t::map_rotate_one_step( const map_shape_t &from )
 {
-	label_pos.rotate90( from );
+	label_pos.rotate_one_step( from );
 }
 
 

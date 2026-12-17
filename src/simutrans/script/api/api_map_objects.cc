@@ -423,7 +423,9 @@ static SQInteger roadsign_get_dirs(HSQUIRRELVM vm)
 
 static sint32 roadsign_get_state(roadsign_t* rs)
 {
-	return rs->get_state();
+	// a traffic light's axis as the script sees it, turned back
+	const uint8 state = rs->get_state();
+	return rs->get_desc()->is_traffic_light() ? roadsign_t::turned_light_state(state, 6 - coordinate_transform_t::get_rotation()) : state;
 }
 
 // depot

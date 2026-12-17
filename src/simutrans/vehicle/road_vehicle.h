@@ -28,7 +28,7 @@ protected:
 public:
 	void enter_tile(grund_t*) OVERRIDE;
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	void calc_disp_lane(bool is_overtaking);
 

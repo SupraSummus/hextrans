@@ -214,10 +214,10 @@ void bruecke_t::cleanup( player_t *player2 )
 }
 
 
-void bruecke_t::rotate90()
+void bruecke_t::rotate_one_step()
 {
 	set_yoff(0);
-	obj_t::rotate90();
+	obj_t::rotate_one_step();
 	img = bridge_desc_t::rotate60( img );
 }
 

@@ -125,7 +125,7 @@ public:
 	 * Adjust target coordinates.
 	 * Must be called after factories have been rotated!
 	 */
-	void rotate90( const map_shape_t &from );
+	void rotate_one_step( const map_shape_t &from );
 
 	/**
 	 * Calculates transport revenue per tile and freight unit.

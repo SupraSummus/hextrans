@@ -93,7 +93,7 @@ public:
 
 	const koord3d_vector_t &get_route() const { return route; }
 
-	void rotate90( const map_shape_t &from ) { route.rotate90( from ); }
+	void rotate_one_step( const map_shape_t &from ) { route.rotate_one_step( from ); }
 
 
 	bool is_contained(const koord3d &k) const { return route.is_contained(k); }

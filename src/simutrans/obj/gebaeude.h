@@ -89,7 +89,7 @@ public:
 	gebaeude_t(koord3d pos,player_t *player, const building_tile_desc_t *t);
 	virtual ~gebaeude_t();
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	void add_alter(uint32 a);
 

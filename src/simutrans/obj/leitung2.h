@@ -85,7 +85,7 @@ public:
 	void cleanup(player_t *) OVERRIDE;
 
 	// for map rotation
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	typ get_typ() const OVERRIDE { return leitung; }
 

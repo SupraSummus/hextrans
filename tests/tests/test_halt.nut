@@ -203,9 +203,8 @@ function ASSERT_DOCK_LINE(k, face, len, layout)
 // A harbour on a shore slope of each hex direction builds along the line of
 // water the slope faces.  pak64's rampShipStop (1 tile, 4 layouts),
 // FreightShipStop (1 tile, 16 layouts), ShipStop (2 tiles) and LargeShipStop
-// (4 tiles) cover the footprint going back to the shore tile for N and NW and
-// the one-tile dock on the NE-SW axis; a longer dock cannot run NE-SW
-// because the footprint has no third axis, and is refused.
+// (4 tiles) cover the footprint going back to the shore tile for N, NE and
+// NW, and the NE and SW faces, whose images are those of N and S.
 function test_halt_build_harbour_all_directions()
 {
 	local pl = player_x(0)
@@ -221,22 +220,14 @@ function test_halt_build_harbour_all_directions()
 				// 16 layouts: the same orientations with the "end" bits set
 				layout = f[2] < 2 ? 15 - f[2] : 9 - f[2]
 			}
-			local across = (face == dir.northeast || face == dir.southwest)
-
 			set_dock_water(pl, k, face, max(len, 1), cl_water)
 			ASSERT_EQUAL(command_x.set_slope(pl, k, f[1]), null)
 
-			if (len > 0 && across) {
-				ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, name), "A dock longer than one tile cannot run NE-SW yet.")
-				ASSERT_EQUAL(count_buildings_around(k), 0)
-			}
-			else {
-				ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, name), null)
-				ASSERT_DOCK_LINE(k, face, len, layout)
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, name), null)
+			ASSERT_DOCK_LINE(k, face, len, layout)
 
-				ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
-				ASSERT_EQUAL(count_buildings_around(k), 0)
-			}
+			ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
+			ASSERT_EQUAL(count_buildings_around(k), 0)
 
 			ASSERT_EQUAL(command_x.set_slope(pl, k, slope.flat), null)
 			set_dock_water(pl, k, face, max(len, 1), cl_mediterran)
@@ -424,8 +415,7 @@ function test_halt_build_flat_dock_occupied()
 
 // A flat dock on a beach facing each hex direction: LakeShipStop is one tile,
 // TEST_FLAT_DOCK_1x3 (tests/test-pak) three.  The long one builds along the
-// line of water for S, SE, N and NW, N and NW with the building starting at
-// the far end, and is refused for NE and SW.
+// line of water, for N, NE and NW with the building starting at the far end.
 function test_halt_build_flat_dock_all_directions()
 {
 	local pl = player_x(0)
@@ -436,49 +426,18 @@ function test_halt_build_flat_dock_all_directions()
 
 		foreach (side, f in dock_faces()) {
 			local face = f[0]
-			local across = (face == dir.northeast || face == dir.southwest)
-
 			set_dock_water(pl, k, face, max(len, 1), cl_water)
 
-			if (len > 0 && across) {
-				ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, name), "A dock longer than one tile cannot run NE-SW yet.")
-				ASSERT_EQUAL(count_buildings_around(k), 0)
-			}
-			else {
-				ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, name), null)
-				ASSERT_DOCK_LINE(k, face, len, side)
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, name), null)
+			ASSERT_DOCK_LINE(k, face, len, side)
 
-				ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
-				ASSERT_EQUAL(count_buildings_around(k), 0)
-			}
+			ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
+			ASSERT_EQUAL(count_buildings_around(k), 0)
 
 			set_dock_water(pl, k, face, max(len, 1), cl_mediterran)
 			RESET_ALL_PLAYER_FUNDS()
 		}
 	}
-}
-
-
-// Water on a NE-SW side does not make a flat dock ambiguous when it cannot be
-// built there: with water NE and S, a 3-tile dock goes S.
-function test_halt_build_flat_dock_skips_third_axis()
-{
-	local pl = player_x(0)
-	local k = coord3d(8, 8, 0)
-
-	set_dock_water(pl, k, dir.northeast, 2, cl_water)
-	set_dock_water(pl, k, dir.south, 2, cl_water)
-
-	{
-		ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, "TEST_FLAT_DOCK_1x3"), null)
-		ASSERT_DOCK_LINE(k, dir.south, 2, 0)
-	}
-
-	// clean up
-	ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
-	set_dock_water(pl, k, dir.northeast, 2, cl_mediterran)
-	set_dock_water(pl, k, dir.south, 2, cl_mediterran)
-	RESET_ALL_PLAYER_FUNDS()
 }
 
 

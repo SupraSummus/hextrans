@@ -188,10 +188,10 @@ void leitung_t::cleanup(player_t *player)
 /**
  * called during map rotation
  */
-void leitung_t::rotate90()
+void leitung_t::rotate_one_step()
 {
-	obj_t::rotate90();
-	ribi = ribi_t::rotate_for_map_rotate90(ribi );
+	obj_t::rotate_one_step();
+	ribi = ribi_t::rotate60(ribi );
 }
 
 

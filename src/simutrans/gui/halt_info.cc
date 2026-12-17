@@ -1073,9 +1073,9 @@ bool halt_info_t::action_triggered( gui_action_creator_t *comp, value_t )
 }
 
 
-void halt_info_t::map_rotate90( const map_shape_t &from )
+void halt_info_t::map_rotate_one_step( const map_shape_t &from )
 {
-	view.map_rotate90( from );
+	view.map_rotate_one_step( from );
 }
 
 

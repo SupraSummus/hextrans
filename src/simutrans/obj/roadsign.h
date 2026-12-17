@@ -108,6 +108,14 @@ public:
 	void set_state(signalstate z) {state = z; calc_image();}
 	signalstate get_state() { return (signalstate)state; }
 
+	/// A traffic light's @p state after @p steps 60° steps of the map:
+	/// states 0, 1, 2 are N-S, SE-NW and NE-SW green, 3, 4, 5 their yellow,
+	/// and a step takes each axis to the next but one.
+	static uint8 turned_light_state(uint8 state, uint8 steps)
+	{
+		return state < 6 ? state - state % 3 + (state + 2 * steps) % 3 : state;
+	}
+
 	typ get_typ() const OVERRIDE { return roadsign; }
 	const char* get_name() const OVERRIDE { return "Roadsign"; }
 
@@ -215,7 +223,7 @@ public:
 
 	void rdwr(loadsave_t *file) OVERRIDE;
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	// subtracts cost
 	void cleanup(player_t *player) OVERRIDE;

@@ -250,7 +250,7 @@ public:
 	/**
 	 * called during map rotation
 	 */
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	/**
 	* book statistics - is called very often and therefore inline

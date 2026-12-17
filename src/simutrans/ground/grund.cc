@@ -441,20 +441,20 @@ void grund_t::sort_trees()
 }
 
 
-void grund_t::rotate90()
+void grund_t::rotate_one_step()
 {
-	pos.rotate90( welt->get_map_shape() );
+	pos.rotate_one_step( welt->get_map_shape() );
 	slope = slope_t::rotate60( slope );
 	// then rotate the things on this tile
 	if (obj_count() == 254) {
-		dbg->warning("grund_t::rotate90()", "Too many stuff on (%s)", pos.get_str());
+		dbg->warning("grund_t::rotate_one_step()", "Too many stuff on (%s)", pos.get_str());
 	}
 	// movers go back in the order they entered, sorted by their turned lanes and headings
 	obj_t *movers[254];
 	const uint8 moving = objlist.take_moving(movers);
 	uint8 trees = 0, offset = 0;
 	for(  uint8 i=0;  i<objlist.get_top();  i++  ) {
-		obj_bei(i)->rotate90();
+		obj_bei(i)->rotate_one_step();
 		if (obj_bei(i)->get_typ() == obj_t::baum) {
 			static_cast<baum_t *>(obj_bei(i))->calc_off( get_grund_hang() );
 			trees++;
@@ -466,20 +466,20 @@ void grund_t::rotate90()
 		objlist.sort_trees(offset-trees+1u, trees);
 	}
 	for(  uint8 i=0;  i<moving;  i++  ) {
-		movers[i]->rotate90();
+		movers[i]->rotate_one_step();
 		objlist.add( movers[i] );
 	}
 }
 
 
 // after processing the last tile, we recalculate the hashes of the ground texts
-void grund_t::finish_rotate90()
+void grund_t::finish_rotate_one_step()
 {
 	inthashtable_tpl<uint64, char*> ground_texts_rotating;
 	// first get the old hashes
 	for(auto iter : ground_texts) {
 		koord3d k = get_ground_koord3d_key( iter.key );
-		k.rotate90( welt->get_map_shape() );
+		k.rotate_one_step( welt->get_map_shape() );
 		ground_texts_rotating.put( get_ground_text_key(k), iter.value );
 	}
 	ground_texts.clear();

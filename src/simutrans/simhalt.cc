@@ -346,8 +346,7 @@ void haltestelle_t::recalc_basis_pos()
 		}
 	}
 
-	koord3d cent;
-	cent = koord3d((sint16)(cent_x / level_sum), (sint16)(cent_y / level_sum), (sint8)(cent_z / level_sum));
+	koord3d cent(hex_round(cent_x, cent_y, (sint64)level_sum), (sint8)(cent_z / (sint64)level_sum));
 	if (!welt->lookup(cent)) {
 		// no ground for label? Put on surface
 		cent = welt->lookup_kartenboden(cent.get_2d())->get_pos();
@@ -617,9 +616,9 @@ haltestelle_t::~haltestelle_t()
 }
 
 
-void haltestelle_t::rotate90( const map_shape_t &from )
+void haltestelle_t::rotate_one_step( const map_shape_t &from )
 {
-	init_pos.rotate90( from );
+	init_pos.rotate_one_step( from );
 
 	// rotate cargo (good) destinations
 	// iterate over all different categories
@@ -629,7 +628,7 @@ void haltestelle_t::rotate90( const map_shape_t &from )
 			for (size_t j = warray.get_count(); j-- != 0;) {
 				ware_t& ware = warray[j];
 				if(ware.amount>0) {
-					ware.rotate90( from );
+					ware.rotate_one_step( from );
 				}
 				else {
 					// empty => remove

@@ -139,9 +139,9 @@ void pillar_t::rdwr(loadsave_t *file)
 }
 
 
-void pillar_t::rotate90()
+void pillar_t::rotate_one_step()
 {
-	obj_t::rotate90();
+	obj_t::rotate_one_step();
 
 	// may need to hide/show asymmetric pillars
 	// this is done now in calc_image, which is called after karte_t::rotate anyway

@@ -167,11 +167,11 @@ void simlinemgmt_t::finish_rd()
 }
 
 
-void simlinemgmt_t::rotate90( const map_shape_t &from )
+void simlinemgmt_t::rotate_one_step( const map_shape_t &from )
 {
 	for(linehandle_t const i : all_managed_lines) {
 		if (schedule_t* const schedule = i->get_schedule()) {
-			schedule->rotate90( from );
+			schedule->rotate_one_step( from );
 		}
 	}
 }

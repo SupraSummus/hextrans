@@ -296,10 +296,15 @@ public:
 	/// A script names a building by its layout and footprint corner as it
 	/// sees the map (script_api::coordinate_transform_t); these give the world's.
 	uint8 world_layout(const building_desc_t *desc, uint8 layout) const;
-	/// 60° steps the map turned since the script started, 0 for a player
+	/// 60° steps the map has turned since rotation 0, in which a script
+	/// sees it; 0 for a player, who names tiles as the screen shows them
 	uint8 script_steps() const;
 	/// The origin of @p desc in world layout @p layout named by @p corner.
 	koord footprint_origin(koord corner, const building_desc_t *desc, uint8 layout) const;
+	/// The tiles a drag from @p start to @p end covers, the axial rectangle
+	/// between them as the caller sees the map (footprint_t::rectangle);
+	/// @p origin gets its tile (0, 0).
+	footprint_t drag_area(koord start, koord end, koord &origin) const;
 
 	uint8  command_flags; // only shift and control
 	uint16 command_key;// key to toggle action for this function

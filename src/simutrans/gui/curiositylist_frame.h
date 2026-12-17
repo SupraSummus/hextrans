@@ -42,7 +42,7 @@ public:
 
 	bool action_triggered(gui_action_creator_t*, value_t) OVERRIDE;
 
-	void map_rotate90( const map_shape_t & ) OVERRIDE { fill_list(); }
+	void map_rotate_one_step( const map_shape_t & ) OVERRIDE { fill_list(); }
 
 	void rdwr(loadsave_t* file) OVERRIDE;
 

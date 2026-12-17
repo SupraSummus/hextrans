@@ -195,7 +195,7 @@ void rolldown_all_win();
 
 bool top_win(const gui_frame_t *ig, bool keep_rollup=false  );
 void display_all_win();
-void win_rotate90( const map_shape_t &from );
+void win_rotate_one_step( const map_shape_t &from );
 
 void win_display_flush(double konto); // draw the frame and all windows
 

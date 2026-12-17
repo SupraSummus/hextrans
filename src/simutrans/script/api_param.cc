@@ -26,7 +26,7 @@ namespace script_api {
 	karte_ptr_t welt;
 
 // rotation handling
-	void rotate90() { coordinate_transform_t::rotate90(); }
+	void rotate_one_step() { coordinate_transform_t::rotate_one_step(); }
 	void new_world() { coordinate_transform_t::new_world(); }
 
 	uint8 coordinate_transform_t::rotation = coordinate_transform_t::invalid_rotation;
@@ -58,6 +58,11 @@ namespace script_api {
 		}
 	}
 
+	map_shape_t coordinate_transform_t::map_shape()
+	{
+		return welt->get_map_shape().rotated(-(int)get_rotation());
+	}
+
 	void coordinate_transform_t::koord_sq2w(koord &k)
 	{
 		// do not transform koord::invalid
@@ -65,7 +70,7 @@ namespace script_api {
 			return;
 		}
 		if (const uint8 steps = get_rotation()) {
-			k = welt->get_map_shape().rotated(-(int)steps).rotate_tile(k, steps);
+			k = map_shape().rotate_tile(k, steps);
 		}
 	}
 

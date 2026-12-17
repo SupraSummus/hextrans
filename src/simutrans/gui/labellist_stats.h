@@ -45,7 +45,7 @@ public:
 	*/
 	void draw(scr_coord offset) OVERRIDE;
 
-	void map_rotate90( const map_shape_t & );
+	void map_rotate_one_step( const map_shape_t & );
 
 	bool is_valid() const OVERRIDE;
 

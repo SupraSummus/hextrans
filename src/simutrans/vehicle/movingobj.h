@@ -47,7 +47,7 @@ protected:
 	void calc_image() OVERRIDE;
 
 public:
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	static bool register_desc(groundobj_desc_t *desc);
 	static bool successfully_loaded();

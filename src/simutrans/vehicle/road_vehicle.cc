@@ -65,9 +65,9 @@ road_vehicle_t::road_vehicle_t(loadsave_t *file, bool is_first, bool is_last) : 
 }
 
 
-void road_vehicle_t::rotate90()
+void road_vehicle_t::rotate_one_step()
 {
-	vehicle_t::rotate90();
+	vehicle_t::rotate_one_step();
 	calc_disp_lane(cnv && cnv->is_overtaking());
 }
 

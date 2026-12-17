@@ -27,19 +27,19 @@
 #include <cmath>
 
 
-void vehicle_t::rotate90()
+void vehicle_t::rotate_one_step()
 {
-	vehicle_base_t::rotate90();
-	previous_direction = ribi_t::rotate_for_map_rotate90(previous_direction );
-	last_stop_pos.rotate90( welt->get_map_shape() );
+	vehicle_base_t::rotate_one_step();
+	previous_direction = ribi_t::rotate60(previous_direction );
+	last_stop_pos.rotate_one_step( welt->get_map_shape() );
 }
 
 
-void vehicle_t::rotate90_freight_destinations(const map_shape_t &from)
+void vehicle_t::rotate_freight_destinations(const map_shape_t &from)
 {
 	// now rotate the freight
 	for(ware_t & tmp : fracht) {
-		tmp.rotate90(from);
+		tmp.rotate_one_step(from);
 	}
 }
 

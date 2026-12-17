@@ -85,17 +85,17 @@ void ai_goods_t::new_year()
 
 
 
-void ai_goods_t::rotate90( const map_shape_t &from )
+void ai_goods_t::rotate_one_step( const map_shape_t &from )
 {
-	player_t::rotate90( from );
+	player_t::rotate_one_step( from );
 
 	// rotate places
-	platz1.rotate90( from );
-	platz2.rotate90( from );
+	platz1.rotate_one_step( from );
+	platz2.rotate_one_step( from );
 	// the sizes are signed extents along an axis, which turn without a shift
 	size1 = hex_axial_rotate( size1, 1 );
 	size2 = hex_axial_rotate( size2, 1 );
-	harbour.rotate90( from );
+	harbour.rotate_one_step( from );
 }
 
 
@@ -573,10 +573,8 @@ bool ai_goods_t::create_ship_transport_vehicle(fabrik_t *qfab, int vehicle_count
 		return false;
 	}
 	gr->obj_loesche_alle(this);
-	// try to built dock; the tool builds more than one tile only where a footprint follows the water
-	const ribi_t::ribi water_dir = ribi_t::backward(ribi_type(gr->get_grund_hang()));
-	const sint16 max_length = tool_build_station_t::dock_footprint_missing(water_dir, 1) ? 1 : 0;
-	const building_desc_t* h = hausbauer_t::get_random_station(building_desc_t::dock, water_wt, welt->get_timeline_year_month(), haltestelle_t::WARE, max_length);
+	// try to built dock
+	const building_desc_t* h = hausbauer_t::get_random_station(building_desc_t::dock, water_wt, welt->get_timeline_year_month(), haltestelle_t::WARE);
 	if(h==NULL  ||  !call_general_tool(TOOL_BUILD_STATION, platz1, h->get_name())) {
 		return false;
 	}

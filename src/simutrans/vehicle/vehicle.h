@@ -90,7 +90,7 @@ public:
 
 	convoi_t *get_convoi() const { return cnv; }
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 
 	/**
@@ -192,7 +192,7 @@ public:
 	/**
 	 * Rotate freight target coordinates, has to be called after rotating factories.
 	 */
-	void rotate90_freight_destinations(const map_shape_t &from);
+	void rotate_freight_destinations(const map_shape_t &from);
 
 	/**
 	* Calculate the total quantity of goods moved

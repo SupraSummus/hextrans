@@ -153,7 +153,7 @@ public:
 	/// At either end of a journey the object goes straight through.
 	void calc_way_edge_heights(const grund_t *gr, sint8 &h_in, sint8 &h_out) const;
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	/// Direction through a tile for the displacement @p start -> @p ende;
 	/// what calc_set_direction() stores in `direction`.

@@ -97,7 +97,7 @@ koord3d news_loc::get_weltpos(bool)
 }
 
 
-void news_loc::map_rotate90( const map_shape_t &from )
+void news_loc::map_rotate_one_step( const map_shape_t &from )
 {
-	view.map_rotate90( from );
+	view.map_rotate_one_step( from );
 }

@@ -52,8 +52,8 @@ public:
 	/// recalculates the water-specific ribis for this and all neighbouring water tiles
 	void recalc_water_neighbours();
 
-	/// @copydoc grund_t::rotate90
-	void rotate90() OVERRIDE;
+	/// @copydoc grund_t::rotate_one_step
+	void rotate_one_step() OVERRIDE;
 
 	ribi_t::ribi get_canal_ribi() const { return canal_ribi; }
 	ribi_t::ribi get_display_ribi() const { return display_ribi; }

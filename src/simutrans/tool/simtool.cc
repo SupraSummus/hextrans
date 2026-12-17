@@ -152,11 +152,6 @@ static const char *const NOTICE_UNSUITABLE_GROUND = "No suitable ground!";
 static const char *const NOTICE_TILE_FULL = "Tile not empty.";
 
 /**
- * Message returned for a dock longer than one tile that would have to run along the NE-SW axis.
- */
-static const char *const NOTICE_DOCK_NESW_LENGTH = "A dock longer than one tile cannot run NE-SW yet.";
-
-/**
  * Message returned when a company tries to make a public way when public ways are disabled.
  */
 static const char *const NOTICE_DISABLED_PUBLIC_WAY = "Not allowed to make publicly owned ways!";
@@ -266,6 +261,23 @@ void open_error_msg_win(const char* error)
 }
 
 
+// A choice a tool makes itself among the edges or layouts of a tile goes in
+// the order the map had at rotation 0, so it turns with the map.
+
+// Edge i of a tile in that order (a sign's first direction, a platform's side).
+static ribi_t::ribi rotation0_edge(uint8 i)
+{
+	return ribi_t::nesw[(i + world()->get_settings().get_rotation()) % 6];
+}
+
+
+// Layout @p layout of @p desc in that order.
+static uint8 rotation0_layout(const building_desc_t *desc, uint8 layout)
+{
+	return desc->get_turned_layout(layout, world()->get_settings().get_rotation());
+}
+
+
 /**
  * Whether @p fits holds for @p layout of @p desc, or, with @p try_others,
  * for the first layout of another footprint, which then goes to @p layout.
@@ -279,8 +291,9 @@ static bool fit_layout(const building_desc_t *desc, int &layout, bool try_others
 	uint8 first[3];
 	const uint8 n = try_others ? desc->get_footprint_layouts(first) : 0;
 	for(  uint8 i = 0;  i < n;  i++  ) {
-		if(  desc->get_footprint(first[i]) != desc->get_footprint(layout)  &&  fits(first[i])  ) {
-			layout = first[i];
+		const uint8 l = rotation0_layout(desc, first[i]);
+		if(  desc->get_footprint(l) != desc->get_footprint(layout)  &&  fits(l)  ) {
+			layout = l;
 			return true;
 		}
 	}
@@ -1333,7 +1346,8 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 			return NOTICE_TILE_FULL;
 		}
 
-		if(  !welt->is_within_limits(k+koord(1,1))  ||  !welt->is_within_limits(k+koord(-1,-1))) {
+		// all six neighbours on the map
+		if(  welt->get_edge_distance(k) < 1  ) {
 			return "Zu nah am Kartenrand";
 		}
 
@@ -2088,37 +2102,34 @@ uint8 tool_set_climate_t::is_valid_pos(player_t *player, const koord3d &, const 
 
 void tool_set_climate_t::mark_tiles(player_t *, const koord3d &start, const koord3d &end)
 {
-	koord k1, k2;
-	k1.x = start.x < end.x ? start.x : end.x;
-	k1.y = start.y < end.y ? start.y : end.y;
-	k2.x = start.x + end.x - k1.x;
-	k2.y = start.y + end.y - k1.y;
-	koord k;
-	for(  k.x = k1.x;  k.x <= k2.x;  k.x++  ) {
-		for(  k.y = k1.y;  k.y <= k2.y;  k.y++  ) {
-			grund_t *gr = welt->lookup_kartenboden( k );
-
-			zeiger_t *marker = new zeiger_t(gr->get_pos(), NULL );
-
-			const slope_t::type grund_hang = gr->get_grund_hang();
-			const slope_t::type weg_hang = gr->get_weg_hang();
-			// Combine ground + way slopes per-corner across all 6 hex
-			// vertices; `get_marker_image` still builds a square-era
-			// `% 27` key from the result.
-			const slope_t::type hang = encode_corners_hex(
-				max(corner_e (grund_hang), corner_e (weg_hang)),
-				max(corner_se(grund_hang), corner_se(weg_hang)),
-				max(corner_sw(grund_hang), corner_sw(weg_hang)),
-				max(corner_w (grund_hang), corner_w (weg_hang)),
-				max(corner_nw(grund_hang), corner_nw(weg_hang)),
-				max(corner_ne(grund_hang), corner_ne(weg_hang)));
-			marker->set_foreground_image( ground_desc_t::get_marker_image(hang, false) );
-			marker->set_image( ground_desc_t::get_marker_image(hang, true) );
-
-			marker->mark_image_dirty( marker->get_image(), 0 );
-			gr->obj_add( marker );
-			marked.insert( marker );
+	koord origin;
+	const footprint_t area = drag_area(start.get_2d(), end.get_2d(), origin);
+	for(  koord d : area  ) {
+		grund_t *gr = welt->lookup_kartenboden( origin + d );
+		if(  !gr  ) {
+			continue;
 		}
+
+		zeiger_t *marker = new zeiger_t(gr->get_pos(), NULL );
+
+		const slope_t::type grund_hang = gr->get_grund_hang();
+		const slope_t::type weg_hang = gr->get_weg_hang();
+		// Combine ground + way slopes per-corner across all 6 hex
+		// vertices; `get_marker_image` still builds a square-era
+		// `% 27` key from the result.
+		const slope_t::type hang = encode_corners_hex(
+			max(corner_e (grund_hang), corner_e (weg_hang)),
+			max(corner_se(grund_hang), corner_se(weg_hang)),
+			max(corner_sw(grund_hang), corner_sw(weg_hang)),
+			max(corner_w (grund_hang), corner_w (weg_hang)),
+			max(corner_nw(grund_hang), corner_nw(weg_hang)),
+			max(corner_ne(grund_hang), corner_ne(weg_hang)));
+		marker->set_foreground_image( ground_desc_t::get_marker_image(hang, false) );
+		marker->set_image( ground_desc_t::get_marker_image(hang, true) );
+
+		marker->mark_image_dirty( marker->get_image(), 0 );
+		gr->obj_add( marker );
+		marked.insert( marker );
 	}
 }
 
@@ -2135,72 +2146,61 @@ const char *tool_set_climate_t::do_work( player_t *player, const koord3d &start,
 
 	int n = 0; // tiles altered
 	climate cl = (climate)value;
-	koord k1, k2;
-	if(  end == koord3d::invalid  ) {
-		k1.x = k2.x = start.x;
-		k1.y = k2.y = start.y;
-	}
-	else {
-		k1.x = start.x < end.x ? start.x : end.x;
-		k1.y = start.y < end.y ? start.y : end.y;
-		k2.x = start.x + end.x - k1.x;
-		k2.y = start.y + end.y - k1.y;
-	}
-	koord k;
-	for(  k.x = k1.x;  k.x <= k2.x;  k.x++  ) {
-		for(  k.y = k1.y;  k.y <= k2.y;  k.y++  ) {
-			if(  grund_t *gr=welt->lookup_kartenboden(k)  ) {
-				if(  cl != water_climate  ) {
-					bool ok = true;
-					if(  gr->is_water()  ) {
-						// HEX-PORT: min_hgt is the tile's lowest hex corner =
-						// the water surface elevation for a fully-submerged
-						// tile.  Replaces the old shim's NW-corner-via-grid
-						// read.  Neighbour check is "neighbour's lowest
-						// corner is at or above the water surface".
-						const sint8 hgt = welt->min_hgt(k);
-						ok = welt->get_water_hgt(k) == hgt  &&  welt->is_plan_height_changeable( k.x, k.y );
-						for(  size_t i = 0 ;  i < lengthof(koord::neighbours) && ok ;  i++  ) {
-							koord k_neighbour(k + koord::neighbours[i]);
-							if(  welt->is_within_limits(k_neighbour)  ) {
-								ok = welt->min_hgt(k_neighbour) >= hgt;
-							}
-						}
-						if(  ok  ) {
-							gr->obj_loesche_alle( NULL );
-							welt->set_water_hgt_nocheck( k, hgt - 1 );
-							welt->access(k)->correct_water();
-						}
-					}
-					if(  ok  ) {
-						welt->set_climate( k, cl, true );
-						minimap_t::get_instance()->calc_map_pixel( k );
-						n ++;
-					}
-				}
-				else if(  !gr->is_water()  &&  gr->get_grund_hang() == slope_t::flat  &&  welt->is_plan_height_changeable( k.x, k.y )  ) {
-					bool ok = true;
-					for(  size_t i = 0 ;  i < lengthof(koord::neighbours);  i++  ) {
-						grund_t *gr2 = welt->lookup_kartenboden( k + koord::neighbours[i] );
-						if(  gr2  &&  ok  ) {
-							ok = gr2->get_pos().z >= gr->get_pos().z;
+	koord origin;
+	const footprint_t area = drag_area(start.get_2d(), end == koord3d::invalid ? start.get_2d() : end.get_2d(), origin);
+	for(  koord d : area  ) {
+		const koord k = origin + d;
+		if(  grund_t *gr=welt->lookup_kartenboden(k)  ) {
+			if(  cl != water_climate  ) {
+				bool ok = true;
+				if(  gr->is_water()  ) {
+					// HEX-PORT: min_hgt is the tile's lowest hex corner =
+					// the water surface elevation for a fully-submerged
+					// tile.  Replaces the old shim's NW-corner-via-grid
+					// read.  Neighbour check is "neighbour's lowest
+					// corner is at or above the water surface".
+					const sint8 hgt = welt->min_hgt(k);
+					ok = welt->get_water_hgt(k) == hgt  &&  welt->is_plan_height_changeable( k.x, k.y );
+					for(  size_t i = 0 ;  i < lengthof(koord::neighbours) && ok ;  i++  ) {
+						koord k_neighbour(k + koord::neighbours[i]);
+						if(  welt->is_within_limits(k_neighbour)  ) {
+							ok = welt->min_hgt(k_neighbour) >= hgt;
 						}
 					}
 					if(  ok  ) {
 						gr->obj_loesche_alle( NULL );
-						welt->set_water_hgt_nocheck( k, gr->get_pos().z );
+						welt->set_water_hgt_nocheck( k, hgt - 1 );
 						welt->access(k)->correct_water();
-						welt->set_climate( k, water_climate, true );
-						minimap_t::get_instance()->calc_map_pixel( k );
-						n ++;
 					}
 				}
-
+				if(  ok  ) {
+					welt->set_climate( k, cl, true );
+					minimap_t::get_instance()->calc_map_pixel( k );
+					n ++;
+				}
 			}
+			else if(  !gr->is_water()  &&  gr->get_grund_hang() == slope_t::flat  &&  welt->is_plan_height_changeable( k.x, k.y )  ) {
+				bool ok = true;
+				for(  size_t i = 0 ;  i < lengthof(koord::neighbours);  i++  ) {
+					grund_t *gr2 = welt->lookup_kartenboden( k + koord::neighbours[i] );
+					if(  gr2  &&  ok  ) {
+						ok = gr2->get_pos().z >= gr->get_pos().z;
+					}
+				}
+				if(  ok  ) {
+					gr->obj_loesche_alle( NULL );
+					welt->set_water_hgt_nocheck( k, gr->get_pos().z );
+					welt->access(k)->correct_water();
+					welt->set_climate( k, water_climate, true );
+					minimap_t::get_instance()->calc_map_pixel( k );
+					n ++;
+				}
+			}
+
 		}
 	}
 	if(n>0) {
-		player_t::book_construction_costs(player, welt->get_settings().cst_alter_climate * n, k, ignore_wt);
+		player_t::book_construction_costs(player, welt->get_settings().cst_alter_climate * n, start.get_2d(), ignore_wt);
 	}
 	return NULL;
 }
@@ -4584,17 +4584,6 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 	return NULL;
 }
 
-/**
- * building_desc_t knows a rectangle and its transpose, so a footprint runs
- * along N-S or SE-NW only; a one-tile dock needs none (AGENTS.md, "Engine
- * encoding leads the pakset").
- */
-bool tool_build_station_t::dock_footprint_missing(ribi_t::ribi water_dir, int len)
-{
-	return len > 0  &&  ribi_t::straight_axis(water_dir) == ribi_t::northeast;
-}
-
-
 /* build a dock either small or large */
 const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3d pos, const building_desc_t *desc)
 {
@@ -4616,9 +4605,6 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 	// check, if we can build here ...
 	if(!slope_t::is_axis_slope(hang)) {
 		return "Dock must be built on single slope!";
-	}
-	else if(dock_footprint_missing(water_dir, len)) {
-		return NOTICE_DOCK_NESW_LENGTH;
 	}
 	else {
 		// iterate up to max(len,1) to ensure that there is at least one tile of water
@@ -4678,11 +4664,9 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 	gr->obj_loesche_alle(player);
 
 	int layout = ribi_t::ribi_to_layout(water_dir);
-	koord bau_pos = k;
-	if(  layout>=2  ) {
-		// the footprint runs from the far end of the dock back to the shore tile
-		bau_pos = last_k;
-	}
+	// the footprint starts at its northmost tile: the far end of a dock
+	// on water to the N, NE or NW
+	const koord bau_pos = (water_dir & ribi_t::upper_half) ? last_k : k;
 	// neighbouring dock tiles, along the shore
 	koord dx2 = koord::step(ribi_t::northwest);
 	switch(ribi_t::straight_axis(water_dir)) {
@@ -4694,15 +4678,7 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 	// handle 16 layouts
 	bool change_layout = false;
 	if(desc->get_all_layouts()==16) {
-		// the images know only the four N-S and SE-NW orientations, NE and
-		// SW fold the way adjust_layout does for a building with four layouts
-		layout = building_desc_t::fold_ne_sw_layout(layout);
-		if(  layout<2  ) {
-			layout = 15-layout;
-		}
-		else {
-			layout = 9-layout;
-		}
+		layout = desc->get_dock_layout(water_dir, 6);
 		change_layout = true;
 	}
 
@@ -4753,7 +4729,7 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 		// ok, really new stop on this tile then
 		halt = haltestelle_t::create(k, player);
 	}
-	hausbauer_t::build(player, bau_pos, layout, desc, &halt);
+	hausbauer_t::build(player, bau_pos, layout, desc, &halt, water_dir);
 	sint64 costs = -desc->get_price(welt);
 
 	for(  int i=0;  i<=len;  i++  ) {
@@ -4861,10 +4837,6 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 			}
 		}
 
-		if(  dock_footprint_missing(ribi_t::nesw[ii], len)  ) {
-			last_error = NOTICE_DOCK_NESW_LENGTH;
-		}
-
 		// error: then remove this direction
 		if(  last_error  ) {
 			water_dir &= ~ribi_t::nesw[ii];
@@ -4876,29 +4848,26 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 	}
 
 	// now we may have more than one dir left
-	if (rotation == -1  &&  total_dir > 1  &&  !ribi_t::is_single(water_dir & halt_dir) ) {
-		return "More than one possibility to build this dock found.";
+	if (rotation == -1  &&  total_dir > 1) {
+		if(  !ribi_t::is_single(water_dir & halt_dir)  ) {
+			return "More than one possibility to build this dock found.";
+		}
+		// the one next to a stop
+		water_dir &= halt_dir;
 	}
 
 	// remove everything from tile
 	gr->obj_loesche_alle(player);
 
 	koord dx = koord::invalid;
-	koord last_k;
 	uint8 layout = 0; // building orientation
 	halthandle_t halt;
 
-	koord bau_pos = k;
 	for(  uint8 i=0;  i<6;  i++  ) {
 		if(  water_dir & ribi_t::nesw[i]  ) {
 			dx = koord::neighbours[i];
 			halt = test_halt[i];
-			koord last_k = k + dx*len;
 			layout = ribi_t::ribi_to_layout(ribi_t::nesw[i]);
-			if(  layout>=2  ) {
-				// reverse construction in these directions
-				bau_pos = last_k;
-			}
 			if (rotation == layout) {
 				// desired rotation works
 				break;
@@ -4912,18 +4881,15 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 		}
 	}
 
+	const koord last_k = k + dx*len;
+	// the footprint starts at its northmost tile: the far end of a dock
+	// on water to the N, NE or NW
+	const koord bau_pos = (ribi_type(dx) & ribi_t::upper_half) ? last_k : k;
+
 	// handle 16 layouts
 	bool change_layout = false;
 	if(desc->get_all_layouts()==16) {
-		// the images know only the four N-S and SE-NW orientations, NE and
-		// SW fold the way adjust_layout does for a building with four layouts
-		layout = building_desc_t::fold_ne_sw_layout(layout);
-		if(  layout<2  ) {
-			layout = 15-layout;
-		}
-		else {
-			layout = 9-layout;
-		}
+		layout = desc->get_dock_layout(ribi_type(dx), 6);
 		change_layout = true;
 	}
 
@@ -4978,7 +4944,7 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 		halt = haltestelle_t::create(k, player);
 	}
 
-	hausbauer_t::build(player, bau_pos, layout, desc, &halt);
+	hausbauer_t::build(player, bau_pos, layout, desc, &halt, ribi_type(dx));
 	sint64 costs = -desc->get_price(welt);
 
 	for(  int i=0;  i<=len;  i++  ) {
@@ -5003,14 +4969,6 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 		halt->recalc_basis_pos();
 	}
 	return NULL;
-}
-
-// Edge i of a tile in the order the map had at rotation 0: a choice
-// made by that order (a sign's first direction, a platform's side)
-// turns with the map.
-static ribi_t::ribi rotation0_edge(uint8 i)
-{
-	return ribi_t::nesw[(i + world()->get_settings().get_rotation()) % 6];
 }
 
 
@@ -6363,7 +6321,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 	}
 	int rotation;
 	if(  strempty(default_param) || default_param[1]=='#'  ) {
-		rotation = simrand(desc->get_all_layouts());
+		rotation = rotation0_layout(desc, simrand(desc->get_all_layouts()));
 	}
 	else if(  default_param[1]=='A'  ) {
 		if(  desc->get_type()!=building_desc_t::attraction_land  &&  desc->get_type()!=building_desc_t::attraction_city  ) {
@@ -6374,7 +6332,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 			}
 		}
 		else {
-			rotation = simrand(desc->get_all_layouts());
+			rotation = rotation0_layout(desc, simrand(desc->get_all_layouts()));
 		}
 	}
 	else {
@@ -6487,7 +6445,7 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 	}
 
 	if (rotation == -1) {
-		rotation = simrand(fab->get_building()->get_all_layouts() - 1);
+		rotation = rotation0_layout(fab->get_building(), simrand(fab->get_building()->get_all_layouts() - 1));
 	}
 	const building_desc_t *bdesc = fab->get_building();
 	climate_bits cl = ignore_climates ? ALL_CLIMATES : bdesc->get_allowed_climate_bits();
@@ -6673,7 +6631,7 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 		return "";
 	}
 
-	int rotation = (has_factory_param(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), (default_param[1]-'0') % fab->get_building()->get_all_layouts()) : simrand(fab->get_building()->get_all_layouts());
+	int rotation = (has_factory_param(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), (default_param[1]-'0') % fab->get_building()->get_all_layouts()) : rotation0_layout(fab->get_building(), simrand(fab->get_building()->get_all_layouts()));
 
 	// process ignore climates switch
 	climate_bits cl = (has_factory_param(default_param)  &&  default_param[0]=='1') ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
@@ -6969,43 +6927,37 @@ uint8 tool_forest_t::is_valid_pos( player_t *, const koord3d &, const char *&, c
 
 void tool_forest_t::mark_tiles(  player_t *, const koord3d &start, const koord3d &end )
 {
-	koord k1, k2;
-	k1.x = start.x < end.x ? start.x : end.x;
-	k1.y = start.y < end.y ? start.y : end.y;
-	k2.x = start.x + end.x - k1.x;
-	k2.y = start.y + end.y - k1.y;
-
-	koord k;
-	for(  k.x = k1.x;  k.x <= k2.x;  k.x++  ) {
-		for(  k.y = k1.y;  k.y <= k2.y;  k.y++  ) {
-			grund_t *gr = welt->lookup_kartenboden_nocheck( k );
-
-			// use grund_hang only and not weg_hang since the tool only operates on kartenboden.
-			// In particular, dragging the tool across a hill in sliced underground mode
-			// affects the invisible tiles at the top of the hill and not any tunnel tiles.
-			const slope_t::type grund_hang = gr->get_grund_hang();
-
-			zeiger_t *marker = new zeiger_t(gr->get_pos(), NULL );
-			marker->set_foreground_image(ground_desc_t::get_marker_image(grund_hang, false));
-			marker->set_image(           ground_desc_t::get_marker_image(grund_hang, true ));
-
-			marker->mark_image_dirty( marker->get_image(), 0 );
-			gr->obj_add( marker );
-			marked.insert( marker );
+	koord origin;
+	const footprint_t area = drag_area(start.get_2d(), end.get_2d(), origin);
+	for(  koord d : area  ) {
+		grund_t *gr = welt->lookup_kartenboden( origin + d );
+		if(  !gr  ) {
+			continue;
 		}
+
+		// use grund_hang only and not weg_hang since the tool only operates on kartenboden.
+		// In particular, dragging the tool across a hill in sliced underground mode
+		// affects the invisible tiles at the top of the hill and not any tunnel tiles.
+		const slope_t::type grund_hang = gr->get_grund_hang();
+
+		zeiger_t *marker = new zeiger_t(gr->get_pos(), NULL );
+		marker->set_foreground_image(ground_desc_t::get_marker_image(grund_hang, false));
+		marker->set_image(           ground_desc_t::get_marker_image(grund_hang, true ));
+
+		marker->mark_image_dirty( marker->get_image(), 0 );
+		gr->obj_add( marker );
+		marked.insert( marker );
 	}
 }
 
 
 const char *tool_forest_t::do_work( player_t *player, const koord3d &start, const koord3d &end )
 {
-	koord wh, nw;
-	wh.x = abs(end.x-start.x)+1;
-	wh.y = abs(end.y-start.y)+1;
-	nw.x = min(start.x, end.x)+(wh.x/2);
-	nw.y = min(start.y, end.y)+(wh.y/2);
+	koord origin;
+	const footprint_t area = drag_area(start.get_2d(), end.get_2d(), origin);
+	const koord middle = origin + area.at(area.size.x/2, area.size.y/2);
 
-	sint64 costs = tree_builder_t::create_forest( nw, wh, 0, 0, welt->get_size().x, welt->get_size().y );
+	sint64 costs = tree_builder_t::create_forest( middle, area, 0, 0, welt->get_size().x, welt->get_size().y );
 	player_t::book_construction_costs(player, costs * welt->get_settings().cst_remove_tree, end.get_2d(), ignore_wt);
 
 	return NULL;
@@ -8081,7 +8033,7 @@ void tool_rotate90_t::draw_after(scr_coord pos, bool dirty) const
 bool tool_rotate90_t::init( player_t * )
 {
 	if(  !env_t::networkmode  ) {
-		welt->rotate90();
+		welt->rotate();
 		welt->update_map();
 	}
 	return false;

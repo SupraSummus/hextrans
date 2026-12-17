@@ -1071,6 +1071,12 @@ koord tool_t::footprint_origin(koord corner, const building_desc_t *desc, uint8 
 }
 
 
+footprint_t tool_t::drag_area(koord start, koord end, koord &origin) const
+{
+	return footprint_t::rectangle(start, end, script_steps(), origin);
+}
+
+
 bool tool_t::check_valid_pos(koord k) const
 {
 	if (is_grid_tool()) {

@@ -156,7 +156,7 @@ void enlarge_map_frame_t::draw(scr_coord pos, scr_size size)
 {
 	while (welt->get_settings().get_rotation() != sets->get_rotation()) {
 		// map was rotated while we are active ... => rotate too!
-		sets->rotate90();
+		sets->rotate_one_step();
 		update_preview();
 	}
 

@@ -150,12 +150,12 @@ void wasser_t::recalc_water_neighbours()
 }
 
 
-void wasser_t::rotate90()
+void wasser_t::rotate_one_step()
 {
-	grund_t::rotate90();
-	ribi = ribi_t::rotate_for_map_rotate90(ribi);
-	canal_ribi = ribi_t::rotate_for_map_rotate90(canal_ribi);
-	display_ribi = ribi_t::rotate_for_map_rotate90(display_ribi);
+	grund_t::rotate_one_step();
+	ribi = ribi_t::rotate60(ribi);
+	canal_ribi = ribi_t::rotate60(canal_ribi);
+	display_ribi = ribi_t::rotate60(display_ribi);
 }
 
 

@@ -52,7 +52,7 @@ public:
 	 */
 	virtual ~crossing_t();
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	const crossing_desc_t *get_desc() const { return desc; }
 

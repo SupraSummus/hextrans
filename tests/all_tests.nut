@@ -166,7 +166,6 @@ all_tests <- [
 	test_halt_build_flat_dock_in_water,
 	test_halt_build_flat_dock_occupied,
 	test_halt_build_flat_dock_all_directions,
-	test_halt_build_flat_dock_skips_third_axis,
 	test_halt_build_air,
 	test_halt_build_multi_tile,
 	test_halt_build_terminal_stop_all_directions,

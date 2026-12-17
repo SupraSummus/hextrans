@@ -160,18 +160,20 @@ jobs:
         python3 tools/test.py --map --filter-only
         ulimit -St 600
         ./run-automated-tests.sh
-    - name: Run tests on a map turned by 180 degrees
-      # The suite, but tests/rotate-pending.txt, on the 16x16 map and the
-      # tests of tools/test.py --map on the hexagon, both turned first;
-      # the scripts see them unturned.
+    - name: Run tests on a turned map
+      # The suite on the 16x16 map and the tests of tools/test.py --map
+      # on the hexagon, both turned first by
+      # one, two and three 60-degree steps; the scripts see them unturned.
       run: |
         export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
         export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
         ulimit -St 600
-        python3 tools/test.py --rotate --filter-only
-        ./run-automated-tests.sh
-        python3 tools/test.py --rotate --map --filter-only
-        ./run-automated-tests.sh
+        for steps in 1 2 3; do
+          python3 tools/test.py --rotate=$steps --filter-only
+          ./run-automated-tests.sh
+          python3 tools/test.py --rotate=$steps --map --filter-only
+          ./run-automated-tests.sh
+        done
     - name: Run heightfield import test
       # Builds a map from relief images through the engine's
       # -heightfield hook (the new-world dialog's "Load relief" path)

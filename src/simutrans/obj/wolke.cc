@@ -139,12 +139,12 @@ void wolke_t::display_after( int xpos, int ypos, bool extra_param ) const
 
 
 // called during map rotation
-void wolke_t::rotate90()
+void wolke_t::rotate_one_step()
 {
 	// most basic: rotate coordinate
-	obj_t::rotate90();
+	obj_t::rotate_one_step();
 
-	// The offset has no 60° turn (obj_t::rotate90), and factory smoke may
+	// The offset has no 60° turn (obj_t::rotate_one_step), and factory smoke may
 	// come from the wrong tile: let every cloud go.
 	insta_zeit = lifetime;
 }

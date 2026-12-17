@@ -30,6 +30,24 @@ function ASSERT_EQUAL(act, exp)
 
 
 //
+// Turns the map back to rotation 0, where the world's frame is the script's,
+// for a test of what the renderer draws: image slots and ids, render offsets,
+// back walls.  The renderer does not know about rotation, so a turned map
+// draws a road the script built N-S with the images of another axis.
+// Also for a test that grows the map, which keeps the world's D
+// (debug.enlarge_map).  The runner turns the map again after the test
+// (scenario.nut).
+//
+function TURN_TO_WORLD_FRAME()
+{
+	local steps = debug.get_map_rotation()
+	if (steps > 0) {
+		ASSERT_TRUE(debug.rotate_map(6 - steps))
+	}
+}
+
+
+//
 // Announce an engine error that this test is about to provoke on purpose.
 //
 // The runner fails the suite when the log carries an engine script error,

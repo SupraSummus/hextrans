@@ -199,7 +199,7 @@ private:
 	 */
 	uint8 just_in_time = 1; // Overwritten by the value from env_t
 
-	// 60° steps clockwise since creation, 0..5; see rotate90()
+	// 60° steps clockwise since creation, 0..5; see rotate_one_step()
 	uint8 rotation = 0;
 
 	sint16 origin_x = 0, origin_y = 0;
@@ -479,12 +479,12 @@ public:
 	uint8 get_just_in_time() const {return just_in_time;}
 
 	/// One 60° step: the sides permute as map_shape_t::rotated().
-	void rotate90() {
+	void rotate_one_step() {
 		rotation = (rotation+1)%6;
 		const map_shape_t s = get_map_shape().rotated();
 		set_size( s.w, s.h );
 		size_d = s.d;
-		wind_direction = ribi_t::rotate_for_map_rotate90(wind_direction);
+		wind_direction = ribi_t::rotate60(wind_direction);
 	}
 	/// 60° steps clockwise since the map was created, 0..5.
 	uint8 get_rotation() const { return rotation; }

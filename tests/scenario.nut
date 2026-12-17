@@ -27,9 +27,10 @@ if (test_map_file != null) {
 	map.file = test_map_file
 }
 
-// older hand-written filters do not set it
+// 60 degree steps to turn the map by before the tests; older hand-written
+// filters do not set it
 if (!("test_rotate_map" in getroottable())) {
-	::test_rotate_map <- false
+	::test_rotate_map <- 0
 }
 
 if (test_filter_patterns.len() > 0) {
@@ -70,7 +71,14 @@ function run_all_tests()
 	foreach (i,test_func in all_tests) {
 		local func_name = test_func.getinfos().name
 		print("[" + (num_tests_done+1) + "/" + num_tests + "] " + func_name)
+		local rotation = debug.get_map_rotation()
 		test_func() // run the test
+		// the next test finds the map turned as this one found it, also
+		// after TURN_TO_WORLD_FRAME
+		local back = (rotation - debug.get_map_rotation() + 6) % 6
+		if (back > 0  &&  !debug.rotate_map(back)) {
+			throw "cannot rotate the map"
+		}
 		++num_tests_done
 	}
 
@@ -122,9 +130,9 @@ function is_tool_allowed(pl, tool_id, wt, name)
 
 function start()
 {
-	// tools/test.py --rotate: the tests run on the map turned by 180
-	// degrees, which they keep seeing unturned (see test_world_rotate)
-	if (test_rotate_map  &&  !debug.rotate_map(3)) {
+	// tools/test.py --rotate: the tests run on the turned map, which they
+	// keep seeing unturned (see test_world_rotate)
+	if (test_rotate_map > 0  &&  !debug.rotate_map(test_rotate_map)) {
 		throw "cannot rotate the map"
 	}
 	run_all_tests()

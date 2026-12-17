@@ -44,7 +44,7 @@ public:
 
 	const way_obj_desc_t *get_desc() const {return desc;}
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	/**
 	* the back image, drawn before vehicles

@@ -75,6 +75,7 @@ function ASSERT_SIGN_DRAWN(pos, back, front)
 
 function test_sign_signal_ne_sw()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local wayremover = command_x(tool_remove_way)
 	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
@@ -142,6 +143,7 @@ function test_sign_signal_ne_sw()
 // looks for it and nowhere else.
 function test_sign_signal_ne_sw_art()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local wayremover = command_x(tool_remove_way)
 	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
@@ -187,6 +189,7 @@ function test_sign_signal_ne_sw_art()
 
 function test_sign_oneway_ne_sw()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local wayremover = command_x(tool_remove_way)
 	local road = way_desc_x("dirt_road")
@@ -239,6 +242,7 @@ function test_sign_oneway_ne_sw()
 // the back image of NE and the front image of SW exist.
 function test_sign_oneway_ne_sw_art()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local wayremover = command_x(tool_remove_way)
 	local road = way_desc_x("dirt_road")
@@ -281,6 +285,7 @@ function test_sign_oneway_ne_sw_art()
 // image where they have none: both directions show both images.
 function test_sign_oneway_ne_sw_art_left()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local wayremover = command_x(tool_remove_way)
 	local road = way_desc_x("dirt_road")
@@ -307,6 +312,7 @@ function test_sign_oneway_ne_sw_art_left()
 
 function test_sign_private_way_ne_sw()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local public_pl = player_x(1)
 	local wayremover = command_x(tool_remove_way)
@@ -464,6 +470,7 @@ function observe_trafficlight_junctions(trafficlight)
 
 function test_sign_trafficlight_ne_sw()
 {
+	TURN_TO_WORLD_FRAME()
 	local trafficlight = sign_desc_x.get_available_signs(wt_road).filter(@(idx, sign) sign.is_traffic_light())[0]
 	local seen = observe_trafficlight_junctions(trafficlight)
 
@@ -518,6 +525,7 @@ function ASSERT_TRAFFICLIGHT_ART(seen, art)
 
 function test_sign_trafficlight_ne_sw_art()
 {
+	TURN_TO_WORLD_FRAME()
 	local seen = observe_trafficlight_junctions(sign_desc_x("test_trafficlight_arms"))
 	ASSERT_TRAFFICLIGHT_ART(seen, { nw_n_ne = [0, 1, 5], se_s_sw = [1, 2], ne = [2, 4], se_sw = [4, 5], n = [3, 4], se_s = [0, 3] })
 }
@@ -526,6 +534,7 @@ function test_sign_trafficlight_ne_sw_art()
 // Under drive-on-left the lightimage_left art adds to the light list's.
 function test_sign_trafficlight_ne_sw_art_left()
 {
+	TURN_TO_WORLD_FRAME()
 	local seen = with_drive_on_left(@() observe_trafficlight_junctions(sign_desc_x("test_trafficlight_arms")))
 	ASSERT_TRAFFICLIGHT_ART(seen, { nw_n_ne = [0, 1, 2, 5], se_s_sw = [1, 2], ne = [2, 4], se_sw = [0, 4, 5], n = [1, 3, 4], se_s = [0, 3] })
 }
@@ -537,6 +546,7 @@ function test_sign_trafficlight_ne_sw_art_left()
 // NE: each of them shows the direction it faces.
 function test_sign_signal_tunnel_mouth_ne_sw()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local wayremover = command_x(tool_remove_way)
 	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]

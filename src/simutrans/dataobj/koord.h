@@ -96,7 +96,7 @@ public:
 	 * Like upstream's, it leaves illegal coordinates (both negative,
 	 * such as koord::invalid) alone.
 	 */
-	void rotate90( const map_shape_t &from );
+	void rotate_one_step( const map_shape_t &from );
 
 	inline void clip_min( koord k_min )
 	{
@@ -250,6 +250,11 @@ koord hex_axial_rotate(koord c, int steps);
 koord hex_axial_rotate_inv(koord c, int steps);
 
 hex_vertex_t hex_axial_rotate(hex_vertex_t v, int steps);
+
+/// The tile whose hexagon holds the point (@p q / @p n, @p r / @p n), n > 0,
+/// such as a mean of tiles.  The mean of tiles of a hexagon map is on it:
+/// the map is convex, and so is the union of its tiles' hexagons.
+koord hex_round(sint64 q, sint64 r, sint64 n);
 
 
 // Hex axial distance (cube formula: (|dx|+|dy|+|dz|)/2 with x+y+z=0).
@@ -513,6 +518,19 @@ public:
 
 	explicit footprint_t(koord size_ = koord(1, 1), koord u_ = koord(1, 0), koord v_ = koord(0, 1), const uint8 *cells_ = NULL) :
 		u(u_), v(v_), size(size_), cells(cells_) {}
+
+	/// The axial rectangle with corners @p a and @p b in the frame turned
+	/// back by @p steps 60° steps, turned with the map: the tiles a drag
+	/// covers in the frame of whoever drags (tool_t::drag_area).
+	/// @p origin gets the tile at (0, 0).
+	static footprint_t rectangle(koord a, koord b, int steps, koord &origin)
+	{
+		a = hex_axial_rotate_inv(a, steps);
+		b = hex_axial_rotate_inv(b, steps);
+		origin = hex_axial_rotate(koord(min(a.x, b.x), min(a.y, b.y)), steps);
+		return footprint_t(koord((sint16)(abs(a.x - b.x) + 1), (sint16)(abs(a.y - b.y) + 1)),
+			hex_axial_rotate(koord(1, 0), steps), hex_axial_rotate(koord(0, 1), steps));
+	}
 
 	/// Number of tiles of the bounding parallelogram, the indices of a layout.
 	uint32 area() const { return (uint32)size.x * (uint32)size.y; }

@@ -45,9 +45,8 @@ koord::koord(ribi_t::ribi r) : x(0), y(0)
 // of the same axis edge share the uphill direction — track on either
 // climbs the same path along the axis.  Planar double-height
 // (`*_double`) slopes face the same direction with a 0→2 climb.
-// ::east / ::west are legacy 2-corner square diagonals, way-buildable
-// only as side chords (see `slope_t::is_way`) and with no hex uphill
-// of their own, so projected onto the closest hex direction.
+// Two corners raised with a lowered corner between them, like the
+// legacy square diagonals ::east / ::west, have no uphill edge: (0, 0).
 koord::koord(slope_t::type slope) : x(0), y(0)
 {
 	switch (slope) {
@@ -58,8 +57,6 @@ koord::koord(slope_t::type slope) : x(0), y(0)
 		case slope_t::south_narrow:     case slope_t::south_wide:     case slope_t::south_double:     y = -1;          break; // uphill N  (neighbours[4])
 		case slope_t::southwest_narrow: case slope_t::southwest_wide: case slope_t::southwest_double: x =  1; y = -1;  break; // uphill NE (neighbours[5])
 
-		case slope_t::east:                                                       x = -1;          break; // uphill hex-NW ≈ W (legacy)
-		case slope_t::west:                                                       x =  1;          break; // uphill hex-SE ≈ E (legacy)
 		default: break;
 	}
 }
@@ -100,7 +97,34 @@ hex_vertex_t hex_axial_rotate(hex_vertex_t v, int steps)
 }
 
 
-void koord::rotate90(const map_shape_t &from)
+// a / n to the nearest integer, halves up, for n > 0
+static sint64 round_div(sint64 a, sint64 n)
+{
+	const sint64 t = 2 * a + n, d = 2 * n;
+	return t >= 0 ? t / d : -((d - 1 - t) / d);
+}
+
+
+koord hex_round(sint64 q, sint64 r, sint64 n)
+{
+	// Round the three cube coordinates q, r and s = -q - r on their own,
+	// then give back the one that moved most, so that they sum to 0 again.
+	const sint64 s = -q - r;
+	sint64 rq = round_div(q, n), rr = round_div(r, n);
+	const sint64 rs = round_div(s, n);
+	const sint64 dq = rq * n - q, dr = rr * n - r, ds = rs * n - s;
+	const sint64 aq = dq < 0 ? -dq : dq, ar = dr < 0 ? -dr : dr, as = ds < 0 ? -ds : ds;
+	if(  aq > ar  &&  aq > as  ) {
+		rq = -rr - rs;
+	}
+	else if(  ar > as  ) {
+		rr = -rq - rs;
+	}
+	return koord((sint16)rq, (sint16)rr);
+}
+
+
+void koord::rotate_one_step(const map_shape_t &from)
 {
 	if(  (x&y)<0  ) {
 		// do not rotate illegal coordinates

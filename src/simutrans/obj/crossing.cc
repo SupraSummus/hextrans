@@ -61,10 +61,10 @@ crossing_t::~crossing_t()
 }
 
 
-void crossing_t::rotate90()
+void crossing_t::rotate_one_step()
 {
-	obj_t::rotate90();
-	axis = ribi_t::rotate_for_map_rotate90(axis);
+	obj_t::rotate_one_step();
+	axis = ribi_t::rotate60(axis);
 }
 
 

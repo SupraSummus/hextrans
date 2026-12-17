@@ -3180,23 +3180,23 @@ void fabrik_t::finish_rd()
 }
 
 
-void fabrik_t::rotate90( const map_shape_t &from )
+void fabrik_t::rotate_one_step( const map_shape_t &from )
 {
-	pos_origin.rotate90( from );
-	pos.rotate90( from );
-	// the old origin is another tile of the turned footprint (gebaeude_t::rotate90)
+	pos_origin.rotate_one_step( from );
+	pos.rotate_one_step( from );
+	// the old origin is another tile of the turned footprint (gebaeude_t::rotate_one_step)
 	const building_desc_t *bdesc = desc->get_building();
 	pos_origin -= bdesc->get_turned_offset( rotate, koord(0, 0), 1 );
 	rotate = bdesc->get_turned_layout( rotate, 1 );
 
 	for(koord & i : consumer) {
-		i.rotate90( from );
+		i.rotate_one_step( from );
 	}
 	for(koord & i : suppliers) {
-		i.rotate90( from );
+		i.rotate_one_step( from );
 	}
 	for(field_data_t & i : fields) {
-		i.location.rotate90( from );
+		i.location.rotate_one_step( from );
 	}
 }
 

@@ -1055,16 +1055,16 @@ public:
 
 private:
 	/// One 60° step of the tiles, heights and everything that holds a
-	/// position or a direction; see rotate90().
-	void rotate90_step();
+	/// position or a direction; see rotate().
+	void rotate_one_step();
 
 public:
 	/**
 	 * Rotates the world by @p steps 60° steps, clockwise on screen.
-	 * Each step runs the whole cascade (every obj_t::rotate90 and the
-	 * rotate90 of cities, factories, halts, convoys, ...) once.
+	 * Each step runs the whole cascade (every obj_t::rotate_one_step and the
+	 * rotate_one_step of cities, factories, halts, convoys, ...) once.
 	 */
-	void rotate90(uint8 steps = 1);
+	void rotate(uint8 steps = 1);
 
 	template <class T>
 	class sync_list_t

@@ -127,7 +127,7 @@
 // forward declaration - management of rotation for scripting
 namespace script_api
 {
-	void rotate90();
+	void rotate_one_step();
 	void new_world();
 };
 
@@ -2421,13 +2421,13 @@ void karte_t::local_set_tool( tool_t *tool_in, player_t * player )
 
 
 
-void karte_t::rotate90_step()
+void karte_t::rotate_one_step()
 {
 	const map_shape_t from = get_map_shape();
 	const map_shape_t to = from.rotated();
 	const koord new_grid_size( (sint16)to.get_size_q(), (sint16)to.get_size_r() );
 
-	settings.rotate90();
+	settings.rotate_one_step();
 
 	// preprocessing, detach stops from factories to prevent crash
 	for(halthandle_t const s : haltestelle_t::get_alle_haltestellen()) {
@@ -2449,7 +2449,7 @@ void karte_t::rotate90_step()
 			}
 			const uint32 nr = x + y * cached_grid_size.x;
 			for(  uint i = 0;  i < plan[nr].get_boden_count();  i++  ) {
-				plan[nr].get_boden_bei(i)->rotate90();
+				plan[nr].get_boden_bei(i)->rotate_one_step();
 			}
 			rotate_transitions( k );
 			const koord k1 = from.rotate_tile( k );
@@ -2482,7 +2482,7 @@ void karte_t::rotate90_step()
 		}
 	}
 
-	grund_t::finish_rotate90();
+	grund_t::finish_rotate_one_step();
 
 	delete [] plan;
 	plan = new_plan;
@@ -2493,56 +2493,56 @@ void karte_t::rotate90_step()
 	delete [] natural_grid_hgts;
 	natural_grid_hgts = new_natural_hgts;
 
-	climate_map.rotate90( from );
-	humidity_map.rotate90( from );
+	climate_map.rotate_one_step( from );
+	humidity_map.rotate_one_step( from );
 
 	set_cached_shape( to );
 
 	// now step all towns (to generate passengers)
 	for (stadt_t* const i : cities) {
-		i->rotate90(from);
+		i->rotate_one_step(from);
 	}
 
 	// fixed order factory, halts, convois
 	for (fabrik_t* const f : all_factories) {
-		f->rotate90(from);
+		f->rotate_one_step(from);
 	}
 	// after rotation of factories, rotate everything that holds freight: stations and convoys
 	for (halthandle_t const s : haltestelle_t::get_alle_haltestellen()) {
-		s->rotate90(from);
+		s->rotate_one_step(from);
 	}
 
 	for (convoihandle_t const i : convoi_array) {
-		i->rotate90(from);
+		i->rotate_one_step(from);
 	}
 
 	for (int i = 0; i < MAX_PLAYER_COUNT; i++) {
 		if (players[i]) {
-			players[i]->rotate90(from);
+			players[i]->rotate_one_step(from);
 		}
 	}
 
 	// rotate label texts
 	for (koord& l : labels) {
-		l.rotate90(from);
+		l.rotate_one_step(from);
 	}
 
 	// rotate view
-	viewport->rotate90(from);
+	viewport->rotate_one_step(from);
 
 	// rotate messages
-	msg->rotate90(from);
+	msg->rotate_one_step(from);
 
 	// rotate view in dialog windows
-	win_rotate90(from);
+	win_rotate_one_step(from);
 
-	script_api::rotate90();
+	script_api::rotate_one_step();
 }
 
 
-void karte_t::rotate90(uint8 steps)
+void karte_t::rotate(uint8 steps)
 {
-DBG_MESSAGE( "karte_t::rotate90()", "%d steps", steps );
+DBG_MESSAGE( "karte_t::rotate_one_step()", "%d steps", steps );
 	// clear marked region
 	zeiger->change_pos( koord3d::invalid );
 
@@ -2550,7 +2550,7 @@ DBG_MESSAGE( "karte_t::rotate90()", "%d steps", steps );
 	clear_schedule_route( 0 );
 
 	for(  uint8 i = 0;  i < steps;  i++  ) {
-		rotate90_step();
+		rotate_one_step();
 	}
 
 	// the map must be reinit

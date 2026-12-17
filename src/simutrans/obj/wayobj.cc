@@ -238,10 +238,10 @@ bool wayobj_t::finish_rd()
 }
 
 
-void wayobj_t::rotate90()
+void wayobj_t::rotate_one_step()
 {
-	obj_t::rotate90();
-	dir = ribi_t::rotate_for_map_rotate90(dir );
+	obj_t::rotate_one_step();
+	dir = ribi_t::rotate60(dir );
 	// the images follow in calc_image(), after the whole map has turned
 }
 
