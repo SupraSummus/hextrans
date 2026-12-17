@@ -5,7 +5,7 @@
 # The rest of the pak's file (city distance, renovation, building scores)
 # still counts.
 #
-# A rule is the hex disc round the tile it would build on, the centre (n),
+# A rule is the hex disc round the tile it would build on, the centre,
 # drawn in flat-top hexes: N is up,
 # each column of the picture is a column of tiles,
 # and neighbouring columns are half a tile apart.
@@ -21,6 +21,11 @@
 # t = stop            T = no stop
 # u = road can climb  U = road cannot climb
 # n = bare land       . = anything
+#
+# The centre says what may stand where the rule builds:
+# n for bare land only.
+# A road rule with h or . there tears down a one-tile house of the town;
+# a house rule with s or . there takes up the end of a town street.
 #
 # A city tests a random tile against road rules, then house rules,
 # each rule with a chance of 1/(8+chance).

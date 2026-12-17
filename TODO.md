@@ -582,13 +582,27 @@ and `init_cells` lets that type through.
 
 City street grid.
 Towns grow by the hex-disc rules of `simutrans/config/cityrules.tab`,
-which stand in for a pak's rules drawn for square tiles (pak64, pak128 today).
+which stand in for pak64's square rules and for pak128, which has none.
 The first set keeps two rows of houses between streets
 and side streets four tiles apart,
 but its towns have many dead ends and few straight streets.
-Next move: tune the rules with `tools/city_streets.py`
-towards long straight streets whose ends join into blocks,
-then delete the square rules from pak128's `cityrules.tab`.
+The aim is straight streets every third column
+crossed square by streets along chords every fifth row
+(`documentation/hex-city-frontage.md`).
+A town keeps no orientation:
+each street goes on from the one it branches off.
+In trials a rule that saw two or three tiles of a chord street
+took them for a street of another orientation;
+with longer windows at branches
+towns grew in districts of one orientation each.
+A rule may build over a house or a dead end of the town
+(the centre symbol), so a stub that stopped can go.
+A chord street's first tile joins one of two street tiles
+before the tile after it shows which way the street turns,
+so such rules need build_road to move that join afterwards.
+Next move: write such rules into `cityrules.tab`,
+tuned with `tools/city_streets.py`
+until districts span several blocks.
 
 City roads join a sloped tile only along its slope.
 `stadt_t::build_road` skips a neighbour whose way slope

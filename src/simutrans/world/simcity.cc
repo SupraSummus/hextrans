@@ -229,9 +229,9 @@ bool stadt_t::bewerte_loc(const koord pos, const rule_t &regel, uint8 symmetry)
 				if (gr->get_typ() == grund_t::fundament) return false;
 				break;
 			case 'n':
-				// nature/empty
+				// bare land: no way or stop, and nothing the town cannot clear
 				if (!gr->ist_natur()) return false;
-				if (!gr->kann_alle_obj_entfernen(NULL)) return false;
+				if (gr->kann_alle_obj_entfernen(NULL)) return false;
 				break;
 			case 'U':
 				// unbuildable for road
@@ -354,8 +354,7 @@ static bool read_rules(tabfileobj_t &contents, const char *kind, vector_tpl<rule
 				}
 				const char flag = tiles < widths[line] ? lines[line][tiles] : '.';
 				tiles++;
-				// the centre is the tile to build on, which build() checks itself
-				if ((q != 0  ||  r != 0)  &&  flag != '.') {
+				if (flag != '.') {
 					if (!strchr(allowed_chars_in_rule, flag)) {
 						dbg->fatal("stadt_t::cityrules_init()", "%s has '%c', which is not a rule symbol", key, flag);
 					}
@@ -3941,6 +3940,47 @@ bool stadt_t::test_and_build_cityroad(koord start, koord end)
 }
 
 
+// A road rule may build where the town has a house, and a house rule
+// where the town has the end of a street, so its streets change as it grows.
+// Only a dead end goes, so no road is cut through.
+
+bool stadt_t::clear_for_road(koord k)
+{
+	grund_t* gr = welt->lookup_kartenboden(k);
+	if (gr->get_typ() != grund_t::fundament) {
+		return true;
+	}
+	gebaeude_t* gb = gr->find<gebaeude_t>();
+	const building_desc_t* desc = gb ? gb->get_tile()->get_desc() : NULL;
+	if (!desc  ||  !desc->is_city_building()  ||  gb->get_owner() != NULL  ||  gb->get_stadt() != this  ||  desc->get_size() != koord(1, 1)) {
+		return false;
+	}
+	switch (desc->get_type()) {
+		case building_desc_t::city_res: won -= desc->get_level() * 10; break;
+		default:                        arb -= desc->get_level() * 20; break;
+	}
+	hausbauer_t::remove(NULL, gb);
+	return true;
+}
+
+
+bool stadt_t::clear_for_house(koord k)
+{
+	grund_t* gr = welt->lookup_kartenboden(k);
+	if (const weg_t* weg = gr->get_weg(road_wt)) {
+		const ribi_t::ribi ribi = weg->get_ribi_unmasked();
+		// houses stand on flat land only
+		if (gr->get_typ() != grund_t::boden  ||  gr->has_two_ways()  ||  gr->is_halt()  ||  gr->obj_count() != 1
+			||  weg->get_owner() != NULL  ||  gr->get_grund_hang() != slope_t::flat  ||  k == townhall_road
+			||  (ribi != ribi_t::none  &&  !ribi_t::is_single(ribi))) {
+			return false;
+		}
+		gr->weg_entfernen(road_wt, true);
+	}
+	return gr->ist_natur();
+}
+
+
 // will check a single random pos in the city, then build will be called
 void stadt_t::build()
 {
@@ -3977,7 +4017,9 @@ void stadt_t::build()
 	}
 	// ok => then built road
 	if (best_strasse.found()) {
-		build_road(best_strasse.get_pos(), NULL, false);
+		if (clear_for_road(best_strasse.get_pos())) {
+			build_road(best_strasse.get_pos(), NULL, false);
+		}
 		INT_CHECK("simcity 1156");
 		return;
 	}
@@ -3992,12 +4034,10 @@ void stadt_t::build()
 	}
 	// one rule applied?
 	if(  best_haus.found()  ) {
-		if (grund_t* gr = welt->lookup_kartenboden(best_haus.get_pos())) {
-			if (gr->ist_natur()) {
-				build_city_building(best_haus.get_pos());
-				INT_CHECK("simcity 1163");
-				return;
-			}
+		if (clear_for_house(best_haus.get_pos())) {
+			build_city_building(best_haus.get_pos());
+			INT_CHECK("simcity 1163");
+			return;
 		}
 	}
 
