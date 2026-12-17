@@ -50,6 +50,7 @@
 #include "../simintr.h"
 #include "../simmesg.h"
 #include "../simware.h"
+#include "../simversion.h"
 
 #include "../utils/cbuffer.h"
 #include "../utils/simrandom.h"
@@ -112,19 +113,30 @@ static sint16 res_neighbour_score[] = {  8, 0, -8 };
 const way_desc_t* stadt_t::city_road = NULL;
 
 /**
- * Rule data structure
- * maximum 7x7 rules
+ * A rule tests the hex disc round the tile it would build on.
+ * An entry is the axial offset of one tile of the disc
+ * and what that tile must hold.
  */
 class rule_entry_t {
 public:
-	uint8 x,y;
+	sint8 q, r;
 	char flag;
-	rule_entry_t(uint8 x_=0, uint8 y_=0, char f_='.') : x(x_), y(y_), flag(f_) {}
+	rule_entry_t(sint8 q_=0, sint8 r_=0, char f_='.') : q(q_), r(r_), flag(f_) {}
 
 	void rdwr(loadsave_t* file)
 	{
-		file->rdwr_byte(x);
-		file->rdwr_byte(y);
+		if (file->is_loading()  &&  file->is_hex_version_less(SAVE_VERSION_HEX_CITY_RULE_DISCS)) {
+			// a square window of 7x7 tiles round (3, 3)
+			uint8 x, y;
+			file->rdwr_byte(x);
+			file->rdwr_byte(y);
+			q = (sint8)x - 3;
+			r = (sint8)y - 3;
+		}
+		else {
+			file->rdwr_byte(q);
+			file->rdwr_byte(r);
+		}
 		uint8 c = flag;
 		file->rdwr_byte(c);
 		flag = c;
@@ -181,32 +193,19 @@ static char const* const allowed_chars_in_rule = "SsnHhTtUu";
 /**
  * @param pos position to check
  * @param regel the rule to evaluate
+ * @param symmetry which of the twelve symmetries of the hex grid to test
+ * the rule in: turned by symmetry % 6 steps of 60 degrees,
+ * after a mirror across the N-S axis from 6 on
  * @return true on match, false otherwise
  */
-bool stadt_t::bewerte_loc(const koord pos, const rule_t &regel, int rotation)
+bool stadt_t::bewerte_loc(const koord pos, const rule_t &regel, uint8 symmetry)
 {
-	//printf("Test for (%s) in rotation %d\n", pos.get_str(), rotation);
-
 	for(rule_entry_t const& r : regel.rule) {
-		// rule offset from the 7x7 window centre, read as an axial (q,r) vector
-		const sint8 ox = (sint8)r.x - 3;
-		const sint8 oy = (sint8)r.y - 3;
-		sint8 dx, dy;
-		// flat-top hex has 6-fold symmetry, so the rule is tested in 6
-		// rotations of k*60 deg (axial 60-deg rotation: (q,r) -> (-r, q+r)).
-		// The square era only swapped x/y for 4 rotations, leaving two of the
-		// six neighbour directions untested -- see TODO "City growth anisotropy".
-		switch (rotation) {
-			default:
-			case   0: dx =  ox;        dy =  oy;        break;
-			case  60: dx = -oy;        dy =  ox + oy;   break;
-			case 120: dx = -(ox + oy); dy =  ox;        break;
-			case 180: dx = -ox;        dy = -oy;        break;
-			case 240: dx =  oy;        dy = -(ox + oy); break;
-			case 300: dx =  ox + oy;   dy = -ox;        break;
+		koord d(r.q, r.r);
+		if (symmetry >= 6) {
+			d = koord(-d.x, d.x + d.y);
 		}
-
-		const koord k(pos.x+dx, pos.y+dy);
+		const koord k = pos + hex_axial_rotate(d, symmetry % 6);
 		const grund_t* gr = welt->lookup_kartenboden(k);
 		if (gr == NULL) {
 			// outside of the map => cannot apply this rule
@@ -271,13 +270,10 @@ sint32 stadt_t::bewerte_pos(const koord pos, const rule_t &regel)
 	}
 
 	// will be called only a single time, so we can stop after a single match
-	if(bewerte_loc(pos, regel,   0) ||
-		 bewerte_loc(pos, regel,  60) ||
-		 bewerte_loc(pos, regel, 120) ||
-		 bewerte_loc(pos, regel, 180) ||
-		 bewerte_loc(pos, regel, 240) ||
-		 bewerte_loc(pos, regel, 300)) {
-		return 1;
+	for (uint8 symmetry = 0; symmetry < 12; symmetry++) {
+		if (bewerte_loc(pos, regel, symmetry)) {
+			return 1;
+		}
 	}
 	return 0;
 }
@@ -300,6 +296,84 @@ void stadt_t::bewerte_haus(koord k, sint32 rd, const rule_t &regel)
 
 
 /**
+ * Reads the rules @p kind_1, @p kind_2, ... ("house" or "road") into @p rules.
+ * A rule is a hex disc, drawn as the head of simutrans/config/cityrules.tab says.
+ * @return false if there are no such rules, or they are drawn for square tiles
+ */
+static bool read_rules(tabfileobj_t &contents, const char *kind, vector_tpl<rule_t *> &rules)
+{
+	static const int max_radius = 5;
+	clear_ptr_vector(rules);
+	for (uint32 n = 1; ; n++) {
+		char key[32];
+		sprintf(key, "%s_%u", kind, n);
+		const char *text = contents.get_string(key, NULL);
+		if (!text) {
+			break;
+		}
+		vector_tpl<const char *> lines;
+		vector_tpl<int> widths;
+		for (const char *c = text; *c; ) {
+			if (*c == ' ') {
+				c++;
+				continue;
+			}
+			lines.append(c);
+			while (*c  &&  *c != ' ') {
+				c++;
+			}
+			widths.append((int)(c - lines.back()));
+		}
+		const int count = (int)lines.get_count();
+		bool square = count >= 3  &&  (count & 1);
+		for (int w : widths) {
+			square &= w == count;
+		}
+		if (square) {
+			dbg->warning("stadt_t::cityrules_init()", "%s is drawn for square tiles", key);
+			clear_ptr_vector(rules);
+			return false;
+		}
+		const int radius = (count - 1) / 4;
+		if (count != 4 * radius + 1  ||  radius < 1  ||  radius > max_radius) {
+			dbg->fatal("stadt_t::cityrules_init()", "%s has %d lines; a disc of radius 1 to %d has 4 times its radius plus one", key, count, max_radius);
+		}
+
+		rule_t *rule = new rule_t();
+		char chance[40];
+		sprintf(chance, "%s.chance", key);
+		rule->chance = contents.get_int(chance, 0);
+		for (int line = 0; line < count; line++) {
+			// the line holds the tiles with 2r + q = p, from W to E
+			const int p = line - 2 * radius;
+			int tiles = 0;
+			for (int q = -radius; q <= radius; q++) {
+				const int r = (p - q) / 2;
+				if (((p - q) & 1)  ||  abs(r) > radius  ||  abs(q + r) > radius) {
+					continue;
+				}
+				const char flag = tiles < widths[line] ? lines[line][tiles] : '.';
+				tiles++;
+				// the centre is the tile to build on, which build() checks itself
+				if ((q != 0  ||  r != 0)  &&  flag != '.') {
+					if (!strchr(allowed_chars_in_rule, flag)) {
+						dbg->fatal("stadt_t::cityrules_init()", "%s has '%c', which is not a rule symbol", key, flag);
+					}
+					rule->rule.append(rule_entry_t((sint8)q, (sint8)r, flag));
+				}
+			}
+			if (tiles != widths[line]) {
+				dbg->fatal("stadt_t::cityrules_init()", "%s has %d tiles on line %d, where its disc has %d", key, widths[line], line + 1, tiles);
+			}
+		}
+		rules.append(rule);
+	}
+	DBG_MESSAGE("stadt_t::cityrules_init()", "Read %d %s rules", rules.get_count(), kind);
+	return !rules.empty();
+}
+
+
+/**
  * Reads city configuration data
  */
 bool stadt_t::cityrules_init()
@@ -318,7 +392,6 @@ bool stadt_t::cityrules_init()
 	tabfileobj_t contents;
 	cityconf.read(contents);
 
-	char buf[128];
 
 	cluster_factor = (uint32)contents.get_int("cluster_factor", 10);
 	renovation_percentage = (uint32)contents.get_int("renovation_percentage", 25);
@@ -342,113 +415,17 @@ bool stadt_t::cityrules_init()
 	res_neighbour_score[1] = contents.get_int("res_near_com",  0);
 	res_neighbour_score[2] = contents.get_int("res_near_ind", -8);
 
-	uint32 num_house_rules = 0;
-	for (;;) {
-		sprintf(buf, "house_%d", num_house_rules + 1);
-		if (contents.get_string(buf, 0)) {
-			num_house_rules++;
-		} else {
-			break;
+	if (!read_rules(contents, "house", house_rules)  ||  !read_rules(contents, "road", road_rules)) {
+		const std::string engine_rules = std::string(env_t::base_dir) + "config/cityrules.tab";
+		dbg->message("stadt_t::cityrules_init()", "The pak's cityrules.tab has no hex rules, using those of %s", engine_rules.c_str());
+		tabfile_t engine_file;
+		tabfileobj_t engine_contents;
+		if (!engine_file.open(engine_rules.c_str())) {
+			dbg->fatal("stadt_t::cityrules_init()", "Can't read %s", engine_rules.c_str());
 		}
-	}
-	DBG_MESSAGE("stadt_t::init()", "Read %d house building rules", num_house_rules);
-
-	uint32 num_road_rules = 0;
-	for (;;) {
-		sprintf(buf, "road_%d", num_road_rules + 1);
-		if (contents.get_string(buf, 0)) {
-			num_road_rules++;
-		} else {
-			break;
-		}
-	}
-	DBG_MESSAGE("stadt_t::init()", "Read %d road building rules", num_road_rules);
-
-	clear_ptr_vector( house_rules );
-	for (uint32 i = 0; i < num_house_rules; i++) {
-		house_rules.append(new rule_t());
-		sprintf(buf, "house_%d.chance", i + 1);
-		house_rules[i]->chance = contents.get_int(buf, 0);
-
-		sprintf(buf, "house_%d", i + 1);
-		const char* rule = contents.get_string(buf, "");
-
-		// skip leading spaces (use . for padding)
-		while (*rule == ' ') {
-			rule++;
-		}
-
-		// find out rule size
-		size_t size = 0;
-		size_t maxlen = strlen(rule);
-		while (size < maxlen  &&  rule[size]!=' ') {
-			size++;
-		}
-
-		if (size > 7  ||  maxlen < size * (size + 1) - 1  ||  (size & 1) == 0  ||  size <= 2 ) {
-			dbg->fatal("stadt_t::cityrules_init()", "house rule %d has bad format!", i + 1);
-		}
-
-		// put rule into memory
-		const uint8 offset = (7 - (uint8)size) / 2;
-		for (uint y = 0; y < size; y++) {
-			for (uint x = 0; x < size; x++) {
-				const char flag = rule[x + y * (size + 1)];
-				// check for allowed characters; ignore '.';
-				// leave midpoint out, should be 'n', which is checked in build() anyway
-				if ((x+offset!=3  ||  y+offset!=3)  &&  (flag!=0  &&  strchr(allowed_chars_in_rule, flag))) {
-					house_rules[i]->rule.append(rule_entry_t(x+offset,y+offset,flag));
-				}
-				else {
-					if ((x+offset!=3  ||  y+offset!=3)  &&  flag!='.') {
-						dbg->warning("stadt_t::cityrules_init()", "house rule %d entry (%d,%d) is '%c' and will be ignored", i + 1, x+offset, y+offset, flag);
-					}
-				}
-			}
-		}
-	}
-
-	clear_ptr_vector( road_rules );
-	for (uint32 i = 0; i < num_road_rules; i++) {
-		road_rules.append(new rule_t());
-		sprintf(buf, "road_%d.chance", i + 1);
-		road_rules[i]->chance = contents.get_int(buf, 0);
-
-		sprintf(buf, "road_%d", i + 1);
-		const char* rule = contents.get_string(buf, "");
-
-		// skip leading spaces (use . for padding)
-		while (*rule == ' ') {
-			rule++;
-		}
-
-		// find out rule size
-		size_t size = 0;
-		size_t maxlen = strlen(rule);
-		while (size < maxlen && rule[size] != ' ') {
-			size++;
-		}
-
-		if (  size > 7  ||  maxlen < size * (size + 1) - 1  ||  (size & 1) == 0  ||  size <= 2  ) {
-			dbg->fatal("stadt_t::cityrules_init()", "road rule %d has bad format!", i + 1);
-		}
-
-		// put rule into memory
-		const uint8 offset = (7 - (uint8)size) / 2;
-		for (uint y = 0; y < size; y++) {
-			for (uint x = 0; x < size; x++) {
-				const char flag = rule[x + y * (size + 1)];
-				// check for allowed characters; ignore '.';
-				// leave midpoint out, should be 'n', which is checked in build() anyway
-				if ((x+offset!=3  ||  y+offset!=3)  &&  (flag!=0  &&  strchr(allowed_chars_in_rule, flag))) {
-					road_rules[i]->rule.append(rule_entry_t(x+offset,y+offset,flag));
-				}
-				else {
-					if ((x+offset!=3  ||  y+offset!=3)  &&  flag!='.') {
-						dbg->warning("stadt_t::cityrules_init()", "road rule %d entry (%d,%d) is '%c' and will be ignored", i + 1, x+offset, y+offset, flag);
-					}
-				}
-			}
+		engine_file.read(engine_contents);
+		if (!read_rules(engine_contents, "house", house_rules)  ||  !read_rules(engine_contents, "road", road_rules)) {
+			dbg->fatal("stadt_t::cityrules_init()", "%s has no hex rules", engine_rules.c_str());
 		}
 	}
 	return true;
