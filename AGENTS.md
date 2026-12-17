@@ -494,6 +494,7 @@ These run by hand:
   - `tools/ai_soak.py --script network_builder --freeplay --shots N`
     — a railway that grows between towns, photographed every N months.
   - `tools/city_anisotropy.py` — shape of grown cities.
+  - `tools/city_streets.py` — streets of grown towns, with a picture.
   - `tools/mapgen_metrics.py` — climate shares of generated maps.
   - `tools/bench_pak.py` — pakset load time.
   - `tools/bench_upstream/run.py` — speed of an upstream patch on a heavy pak64 world.
