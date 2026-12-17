@@ -111,6 +111,10 @@ ribi_t::ribi building_tile_desc_t::get_facing() const
 
 ribi_t::ribi building_desc_t::get_facing(uint8 layout) const
 {
+	if(  has_dock_layouts()  ) {
+		// bit 3 picks S or N, bit 0 the side next to it
+		return ribi_t::layout_to_ribi[(layout & 8 ? 0 : 2) + (layout & 1 ? 0 : 1)];
+	}
 	// layouts 6 and 7 of an eight-layout city building are square-era
 	// corner variants of 0 and 1
 	return layout_is_side() ? ribi_t::layout_to_ribi[layout % 6] : get_through_axis(adjust_layout(layout));
@@ -312,6 +316,9 @@ uint8 building_desc_t::get_turned_layout(uint8 layout, uint8 steps) const
 uint8 building_desc_t::get_step_turned_layout(uint8 layout, ribi_t::ribi facing) const
 {
 	const ribi_t::ribi turned = ribi_t::rotate60(facing);
+	if(  has_dock_layouts()  ) {
+		return get_dock_layout(turned, get_platform_ends(layout));
+	}
 	if(  layout_is_side()  ) {
 		return ribi_t::ribi_to_layout(turned);
 	}
@@ -385,6 +392,19 @@ ribi_t::ribi building_desc_t::get_through_axis(uint8 layout) const
 		end = axis == 2 ? 5 : axis;
 	}
 	return ribi_t::doubles(ribi_t::layout_to_ribi[end]);
+}
+
+
+uint8 building_desc_t::get_dock_layout(ribi_t::ribi water, uint8 ends) const
+{
+	const uint8 side = fold_ne_sw_layout(ribi_t::ribi_to_layout(water));
+	return with_platform_ends(side < 2 ? 15 - side : 9 - side, ends);
+}
+
+
+ribi_t::ribi building_desc_t::get_platform_axis(uint8 layout, ribi_t::ribi facing) const
+{
+	return has_dock_layouts() ? get_through_axis(layout) : ribi_t::doubles(facing);
 }
 
 

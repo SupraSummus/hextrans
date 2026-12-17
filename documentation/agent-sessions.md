@@ -103,11 +103,10 @@ When a rebase brings in another PR's new code,
 read that code for the problem the rebased branch fixes
 (a whole-map loop added while the map-shape loops were in review).
 A CI step that runs every test in another mode
-(the suite on a map turned by 180°, `tools/test.py --rotate`)
+(the suite on a turned map, `tools/test.py --rotate=N`)
 reaches every PR's new tests:
-before merging, rebase each open PR onto `main`, run that mode too,
-and list a test that cannot pass there yet in its pending file
-(`tests/rotate-pending.txt`) under the class that explains why.
+before merging, rebase each open PR onto `main`
+and run that mode too.
 Agent prompts carry the same rule.
 A test that passes or fails with the game time it starts at
 is fixed at its cause, not moved in `tests/all_tests.nut`.

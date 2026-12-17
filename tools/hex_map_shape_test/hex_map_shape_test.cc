@@ -1,7 +1,7 @@
 // Checks map_shape_t in dataobj/map_shape.h against enumeration of the
 // bounding rhombus and against the vertex topology in
 // dataobj/koord_hex.cc, and the map rotations that take a map extent
-// (koord::rotate90, koord3d::rotate90, array2d_tpl::rotate90) against
+// (koord::rotate_one_step, koord3d::rotate_one_step, array2d_tpl::rotate_one_step) against
 // map_shape_t::rotate_tile.  Also the relief image frame, the vertex slot
 // band and the noise cache bound.  See documentation/map-shape.md.
 
@@ -485,22 +485,22 @@ static void test_side_equivalent()
 }
 
 
-// koord::rotate90( from ) and koord3d::rotate90( from ) are rotate_tile;
+// koord::rotate_one_step( from ) and koord3d::rotate_one_step( from ) are rotate_tile;
 // koord3d keeps its height, and both leave koord::invalid alone.
 // rotate_tile( k, n ) is n single steps through the rotated shapes, and
 // three of them are the point reflection onto the same shape.
-static void test_rotate90_forms(const map_shape_t &s)
+static void test_rotate_one_step_forms(const map_shape_t &s)
 {
 	const map_shape_t half = s.rotated(3);
 	CHECK(half.w == s.w  &&  half.h == s.h  &&  half.d == s.d);
 	CHECK(s.rotated(-1).rotated().w == s.w);
 	for (koord k : tiles_of(s)) {
 		koord k1 = k;
-		k1.rotate90(s);
+		k1.rotate_one_step(s);
 		CHECK(k1 == s.rotate_tile(k));
 		for (sint8 z : { (sint8)-3, (sint8)0, (sint8)7 }) {
 			koord3d p(k, z);
-			p.rotate90(s);
+			p.rotate_one_step(s);
 			CHECK(p.get_2d() == s.rotate_tile(k)  &&  p.z == z);
 		}
 
@@ -517,12 +517,48 @@ static void test_rotate90_forms(const map_shape_t &s)
 		}
 	}
 	koord inv(-1, -1);
-	inv.rotate90(s);
+	inv.rotate_one_step(s);
 	CHECK(inv == koord(-1, -1));
 }
 
 
-// array2d_tpl::rotate90 on an array with one cell per tile of the
+// hex_round gives each tile back, and for a weighted mean of tiles the
+// nearest tile, which is on the map.
+static void test_hex_round(const map_shape_t &s)
+{
+	std::vector<koord> tiles;
+	for (sint32 r = 0; r < s.get_size_r(); r++) {
+		for (sint32 q = s.get_q_begin(r); q < s.get_q_end(r); q++) {
+			tiles.push_back(koord((sint16)q, (sint16)r));
+			CHECK(hex_round(q * 7, r * 7, 7) == koord((sint16)q, (sint16)r));
+		}
+	}
+	uint32 seed = 12345;
+	for (int i = 0; i < 2000; i++) {
+		sint64 q = 0, r = 0, n = 0;
+		for (int k = 1 + i % 4; k > 0; k--) {
+			seed = seed * 1103515245u + 12345u;
+			const koord t = tiles[(seed >> 8) % tiles.size()];
+			const sint64 w = 1 + (seed >> 24) % 5;
+			q += t.x * w;
+			r += t.y * w;
+			n += w;
+		}
+		const koord c = hex_round(q, r, n);
+		CHECK(s.contains(c));
+		// no neighbour's centre is nearer to the point
+		auto dist2 = [&](koord t) {
+			const sint64 dq = t.x * n - q, dr = t.y * n - r;
+			return dq * dq + dq * dr + dr * dr;
+		};
+		for (koord d : koord::neighbours) {
+			CHECK(dist2(c) <= dist2(c + d));
+		}
+	}
+}
+
+
+// array2d_tpl::rotate_one_step on an array with one cell per tile of the
 // bounding rhombus of s: each on-map cell moves with rotate_tile into
 // the bounding rhombus of the rotated hexagon, and the cells off it
 // are empty.
@@ -537,7 +573,7 @@ static void test_array_rotate(const map_shape_t &s)
 		}
 	}
 
-	a.rotate90(s);
+	a.rotate_one_step(s);
 	CHECK((sint32)a.get_width() == s1.get_size_q());
 	CHECK((sint32)a.get_height() == s1.get_size_r());
 	std::set<uint32> hexagon;
@@ -565,10 +601,11 @@ int main()
 		test_rotation(s);
 		test_vertices(s);
 		test_vertex_slots(s);
-		test_rotate90_forms(s);
+		test_rotate_one_step_forms(s);
 		test_image_frame(s);
 		test_slot_band(s);
 		test_noise_bound(s);
+		test_hex_round(s);
 	}
 	test_side_equivalent();
 	CHECK(!map_shape_t::from_image_size(5, 2, 1).is_valid());

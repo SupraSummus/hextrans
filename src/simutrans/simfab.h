@@ -528,7 +528,7 @@ public:
 	koord3d get_pos() const { return pos; }
 	koord3d get_pos_origin() const { return pos_origin; }
 
-	void rotate90( const map_shape_t &from );
+	void rotate_one_step( const map_shape_t &from );
 
 	void link_halt(halthandle_t halt);
 	void unlink_halt(halthandle_t halt);

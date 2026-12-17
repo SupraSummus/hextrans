@@ -5,9 +5,9 @@
 
 
 //
-// Tests for map rotation (karte_t::rotate90).
+// Tests for map rotation (karte_t::rotate).
 //
-// Scripts see the world as it was when they started: coordinates,
+// Scripts see the world as it was at rotation 0: coordinates,
 // directions, slopes and building layouts come back through
 // script_api::coordinate_transform_t.  So a snapshot of the world taken
 // through the script API must not change when the map turns.

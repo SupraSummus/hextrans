@@ -66,7 +66,7 @@ public:
 
 	void calc_disp_lane();
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	// overloaded to enable animations
 	image_id get_image() const OVERRIDE;

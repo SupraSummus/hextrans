@@ -122,7 +122,7 @@ public:
 
 	static void sync_handler(uint32 delta_t) { fl.sync_step(delta_t); }
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	const citycar_desc_t* get_desc() const { return desc; }
 

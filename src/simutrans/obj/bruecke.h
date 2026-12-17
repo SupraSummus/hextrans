@@ -58,7 +58,7 @@ public:
 
 	void cleanup(player_t *player) OVERRIDE;
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	/**
 	 * @return NULL wenn OK, ansonsten eine Fehlermeldung

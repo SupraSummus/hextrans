@@ -851,13 +851,13 @@ void private_car_t::calc_disp_lane()
 	}
 }
 
-void private_car_t::rotate90()
+void private_car_t::rotate_one_step()
 {
-	road_user_t::rotate90();
+	road_user_t::rotate_one_step();
 #ifdef DESTINATION_CITYCARS
-	target.rotate90( welt->get_map_shape() );
+	target.rotate_one_step( welt->get_map_shape() );
 #endif
-	pos_next_next.rotate90( welt->get_map_shape() );
+	pos_next_next.rotate_one_step( welt->get_map_shape() );
 	calc_disp_lane();
 }
 

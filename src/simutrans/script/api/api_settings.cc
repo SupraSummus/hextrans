@@ -39,6 +39,11 @@ sint8 get_underground_view_level()
 	return grund_t::underground_level;
 }
 
+// the sides of the map as the script sees it
+sint32 get_map_side_w(settings_t*) { return coordinate_transform_t::map_shape().w; }
+sint32 get_map_side_h(settings_t*) { return coordinate_transform_t::map_shape().h; }
+sint32 get_map_side_d(settings_t*) { return coordinate_transform_t::map_shape().d; }
+
 bool has_double_slopes()
 {
 	return 	ground_desc_t::double_grounds;
@@ -89,11 +94,11 @@ void export_settings(HSQUIRRELVM vm)
 	 * D = 1 is the plain W x H map.
 	 * @returns side W (along the x axis)
 	 */
-	register_method(vm, &settings_t::get_size_x, "get_map_side_w");
+	register_method(vm, &get_map_side_w, "get_map_side_w", true);
 	/// @returns side H of the map hexagon (along the y axis), see settings::get_map_side_w
-	register_method(vm, &settings_t::get_size_y, "get_map_side_h");
+	register_method(vm, &get_map_side_h, "get_map_side_h", true);
 	/// @returns side D of the map hexagon (the cut corners), see settings::get_map_side_w
-	register_method(vm, &settings_t::get_size_d, "get_map_side_d");
+	register_method(vm, &get_map_side_d, "get_map_side_d", true);
 
 	/// @returns station coverage
 	register_method(vm, &settings_t::get_station_coverage, "get_station_coverage");

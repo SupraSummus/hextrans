@@ -89,7 +89,7 @@ public:
 	 * from.rotate_tile, and the array becomes the bounding rhombus of
 	 * from.rotated().  Cells that are no tile of the rotated map are T().
 	 */
-	void rotate90( const map_shape_t &from )
+	void rotate_one_step( const map_shape_t &from )
 	{
 		if(  w*h > 0  ) {
 			const map_shape_t to = from.rotated();

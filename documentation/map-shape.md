@@ -130,7 +130,7 @@ The season and image loops (`check_season_snowline`, `update_map_intern`)
 and `fabrikbauer`'s `fab_map` stay rectangular:
 they go through `get_boden_count()`, which is 0 off the map,
 or touch no ground.
-`karte_t::rotate90` walks the on-map cells only (see "Rotation").
+`karte_t::rotate_one_step` walks the on-map cells only (see "Rotation").
 
 `koord_random(W', H')` callers sample by rejection
 through `surface_t::get_random_tile()`
@@ -348,14 +348,14 @@ The linear part of a step, `(q, r) -> (-r, q + r)`,
 is `hex_axial_rotate` in `dataobj/koord_hex.cc`;
 `rotate_tile` and `rotate_vertex` add the shift `(H + D - 2, -(D - 1))`,
 and their `steps` forms chain single steps through the rotated shapes.
-`koord::rotate90(shape)`, `koord3d::rotate90(shape)` and
-`array2d_tpl::rotate90(shape)` take one step from `shape`;
+`koord::rotate_one_step(shape)`, `koord3d::rotate_one_step(shape)` and
+`array2d_tpl::rotate_one_step(shape)` take one step from `shape`;
 the hooks of the cascade take that shape where upstream took `y_size`,
 and `obj_t` hooks read it from `surface_t::get_map_shape()`,
 which still holds the old shape while the tiles move.
 `tools/hex_map_shape_test` pins them against `rotate_tile`.
 
-`karte_t::rotate90(steps)` runs the cascade once per step.
+`karte_t::rotate(steps)` runs the cascade once per step.
 Each step moves every on-map cell of `plan` and `water_hgts`
 into arrays at the rotated extents,
 maps each canonical height slot `(tile, E|SE)` to
@@ -381,15 +381,26 @@ The rotate tool takes one step, offline only, as upstream.
 Generation samples the noise in the frame of rotation 0:
 `karte_t::perlin_hoehe` turns a vertex back over the map shape,
 and an enlargement moves the origin by what that frame shifts.
+Every other choice the engine makes itself among the sides of a tile
+goes in the same frame:
+a random building layout (`rotation0_layout` in `tool/simtool.cc`),
+the tie-break of a town house between its streets,
+the order in which a traffic light turns its axes green.
+A game turned before such a choice then ends as the same game turned after it.
+A choice a script names is turned from that frame,
+one a player names from the screen.
 
-The script API sees the world at its own rotation 0
+The script API sees the world as it was at rotation 0
 (`script_api::coordinate_transform_t`):
 tiles through `rotate_tile` back over the map shape,
 directions, slopes, corners and building layouts with them.
 `debug.rotate_map(steps)` turns the map from a script;
 `tests/tests/test_world_rotate.nut` snapshots the world through the API
 across half turns and single steps,
-and `tools/test.py --rotate` runs the suite on a map turned by 180°.
+and `tools/test.py --rotate=N` runs the suite on a map turned by N steps.
+A test of images or back walls,
+which the renderer draws in the world's frame,
+turns the map back first (`TURN_TO_WORLD_FRAME`).
 
 ## Upstream divergence
 
@@ -465,13 +476,11 @@ and small `contains` hunks inside upstream loops.
    next to them, so it compares the old climates away from them.
    `tools/test.py --map` runs both on the 9×7×5 fixture,
    the default suite on the 16×16 rhombus,
-   and `--rotate` on a map turned by 180°.
+   and `--rotate=N` on a map turned by N 60° steps.
    `test_map_shape_enlarge_dialog` opens the dialog.
    `tools/hex_map_shape_test` checks the added runs and the far band
    against enumeration, for each old shape inside a larger one.
 6. **Rotation.** #281's 60° steps, built on `rotate_tile`.
-   Half turns landed on any W×H×D;
-   the single step waits for 60° layouts
-   (`TODO.md`, "Rotation cascade").
+   The world turns by any number of steps on any W×H×D.
    Test: `test_world_rotate_roundtrip` on the 16×16 rhombus
    and, through `tools/test.py --map`, on the 9×7×5 fixture.

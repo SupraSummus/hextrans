@@ -1348,10 +1348,10 @@ void display_all_win()
 }
 
 
-void win_rotate90( const map_shape_t &from )
+void win_rotate_one_step( const map_shape_t &from )
 {
 	for(simwin_t const& i : wins) {
-		i.gui->map_rotate90( from );
+		i.gui->map_rotate_one_step( from );
 	}
 }
 

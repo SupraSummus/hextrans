@@ -27,8 +27,8 @@ public:
 	/// @copydoc grund_t::rdwr
 	void rdwr(loadsave_t *file) OVERRIDE;
 
-	/// @copydoc grund_t::rotate90
-	void rotate90() OVERRIDE;
+	/// @copydoc grund_t::rotate_one_step
+	void rotate_one_step() OVERRIDE;
 
 	/// @copydoc grund_t::get_weg_yoff
 	sint8 get_weg_yoff() const OVERRIDE;

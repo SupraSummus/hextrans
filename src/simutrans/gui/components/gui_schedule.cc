@@ -737,7 +737,7 @@ void gui_schedule_t::draw(scr_coord pos)
 			const int missed = (6 + world_rotation - current_schedule_rotation) % 6;
 			map_shape_t shape = world()->get_map_shape().rotated( -missed );
 			for(  int i = 0;  i < missed;  i++  ) {
-				schedule->rotate90( shape );
+				schedule->rotate_one_step( shape );
 				shape = shape.rotated();
 			}
 			current_schedule_rotation = world_rotation;

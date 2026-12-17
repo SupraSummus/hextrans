@@ -207,10 +207,11 @@ is named / tagged so a global grep surfaces all sites.
 
 **Rotation cascade.**
 #281 decided on real world rotation in 60° steps,
-built on upstream's `karte_t::rotate90` cascade
+built on upstream's `karte_t::rotate90` cascade,
+here `karte_t::rotate` and `rotate_one_step` on every object
 (`documentation/map-shape.md`, "Rotation").
 One call of the cascade is one 60° step of every stateful object,
-positions through `koord::rotate90(shape)` = `map_shape_t::rotate_tile`.
+positions through `koord::rotate_one_step(shape)` = `map_shape_t::rotate_tile`.
 The rotate tool takes single steps, offline,
 and the compass skins hold an image per step (`simskin.h`).
 pak64 and the `themes.src/pak64german` theme still carry four square images,
@@ -221,10 +222,18 @@ Next move: give the theme six images each in `compass-iso.png` and `compass-map.
 the needle on the edge that was N at rotation 0,
 listed in `sim-symbols.dat` and `files_large`.
 
+A step sets the height slots of vertices that no on-map tile has
+to groundwater, where generation left heights of its own,
+so a game saved after six steps differs from one saved before
+in those slots alone.
+Next move: fill them with groundwater after generation,
+and check in `tools/save_roundtrip_test.py`
+that six steps give the same save.
+
 A footprint is laid out per axis, so the two sides of an axis share its tiles
 and a 60° step lands the origin on another corner:
 `building_desc_t::turn_tile` finds that corner,
-and `get_origin`, `get_turned_offset` and `fabrik_t::rotate90` move the origin to it.
+and `get_origin`, `get_turned_offset` and `fabrik_t::rotate_one_step` move the origin to it.
 Laying the footprint of each side out as the 60° turns of layout 0's
 about the origin tile would keep the origin and the tile index through a step,
 and those four would go.
@@ -233,39 +242,6 @@ with the odd layouts' transposed tile order mapped onto layout 0's,
 and let the rotate tool move the origin
 where it turns a building onto the other side of its axis.
 
-Rename `rotate90` to `rotate_one_step` in its own mechanical PR, last.
-The `ribi_t::rotate_for_map_rotate90` / `rotate_perpendicular` stubs
-(currently `rotate60`) stay until that rename.
-
-**Rotated suite.**
-`tools/test.py --rotate` (and its CI step) runs the suite
-on the 16×16 map turned by 180°,
-which the scripts see unturned,
-without the tests in `tests/rotate-pending.txt`;
-each of those fails turned but passes unturned,
-so it shows a direction or anchor the engine still takes from the world frame.
-Rerun a class with `tools/test.py --rotate =<name>` after its fix
-and drop the names that pass.
-The image-slot, render, back-wall and script-generator tests
-read world-frame output
-(`image[s]` vs `image[n]`, image ids, `tile_x::get_back_walls`,
-the generated `NoEntry:x:y`);
-next move is to report them through the script transform
-(the generator writes script coordinates and directions)
-or to mark them world-frame and keep them out of the rotated run.
-`test_toolkit_slope_constants` and `test_toolkit_slope_commands`
-only run out of opcodes in `include()` in the rotated run,
-where the generator tests that sleep before them are left out;
-they come back with them.
-`test_way_bridge_over_building` passes turned
-but leaves tile (3,1) one level down
-after its `set_slope(all_down_slope)` cleanup,
-which the unturned run does not:
-the terraforming under `tool_setslope_t` is not mirror symmetric,
-perhaps because it leaves neighbours behind the vertex grid
-(see "`set_slope` leaves its neighbours behind");
-next move is a scenario test that sets and restores the same ramp
-on the N and the S edge and compares the neighbours.
 `is_within_grid_limits` is the square grid-point range,
 one past the far edges, where a hex map has neither tiles nor vertices of its own.
 Next move: review the six sites left (`git grep is_within_grid_limits`)
@@ -282,9 +258,14 @@ They are build geometry:
 broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`),
 canal orthogonality (`wasser.cc`),
 and the parallel-way and shore-perpendicular heuristics in `simtool.cc`.
+The two dock tools pick that shore axis differently,
+and it does not turn with the map:
+a line of pak64 docks with 16 layouts keeps its platform ends through a 60° step,
+though its tiles then lie along an axis the tools would not chain.
 Next move: per site, decide whether it wants
 the 60° or the 120° neighbour axis, or both,
-or a check redesigned for three axes.
+or a check redesigned for three axes;
+for docks, one shore axis per water side that turns with it.
 
 **Growing-chord overhang in 60°-pair parallel builds.**
 `tool_build_way_t::calc_route` flips `prefer_parallel` when both
@@ -596,23 +577,6 @@ the rewrite of `evaluate_size_res_com_ind` planned in the entry above
 tries each layout's cells instead of its parallelogram,
 the townhall and the monument lay their roads round `footprint_ring`,
 and `init_cells` lets that type through.
-
-Docks longer than one tile are refused on the NE-SW axis for now
-(`dock_footprint_missing` in `tool/simtool.cc`, slope and flat docks alike).
-The footprint of layouts 4 and 5 follows the water there,
-but every dock in pak64 and the test pak has four layouts,
-which fold NE and SW onto N and S.
-Next move: give the test pak a six-layout dock,
-refuse only docks with fewer than six layouts,
-place a layout 5 dock from the shore tile,
-its northmost
-(`tool_station_dock_aux` takes the far end for every layout from 2 up),
-and make the NE and SW cases of `test_halt_build_harbour_all_directions`
-and `test_halt_build_flat_dock_all_directions`
-assert the same line of tiles as the other four directions for that dock;
-then lift the one-tile limit that `ai_goods_t::create_ship_transport_vehicle`
-asks `hausbauer_t::get_random_station` for on those shores
-where a six-layout dock exists.
 
 ## City growth
 

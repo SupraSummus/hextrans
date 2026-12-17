@@ -156,14 +156,14 @@ vehicle_base_t::vehicle_base_t(koord3d pos):
 
 
 
-void vehicle_base_t::rotate90()
+void vehicle_base_t::rotate_one_step()
 {
 	koord entry(get_xoff(), get_yoff());
 	koord chord(dx, dy);
-	obj_t::rotate90();
-	direction = ribi_t::rotate_for_map_rotate90(direction );
-	entry_edge = ribi_t::rotate_for_map_rotate90(entry_edge);
-	pos_next.rotate90( welt->get_map_shape() );
+	obj_t::rotate_one_step();
+	direction = ribi_t::rotate60(direction );
+	entry_edge = ribi_t::rotate60(entry_edge);
+	pos_next.rotate_one_step( welt->get_map_shape() );
 	// The chord and its start are lattice vectors and turn with the map.
 	if(  rotate_screen_lattice_vector( chord, 1, 1 )  ) {
 		dx = (sint8)chord.x;

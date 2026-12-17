@@ -568,7 +568,7 @@ public:
 	 */
 	void finish_rd();
 
-	void rotate90( const map_shape_t &from );
+	void rotate_one_step( const map_shape_t &from );
 
 	/* change size of city */
 	void change_size( sint64 delta_citizens, bool new_town = false );

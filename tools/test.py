@@ -11,8 +11,8 @@ Usage:
                                  # fixture tests/empty-hex-9x7x5.sve
     tools/test.py --map FILE pat # tests matching pat on tests/FILE
     tools/test.py --rotate       # the suite on the map turned by 180 degrees
-                                 # first, without tests/rotate-pending.txt;
-                                 # combines with --map and patterns
+                                 # first; combines with --map and patterns
+    tools/test.py --rotate=N     # the same, turned by N 60-degree steps
 
 First run downloads pak64 (~30 MB) into simutrans/pak/; subsequent runs
 reuse it. Other setup (sim symlink, simuconf, scenario symlink) is also
@@ -115,10 +115,10 @@ def active_test_names():
 HEX_MAP = "empty-hex-9x7x5.sve"
 
 
-def write_filter(patterns, map_file=None, rotate=False):
+def write_filter(patterns, map_file=None, rotate=0):
     body = "test_filter_patterns <- [" + ", ".join(json.dumps(p) for p in patterns) + "]\n"
     body += "test_map_file <- " + (json.dumps(map_file) if map_file else "null") + "\n"
-    body += "test_rotate_map <- " + ("true" if rotate else "false") + "\n"
+    body += f"test_rotate_map <- {rotate}\n"
     FILTER.write_text(body)
 
 
@@ -127,11 +127,19 @@ def main(argv):
     map_file = None
     # The scripts see the world as before the turn (script_api's
     # coordinate_transform_t), so every test doubles as a rotation test.
-    rotate = "--rotate" in patterns
+    rotate = 0
+    for p in patterns:
+        if p == "--rotate":
+            rotate = 3
+        elif p.startswith("--rotate="):
+            rotate = int(p.split("=", 1)[1])
+            if not 1 <= rotate <= 5:
+                sys.exit("--rotate=N takes 1 to 5 steps")
     # --filter-only writes tests/filter.nut and stops, for CI, which runs
     # tools/run-automated-tests.sh on its own build
     filter_only = "--filter-only" in patterns
-    patterns = [p for p in patterns if p not in ("--rotate", "--filter-only")]
+    patterns = [p for p in patterns
+                if p != "--filter-only" and not p.startswith("--rotate")]
     if patterns and patterns[0] == "--map":
         # The suite's coordinates assume the 16x16 fixture; on another map
         # only the tests that read the shape from the settings make sense,
@@ -144,14 +152,6 @@ def main(argv):
             sys.exit(f"no fixture tests/{map_file}")
         if not patterns:
             patterns = ["test_map_shape", "=test_world_rotate_roundtrip"]
-    if rotate and not patterns:
-        # the whole suite but the tests that cannot pass turned yet
-        pending = set()
-        for line in (ROOT / "tests" / "rotate-pending.txt").read_text().splitlines():
-            name = line.split("#", 1)[0].strip()
-            if name:
-                pending.add(name)
-        patterns = ["=" + n for n in active_test_names() if n not in pending]
     if patterns:
         matches = [n for n in active_test_names()
                    if any(p == "=" + n or (not p.startswith("=") and p in n) for p in patterns)]

@@ -330,11 +330,11 @@ void weg_t::info(cbuffer_t & buf) const
 /**
  * called during map rotation
  */
-void weg_t::rotate90()
+void weg_t::rotate_one_step()
 {
-	obj_t::rotate90();
-	ribi = ribi_t::rotate_for_map_rotate90(ribi );
-	ribi_maske = ribi_t::rotate_for_map_rotate90(ribi_maske );
+	obj_t::rotate_one_step();
+	ribi = ribi_t::rotate60(ribi );
+	ribi_maske = ribi_t::rotate60(ribi_maske );
 }
 
 

@@ -31,7 +31,7 @@ public:
 
 	void draw(scr_coord pos, scr_size size) OVERRIDE;
 
-	void map_rotate90( const map_shape_t & ) OVERRIDE;
+	void map_rotate_one_step( const map_shape_t & ) OVERRIDE;
 };
 
 #endif

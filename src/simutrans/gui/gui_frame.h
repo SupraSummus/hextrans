@@ -216,7 +216,7 @@ public:
 	void a11y(a11y_tree_t &tree, scr_coord pos) OVERRIDE { gui_aligned_container_t::a11y( tree, pos ); }
 
 	// called, when the map is rotated
-	virtual void map_rotate90( const map_shape_t & ) { }
+	virtual void map_rotate_one_step( const map_shape_t & ) { }
 
 
 	/**

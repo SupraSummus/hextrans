@@ -63,7 +63,7 @@ public:
 
 	void rdwr(loadsave_t *file) OVERRIDE;
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 
 	/**
 	* Draw foreground image

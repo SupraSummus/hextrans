@@ -394,6 +394,7 @@ function ASSERT_ENLARGE_KEPT(before, w2, h2, d, shift, ground_only, spared)
 // water tiles within 19 of the far sides, so it keeps the old ground only.
 function test_map_shape_enlarge()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local w = settings.get_map_side_w()
 	local h = settings.get_map_side_h()
@@ -423,6 +424,7 @@ function test_map_shape_enlarge()
 // of the old tiles away from every new city is compared.
 function test_map_shape_enlarge_cities()
 {
+	TURN_TO_WORLD_FRAME()
 	local w = settings.get_map_side_w()
 	local h = settings.get_map_side_h()
 	local d = settings.get_map_side_d()

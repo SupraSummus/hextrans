@@ -153,9 +153,9 @@ void ware_t::finish_rd(karte_t *welt)
 }
 
 
-void ware_t::rotate90( const map_shape_t &from )
+void ware_t::rotate_one_step( const map_shape_t &from )
 {
-	target_pos.rotate90( from );
+	target_pos.rotate_one_step( from );
 	update_factory_target();
 }
 

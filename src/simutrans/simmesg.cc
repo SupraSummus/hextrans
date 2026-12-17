@@ -285,10 +285,10 @@ koord3d message_t::get_coord_from_text(const char* text)
 }
 
 
-void message_t::rotate90( const map_shape_t &from )
+void message_t::rotate_one_step( const map_shape_t &from )
 {
 	for(message_node_t* const i : list) {
-		i->pos.rotate90( from );
+		i->pos.rotate_one_step( from );
 	}
 }
 
@@ -499,10 +499,10 @@ void chat_message_t::chat_node::rdwr(loadsave_t* file)
 	pos.rdwr(file);
 }
 
-void chat_message_t::rotate90( const map_shape_t &from )
+void chat_message_t::rotate_one_step( const map_shape_t &from )
 {
 	for (chat_node* const i : list) {
-		i->pos.rotate90( from );
+		i->pos.rotate_one_step( from );
 	}
 }
 

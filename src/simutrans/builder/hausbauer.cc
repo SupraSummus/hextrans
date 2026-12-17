@@ -469,15 +469,17 @@ void hausbauer_t::remove( player_t *player, gebaeude_t *gb )
 }
 
 
-gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, const building_desc_t* desc, void* param)
+gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, const building_desc_t* desc, void* param, ribi_t::ribi facing)
 {
 	gebaeude_t* first_building = NULL;
 
 	// the building faces the side org_layout names, with the images of the
 	// layout it folds onto: tile (x, y) of that layout stands at pos + fp.at(x, y)
 	const uint8 layout = desc->adjust_layout(org_layout);
-	const ribi_t::ribi facing = desc->get_facing(org_layout);
-	const footprint_t fp = desc->get_footprint(org_layout);
+	if(  facing == ribi_t::none  ) {
+		facing = desc->get_facing(org_layout);
+	}
+	const footprint_t fp = desc->get_footprint(org_layout, facing);
 	bool needs_ground_recalc = false;
 
 	if (desc->is_city_building()) {

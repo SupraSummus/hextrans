@@ -15,6 +15,7 @@
 #include "../tpl/quickstone_tpl.h"
 #include "../utils/cbuffer.h"
 #include "../gui/gui_theme.h"
+#include "../dataobj/map_shape.h"
 
 class baum_t;
 class bruecke_t;
@@ -534,7 +535,7 @@ namespace script_api {
 		static void initialize();
 
 		/// keep track of rotation
-		static void rotate90()  { if (rotation != invalid_rotation) rotation = (rotation+1)%6; }
+		static void rotate_one_step()  { if (rotation != invalid_rotation) rotation = (rotation+1)%6; }
 
 		/// read/save rotation to stay consistent after saving & loading
 		static void rdwr(loadsave_t*);
@@ -593,12 +594,15 @@ namespace script_api {
 		/// on, in the script's own frame
 		static koord factory_tile(const fabrik_t *fab);
 
-		/// 60° steps the world turned since the script started, 0..5
+		/// the shape of the map as the script sees it, at its rotation 0
+		static map_shape_t map_shape();
+
+		/// 60° steps the world turned since it was made (settings_t::get_rotation), 0..5
 		static uint8 get_rotation() { return rotation == invalid_rotation ? 0 : rotation % 6; }
 	};
 
 	/// called by karte_t directly
-	void rotate90();
+	void rotate_one_step();
 	/// called by karte_t directly
 	void new_world();
 

@@ -434,10 +434,10 @@ public:
 	virtual void rdwr(loadsave_t *file);
 
 	/// do map rotation
-	virtual void rotate90();
+	virtual void rotate_one_step();
 
 	// we must put the text back to their proper location after rotation
-	static void finish_rotate90();
+	static void finish_rotate_one_step();
 
 	// since enlargement will require new hashes
 	static void enlarge_map( sint16 new_size_x, sint16 new_size_y );

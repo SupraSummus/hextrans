@@ -438,9 +438,9 @@ void viewport_t::metrics_updated()
 }
 
 
-void viewport_t::rotate90( const map_shape_t &from )
+void viewport_t::rotate_one_step( const map_shape_t &from )
 {
-	ij_off.rotate90( from );
+	ij_off.rotate_one_step( from );
 	update_cached_values();
 }
 

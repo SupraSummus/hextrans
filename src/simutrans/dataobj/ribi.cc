@@ -81,8 +81,8 @@ namespace {
 // 4-corner wide variant.  Track on either climbs the same 0→1 path
 // along the axis; off-axis ground shape varies.  Planar double-height
 // (`*_double`) slopes face the same direction with a 0→2 climb.
-// Legacy square diagonals (::east / ::west) project onto the closest
-// hex direction.
+// Any other slope, the legacy square diagonals ::east / ::west among
+// them, has no uphill edge.
 ribi_t::ribi ribi_type(slope_t::type hang)
 {
 	switch (hang) {
@@ -92,8 +92,6 @@ ribi_t::ribi ribi_type(slope_t::type hang)
 		case slope_t::southwest_narrow: case slope_t::southwest_wide: case slope_t::southwest_double: return ribi_t::northeast;
 		case slope_t::southeast_narrow: case slope_t::southeast_wide: case slope_t::southeast_double: return ribi_t::northwest;
 		case slope_t::northwest_narrow: case slope_t::northwest_wide: case slope_t::northwest_double: return ribi_t::southeast;
-		case slope_t::east:                                                       return ribi_t::northwest;
-		case slope_t::west:                                                       return ribi_t::southeast;
 		default:                                                                    return ribi_t::none;
 	}
 }

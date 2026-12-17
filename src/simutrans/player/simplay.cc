@@ -812,10 +812,10 @@ void player_t::finish_rd()
 }
 
 
-void player_t::rotate90( const map_shape_t &from )
+void player_t::rotate_one_step( const map_shape_t &from )
 {
-	simlinemgmt.rotate90( from );
-	headquarter_pos.rotate90( from );
+	simlinemgmt.rotate_one_step( from );
+	headquarter_pos.rotate_one_step( from );
 }
 
 

@@ -171,6 +171,7 @@ function test_way_road_build_straight()
 // test_way_rail_render_stub_on_ramp_uses_slope_image.
 function test_way_road_image_slot_dispatch()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl     = player_x(0)
 	local stock  = null
 	local double = null
@@ -247,6 +248,7 @@ function test_way_road_image_slot_dispatch()
 // tile base.
 function test_way_road_flat_chord_render_yoff()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl    = player_x(0)
 	local road  = way_desc_x.get_available_ways(wt_road, st_flat)[0]
 	local here  = coord3d(11, 2, 0)
@@ -316,6 +318,7 @@ function test_way_road_build_ne_sw()
 // so the bend has no flat plateau placement — engine refuses.
 function test_way_road_build_bend_on_3corner_ramp()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl      = player_x(0)
 	local desc    = way_desc_x.get_available_ways(wt_road, st_flat)[0]
 	local remover = command_x(tool_remove_way)
@@ -640,6 +643,7 @@ function test_way_road_build_crossing()
 // one pair: the track on SW-NE, the road on S-N.
 function test_way_road_crossing_hex_images()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local track = way_desc_x("test_narrowgauge")
 	local road = way_desc_x("dirt_road")

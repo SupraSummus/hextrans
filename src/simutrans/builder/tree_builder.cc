@@ -147,30 +147,30 @@ bool tree_builder_t::plant_tree_on_coordinate(koord pos, const tree_desc_t *desc
 }
 
 
-uint32 tree_builder_t::create_forest(koord new_center, koord wh, sint16 xtop, sint16 ytop, sint16 xbottom, sint16 ybottom, const map_shape_t *skip)
+uint32 tree_builder_t::create_forest(koord new_center, const footprint_t &area, sint16 xtop, sint16 ytop, sint16 xbottom, sint16 ybottom, const map_shape_t *skip)
 {
 	// none there
 	if(  desc_table.empty()  ) {
 		return 0;
 	}
 
-	const sint16 xpos_f = new_center.x;
-	const sint16 ypos_f = new_center.y;
+	const koord wh = area.size;
 	uint32 number_of_new_trees = 0;
 
 	for( sint16 j = 0; j < wh.x; j++) {
 		for( sint16 i = 0; i < wh.y; i++) {
 
-			const sint32 x_tree_pos = (j-(wh.x>>1));
-			const sint32 y_tree_pos = (i-(wh.y>>1));
+			// tile (j, i) of the area counted from its middle; the distance
+			// below is the same along turned axes (tool_t::drag_area)
+			const koord tree_pos = new_center + area.at((sint16)(j-(wh.x>>1)), (sint16)(i-(wh.y>>1)));
 
-			if( xtop > (xpos_f + x_tree_pos)  ||  (xpos_f + x_tree_pos) >= xbottom ) {
+			if( xtop > tree_pos.x  ||  tree_pos.x >= xbottom ) {
 				continue;
 			}
-			if( ytop > (ypos_f + y_tree_pos)  ||  (ypos_f + y_tree_pos) >= ybottom ) {
+			if( ytop > tree_pos.y  ||  tree_pos.y >= ybottom ) {
 				continue;
 			}
-			if( skip  &&  skip->contains(xpos_f + x_tree_pos, ypos_f + y_tree_pos) ) {
+			if( skip  &&  skip->contains(tree_pos.x, tree_pos.y) ) {
 				continue;
 			}
 
@@ -197,7 +197,6 @@ uint32 tree_builder_t::create_forest(koord new_center, koord wh, sint16 xtop, si
 				}
 			}
 
-			const koord tree_pos = koord((sint16)(xpos_f + x_tree_pos), (sint16)(ypos_f + y_tree_pos));
 			const uint8 max_trees_per_square = welt->get_settings().get_max_no_of_trees_on_square();
 
 			number_of_new_trees += plant_tree_on_coordinate(tree_pos, max_trees_per_square, number_to_plant);
@@ -332,7 +331,7 @@ void tree_builder_t::distribute_trees(int dichte, sint16 xtop, sint16 ytop, sint
 		koord const start = welt->get_random_tile();
 		koord const size  = koord(t_forest_size,t_forest_size) + koord::koord_random(t_forest_size, t_forest_size);
 
-		create_forest( start, size, xtop, ytop, xbottom, ybottom, skip );
+		create_forest( start, footprint_t(size), xtop, ytop, xbottom, ybottom, skip );
 	}
 
 	fill_trees( dichte, xtop, ytop, xbottom, ybottom, skip );

@@ -552,9 +552,12 @@ sync_result roadsign_t::sync_step(uint32 /*delta_t*/)
 			return SYNC_OK;
 		}
 
+		// the cycle runs in the order of the axes at rotation 0, so that it
+		// turns with the map
 		uint32 ticks = ((welt->get_ticks() >> 10) + ticks_offset) % cycle_len;
 		uint8 new_state = state;
-		for (uint8 i = 0; i < 3; ++i) {
+		for (uint8 k = 0; k < 3; ++k) {
+			const uint8 i = turned_light_state(k, welt->get_settings().get_rotation());
 			if (!(weg_ribi & axis_mask[i])) continue;
 			if (ticks < green_dur[i])  { new_state = i;     break; }
 			ticks -= green_dur[i];
@@ -572,15 +575,14 @@ sync_result roadsign_t::sync_step(uint32 /*delta_t*/)
 }
 
 
-void roadsign_t::rotate90()
+void roadsign_t::rotate_one_step()
 {
-	obj_t::rotate90();
+	obj_t::rotate_one_step();
 	if(automatic  &&  !desc->is_private_way()) {
 		// A step takes the N-S axis to NE-SW, NE-SW to SE-NW and SE-NW to
-		// N-S (see sync_step's axis_mask[]): move each axis' durations and
-		// the phase with it.  The cycle keeps its order up to where it
-		// starts, so ticks_offset is left alone; after a half turn the
-		// axes are back in place.
+		// N-S (turned_light_state): move each axis' durations and the phase
+		// with it.  sync_step starts the cycle at the same axis, so
+		// ticks_offset is left alone.
 		uint8 t = ticks_ow; // N-S green
 		ticks_ow = ticks_ns;
 		ticks_ns = ticks_ne_sw;
@@ -589,17 +591,14 @@ void roadsign_t::rotate90()
 		ticks_yellow_ow = ticks_yellow_ns;
 		ticks_yellow_ns = ticks_yellow_ne_sw;
 		ticks_yellow_ne_sw = t;
-		static const uint8 state_next[6] = { 2, 0, 1, 5, 3, 4 };
-		if(  state < 6  ) {
-			state = state_next[state];
-		}
+		state = turned_light_state(state, 1);
 
 		trafficlight_info_t *const trafficlight_win = dynamic_cast<trafficlight_info_t *>( win_get_magic( (ptrdiff_t)this ) );
 		if(  trafficlight_win  ) {
 			trafficlight_win->update_data();
 		}
 	}
-	dir = ribi_t::rotate_for_map_rotate90(dir);
+	dir = ribi_t::rotate60(dir);
 }
 
 

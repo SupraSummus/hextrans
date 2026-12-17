@@ -156,8 +156,8 @@ public:
 	inline koord get_size() const { return cached_grid_size; }
 
 	/// The W x H x D hexagon of the map; get_size() is its bounding rhombus.
-	/// While karte_t::rotate90 moves the tiles it is still the shape before
-	/// the step, the one koord::rotate90 rotates from.
+	/// While karte_t::rotate_one_step moves the tiles it is still the shape before
+	/// the step, the one koord::rotate_one_step rotates from.
 	inline const map_shape_t &get_map_shape() const { return cached_shape; }
 
 	/// Maximum size for waiting bars etc.

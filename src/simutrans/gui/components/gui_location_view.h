@@ -25,7 +25,7 @@ public:
 	/** Set the location to be displayed. */
 	void set_location(koord3d const l) { location = l; }
 
-	void map_rotate90( const map_shape_t &from ) { location.rotate90( from ); }
+	void map_rotate_one_step( const map_shape_t &from ) { location.rotate_one_step( from ); }
 
 	void draw(scr_coord offset) OVERRIDE { internal_draw(offset, 0); }
 

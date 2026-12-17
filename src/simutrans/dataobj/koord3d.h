@@ -32,11 +32,11 @@ public:
 	const char *get_str() const;
 	const char *get_fullstr() const; // including brackets
 
-	/// koord::rotate90 of the xy part; z is kept, as the hex grid stacks right prisms.
-	void rotate90( const map_shape_t &from )
+	/// koord::rotate_one_step of the xy part; z is kept, as the hex grid stacks right prisms.
+	void rotate_one_step( const map_shape_t &from )
 	{
 		koord k( x, y );
-		k.rotate90( from );
+		k.rotate_one_step( from );
 		x = k.x;
 		y = k.y;
 	}
@@ -156,7 +156,7 @@ public:
 	ribi_t::ribi get_ribi( uint32 index ) const;
 	// computes ribi at position i only if distance to previous/next is not larger than 1
 	ribi_t::ribi get_short_ribi( uint32 index ) const;
-	void rotate90( const map_shape_t &from );
+	void rotate_one_step( const map_shape_t &from );
 };
 
 #endif

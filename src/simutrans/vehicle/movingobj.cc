@@ -115,10 +115,10 @@ const groundobj_desc_t *movingobj_t::random_movingobj_for_climate(climate cl)
 
 
 // recalculates only the seasonal image
-void movingobj_t::rotate90()
+void movingobj_t::rotate_one_step()
 {
-	vehicle_base_t::rotate90();
-	pos_next_next.rotate90( welt->get_map_shape() );
+	vehicle_base_t::rotate_one_step();
+	pos_next_next.rotate_one_step( welt->get_map_shape() );
 }
 
 

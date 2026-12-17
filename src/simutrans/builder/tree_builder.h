@@ -68,7 +68,8 @@ public:
 	/// Plant a new tree in a (2n+1) * (2n+1) square around @p tree.
 	static bool spawn_tree_near(const baum_t *tree, int radius = 3);
 
-	static uint32 create_forest(koord center, koord size, sint16 xtop, sint16 ytop, sint16 xbottom, sint16 ybottom, const map_shape_t *skip = NULL);
+	/// A forest filling @p area (its size and axes) round @p center.
+	static uint32 create_forest(koord center, const footprint_t &area, sint16 xtop, sint16 ytop, sint16 xbottom, sint16 ybottom, const map_shape_t *skip = NULL);
 
 public:
 	/// distributes trees in a rectangular region of the map, but not on the tiles of @p skip (if given)

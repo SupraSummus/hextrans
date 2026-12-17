@@ -183,9 +183,9 @@ void pedestrian_t::calc_disp_lane()
 }
 
 
-void pedestrian_t::rotate90()
+void pedestrian_t::rotate_one_step()
 {
-	road_user_t::rotate90();
+	road_user_t::rotate_one_step();
 	calc_disp_lane();
 }
 

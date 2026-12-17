@@ -247,8 +247,8 @@ SQInteger world_get_convoy_list(HSQUIRRELVM vm)
 
 SQInteger world_get_size(HSQUIRRELVM vm)
 {
-	// the bounding rhombus of the map as the script sees it, at its rotation 0
-	const map_shape_t s = welt->get_map_shape().rotated(-(int)coordinate_transform_t::get_rotation());
+	// the bounding rhombus of the map as the script sees it
+	const map_shape_t s = coordinate_transform_t::map_shape();
 	return push_instance(vm, "coord", s.get_size_q(), s.get_size_r());
 }
 

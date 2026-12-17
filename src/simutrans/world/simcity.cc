@@ -1394,11 +1394,11 @@ void stadt_t::finish_rd()
 }
 
 
-void stadt_t::rotate90( const map_shape_t &from )
+void stadt_t::rotate_one_step( const map_shape_t &from )
 {
 	// rotate town origin
-	pos.rotate90( from );
-	townhall_road.rotate90( from );
+	pos.rotate_one_step( from );
+	townhall_road.rotate_one_step( from );
 	// The buildings have turned already.  The axial box lo / ur has no
 	// 60° turn, so it is measured from them again, as after a load.
 	recalc_city_size();
@@ -2559,11 +2559,12 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 		}
 
 		// Face any of the six sides, ungated by sprite count: adjust_layout()
-		// folds a missing orientation onto an available image.
+		// folds a missing orientation onto an available image.  The side is
+		// drawn as the map had it at rotation 0, so it turns with the map.
 		sint16 layout = old_layout;
 		const bool is_single = desc->get_size() == koord(1, 1);
 		if (old_layout == -1 || neugruendung) {
-			layout = simrand(6);
+			layout = desc->get_turned_layout(simrand(6), welt->get_settings().get_rotation());
 		}
 		const footprint_t fp = desc->get_footprint(layout);
 		if(neugruendung || umziehen) {
@@ -2956,11 +2957,12 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const
 
 	// Of the six sides, face the one with the most roads in front of the
 	// footprint the building has when facing it.  Among equals the first in
-	// layout order wins, so that a building which lacks the NE and SW
-	// layouts prefers a road it can face.
+	// layout order as the map had it at rotation 0 wins, so that the choice
+	// turns with the map.
 	int best = -1;
 	sint16 best_roads = -1;
-	for(  uint8 side = 0;  side < lengthof(ribi_t::layout_to_ribi);  side++  ) {
+	for(  uint8 s = 0;  s < lengthof(ribi_t::layout_to_ribi);  s++  ) {
+		const uint8 side = h->get_turned_layout(s, welt->get_settings().get_rotation());
 		const footprint_t fp = h->get_footprint(side);
 		bool fits = true;
 		for(  koord d : fp  ) {

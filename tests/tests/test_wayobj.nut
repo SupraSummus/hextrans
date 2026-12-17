@@ -328,6 +328,7 @@ function test_wayobj_electrify_depot()
 // art.  It takes its image slot from the way under it.
 function test_wayobj_hex_images()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
 	local wobj = wayobj_desc_x("test_wayobj_hex")

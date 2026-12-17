@@ -610,19 +610,6 @@ public:
 		return (ribi)(((x >> 1) | (x << 5)) & 0x3f);
 	}
 
-	/// Rotate a ribi by the amount the world rotates when the user
-	/// issues a 90° map-rotate (`karte_t::rotate90`).  Called from
-	/// every `obj_t::rotate90()` override that holds a ribi (ways,
-	/// vehicles, signs, water flow, etc.).
-	///
-	/// Stubbed as `rotate60` — one-step rotation, matching the
-	/// "single-bit rotation" semantic the old 4-ribi `rotate90` had
-	/// on a 4-direction grid.  90° is not a hex symmetry and
-	/// `karte_t::rotate90` is itself scheduled for redesign (see
-	/// TODO.md); when that decision lands, update this one function
-	/// body — callers don't change.
-	static ribi rotate_for_map_rotate90(ribi x) { return rotate60(x); }
-
 	/// Rotate a ribi to the "perpendicular axis" of @p x — the axis
 	/// used by square-era broad-tunnel side tiles, canal orthogonality,
 	/// and similar concepts that asked "what's 90° off this direction?".

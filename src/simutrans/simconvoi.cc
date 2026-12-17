@@ -554,19 +554,19 @@ void convoi_t::call_convoi_tool( const char function, const char *extra ) const
 }
 
 
-void convoi_t::rotate90( const map_shape_t &from )
+void convoi_t::rotate_one_step( const map_shape_t &from )
 {
-	record_pos.rotate90( from );
-	home_depot.rotate90( from );
-	route.rotate90( from );
+	record_pos.rotate_one_step( from );
+	home_depot.rotate_one_step( from );
+	route.rotate_one_step( from );
 	if(  schedule_target!=koord3d::invalid  ) {
-		schedule_target.rotate90( from );
+		schedule_target.rotate_one_step( from );
 	}
 	if(schedule) {
-		schedule->rotate90( from );
+		schedule->rotate_one_step( from );
 	}
 	for(  int i=0;  i<vehicle_count;  i++  ) {
-		fahr[i]->rotate90_freight_destinations( from );
+		fahr[i]->rotate_freight_destinations( from );
 	}
 	// eventually correct freight destinations (and remove all stale freight)
 	check_freight();

@@ -75,25 +75,32 @@ namespace script_api {
 		if (env_t::networkmode  ||  steps < 1  ||  steps > 5) {
 			return false;
 		}
-		welt->rotate90((uint8)steps);
+		welt->rotate((uint8)steps);
 		welt->update_map();
 		return true;
+	}
+
+	sint32 get_map_rotation()
+	{
+		return script_api::coordinate_transform_t::get_rotation();
 	}
 };
 
 using namespace script_api;
 
 /**
- * Grows the map to W x H with the same D, as the enlarge-map dialog does,
- * and adds up to @p cities new cities in the new part.  The new part has
- * mountains up to @p mountains (as the setting max_mountain_height, 0 to 160,
- * which scenario maps made by -flatmap have 0 of) at the roughest noise,
+ * Grows the map, as the script sees it, to W x H with the same D,
+ * as the enlarge-map dialog does, and adds up to @p cities new cities in
+ * the new part.  The new part has mountains up to @p mountains (as the
+ * setting max_mountain_height, 0 to 160, which scenario maps made by
+ * -flatmap have 0 of) at the roughest noise,
  * or the map's own if that is negative.
  * Returns the shift of the script's coordinates: the new part lies beyond
  * the far sides of the map as it is, so the old tiles keep their world
  * coordinates, but on a turned map the script's frame has new parts on
- * other sides as well.  Null when the map cannot grow to that size or the
- * game is a network game.
+ * other sides as well.  Null when the map cannot grow to that size, when
+ * the world's D would change (the map is turned by a step to the side and
+ * W or H grows), or the game is a network game.
  */
 SQInteger debug_enlarge_map(HSQUIRRELVM vm)
 {
@@ -103,8 +110,9 @@ SQInteger debug_enlarge_map(HSQUIRRELVM vm)
 	const sint32 mountains = param<sint32>::get(vm, 5);
 
 	const map_shape_t old_shape = welt->get_map_shape();
-	const map_shape_t new_shape(w, h, old_shape.d);
-	if (env_t::networkmode  ||  w < old_shape.w  ||  h < old_shape.h  ||  cities < 0
+	const map_shape_t script_shape = coordinate_transform_t::map_shape();
+	const map_shape_t new_shape = map_shape_t(w, h, script_shape.d).rotated(coordinate_transform_t::get_rotation());
+	if (env_t::networkmode  ||  w < script_shape.w  ||  h < script_shape.h  ||  new_shape.d != old_shape.d  ||  cities < 0
 		||  new_shape.get_size_q() > 32766  ||  new_shape.get_size_r() > 32766) {
 		sq_pushnull(vm);
 		return 1;
@@ -118,7 +126,7 @@ SQInteger debug_enlarge_map(HSQUIRRELVM vm)
 		welt->get_settings().set_map_roughness(1.0);
 	}
 	settings_t sets(welt->get_settings());
-	sets.set_size(w, h);
+	sets.set_size(new_shape.w, new_shape.h);
 	sets.set_city_count(cities);
 	welt->enlarge_map(&sets, NULL);
 	welt->get_settings().set_max_mountain_height(old_mountains);
@@ -192,13 +200,20 @@ void export_control(HSQUIRRELVM vm)
 
 	/**
 	 * Rotates the map by @p steps steps of 60 degrees (1 to 5), clockwise
-	 * on screen; the rotate-map tool turns 3 steps.
+	 * on screen; the rotate-map tool turns 1 step.
 	 * The script keeps seeing the map as before: coordinates, directions
 	 * and slopes are translated (see coord).
 	 * Does not work in network games.
 	 * @returns true when the map was rotated.
 	 */
 	STATIC register_method(vm, &rotate_map, "rotate_map", false, true);
+
+	/**
+	 * Steps of 60 degrees the map has turned since it was made, 0 to 5.
+	 * The script sees the map as at 0, the renderer the world as it is now.
+	 * @returns rotation
+	 */
+	STATIC register_method(vm, &get_map_rotation, "get_map_rotation", false, true);
 
 	/**
 	 * Sets way_height_clearance, the levels a way needs above it,
@@ -231,7 +246,9 @@ void export_control(HSQUIRRELVM vm)
 	 * Enlarges the map to @p w x @p h with the same depth D, as the
 	 * enlarge-map dialog does, and adds up to @p cities cities in the new
 	 * part.  The old hexagon keeps its tiles; see karte_t::enlarge_map.
-	 * Does not work in network games.
+	 * Does not work in network games, nor where the world's D would change:
+	 * on a map turned by a step to the side, the script's W and H are
+	 * the world's H and D, or D and W.
 	 * @param w new side W, at least the current one
 	 * @param h new side H, at least the current one
 	 * @param cities number of cities to add

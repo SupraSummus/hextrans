@@ -247,12 +247,12 @@ void obj_t::display(int xpos, int ypos  CLIP_NUM_DEF) const
 
 
 // called during map rotation
-void obj_t::rotate90()
+void obj_t::rotate_one_step()
 {
 	// most basic: rotate coordinate.  A pixel offset has no 60° turn on
 	// the 2:1 raster: an object whose offset turns with the map turns it
-	// in its own rotate90, the others compute theirs in calc_image.
-	pos.rotate90( welt->get_map_shape() );
+	// in its own rotate_one_step, the others compute theirs in calc_image.
+	pos.rotate_one_step( welt->get_map_shape() );
 }
 
 

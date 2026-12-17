@@ -50,7 +50,7 @@ public:
 	 */
 	void show_info() OVERRIDE;
 
-	void rotate90() OVERRIDE;
+	void rotate_one_step() OVERRIDE;
 };
 
 #endif

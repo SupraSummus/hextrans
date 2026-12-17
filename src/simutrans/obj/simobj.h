@@ -230,7 +230,7 @@ public:
 	/**
 	 * called during map rotation
 	 */
-	virtual void rotate90();
+	virtual void rotate_one_step();
 
 	/**
 	 * Every object needs an image.

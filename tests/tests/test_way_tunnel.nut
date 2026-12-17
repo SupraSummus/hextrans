@@ -809,10 +809,10 @@ function test_way_tunnel_planner_rotated_map()
 
 	ASSERT_EQUAL(tunnel_planner_x.find_end(pl, start_pos, dir.south, tunnel_desc).tostring(), end_pos.tostring())
 
-	// script coordinates and directions are relative to the orientation the
-	// script started with, so the very same question must keep pointing at the
-	// same tile while the world underneath turns. sroute_rotate is the test-only
-	// hook that rotates the world, it is not tied to the schedule route tests.
+	// script coordinates and directions are relative to the map's rotation 0,
+	// so the very same question must keep pointing at the same tile while the
+	// world underneath turns. sroute_rotate is the test-only hook that rotates
+	// the world, it is not tied to the schedule route tests.
 	sroute_rotate()
 	ASSERT_EQUAL(tunnel_planner_x.find_end(pl, start_pos, dir.south, tunnel_desc).tostring(), end_pos.tostring())
 

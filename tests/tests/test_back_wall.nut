@@ -122,6 +122,7 @@ function assert_front_walls(q, r, visible)
 // wall on the tiles in front of it; removing it takes the walls away.
 function test_back_wall_house_on_slope()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local public_pl = player_x(1)
 
@@ -152,6 +153,7 @@ function test_back_wall_house_on_slope()
 // The same for a house a city builds, which takes another path.
 function test_back_wall_city_house_on_slope()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local public_pl = player_x(1)
 
@@ -177,6 +179,7 @@ function test_back_wall_city_house_on_slope()
 // of its three front sides; set down again the walls are gone.
 function test_back_wall_set_slope()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 
 	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(6, 6, 0), slope.all_up_slope), null)
@@ -198,6 +201,7 @@ function test_back_wall_set_slope()
 // follow from the slope the way builder leaves.
 function test_back_wall_road_terraform()
 {
+	TURN_TO_WORLD_FRAME()
 	local pl        = player_x(0)
 	local road_desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
 	local remover   = command_x(tool_remove_way)

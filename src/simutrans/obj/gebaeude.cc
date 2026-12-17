@@ -146,9 +146,9 @@ gebaeude_t::~gebaeude_t()
 }
 
 
-void gebaeude_t::rotate90()
+void gebaeude_t::rotate_one_step()
 {
-	obj_t::rotate90();
+	obj_t::rotate_one_step();
 
 	// set_tile starts a construction and takes the facing of the new tile:
 	// the turned building keeps its age and its own facing
@@ -1108,7 +1108,7 @@ void gebaeude_t::cleanup(player_t *player)
 		grund_t * gr = welt->lookup( get_pos() );
 		if(gr) {
 			// the platform runs along the axis of the way
-			const ribi_t::ribi axis = ribi_t::doubles(facing);
+			const ribi_t::ribi axis = tile->get_desc()->get_platform_axis(tile->get_layout(), facing);
 			const koord far_step  = koord::step(axis & ribi_t::lower_half); // S, SE or SW
 			const koord near_step = koord::step(axis & ribi_t::upper_half); // N, NW or NE
 
@@ -1126,7 +1126,7 @@ void gebaeude_t::cleanup(player_t *player)
 				if(gb  &&  gb->get_tile()->get_desc()->has_platform_ends()) {
 					koord xy = gb->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
-					if(ribi_t::doubles(gb->get_facing()) == axis) {
+					if(gb->get_tile()->get_desc()->get_platform_axis(layoutbase, gb->get_facing()) == axis) {
 						// the S, SE or SW neighbour's N, NW or NE end
 						const building_desc_t *nd = gb->get_tile()->get_desc();
 						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) | 4);
@@ -1149,7 +1149,7 @@ void gebaeude_t::cleanup(player_t *player)
 				if(gb  &&  gb->get_tile()->get_desc()->has_platform_ends()) {
 					koord xy = gb->get_offset();
 					uint8 layoutbase = gb->get_tile()->get_layout();
-					if(ribi_t::doubles(gb->get_facing()) == axis) {
+					if(gb->get_tile()->get_desc()->get_platform_axis(layoutbase, gb->get_facing()) == axis) {
 						// the N, NW or NE neighbour's S, SE or SW end
 						const building_desc_t *nd = gb->get_tile()->get_desc();
 						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) | 2);
