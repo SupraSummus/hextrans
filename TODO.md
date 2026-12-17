@@ -599,8 +599,7 @@ the axis pair chosen per town so that the three axes are used alike.
 Road rules then match only on lattice tiles,
 and `build_road` joins only along lattice lines
 (closed PR #122 limited the axes without a spacing).
-Measure with a road dump added to `tools/city_anisotropy.py`:
-road share, straight road tiles, houses with no road.
+Measure with `tools/city_streets.py`.
 
 City roads join a sloped tile only along its slope.
 `stadt_t::build_road` skips a neighbour whose way slope
