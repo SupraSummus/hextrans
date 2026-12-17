@@ -1188,25 +1188,17 @@ candidates.  Next move: continue the campaign, add `if(!gr) return "";`
 per offending site (the pattern the guarded sites already use).
 
 *`default_param` content that is not a length problem.*
-Three per-site crashes of the same attacker-input shape remain,
-each reproduced under ASAN with one `command_x` call.
-`tool_build_factory_t` and `tool_build_land_chain_t` turn the rotation byte
-into `(c - '0') % layouts` unchecked
-(`tool_build_house_t` has the same expression, not reproduced),
-so `"1!1024,TANKE"` gives a negative rotation
-and `building_tile_desc_t::get_tile` aborts;
-`tool_build_station_t::get_desc` already range-checks its rotation.
+The house, factory and chain tools turn a layout letter below `'0'`
+into a negative layout that wraps in `uint8`,
+so `"0!,Oelkraftwerk"` to the land chain aborts in `get_tile`.
 `tool_plant_groundobj_t::work` dereferences `desc` before checking it,
-so `"00,nonexistent"` is a NULL dereference
-(#363 exports this one for upstream,
-`test_tool_params.py` pins it).
+so `"00,nonexistent"` is a NULL dereference.
+#363, posted upstream, fixes both, and `test_tool_params.py` pins them.
 `tool_add_city_t::work` writes through the NULL result of its second `strchr`,
 so a parameter with exactly one comma (`"5,nonexistent"`) writes to address 0.
-Next move: make the three `init()`s reject a rotation byte that is neither
-a digit nor `#` (`A` too for houses),
-add `if (!desc) return "";` after the groundobj lookup,
-move the stray `*p = 0;` into the `if` that assigns `p`,
-and add an invalid-parameter test for each.
+Next move: take #363 with the upstream merge that brings it;
+for add_city, move the stray `*p = 0;` into the `if` that assigns `p`
+and add an invalid-parameter test.
 
 *World-lifecycle tools over the wire.*
 `tool_quit_t`, `tool_load_scenario_t` and `tool_work_world_t`
