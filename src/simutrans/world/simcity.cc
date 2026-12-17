@@ -3511,6 +3511,35 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 			return gr  &&  (gr->get_weg_ribi_unmasked(road_wt) & ribi_t::nesw[r]);
 		});
 
+		// The first tile of a side street joined one of two street tiles in a row.
+		// Once the side street goes on from it, it joins the one it runs straight from.
+		auto join_straight = [](koord pos, uint8 r) {
+			grund_t* gr = welt->lookup_kartenboden(pos);
+			grund_t* behind = welt->lookup_kartenboden(pos + koord::neighbours[r]);
+			if (!behind  ||  !behind->hat_weg(road_wt)  ||  gr->get_typ() != grund_t::boden  ||  behind->get_typ() != grund_t::boden
+				||  gr->get_weg_hang() != slope_t::flat  ||  behind->get_weg_hang() != slope_t::flat  ||  gr->get_hoehe() != behind->get_hoehe()) {
+				return;
+			}
+			const ribi_t::ribi others = gr->get_weg_ribi_unmasked(road_wt) & ~ribi_t::backward(ribi_t::nesw[r]);
+			for (uint8 side : { (r + 1) % 6, (r + 5) % 6 }) {
+				if (others != ribi_t::nesw[side]) {
+					continue;
+				}
+				grund_t* old = welt->lookup_kartenboden(pos + koord::neighbours[side]);
+				// old and behind are in a row: the side street stays joined to it
+				const uint8 to_behind = side == (r + 1) % 6 ? (r + 5) % 6 : (r + 1) % 6;
+				if (old->get_weg_ribi_unmasked(road_wt) & ribi_t::nesw[to_behind]) {
+					gr->get_weg(road_wt)->ribi_rem(ribi_t::nesw[side]);
+					old->get_weg(road_wt)->ribi_rem(ribi_t::backward(ribi_t::nesw[side]));
+					gr->weg_erweitern(road_wt, ribi_t::nesw[r]);
+					behind->weg_erweitern(road_wt, ribi_t::backward(ribi_t::nesw[r]));
+					old->calc_image();
+					gr->calc_image();
+					behind->calc_image();
+				}
+			}
+		};
+
 		// try artificial slope. For this, we need to know the height
 		// of the tile with the connecting road.
 		for (uint8 r : order) {
@@ -3720,6 +3749,7 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 							bd->weg_erweitern(road_wt, ribi_t::nesw[r]);
 							gr->weg_erweitern(road_wt, ribi_t::backward(ribi_t::nesw[r]));
 						}
+						join_straight(k + koord::neighbours[r], r);
 
 						// assume that we have terraformed ...
 						bd->calc_image();
