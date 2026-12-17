@@ -432,6 +432,14 @@ public:
 private:
 	void build();
 
+	/// Clears tile @p k for a road: tears down a one-tile house of this town.
+	/// @return whether a road can go there
+	bool clear_for_road(koord k);
+
+	/// Clears tile @p k for a house: takes up a dead end of road nobody owns.
+	/// @return whether a house can go there
+	bool clear_for_house(koord k);
+
 	/**
 	 * @param pos position to check
 	 * @param regel the rule to evaluate
