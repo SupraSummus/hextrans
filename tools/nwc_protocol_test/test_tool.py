@@ -12,11 +12,11 @@ import struct
 import unittest
 
 from . import wire
+from .test_auth_player import build as build_auth
 
 
 # src/simutrans/tool/simmenu.h, src/simutrans/simconst.h
 TOOL_RENAME = 31 | 0x2000  # | SIMPLE_TOOL
-PLAYER_UNOWNED = 15
 
 
 # nwc_tool_t wire layout (NETWORK_VERSION=1), built per
@@ -72,14 +72,15 @@ class ToolTest(wire.ServerTestCase, unittest.TestCase):
         wire.assert_heartbeat(self.srv, build(our_client_id=0))
 
     def test_handle_id_past_table_does_not_crash(self):
-        """Pre-auth rename of convoy 1024, one past the 1024 entries a
-        fresh world's handle tables hold: the server must read the id
-        as unbound, not index past the table."""
-        wire.assert_survives_run(self.srv, build(
+        """Rename of convoy 1024, one past the 1024 entries a fresh
+        world's handle tables hold: the server must read the id as
+        unbound, not index past the table.  Player 0 has no password
+        in the starter map; clone() refuses a tool without a player."""
+        wire.assert_survives_run(self.srv, build_auth(player_nr=0), build(
             our_client_id=0,
             exec_flag=False,
             map_counter=wire.map_counter(self.srv),
             tool_id=TOOL_RENAME,
-            player_nr=PLAYER_UNOWNED,
+            player_nr=0,
             default_param=b"c1024,x",
         ))
