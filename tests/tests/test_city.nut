@@ -651,11 +651,11 @@ function clear_city_on_raised_ground(pl, q, r)
 // neighbour of K, which shares the E corner, keeps the ground from being
 // levelled.
 //
-// A townhall founds its road on one of its six sides: a strip of three
-// tiles on the sides but NE and SW, which have a single tile and go
-// through build_road.  The strips would terrace the ground around K, so
-// water at (6, 8) and (8, 10) stops all four.  Of the six random starting
-// sides all but SW then end on K.
+// A townhall of one tile founds its road on a random side,
+// so the town is founded again until that side is K's,
+// one try in six.
+// Water at (6, 8) and (8, 10) keeps the tries that miss
+// from leaving the ground there reshaped.
 function test_city_road_fills_valley_tile()
 {
 	local pl = player_x(0)
@@ -674,7 +674,7 @@ function test_city_road_fills_valley_tile()
 	}
 
 	local seeded = false
-	for (local i = 0; i < 20 && !seeded; i++) {
+	for (local i = 0; i < 100 && !seeded; i++) {
 		ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(7, 9, 1), "0"), null)
 		local roads = city_ring_roads(7, 9)
 		seeded = roads.len() == 1 && roads[0][0] == 8 && roads[0][1] == 8
