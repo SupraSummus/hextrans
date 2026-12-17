@@ -97,6 +97,7 @@ all_tests <- [
 	test_city_road_fills_valley_tile,
 	test_city_building_3x2_faces_road,
 	test_city_building_3x2_faces_ne_sw,
+	test_city_place_2x2_on_all_axes,
 	test_climate_invalid,
 	test_climate_flat,
 	test_climate_cliff,

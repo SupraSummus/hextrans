@@ -2656,10 +2656,8 @@ void stadt_t::check_bau_factory(bool new_town)
 
 
 // find out, what building matches best, returns also cluster and size and exclusion list
-koord stadt_t::evaluate_size_res_com_ind(const koord pos, int &ind_score, int &com_score, int &res_score, sint16 &max_area, uint8& rotations, uint32& neighbor_building_clusters, vector_tpl<const building_desc_t*>& exclude)
+bool stadt_t::evaluate_size_res_com_ind(const koord pos, int &ind_score, int &com_score, int &res_score, city_site_t &site, uint32& neighbor_building_clusters, vector_tpl<const building_desc_t*>& exclude)
 {
-	koord k;
-
 	ind_score = ind_start_score;
 	com_score = com_start_score;
 	res_score = res_start_score;
@@ -2668,9 +2666,8 @@ koord stadt_t::evaluate_size_res_com_ind(const koord pos, int &ind_score, int &c
 	exclude.clear();
 	neighbor_building_clusters = 0;
 
-	bool do_not_move_origin = false;
-
-	uint32 ok_tiles = 0;
+	// the tiles of the house on pos, which the new building replaces
+	footprint_t own(koord(0, 0));
 
 	// first check what is allowed and if we have to continue at all and get zero height
 	sint8 zpos = -128;
@@ -2680,177 +2677,101 @@ koord stadt_t::evaluate_size_res_com_ind(const koord pos, int &ind_score, int &c
 			if (gebaeude_t const* const gb = gr->find<gebaeude_t>()) {
 				if (!gb->is_city_building() || gb->get_stadt() != this || gb->get_owner()) {
 					// cannot build here
-					return koord::invalid;
+					return false;
 				}
 				const building_desc_t* desc = gb->get_tile()->get_desc();
 				if ( desc->no_renovation_month() < welt->get_current_month()) {
 					// cannot renovate here
-					return koord::invalid;
+					return false;
 				}
 				exclude.append(desc);
-				ok_tiles = (1 << 12);	// 1x1 already ok
-				if (desc->get_area() > 1) {
-					do_not_move_origin = true;
-					for (koord d : gb->get_footprint()) {
-						if (abs(d.x) <= 2  &&  abs(d.y) <= 2) {
-							ok_tiles |= (1 << ((d.y * 5) + d.x + 12));
-						}
-					}
-				}
+				own = gb->get_footprint();
 			}
 		}
 		else if (!gr->ist_natur()) {
-			return koord::invalid;
+			return false;
 		}
 	}
 	else {
-		return koord::invalid;
+		return false;
 	}
 
-	// now finally check the rest
-	int shift = 0;
-	for (k.y = -2; k.y <= 2; k.y++) {
-		for (k.x = -2; k.x <= 2; k.x++) {
-//			assert(shift == k.y * 5 + k.x + 12);
-			// already tested?
-			if (ok_tiles & (1<<shift)) {
-				shift++;
-				continue;
-			}
-
-			bool tile_ok = false;
-			if (const grund_t* gr = welt->lookup_kartenboden(k+pos)) {
-				if (gr->get_typ() == grund_t::fundament) {
-					if (gebaeude_t const* const gb = gr->find<gebaeude_t>()) {
-						bool building_ok = gb->is_city_building() && gb->get_stadt() == this;
-						if (building_ok) {
-							const building_desc_t* desc = gb->get_tile()->get_desc();
-							// only the hex disc of radius 2 counts as neighbourhood; the rest of the
-							// 5x5 box of axial offsets is there for the footprints of larger buildings
-							if (koord_distance(k, koord(0, 0)) <= 2) {
-								int t = desc->get_type() - building_desc_t::city_res;
-								ind_score += ind_neighbour_score[t];
-								com_score += com_neighbour_score[t];
-								res_score += res_neighbour_score[t];
-								neighbor_building_clusters |= desc->get_clusters();
-								exclude.append_unique(desc);
-							}
-							tile_ok = desc->get_area() == 1  &&  gb->get_pos().z == zpos  &&  !gb->get_owner()  &&  desc->no_renovation_month() >= welt->get_timeline_year_month();
-						}
+	// the town's buildings round pos
+	for (koord d : hex_disc(2)) {
+		if (own.contains(d)) {
+			continue;
+		}
+		if (const grund_t* gr = welt->lookup_kartenboden(pos + d)) {
+			if (gr->get_typ() == grund_t::fundament) {
+				if (gebaeude_t const* const gb = gr->find<gebaeude_t>()) {
+					if (gb->is_city_building() && gb->get_stadt() == this) {
+						const building_desc_t* desc = gb->get_tile()->get_desc();
+						int t = desc->get_type() - building_desc_t::city_res;
+						ind_score += ind_neighbour_score[t];
+						com_score += com_neighbour_score[t];
+						res_score += res_neighbour_score[t];
+						neighbor_building_clusters |= desc->get_clusters();
+						exclude.append_unique(desc);
 					}
 				}
-				else {
-					tile_ok = gr->ist_natur() && gr->get_pos().z + slope_t::max_diff(gr->get_grund_hang()) == zpos && (gr->get_pos().z == zpos || !welt->lookup(koord3d(gr->get_pos().get_2d(), zpos)));
-				}
 			}
-			if (tile_ok) {
-				ok_tiles |= (1 << shift);
-			}
-			shift++;
 		}
 	}
 
-	const sint16 la = hausbauer_t::get_largest_city_building_area();
-	rotations = 3;
-	if (la == 9) {
-		static const uint32 pattern3x3 = ((1 << 12) | (1 << 17) | (1 << 22) | (1 << 13) | (1 << 18) | (1 << 23) | (1 << 14) | (1 << 19) | (1 << 24));
-		if ((pattern3x3 & (ok_tiles >> 1)) == pattern3x3) {
-			max_area = 9;
-			return pos;
-		}
-	}
-	if (la >= 6) {
-		static const uint32 pattern2x3 = ((1 << 12) | (1 << 17) | (1 << 22) | (1 << 13) | (1 << 18) | (1 << 23));
-		if ((pattern2x3 & ok_tiles) == pattern2x3) {
-			rotations = 1;
-			max_area = 6;
-			return pos;
-		}
-		static const uint32 pattern3x2 = ((1 << 12) | (1 << 17) | (1 << 13) | (1 << 18) | (1 << 14) | (1 << 19));
-		if ((pattern3x2 & ok_tiles) == pattern3x2) {
-			rotations = 2;
-			max_area = 6;
-			return pos;
-		}
-	}
-	if (la >= 4) {
-		static const uint32 pattern2x2 = ((1 << 12) | (1 << 17) | (1 << 13) | (1 << 18));
-		if ((pattern2x2 & ok_tiles) == pattern2x2) {
-			max_area = 4;
-			return pos;
-		}
-		if (!do_not_move_origin) {
-			static const uint32 pattern2x2m0 = ((1 << 11) | (1 << 16) | (1 << 12) | (1 << 17));
-			// no fit, now try with offset for 2x2
-			if ((pattern2x2m0 & ok_tiles) == pattern2x2m0) {
-				max_area = 4;
-				return pos + koord(-1, 0);
-			}
-			static const uint32 pattern2x20m = ((1 << 7) | (1 << 12) | (1 << 8) | (1 << 13));
-			if ((pattern2x20m & ok_tiles) == pattern2x20m) {
-				max_area = 4;
-				return pos + koord(0, -1);
-			}
-			static const uint32 pattern2x2mm = ((1 << 6) | (1 << 11) | (1 << 7) | (1 << 12));
-			if ((pattern2x2mm & ok_tiles) == pattern2x2mm) {
-				max_area = 4;
-				return pos + koord(-1, -1);
-			}
-		}
-		// no match, contine with smaller size
-	}
-	if (la >= 3) {
-		static const uint32 pattern1x3 = ((1 << 12) | (1 << 17) | (1 << 22));
-		if ((pattern1x3 & ok_tiles) == pattern1x3) {
-			rotations = 1;
-			max_area = 3;
-			return pos;
-		}
-		static const uint32 pattern3x1 = ((1 << 12) | (1 << 13) | (1 << 14));
-		if ((pattern3x1 & ok_tiles) == pattern3x1) {
-			rotations = 2;
-			max_area = 3;
-			return pos;
-		}
-	}
-	if(la>=2) {
-		static const uint32 pattern1x2 = ((1 << 12) | (1 << 17));
-		static const uint32 pattern2x1 = ((1 << 12) | (1 << 13));
+	site = city_site_t(this, pos, zpos, own);
+	return true;
+}
 
-		bool ok_1x2 = (pattern1x2 & ok_tiles) == pattern1x2;
-		bool ok_2x1 = (pattern2x1 & ok_tiles) == pattern2x1;
-		if (ok_2x1 && ok_1x2) {
-			max_area = 2;
-			return pos;
-		}
-		if (ok_1x2) {
-			rotations = 1;
-			max_area = 2;
-			return pos;
-		}
-		if (ok_2x1) {
-			rotations = 2;
-			max_area = 2;
-			return pos;
-		}
-		if (!do_not_move_origin) {
-			// try to shift pattern
-			static const uint32 pattern1x20m = ((1 << 7) | (1 << 12));
-			if ((pattern1x20m & ok_tiles) == pattern1x20m) {
-				rotations = 1;
-				max_area = 2;
-				return pos + koord(0, -1);
+
+sint16 city_site_t::room(koord k) const
+{
+	const grund_t* gr = world()->lookup_kartenboden(k);
+	if (gr == NULL) {
+		return -1;
+	}
+	if (!own.contains(k - pos)) {
+		bool tile_ok = false;
+		if (gr->get_typ() == grund_t::fundament) {
+			if (gebaeude_t const* const gb = gr->find<gebaeude_t>()) {
+				const building_desc_t* desc = gb->get_tile()->get_desc();
+				tile_ok = gb->is_city_building()  &&  gb->get_stadt() == city  &&  desc->get_area() == 1  &&  gb->get_pos().z == z  &&  !gb->get_owner()  &&  desc->no_renovation_month() >= world()->get_timeline_year_month();
 			}
-			static const uint32 pattern2x1m0 = ((1 << 11) | (1 << 12));
-			if ((pattern2x1m0 & ok_tiles) == pattern2x1m0) {
-				rotations = 2;
-				max_area = 2;
-				return pos + koord(-1, 0);
+		}
+		else {
+			tile_ok = gr->ist_natur() && gr->get_pos().z + slope_t::max_diff(gr->get_grund_hang()) == z && (gr->get_pos().z == z || !world()->lookup(koord3d(k, z)));
+		}
+		if (!tile_ok) {
+			return -1;
+		}
+	}
+	// a way or bridge deck overhead limits the height: a building the player
+	// could not have built the way over cannot grow here either
+	return world()->access(k)->get_overhead_clearance();
+}
+
+
+bool city_site_t::fits(const building_desc_t *h, const footprint_t &fp, koord origin) const
+{
+	for (koord d : fp) {
+		if (room(origin + d) < h->get_height_clearance()) {
+			return false;
+		}
+	}
+	return true;
+}
+
+
+bool city_site_t::fits(const building_desc_t *h) const
+{
+	for (uint8 side = 0; side < lengthof(ribi_t::layout_to_ribi); side++) {
+		const footprint_t fp = h->get_footprint(side);
+		for (koord d : fp) {
+			if (fits(h, fp, pos - d)) {
+				return true;
 			}
 		}
 	}
-	max_area = 1;
-	return pos;
+	return false;
 }
 
 
@@ -2902,7 +2823,7 @@ bool update_city_street(koord pos)
 
 
 // calculates the "best" orientation of a citybuilding
-int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const footprint_t *area, uint8 steps )
+int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const city_site_t *site, uint8 steps, koord *origin)
 {
 	/*******************************************************
 	* these are the layout possible for city buildings
@@ -2922,34 +2843,42 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const
 		return -1;
 	}
 
-	// Of the six sides, face the one with the most roads in front of the
-	// footprint the building has when facing it.  Among equals the first in
-	// layout order as the map had it at rotation 0 wins, so that the choice
-	// turns with the map.
+	// Of the six sides, and on a site of each origin that puts the building
+	// over k where it fits, take the one with the most roads in front of the
+	// footprint the building has when facing it.  Among equals the first side
+	// in layout order as the map had it at rotation 0 wins, then the first
+	// tile of the footprint over k, so that the choice turns with the map.
 	int best = -1;
 	sint16 best_roads = -1;
 	for(  uint8 s = 0;  s < lengthof(ribi_t::layout_to_ribi);  s++  ) {
 		const uint8 side = h->get_turned_layout(s, welt->get_settings().get_rotation());
 		const footprint_t fp = h->get_footprint(side);
-		bool fits = true;
-		for(  koord d : fp  ) {
-			fits &= area == NULL  ||  area->contains(d);
-		}
-		if(  !fits  ) {
-			continue;
-		}
-		const koord o = h->get_origin(k, side, steps);
 		const koord front(ribi_t::layout_to_ribi[side]);
-		sint16 roads = 0;
-		for(  koord d : footprint_ring(fp)  ) {
-			const grund_t* gr = fp.is_ahead(d, front) ? welt->lookup_kartenboden(o + d) : NULL;
-			if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
-				roads++;
+		auto consider = [&](koord o) {
+			sint16 roads = 0;
+			for(  koord d : footprint_ring(fp)  ) {
+				const grund_t* gr = fp.is_ahead(d, front) ? welt->lookup_kartenboden(o + d) : NULL;
+				if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
+					roads++;
+				}
 			}
+			if(  roads > best_roads  ) {
+				best = side;
+				best_roads = roads;
+				if(  origin  ) {
+					*origin = o;
+				}
+			}
+		};
+		if(  site == NULL  ) {
+			consider(h->get_origin(k, side, steps));
 		}
-		if(  roads > best_roads  ) {
-			best = side;
-			best_roads = roads;
+		else {
+			for(  koord d : fp  ) {
+				if(  site->fits(h, fp, k - d)  ) {
+					consider(k - d);
+				}
+			}
 		}
 	}
 	return best;
@@ -2985,19 +2914,29 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 {
 	bool recalc_foundations = false;
 
-	footprint_t old_fp(koord(0, 0));
-	sint16 level = 1;
-	grund_t* gr = welt->lookup_kartenboden_nocheck(base_pos.get_2d());
-	gebaeude_t* org = gr->find<gebaeude_t>();
-
-	if (org) {
-		old_fp = org->get_footprint();
-		level = org->get_tile()->get_desc()->get_level();
-	}
-
 	// ok now build and possibly replace
 	const ribi_t::ribi facing = h->get_facing(rotation);
 	const footprint_t fp = h->get_footprint(rotation);
+
+	// The tiles of the houses under the building that it does not cover.  Of
+	// those, only the one city growth replaces may be larger than a tile
+	// (city_site_t), so they are all of one house, at its level.
+	vector_tpl<koord> left_over;
+	sint16 level = 1;
+	for (koord d : fp) {
+		if (gebaeude_t* old = welt->lookup_kartenboden_nocheck(base_pos.get_2d() + d)->find<gebaeude_t>()) {
+			const gebaeude_t* first = old->get_first_tile();
+			for (koord e : first->get_footprint()) {
+				const koord t = first->get_pos().get_2d() + e;
+				if (!fp.contains(t - base_pos.get_2d())) {
+					left_over.append_unique(t);
+					level = first->get_tile()->get_desc()->get_level();
+				}
+			}
+		}
+	}
+
+	gebaeude_t* org = NULL;
 	for (int x = 0; x < fp.size.x; x++) {
 		for (int y = 0; y < fp.size.y; y++) {
 			const koord d = fp.at(x, y);
@@ -3053,11 +2992,7 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 
 	// if new building is smaller than old one => convert remaining tiles
 	uint16 max_level = level;
-	for (koord d : old_fp) {
-		if (fp.contains(d)) {
-			continue;
-		}
-		koord kpos = base_pos.get_2d() + d;
+	for (koord kpos : left_over) {
 		grund_t* gr = welt->lookup_kartenboden_nocheck(kpos);
 		gebaeude_t* oldgb = gr->find<gebaeude_t>();
 		const building_desc_t* hr = NULL;
@@ -3112,30 +3047,6 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 }
 
 
-/**
- * Smallest clear height over the tiles of footprint @p fp at @p k, in levels.
- * 127 means nothing overhead anywhere under it.
- *
- * The clearance passed to the building selection is read from the anchor tile alone,
- * because the size is not known until a building has been picked. A city building may
- * be up to 3x3, so the anchor saying "nothing overhead" tells us nothing about the
- * other eight tiles: an elevated way or a bridge deck may cross any of them.
- */
-static sint16 min_overhead_clearance(karte_t *welt, koord k, const footprint_t &fp)
-{
-	sint16 lowest = 127;
-	for(  koord d : fp  ) {
-		if(  const planquadrat_t *plan = welt->access( k + d )  ) {
-			const sint16 c = plan->get_overhead_clearance();
-			if(  c < lowest  ) {
-				lowest = c;
-			}
-		}
-	}
-	return lowest;
-}
-
-
 void stadt_t::build_city_building(koord k_org)
 {
 	if (grund_t* gr = welt->lookup_kartenboden(k_org)) {
@@ -3156,11 +3067,9 @@ void stadt_t::build_city_building(koord k_org)
 	static vector_tpl<const building_desc_t*> exclude_desc;
 	exclude_desc.clear();
 	uint32 neighbor_building_clusters = 0;
-	sint16 max_area;
-	uint8 rotation;
+	city_site_t site;
 
-	koord k = evaluate_size_res_com_ind(k_org, industrial_suitability, commercial_suitability, residential_suitability, max_area, rotation, neighbor_building_clusters, exclude_desc);
-	if (k == koord::invalid) {
+	if (!evaluate_size_res_com_ind(k_org, industrial_suitability, commercial_suitability, residential_suitability, site, neighbor_building_clusters, exclude_desc)) {
 		return;
 	}
 
@@ -3170,86 +3079,41 @@ void stadt_t::build_city_building(koord k_org)
 
 	// does the timeline allow this building?
 	const uint16 current_month = welt->get_timeline_year_month();
-	const climate cl = welt->get_climate(k);
+	const climate cl = welt->get_climate(k_org);
 
-	// How much clear height is above this tile - same limit renovation uses, so a
-	// city expanding under an elevated way or bridge deck also only places a
-	// building that fits under it. 127 = nothing overhead, no limit.
-	sint16 max_clearance = 127;
-	if(  const planquadrat_t *plan = welt->access(k)  ) {
-		max_clearance = plan->get_overhead_clearance();
-	}
-
-	// Find a house to build
+	// Find a house to build, of any size that fits
+	const sint16 max_area = hausbauer_t::get_largest_city_building_area();
 	const building_desc_t* h = NULL;
 
 	if (sum_commercial > sum_industrial && sum_commercial >= sum_residential) {
-		h = hausbauer_t::get_commercial(0, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, max_clearance);
+		h = hausbauer_t::get_commercial(0, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, &site);
 	}
 
 	if (h == NULL && sum_industrial > sum_residential && sum_industrial >= sum_commercial) {
-		h = hausbauer_t::get_industrial(0, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, max_clearance);
+		h = hausbauer_t::get_industrial(0, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, &site);
 	}
 
 	if (h == NULL && sum_residential > sum_industrial && sum_residential >= sum_commercial) {
-		h = hausbauer_t::get_residential(0, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, max_clearance);
+		h = hausbauer_t::get_residential(0, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, &site);
 	}
 
 	if (h == NULL) {
 		return;
 	}
 
-	// recalculate allowed extension
-	koord max_size(1, 1);
-	if (h->get_area() > 1) {
-		if (max_area == 2) {
-			max_size.y += (rotation & 1);
-			max_size.x += (rotation>>1) & 1;
-		}
-		else if (max_area == 3) {
-			max_size.y += (rotation & 1)*2;
-			max_size.x += (rotation & 2);
-		}
-		else if (max_area == 4) {
-			max_size = koord(2, 2);
-		}
-		else if (max_area == 6) {
-			max_size = (rotation & 1) ? koord(2, 3) : koord(3, 2);
-		}
-		else if (max_area == 9) {
-			max_size = koord(3, 3);
-		}
-	}
-	else if(k_org!=k) {
-		// 1x1 house but origin moved => move back
-		k = k_org;
-	}
+	place_city_building(site, h, cl, exclude_desc);
+}
 
-	// so we found at least one suitable building for this place
-	const footprint_t area(max_size);
-	rotation = orient_city_building( k, h, &area );
 
-	// Now the footprint is known, so the height can be tested against every tile the
-	// building would cover and not just the anchor. Nothing is built this round if it
-	// does not fit; the city tries again, and the choice is weighted-random, so a
-	// building that does fit gets its turn.
-	if(  h->get_height_clearance() > min_overhead_clearance( welt, k, h->get_footprint(rotation) )  ) {
-		return;
-	}
+void stadt_t::place_city_building(const city_site_t &site, const building_desc_t *h, uint32 cl, vector_tpl<const building_desc_t*> &exclude_desc)
+{
+	koord origin;
+	const int rotation = orient_city_building( site.pos, h, &site, 0, &origin );
+	assert(rotation >= 0);
 
-	grund_t *gr = welt->lookup_kartenboden_nocheck(k);
-	koord3d base_pos = koord3d(k, gr->get_hoehe() + slope_t::max_diff(gr->get_grund_hang()));
-	const gebaeude_t* gb = build_city_house(base_pos, h, rotation, cl, &exclude_desc);
-
-	if (gb) {
-		// more tests for larger building ...
-		for (koord d : gb->get_footprint()) {
-			update_city_street(gb->get_pos().get_2d() + d);
-		}
-	}
-	else {
-		// just check city roads
-		update_city_street(k);
+	build_city_house(koord3d(origin, site.z), h, rotation, cl, &exclude_desc);
+	for (koord d : h->get_footprint(rotation)) {
+		update_city_street(origin + d);
 	}
 }
 
@@ -3282,11 +3146,9 @@ bool stadt_t::renovate_city_building(gebaeude_t *gb)
 	static vector_tpl<const building_desc_t*> exclude_desc;
 	exclude_desc.clear();
 	uint32 neighbor_building_clusters = 0;
-	sint16 max_area;
-	uint8 rotation;
+	city_site_t site;
 
-	koord k = evaluate_size_res_com_ind(base_pos.get_2d(), industrial_suitability, commercial_suitability, residential_suitability, max_area, rotation, neighbor_building_clusters, exclude_desc);
-	if (k == koord::invalid) {
+	if (!evaluate_size_res_com_ind(base_pos.get_2d(), industrial_suitability, commercial_suitability, residential_suitability, site, neighbor_building_clusters, exclude_desc)) {
 		return false;
 	}
 
@@ -3296,28 +3158,17 @@ bool stadt_t::renovate_city_building(gebaeude_t *gb)
 
 	// does the timeline allow this building?
 	const uint16 current_month = welt->get_timeline_year_month();
-	const climate cl = welt->get_climate( k );
+	const climate cl = welt->get_climate( base_pos.get_2d() );
 
 	building_desc_t::btype want_to_have = building_desc_t::unknown;
 	int sum = 0;
 
-	// How much clear height is above this tile, in levels. An elevated way or a
-	// bridge deck sitting a few levels up limits how tall a replacement may be:
-	// a building the player could never have built the way over must not appear
-	// by renovation either. Reading it off the planquadrat is cheap - the ground
-	// stack is short and already in cache. A taller deck
-	// admits taller buildings on its own, which is why a numeric limit is more
-	// future proof than a yes/no test. 127 = nothing overhead, no limit.
-	sint16 max_clearance = 127;
-	if(  const planquadrat_t *plan = welt->access(k)  ) {
-		max_clearance = plan->get_overhead_clearance();
-	}
-
-	// try to build
+	// try to build, of any size that fits
+	const sint16 max_area = hausbauer_t::get_largest_city_building_area();
 	const building_desc_t* h = NULL;
 	if (sum_commercial > sum_industrial && sum_commercial > sum_residential) {
 		// we must check, if we can really update to higher level ...
-		h = hausbauer_t::get_commercial(level+1, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, max_clearance);
+		h = hausbauer_t::get_commercial(level+1, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, &site);
 		if(  h != NULL  &&  h->get_level() >= level+1  ) {
 			want_to_have = building_desc_t::city_com;
 			sum = sum_commercial;
@@ -3327,7 +3178,7 @@ bool stadt_t::renovate_city_building(gebaeude_t *gb)
 	if(    (sum_industrial > sum_commercial  &&  sum_industrial > sum_residential) ||
 	       (sum_commercial > sum_residential  &&  want_to_have == building_desc_t::unknown)  ) {
 		// we must check, if we can really update to higher level ...
-		h = hausbauer_t::get_industrial(level+1, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, max_clearance);
+		h = hausbauer_t::get_industrial(level+1, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, &site);
 		if(  h != NULL  &&  h->get_level() >= level+1  ) {
 			want_to_have = building_desc_t::city_ind;
 			sum = sum_industrial;
@@ -3337,7 +3188,7 @@ bool stadt_t::renovate_city_building(gebaeude_t *gb)
 	// (sum_wohnung>sum_industrie  &&  sum_wohnung>sum_gewerbe
 	if(  want_to_have == building_desc_t::unknown  ) {
 		// we must check, if we can really update to higher level ...
-		h = hausbauer_t::get_residential(level+1, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, max_clearance);
+		h = hausbauer_t::get_residential(level+1, current_month, cl, neighbor_building_clusters, 1, max_area, &exclude_desc, &site);
 		if(  h != NULL  &&  h->get_level() >= level+1  ) {
 			want_to_have = building_desc_t::city_res;
 			sum = sum_residential;
@@ -3366,54 +3217,7 @@ bool stadt_t::renovate_city_building(gebaeude_t *gb)
 	// good enough replacement to renovate?
 	if(  sum > 0  ) {
 
-		// recalculate allowed extension
-		koord max_size(1, 1);
-		if (h->get_area() > 1) {
-			if (max_area == 2) {
-				max_size.y += (rotation & 1);
-				max_size.x += (rotation >> 1) & 1;
-			}
-			else if (max_area == 3) {
-				max_size.y += (rotation & 1) * 2;
-				max_size.x += (rotation & 2);
-			}
-			else if (max_area == 4) {
-				max_size = koord(2, 2);
-			}
-			else if (max_area == 6) {
-				max_size = (rotation & 1) ? koord(2, 3) : koord(3, 2);
-			}
-			else if (max_area == 9) {
-				max_size = koord(3, 3);
-			}
-		}
-		else if (base_pos.get_2d() != k) {
-			// 1x1 house but origin moved => move back
-			k = base_pos.get_2d();
-		}
-
-		const footprint_t area(max_size);
-		int rotation2 = orient_city_building(k, h, &area);
-
-		// See build_city_building(): the clearance used to pick h was the anchor tile
-		// alone, and a renovation may grow the building over up to 3x3 tiles. Test the
-		// real footprint before replacing anything.
-		if(  h->get_height_clearance() > min_overhead_clearance( welt, k, h->get_footprint(rotation2) )  ) {
-			return false;
-		}
-
-		const gebaeude_t *gb= build_city_house(koord3d(k, base_pos.z), h, rotation2, cl, &exclude_desc);
-		if (gb) {
-			// more tests for larger building ...
-			for (koord d : gb->get_footprint()) {
-				update_city_street(gb->get_pos().get_2d() + d);
-			}
-		}
-		else {
-			// just check city roads
-			update_city_street(k);
-		}
-
+		place_city_building(site, h, cl, exclude_desc);
 		recalc_city_size();
 	}
 	return true;
