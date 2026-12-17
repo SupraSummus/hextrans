@@ -616,17 +616,27 @@ where a six-layout dock exists.
 
 ## City growth
 
-City road triangles at branch starts.
-`stadt_t::build_road` connects a new road tile to every adjacent road tile.
-On the hex grid a tile beside a straight road touches two of its tiles,
-so the first tile of a side street closes a triangle
-where the square grid gave a T junction.
-Next move: count such triangles in grown cities
-by extending the `tools/city_anisotropy.py` dump to road tiles,
-and if they are common,
-skip a neighbour that is adjacent to one already connected.
-Limiting a city to two road axes (closed PR #122) is not the fix:
-it stops rule-driven growth along the third axis.
+City street grid.
+The `cityrules.tab` of pak64 and pak128 are square 7x7 patterns
+read as axial offsets:
+a road rule tests (1,1) and (-1,-1), two steps away,
+and leaves the hex neighbours (1,-1) and (-1,1) open,
+so roads are laid beside roads
+and a grown town is a honeycomb of houses ringed by road
+(on pak128, roads take over half of the town's tiles).
+Rules drawn on the hex window were tried and fail:
+the window cannot keep streets more than three tiles apart,
+and `stadt_t::build` samples the box round the buildings,
+so street ends at its edge are seldom tried.
+Next move: a street lattice per town, anchored on the townhall road,
+with streets along one axis every third row, so every house meets one,
+and cross streets along a second axis further apart,
+the axis pair chosen per town so that the three axes are used alike.
+Road rules then match only on lattice tiles,
+and `build_road` joins only along lattice lines
+(closed PR #122 limited the axes without a spacing).
+Measure with a road dump added to `tools/city_anisotropy.py`:
+road share, straight road tiles, houses with no road.
 
 City roads join a sloped tile only along its slope.
 `stadt_t::build_road` skips a neighbour whose way slope
