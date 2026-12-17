@@ -27,10 +27,11 @@
 // loadsave_t::upstream_save_version maps each N to the upstream save version
 // whose fields it holds, as the upstream is_version_* gates read it,
 // so merging an upstream save change takes a new N.
-#define HEX_SAVE_VERSION 3
+#define HEX_SAVE_VERSION 4
 
 #define SAVE_VERSION_HEX_BUILDING_FACING 2
 #define SAVE_VERSION_HEX_SCENARIO_RECTS  3
+#define SAVE_VERSION_HEX_CITY_RULE_DISCS 4
 
 /* for next release 125.0 */
 #define MAKEOBJ_VERSION "60.12"

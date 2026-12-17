@@ -581,25 +581,14 @@ and `init_cells` lets that type through.
 ## City growth
 
 City street grid.
-The `cityrules.tab` of pak64 and pak128 are square 7x7 patterns
-read as axial offsets:
-a road rule tests (1,1) and (-1,-1), two steps away,
-and leaves the hex neighbours (1,-1) and (-1,1) open,
-so roads are laid beside roads
-and a grown town is a honeycomb of houses ringed by road
-(on pak128, roads take over half of the town's tiles).
-Rules drawn on the hex window were tried and fail:
-the window cannot keep streets more than three tiles apart,
-and `stadt_t::build` samples the box round the buildings,
-so street ends at its edge are seldom tried.
-Next move: a street lattice per town, anchored on the townhall road,
-with streets along one axis every third row, so every house meets one,
-and cross streets along a second axis further apart,
-the axis pair chosen per town so that the three axes are used alike.
-Road rules then match only on lattice tiles,
-and `build_road` joins only along lattice lines
-(closed PR #122 limited the axes without a spacing).
-Measure with `tools/city_streets.py`.
+Towns grow by the hex-disc rules of `simutrans/config/cityrules.tab`,
+which stand in for a pak's rules drawn for square tiles (pak64, pak128 today).
+The first set keeps two rows of houses between streets
+and side streets four tiles apart,
+but its towns have many dead ends and few straight streets.
+Next move: tune the rules with `tools/city_streets.py`
+towards long straight streets whose ends join into blocks,
+then delete the square rules from pak128's `cityrules.tab`.
 
 City roads join a sloped tile only along its slope.
 `stadt_t::build_road` skips a neighbour whose way slope

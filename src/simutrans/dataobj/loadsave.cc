@@ -1329,6 +1329,7 @@ uint32 loadsave_t::upstream_save_version(uint32 hex_version)
 		125006, // 1: the hex port on upstream 125.6
 		125006, // 2: the facing of buildings
 		125006, // 3: scenario rects in the script's frame
+		125006, // 4: city rules as hex discs
 	};
 	static_assert(lengthof(upstream) == HEX_SAVE_VERSION, "one upstream save version per hex save version");
 	assert(  hex_version >= 1  &&  hex_version <= HEX_SAVE_VERSION  );

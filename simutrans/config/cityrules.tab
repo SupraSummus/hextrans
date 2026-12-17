@@ -1,0 +1,96 @@
+# City building rules for the hex grid.
+#
+# The engine reads these when the pak's config/cityrules.tab
+# has no hex rules of its own.
+# The rest of the pak's file (city distance, renovation, building scores)
+# still counts.
+#
+# A rule is the hex disc round the tile it would build on, the centre (n),
+# drawn in flat-top hexes: N is up,
+# each column of the picture is a column of tiles,
+# and neighbouring columns are half a tile apart.
+# Its radius is 1 to 5.
+# The value is the lines of the picture without their spaces,
+# separated by spaces: a disc of radius R has 4R+1 lines.
+# A rule matches turned in steps of 60 degrees and mirrored,
+# so one picture stands for all twelve.
+#
+# Symbols:
+# s = road            S = no road
+# h = house           H = no house
+# t = stop            T = no stop
+# u = road can climb  U = road cannot climb
+# n = bare land       . = anything
+#
+# A city tests a random tile against road rules, then house rules,
+# each rule with a chance of 1/(8+chance).
+
+# House beside a road, not ahead of a street end
+#     S
+#   .   .
+# .   s   .
+#   .   .
+# .   n   .
+#   .   .
+# .   .   .
+#   .   .
+#     .
+house_1 = S .. .s. .. .n. .. ... .. .
+house_1.chance = -6
+
+# House by a stop
+#   t
+# .   .
+#   n
+# .   .
+#   .
+house_2 = t .. n .. .
+house_2.chance = -6
+
+# A street end carries on, two rows of houses from other streets
+#     .
+#   .   .
+# S   s   S
+#   S   S
+# S   n   S
+#   S   S
+# S   S   S
+#   .   .
+#     .
+road_1 = . .. SsS SS SnS SS SSS .. .
+road_1.chance = -6
+
+# Two street ends join
+#   s
+# S   S
+#   n
+# S   S
+#   s
+road_2 = s SS n SS s
+road_2.chance = -6
+
+# A street end meets a street
+#   s
+# S   S
+#   n
+# s   S
+#   s
+road_3 = s SS n sS s
+road_3.chance = -6
+
+# A side street starts, four tiles from the next
+#       .
+#     .   .
+#   .   .   .
+# S   .   .   .
+#   S   s   .
+# .   S   s   .
+#   .   n   .
+# .   S   S   .
+#   .   S   S
+# .   .   .   S
+#   .   .   .
+#     .   .
+#       .
+road_4 = . .. ... S... Ss. .Ss. .n. .SS. .SS ...S ... .. .
+road_4.chance = -4

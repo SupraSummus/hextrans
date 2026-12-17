@@ -435,10 +435,10 @@ private:
 	/**
 	 * @param pos position to check
 	 * @param regel the rule to evaluate
-	 * @param rotation
+	 * @param symmetry 0..11, one of the twelve symmetries of the hex grid
 	 * @return true on match, false otherwise
 	 */
-	static bool bewerte_loc(koord pos, const rule_t &regel, int rotation);
+	static bool bewerte_loc(koord pos, const rule_t &regel, uint8 symmetry);
 
 	/**
 	 * Check rule in all transformations at given position

@@ -41,8 +41,8 @@ small cities rising to ~0.32 for large (Pearson r = +0.26), i.e. the
 remaining m=2 is intrinsic street-layout texture (houses lining up along
 straight streets, read from building-tile coords) that grows with the
 street network, not a removable bias.  Both tile-placement layers are
-isotropic anyway (rule matching is 6-fold symmetric; `physical_distance_sq`
+isotropic anyway (rules are hex discs matched in all twelve symmetries;
+`physical_distance_sq`
 = q^2+qr+r^2 makes the `build()` sampling disk a true physical circle).
-Don't chase it further: symmetrising the cityrules to full dihedral D6
-was measured to do nothing, and the multi-tile-townhall NE/SW orientation
+Don't chase it further: the multi-tile-townhall NE/SW orientation
 AGENTS.md flags is a footprint-model change, not an m=2 lever.
