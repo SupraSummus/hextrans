@@ -604,6 +604,15 @@ Next move: write such rules into `cityrules.tab`,
 tuned with `tools/city_streets.py`
 until districts span several blocks.
 
+A town's housing and jobs (`won`, `arb`) drop when the town replaces
+or tears down a house, but not when a player removes one,
+so they drift up with every house a player clears.
+The tally by building type is written out
+wherever `simcity.cc` builds, replaces or tears down a house.
+Next move: keep it where the town's building list changes
+(`add_gebaeude_to_stadt`, `update_gebaeude_from_stadt`, `remove_gebaeude_from_stadt`)
+and drop the copies, then offer the fix upstream.
+
 City roads join a sloped tile only along its slope.
 `stadt_t::build_road` skips a neighbour whose way slope
 does not point along the step (`ribi_type(get_weg_hang())`),
