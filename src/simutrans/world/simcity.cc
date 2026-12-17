@@ -487,13 +487,27 @@ void stadt_t::cityrules_rdwr(loadsave_t *file)
 }
 
 /**
- * Search a free place for a monument building
- * Im Gegensatz zum building_placefinder_t werden Strassen auf den Raendern
- * toleriert.
+ * Search a free place for a monument building and the margin round it,
+ * which may hold roads and must hold one.
  */
 class monument_placefinder_t : public placefinder_t {
 	public:
 		monument_placefinder_t(karte_t* welt, sint16 radius) : placefinder_t(welt, radius) {}
+
+		bool is_area_ok(koord pos, climate_bits cl) const OVERRIDE
+		{
+			if (!placefinder_t::is_area_ok(pos, cl)) {
+				return false;
+			}
+			// the monument stands inside the margin, one tile in
+			const footprint_t monument(fp.size - koord(2, 2), fp.u, fp.v);
+			for (koord d : footprint_ring(monument)) {
+				if (welt->lookup_kartenboden(pos + fp.at(1, 1) + d)->hat_weg(road_wt)) {
+					return true;
+				}
+			}
+			return false;
+		}
 
 		bool is_tile_ok(koord pos, koord d, climate_bits cl) const OVERRIDE
 		{
@@ -2372,48 +2386,25 @@ void stadt_t::check_bau_spezial(bool new_town)
 		// Build a monument
 		desc = hausbauer_t::get_random_monument(welt->get_timeline_year_month());
 		if (desc) {
-			// the monument with a road all around it
+			// The monument stands beside a road, in a margin that may hold roads.
+			// The square grid built a road all round it;
+			// on hexes that ring is a parallelogram of streets at 60 degrees,
+			// which the town's streets would carry on in its orientations.
 			const footprint_t fp = desc->get_footprint(0);
 			const footprint_t total(fp.size + koord(2, 2), fp.u, fp.v);
 			sint16 radius = koord_distance( get_rechtsunten(), get_linksoben() )/2 + 10;
 			koord best_pos(monument_placefinder_t(welt, radius).find_place(pos, total, desc->get_allowed_climate_bits()));
 
 			if (best_pos != koord::invalid) {
-				bool ok=false;
+				const gebaeude_t* gb = hausbauer_t::build(owner, best_pos + total.at(1, 1), 0, desc);
+				hausbauer_t::monument_erected(desc);
 
-				// We build the monument only if there is already at least one road
-				for (koord d : footprint_ring(total)) {
-					const grund_t *gr = welt->lookup_kartenboden(best_pos + d);
-					if (!gr) {
-						// the borders around the monument are outside the map
-						return;
-					}
-					ok = ok || gr->hat_weg(road_wt);
-				}
-				if (ok) {
-					// build roads around the monument
-					sint16 h=welt->lookup_kartenboden(best_pos)->get_hoehe();
-					for (koord d : total) {
-						const koord t = total.tile_at(d);
-						if (t.x == 0  ||  t.x == total.size.x - 1  ||  t.y == 0  ||  t.y == total.size.y - 1) {
-							// only build in same height and not on slopes...
-							const grund_t *gr = welt->lookup_kartenboden(best_pos + d);
-							if(gr->get_hoehe()==h  &&  gr->get_grund_hang()==0) {
-								build_road(best_pos + d, NULL, true);
-							}
-						}
-					}
-					// and then build it
-					const gebaeude_t* gb = hausbauer_t::build(owner, best_pos + total.at(1, 1), 0, desc);
-					hausbauer_t::monument_erected(desc);
-
-					add_gebaeude_to_stadt(gb);
-					// tell the player, if not during initialization
-					if (!new_town) {
-						cbuffer_t buf;
-						buf.printf( translator::translate("With a big festival\n%s built\na new monument.\n%i citicens rejoiced."), get_name(), get_einwohner() );
-						welt->get_message()->add_message(buf, gb->get_pos() + koord3d(1, 1, 0), message_t::city, CITY_KI, desc->get_tile(0)->get_background(0, 0, 0));
-					}
+				add_gebaeude_to_stadt(gb);
+				// tell the player, if not during initialization
+				if (!new_town) {
+					cbuffer_t buf;
+					buf.printf( translator::translate("With a big festival\n%s built\na new monument.\n%i citicens rejoiced."), get_name(), get_einwohner() );
+					welt->get_message()->add_message(buf, gb->get_pos() + koord3d(1, 1, 0), message_t::city, CITY_KI, desc->get_tile(0)->get_background(0, 0, 0));
 				}
 			}
 		}
