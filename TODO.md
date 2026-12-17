@@ -18,14 +18,6 @@ and collapse the sites to one line each.
 Soft trigger:
 fold in next time a test file in this set is being rewritten anyway.
 
-`test_city_building_3x2_faces_road` ends with zero maintenance
-but still leaves something behind:
-run before the halt tests, it shifts the money check
-of `test_halt_make_public_single` by 256.
-It runs near the end of `tests/all_tests.nut` until that is found.
-Next move: diff the world (cities, ground objects, ownership) before and after the test,
-fix its cleanup, and move it back beside the other city tests.
-
 The session-start hook configures `build/` with SDL,
 and CI builds without graphics,
 where every image has id 1 (`simgraph0_register_image`).
@@ -274,10 +266,6 @@ perhaps because it leaves neighbours behind the vertex grid
 (see "`set_slope` leaves its neighbours behind");
 next move is a scenario test that sets and restores the same ramp
 on the N and the S edge and compares the neighbours.
-`test_city_road_fills_valley_tile` does the same with its raised terrain:
-it passes turned but breaks the money check of `test_halt_make_public_single`
-after it;
-the same scenario test covers its cleanup.
 `is_within_grid_limits` is the square grid-point range,
 one past the far edges, where a hex map has neither tiles nor vertices of its own.
 Next move: review the six sites left (`git grep is_within_grid_limits`)

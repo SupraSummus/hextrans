@@ -95,6 +95,8 @@ all_tests <- [
 	test_city_road_beside_terminal_stored_side,
 	test_city_cityroad_along_all_axes,
 	test_city_road_fills_valley_tile,
+	test_city_building_3x2_faces_road,
+	test_city_building_3x2_faces_ne_sw,
 	test_climate_invalid,
 	test_climate_flat,
 	test_climate_cliff,
@@ -488,8 +490,6 @@ all_tests <- [
 	test_ai_site_airport_turns_to_town,
 	test_world_rotate_roundtrip,
 	test_world_rotate_house_turned,
-	test_city_building_3x2_faces_road, // leaves state, see TODO.md "Test leftovers"
-	test_city_building_3x2_faces_ne_sw,
 	test_city_population_ledger, // keep last but for the enlarge tests: grows a city across the whole map
 	// the map is another one after these, so they come last
 	test_map_shape_enlarge,
