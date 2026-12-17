@@ -3,6 +3,7 @@
  * (see LICENSE.txt)
  */
 
+#include <algorithm>
 #include <string>
 #include <stdio.h>
 #include <stdlib.h>
@@ -3517,10 +3518,26 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 			return false;
 		}
 
+		// A tile beside a road touches two neighbouring tiles of it;
+		// joining both closes a triangle, so a neighbour next to one already
+		// joined is skipped.  A street this tile carries straight on is joined
+		// first, the rest in turn from a random side, so no direction is favoured.
+		uint8 order[6];
+		const uint8 start = simrand(6);
+		for (uint8 i = 0; i < 6; i++) {
+			order[i] = (start + i) % 6;
+		}
+		std::stable_partition(order, order + 6, [&](uint8 r) {
+			const grund_t* gr = welt->lookup_kartenboden(k + koord::neighbours[r]);
+			return gr  &&  (gr->get_weg_ribi_unmasked(road_wt) & ribi_t::nesw[r]);
+		});
+
 		// try artificial slope. For this, we need to know the height
-		// of the tile with the connecting road.  HEX-PORT: iterate 6
-		// hex neighbours instead of 4 cardinals.
-		for (sint8 r = 0; r < 6; r++) {
+		// of the tile with the connecting road.
+		for (uint8 r : order) {
+			if (bd->get_weg_ribi_unmasked(road_wt) & (ribi_t::nesw[(r + 1) % 6] | ribi_t::nesw[(r + 5) % 6])) {
+				continue;
+			}
 			if (grund_t* gr = welt->lookup_kartenboden(k + koord::neighbours[r])) {
 				if (gr->hat_weg(road_wt)) {
 
