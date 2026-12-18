@@ -195,29 +195,38 @@ function test_factory_build_short_param()
 {
 	local pl = player_x(0)
 	local setclimate = command_x(tool_set_climate)
-	local short_params = ["", "1", "1#"]
 
 	// default_param is "<ignore climates><rotation><production>,<name>".
-	// A string too short to hold that prefix is treated like no param
-	// (random consumer, random rotation) and must not be read past its end.
+	// A string too short to hold that prefix is refused by init(),
+	// so work() never reads past its end.
+	foreach (tool in [tool_build_factory, tool_land_chain, tool_city_chain]) {
+		foreach (param in ["1", "1#"]) {
+			local error_caught = false
+			try {
+				command_x(tool).work(pl, coord3d(4, 4, 0), param)
+			}
+			catch (e) {
+				error_caught = true
+				ASSERT_EQUAL(e, "Error during initializing tool")
+			}
+			ASSERT_TRUE(error_caught)
+		}
+	}
 
-	// no consumer is allowed in water, so none is picked and nothing is built
+	// An empty one picks a random consumer and rotation.
+	// No consumer is allowed in water, so none is picked and nothing is built.
 	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_water), null)
 	foreach (tool in [tool_build_factory, tool_land_chain, tool_city_chain]) {
-		foreach (param in short_params) {
-			ASSERT_EQUAL(command_x(tool).work(pl, coord3d(4, 4, 0), param), "")
-		}
+		ASSERT_EQUAL(command_x(tool).work(pl, coord3d(4, 4, 0), ""), "")
 	}
 
 	// single desert tile in the water: every consumer allowed in desert
 	// needs more than one tile, so whichever one is picked does not fit
 	ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_desert), null)
 	foreach (tool in [tool_build_factory, tool_land_chain]) {
-		foreach (param in short_params) {
-			// consumer and rotation are random, so try often
-			for (local i = 0; i < 100; ++i) {
-				ASSERT_EQUAL(command_x(tool).work(pl, coord3d(4, 4, 0), param), "No suitable ground!")
-			}
+		// consumer and rotation are random, so try often
+		for (local i = 0; i < 100; ++i) {
+			ASSERT_EQUAL(command_x(tool).work(pl, coord3d(4, 4, 0), ""), "No suitable ground!")
 		}
 	}
 	ASSERT_EQUAL(factory_list_x().get_count(), 0)

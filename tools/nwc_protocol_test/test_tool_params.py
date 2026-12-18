@@ -31,30 +31,23 @@ class ToolParamsTest(wire.ServerTestCase, unittest.TestCase):
     def test_transformer_outside_the_map(self):
         self.assert_fails("TOOL_TRANSFORMER", b"", "", pos=(-1, -1, -1))
 
-    # The chain tools read the parameter before they look at the ground,
-    # so failing on the ground means they got past a one-letter parameter.
+    # init() turns down what work() would read past or turn into a
+    # negative layout, so work() never runs.
+    def assert_bad_building_param(self, tool: str, param: bytes) -> None:
+        wire.assert_refuses(
+            self.srv, *command(self.srv, tool, default_param=param,
+                               pos_x=8, pos_y=8),
+            said=f"Illegal building parameter {param.decode()}")
+
     def test_land_chain_one_letter_param(self):
-        self.assert_fails("TOOL_BUILD_LAND_CHAIN", b"0", "No suitable ground!")
+        self.assert_bad_building_param("TOOL_BUILD_LAND_CHAIN", b"0")
 
     def test_city_chain_one_letter_param(self):
-        self.assert_fails("TOOL_CITY_CHAIN", b"0", "No suitable ground!")
+        self.assert_bad_building_param("TOOL_CITY_CHAIN", b"0")
 
-    # still open (TODO.md, "`default_param` content that is not a length
-    # problem")
-    def test_plant_groundobj_unknown_name(self):
-        wire.assert_crashes(
-            self.srv, *command(self.srv, "TOOL_PLANT_GROUNDOBJ",
-                               default_param=b"0,0,0",
-                               pos_x=8, pos_y=8),
-            report=r"simtool\.cc:.*runtime error: "
-                   r"member call on null pointer of type 'groundobj_desc_t'")
-
-    # still open, as above: Oelkraftwerk has two layouts, so the layout
-    # letter '!' gives ('!'-'0') % 2 = -1, which wraps in uint8
     def test_land_chain_layout_letter_below_zero(self):
-        wire.assert_crashes(
-            self.srv, *command(self.srv, "TOOL_BUILD_LAND_CHAIN",
-                               default_param=b"0!,Oelkraftwerk",
-                               pos_x=8, pos_y=8),
-            report=r"FATAL ERROR: building_tile_desc_t::get_tile\(\) - "
-                   r"invalid request for l=")
+        self.assert_bad_building_param("TOOL_BUILD_LAND_CHAIN",
+                                       b"0!,Oelkraftwerk")
+
+    def test_plant_groundobj_unknown_name(self):
+        self.assert_fails("TOOL_PLANT_GROUNDOBJ", b"0,0,0", "")

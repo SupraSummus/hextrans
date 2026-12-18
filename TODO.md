@@ -1178,7 +1178,7 @@ NULL-`default_param` derefs found so far are fixed (the `*::init` guards in
 `roadsign_t::find_desc` / `hausbauer_t::find_tile`, matching the existing
 bridge/tunnel ones), plus `tool_change_line_t::init`'s terminator over-read,
 the `default_param` length over-reads in the industry build tools
-(`has_factory_param`) and `tool_work_world_t::init`,
+(`is_building_param_valid`) and `tool_work_world_t::init`,
 and `tool_transformer_t::work` / `tool_build_depot_t::get_waytype`'s
 unchecked tile lookups.  Two sub-classes remain, each a per-site missing
 guard rather than one central fix (a `do_command` bounds gate would wrongly
@@ -1191,16 +1191,9 @@ candidates.  Next move: continue the campaign, add `if(!gr) return "";`
 per offending site (the pattern the guarded sites already use).
 
 *`default_param` content that is not a length problem.*
-The house, factory and chain tools turn a layout letter below `'0'`
-into a negative layout that wraps in `uint8`,
-so `"0!,Oelkraftwerk"` to the land chain aborts in `get_tile`.
-`tool_plant_groundobj_t::work` dereferences `desc` before checking it,
-so `"00,nonexistent"` is a NULL dereference.
-#363, posted upstream, fixes both, and `test_tool_params.py` pins them.
 `tool_add_city_t::work` writes through the NULL result of its second `strchr`,
 so a parameter with exactly one comma (`"5,nonexistent"`) writes to address 0.
-Next move: take #363 with the upstream merge that brings it;
-for add_city, move the stray `*p = 0;` into the `if` that assigns `p`
+Next move: move the stray `*p = 0;` into the `if` that assigns `p`
 and add an invalid-parameter test.
 
 *World-lifecycle tools over the wire.*

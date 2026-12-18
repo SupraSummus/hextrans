@@ -2517,6 +2517,9 @@ const char *tool_plant_groundobj_t::work( player_t *player, koord3d pos )
 		else {
 			check_climates = default_param[0]=='0';
 			desc = groundobj_t::find_groundobj(default_param+3);
+			if (desc == NULL) {
+				return "";
+			}
 		}
 
 		// disable placing groundobj on slopes unless they have extra phases (=moving or for slopes)
@@ -6271,6 +6274,20 @@ const char *tool_build_depot_t::work( player_t *player, koord3d pos )
 
 
 
+/* The house and factory tools take "<climates><layout><rest>",
+ * where the layout letter is '#' (random) or '0' plus the layout
+ * (houses also 'A'), and the tools read [1] and from +2 on.
+ * A layout letter below '0' would give a negative layout. */
+static bool is_building_param_valid(const char *param)
+{
+	if (  strempty(param)  ||  (strlen(param) >= 3  &&  (param[1] == '#'  ||  param[1] >= '0'))  ) {
+		return true;
+	}
+	dbg->warning("is_building_param_valid", "Illegal building parameter %s", param);
+	return false;
+}
+
+
 /**
  * builds (random) tourist attraction and maybe adds it to the next city
  * the parameter string is a follow:
@@ -6281,7 +6298,7 @@ const char *tool_build_depot_t::work( player_t *player, koord3d pos )
  */
 bool tool_build_house_t::init( player_t * )
 {
-	if (!strempty(default_param) && strlen(default_param) < 3) {
+	if (!is_building_param_valid(default_param)) {
 		return false;
 	}
 
@@ -6376,22 +6393,14 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 
 
 
-/**
- * The industry build tools below read default_param as "1#34,oelfeld"
- * (see tool_build_land_chain_t::work).
- * A string shorter than three characters cannot be parsed (and indexing it
- * would run past its end), so it is treated like no parameter at all.
- */
-static bool has_factory_param(const char *param)
-{
-	return param  &&  strlen(param) >= 3;
-}
-
-
 // show industry size in cursor (in known)
 bool tool_build_land_chain_t::init( player_t * )
 {
-	if (can_use_gui() && has_factory_param(default_param)) {
+	if (!is_building_param_valid(default_param)) {
+		return false;
+	}
+
+	if (can_use_gui() && !strempty(default_param)) {
 		const char *c = default_param+2;
 		while(*c  &&  *c++!=',') { /* do nothing */ }
 		const factory_desc_t *fab = factory_builder_t::get_desc(c);
@@ -6424,7 +6433,7 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 	int rotation = -1;
 	bool ignore_climates = false;
 	sint32 initial_prod = -1;
-	if (has_factory_param(default_param)) {
+	if (!strempty(default_param)) {
 		const char *c = default_param+2;
 		while(*c  &&  *c++!=',') { /* do nothing */ }
 		fab = factory_builder_t::get_desc(c);
@@ -6457,7 +6466,7 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 	const bool water = fab->get_placement()==factory_desc_t::Water;
 
 	// at sea, or on solid ground
-	const bool any_layout = !has_factory_param(default_param)  ||  default_param[1]=='#';
+	const bool any_layout = strempty(default_param)  ||  default_param[1]=='#';
 	const bool hat_platz = fit_layout(bdesc, rotation, any_layout, [&](uint8 layout) {
 		const footprint_t fp = bdesc->get_footprint(layout);
 		const koord origin = footprint_origin(pos.get_2d(), bdesc, layout);
@@ -6497,7 +6506,11 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 // show industry size in cursor (in known)
 bool tool_city_chain_t::init( player_t * )
 {
-	if (can_use_gui() && has_factory_param(default_param)) {
+	if (!is_building_param_valid(default_param)) {
+		return false;
+	}
+
+	if (can_use_gui() && !strempty(default_param)) {
 		const char *c = default_param+2;
 		while(*c  &&  *c++!=',') { /* do nothing */ }
 		const factory_desc_t *fab = factory_builder_t::get_desc(c);
@@ -6522,7 +6535,7 @@ const char *tool_city_chain_t::work( player_t *player, koord3d pos )
 	}
 
 	const factory_desc_t *fab = NULL;
-	if (has_factory_param(default_param)) {
+	if (!strempty(default_param)) {
 		const char *c = default_param+2;
 		while(*c  &&  *c++!=',') { /* do nothing */ }
 		fab = factory_builder_t::get_desc(c);
@@ -6537,12 +6550,12 @@ const char *tool_city_chain_t::work( player_t *player, koord3d pos )
 
 	// eventually adjust production
 	sint32 initial_prod = -1;
-	if (has_factory_param(default_param)) {
+	if (!strempty(default_param)) {
 		initial_prod = welt->inverse_scale_with_month_length( atol(default_param+2) );
 	}
 
 	// process ignore climates switch
-	bool ignore_climates = has_factory_param(default_param)  &&  default_param[0]=='1';
+	bool ignore_climates = !strempty(default_param)  &&  default_param[0]=='1';
 	factory_desc_t::site_t placement = fab->get_placement();
 	// if climates are ignored, then special placements as well => either Land, water, or City
 	if (ignore_climates && placement >= factory_desc_t::City) {
@@ -6574,7 +6587,11 @@ const char *tool_city_chain_t::work( player_t *player, koord3d pos )
 // show industry size in cursor (must be known!)
 bool tool_build_factory_t::init( player_t * )
 {
-	if (can_use_gui() && has_factory_param(default_param)) {
+	if (!is_building_param_valid(default_param)) {
+		return false;
+	}
+
+	if (can_use_gui() && !strempty(default_param)) {
 		const char *c = default_param+2;
 		while(*c  &&  *c++!=',') { /* do nothing */ }
 		const factory_desc_t *fab = factory_builder_t::get_desc(c);
@@ -6623,7 +6640,7 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 	}
 
 	const factory_desc_t *fab = NULL;
-	if (has_factory_param(default_param)) {
+	if (!strempty(default_param)) {
 		const char *c = default_param+2;
 		while(*c  &&  *c++!=',') { /* do nothing */ }
 		fab = factory_builder_t::get_desc(c);
@@ -6636,12 +6653,12 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 		return "";
 	}
 
-	int rotation = (has_factory_param(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), (default_param[1]-'0') % fab->get_building()->get_all_layouts()) : rotation0_layout(fab->get_building(), simrand(fab->get_building()->get_all_layouts()));
+	int rotation = (!strempty(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), (default_param[1]-'0') % fab->get_building()->get_all_layouts()) : rotation0_layout(fab->get_building(), simrand(fab->get_building()->get_all_layouts()));
 
 	// process ignore climates switch
-	climate_bits cl = (has_factory_param(default_param)  &&  default_param[0]=='1') ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
+	climate_bits cl = (!strempty(default_param)  &&  default_param[0]=='1') ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
 
-	const bool any_layout = !has_factory_param(default_param)  ||  default_param[1]=='#';
+	const bool any_layout = strempty(default_param)  ||  default_param[1]=='#';
 	const bool hat_platz = fit_layout(fab->get_building(), rotation, any_layout, [&](uint8 layout) {
 		return can_build_factory_here(fab, footprint_origin(pos.get_2d(), fab->get_building(), layout), layout, cl);
 	});
@@ -6650,7 +6667,7 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 	if(hat_platz) {
 		// eventually adjust production
 		sint32 initial_prod = -1;
-		if (has_factory_param(default_param)) {
+		if (!strempty(default_param)) {
 			initial_prod = welt->inverse_scale_with_month_length( atol(default_param+2) );
 		}
 
@@ -8370,7 +8387,7 @@ bool tool_change_line_t::init( player_t *player )
 		return false;
 	}
 
-	char tool=*p++;
+	char tool=*p;
 	while(  *p  &&  *p++!=','  ) {
 	}
 	if(  *p==0  ) {
