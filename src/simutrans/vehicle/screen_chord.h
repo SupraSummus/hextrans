@@ -149,6 +149,23 @@ inline koord chord_entry_offset(koord to_prev, koord step)
 }
 
 
+/// Inverse of chord_entry_offset(): the neighbour whose edge middle is
+/// @p entry, the one the object entered from or, on a chord that runs
+/// straight from nowhere or back, the one straight behind it.
+/// chord_span of it and the step out of the tile is the chord again.
+/// False if @p entry is no edge middle.
+inline bool chord_entry_edge(koord entry, koord &to_prev)
+{
+	for(  const koord &e : koord::neighbours  ) {
+		if(  edge_middle_offset(e) == entry  ) {
+			to_prev = e;
+			return true;
+		}
+	}
+	return false;
+}
+
+
 /// Pixel offset, at raster width @p W, of an object @p s steps along the
 /// chord @p step of a tile @p tile_steps long.  The offset moves in whole
 /// multiples of the chord's smallest lattice vector, so x and y change in

@@ -38,7 +38,7 @@ protected:
 
 	/// Edge of its tile the object entered by, set when it hops;
 	/// none where it was put on the tile.
-	/// Not saved: vehicle_t::set_convoi restores it from the route.
+	/// Not saved: restore_crossing() derives it.
 	ribi_t::ribi entry_edge;
 
 	// true on slope (make calc_height much faster)
@@ -74,6 +74,9 @@ protected:
 	/// Sets xoff, yoff to the start of the chord dx, dy for an object that
 	/// entered its tile from the neighbour @p to_prev (chord_entry_offset).
 	void set_entry_offset(koord to_prev);
+
+	/// Sets entry_edge, dx and dy after loading, from xoff, yoff and pos_next.
+	void restore_crossing();
 
 	// number of steps in this tile (255 per tile)
 	uint8 steps, steps_next;

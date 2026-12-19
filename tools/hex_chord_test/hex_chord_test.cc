@@ -255,6 +255,21 @@ static void test_inverse_and_rotation()
 	// square-era offsets are not on the lattice and stay put
 	koord legacy(16, 8);
 	CHECK(!rotate_screen_lattice_vector(legacy, 4, 1) && legacy == koord(16, 8), "legacy offset turned");
+
+	// a loaded object has only the start of its chord and the step out
+	// (vehicle_base_t::restore_crossing); zero is no tile before or after
+	for (const koord in : hex_disc(1)) {
+		for (const koord out : hex_disc(1)) {
+			const koord span = chord_span(in, out);
+			koord back;
+			if (span == koord(0, 0)) {
+				continue; // no movement, no chord
+			}
+			CHECK(chord_entry_edge(chord_entry_offset(in, chord_screen_step(span)), back) && chord_span(back, out) == span,
+			      "chord in (%d,%d) out (%d,%d) not restored", in.x, in.y, out.x, out.y);
+			CHECK(back == in || in == koord(0, 0) || in == out, "entered from (%d,%d), restored (%d,%d)", in.x, in.y, back.x, back.y);
+		}
+	}
 	std::printf("inverse and rotation: OK\n");
 }
 

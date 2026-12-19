@@ -200,8 +200,10 @@ void road_user_t::rdwr(loadsave_t *file)
 	weg_next &= 65535;
 }
 
+// only now does the object know the tile it is on
 bool road_user_t::finish_rd()
 {
+	restore_crossing();
 	calc_height(NULL);
 	calc_image();
 	return false;

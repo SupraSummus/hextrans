@@ -44,6 +44,23 @@ void vehicle_base_t::set_entry_offset(koord to_prev)
 }
 
 
+// A save holds neither, but xoff, yoff is the start of the chord.
+// On a chord that runs straight from nowhere or back
+// (an object put on its tile, a pedestrian crossing its street or turning),
+// entry_edge becomes the edge straight behind, which its readers take as none.
+// An object that has not moved, or a save from before hex chords,
+// keeps what set_dxdy() made of its direction.
+void vehicle_base_t::restore_crossing()
+{
+	const koord to_next = pos_next.get_2d() - get_pos().get_2d();
+	koord to_prev;
+	if(  koord_distance(to_next, koord(0, 0)) <= 1  &&  chord_entry_edge(koord(get_xoff(), get_yoff()), to_prev)  ) {
+		entry_edge = ribi_type(to_prev);
+		set_chord(chord_span(to_prev, to_next));
+	}
+}
+
+
 uint16 vehicle_base_t::get_tile_steps(ribi_t::ribi edges)
 {
 	if(  !ribi_t::is_bend(edges)  ) {
