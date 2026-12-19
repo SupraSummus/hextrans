@@ -51,10 +51,13 @@ where the coverage corpus lives in storage beside the source, not in it.
 for `nettool` and `command_preauth`,
 through `tools/fuzz_campaign.sh`,
 from the committed seeds plus the corpus of the night before.
-The corpus lives in the Actions cache, one entry per harness and run.
-The cache is not durable storage:
-an entry unused for a week is evicted,
-and the campaign then starts again from the seeds,
+The corpus lives in an artifact of each run, one per harness,
+and the next night unpacks the newest one.
+Not in the Actions cache:
+CI's ccache fills it within a day,
+and it evicted each night's corpus before the next night read it.
+Once every corpus artifact has expired,
+the campaign starts again from the seeds,
 so nothing the repo depends on lives there.
 A local or agent campaign runs the same script.
 The other harnesses are not in it yet;
