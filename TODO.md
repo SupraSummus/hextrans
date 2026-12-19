@@ -36,9 +36,12 @@ Epic: #287.
 and clicks each scene as a script that sees it unturned,
 so a tool has to turn what a script names in its own frame
 (`tool_t::world_layout` and its neighbours).
-Next move: feed the input of `fuzz_command`
+Next move: feed the actions `fuzz_command` decodes
 (see "Command-handling fuzzer")
 through the same check.
+Both files spell an action as a tool id, a parameter, a corner and clicks,
+in an `action_t` of their own;
+one type in a header both include comes first.
 
 ## Halt basis of a two-tile stop
 
@@ -1051,10 +1054,9 @@ Epic: #380.
 
 `src/fuzz/fuzz_command.cc` fuzzes network command *handling* (the
 post-parse surface `fuzz_nettool` / `fuzz_command_preauth` don't reach): it stands up one
-real world and applies a fuzzed sequence of `nwc_tool_t` commands per
-input, driving `do_command` → `tool->init`/`work`.  Input is a
-hand-rolled byte reader (no libprotobuf-mutator / FuzzTest dependency
-yet).
+real world per input
+and plays a sequence of actions on it as a client does,
+the commands it sends driving `do_command` → `tool->init`/`work`.
 
 Throwaway benchmarks during bring-up settled the engine question, so
 the numbers live here rather than as code.  Against pak64 (124-4) on a
@@ -1074,14 +1076,13 @@ retention gone because each child reclaims its pages on exit).
 So a real campaign wants **fork-after-init** (AFL++ fork mode or
 Centipede); the in-process libFuzzer build is the structured-input dev
 surface.
-It is *not* wired into CI yet,
+CI builds it but does not run it yet,
 though a `-runs=0` replay gate would lock in the handler fixes below.
 The `replay-fuzz-corpora` job already sets up what it needs for `fuzz_savegame`:
 pak64 and base files under an absolute `SIMUTRANS_FUZZ_BASE`,
 run with `detect_leaks=0`
 (here because of the incomplete per-world teardown above).
-What is left is `fuzz_command` in the job's build step,
-a replay line,
+What is left is a replay line
 and a committed seed corpus under `src/fuzz/corpus/command/`
 (a generator hitting each fixed tool, plus the minimized repros).
 Concrete next steps:
@@ -1089,17 +1090,18 @@ Concrete next steps:
 as `fuzz_savegame` already does (recipe in `documentation/fuzz-corpora.md`),
 which forks a child per input after standup,
 and re-measure without the ASAN fork tax;
-(2) deepen the structured input layer.  Tool *selection*
-now folds the fuzz bytes onto the dense valid id space (`fuzz_tool_id`),
-so iterations reach a real handler instead of bouncing off `create_tool`
-returning NULL; the remaining gap is the per-tool payload — `default_param`
-is a raw fuzzed string and `custom_data` is not fuzzed at all, so
-`two_click_tool_t` start-pos / click-pair state and the int-parsed params
-of the change_* tools stay shallow.  A grammar (libprotobuf-mutator keeps
-the existing CMake+CI infra; FuzzTest if the in-C++ domain ergonomics are
-worth the build integration) would model the click-pair sequence and the
-custom_data blob per tool.  Seed corpus:
-the `tests/*.nut` scenario scripts already drive real tool sequences.
+(2) seed it.
+The `tests/*.nut` scenario scripts already drive real tool sequences;
+a generator beside `gen_smoke_seeds.py` that encodes some of them as actions
+starts a campaign from built ways, stops and depots.
+It has to look tools up by name,
+since an action names a tool by its index among all of them,
+which moves with the pakset.
+(3) give the world land:
+120 of the 1024 tiles of the 32×32 world of the default settings are land,
+so most clicks hit water and every land tool refuses them.
+`map_roughness` 0.9 instead of 0.6 gives 336;
+pick settings in `LLVMFuzzerTestOneInput` that leave most tiles dry.
 Run with `ASAN_OPTIONS=detect_leaks=0`.  The pre-auth surface
 (`init_tool` / `rdwr_custom_data` with attacker `tool_id` before any
 auth check) is covered by `fuzz_command_preauth` and lives in CI.
@@ -1139,8 +1141,9 @@ once it has a committed seed corpus (see "Command-handling fuzzer").
 
 Epic: #380.
 
-With `fuzz_command` now reaching real handlers (`fuzz_tool_id` folds the
-fuzz bytes onto the dense valid id space), it enumerates two classes of
+With `fuzz_command` now reaching real handlers
+(it picks among the tools a player can pick, or sends a hostile parameter),
+it enumerates two classes of
 pre-existing crash in the network-broadcast tool handlers, where the
 single-player invariant (GUI supplies a well-formed `default_param` and an
 on-map `pos`) does not hold for an attacker-controlled `nwc_tool_t`.  The
@@ -1166,6 +1169,10 @@ per offending site (the pattern the guarded sites already use).
 so a parameter with exactly one comma (`"5,nonexistent"`) writes to address 0.
 Next move: move the stray `*p = 0;` into the `if` that assigns `p`
 and add an invalid-parameter test.
+`tool_remover_t::work` casts any number from -1 to 200 to `obj_t::typ`,
+whose values stop below 128, so UBSAN reports `"155"` as a load out of range.
+Upstream has the same code.
+Next move: accept only the numbers `obj_t::typ` names.
 
 *World-lifecycle tools over the wire.*
 `tool_quit_t`, `tool_load_scenario_t` and `tool_work_world_t`
@@ -1181,6 +1188,21 @@ Upstream's r12436, merged, stops a peer's `work()`
 only for the schedule add and insert tools (`is_enforce_local_work`).
 Next move: cherry-pick #359,
 or take what upstream does with it at a later merge.
+
+## Slope tool on water uses a replaced ground
+
+Epic: #380.
+
+The south-slope tool of the pak64 menu (`36 #southslope`), with Shift,
+on a water tile
+makes `tool_setslope_t::tool_set_slope_work`
+call `welt->flatten_tile` to build an underwater hill,
+which can replace the ground of the tile,
+and then call `obj_loesche_alle` on the `gr1` it looked up before;
+UBSAN reports an invalid vptr there.
+`fuzz_command` found it; upstream has the same code.
+Fix: look `gr1` up again after `flatten_tile`,
+with a scenario test that sets the slope on water.
 
 ## Descriptor-driven allocation OOM in pak readers
 

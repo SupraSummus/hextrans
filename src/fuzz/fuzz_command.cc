@@ -11,9 +11,13 @@
  * crashes the server.  The target is nwc_tool_t::do_command
  * (network_cmd_ingame.cc), which ends in tool->init/work against the
  * live world.  Tool behaviour depends on the world state at `pos`, so
- * the input is a *sequence* of commands applied to one world: each
+ * the input is a *sequence* of actions played on one world: each
  * reaches deeper but still-reachable state through the same interface a
  * real client uses, so every crash is reproducible by an actual client.
+ *
+ * Every byte string decodes into such a sequence (decode_actions), so the
+ * fuzzer needs no grammar library: each action picks a tool a player can
+ * pick and clicks near earlier clicks, and a client plays it (play).
  *
  * Like fuzz_pak.cc it links the full simutrans source set (tools self-
  * register; world standup needs the engine) and routes dbg->fatal
@@ -33,18 +37,24 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string>
+#include <vector>
 
 #include "fuzz_engine.h"
 
 #include "../simutrans/dataobj/environment.h"
 #include "../simutrans/dataobj/settings.h"
+#include "../simutrans/dataobj/koord.h"
 #include "../simutrans/dataobj/koord3d.h"
+#include "../simutrans/dataobj/ribi.h"
 
 #include "../simutrans/world/simworld.h"
+#include "../simutrans/ground/grund.h"
 #include "../simutrans/tool/simmenu.h"
 #include "../simutrans/player/simplay.h"
 
 #include "../simutrans/network/network_cmd_ingame.h"
+
+#include "../simutrans/tpl/vector_tpl.h"
 
 #include "../simutrans/simdebug.h"
 #include "../simutrans/utils/log.h"
@@ -59,9 +69,9 @@
 #define FUZZ_COMMAND_FATAL_ABORTS 0
 #endif
 
-// Cap commands per input so one pathological sequence can't stall the
+// Cap actions per input so one pathological sequence can't stall the
 // fuzzer; the sequence shape is what reaches deep state, not raw length.
-static const int MAX_COMMANDS_PER_INPUT = 32;
+static const size_t MAX_ACTIONS_PER_INPUT = 32;
 
 // Small map keeps the per-input world reset cheap.
 static const sint32 FUZZ_MAP_SIZE = 32;
@@ -123,23 +133,6 @@ struct byte_reader_t {
 };
 
 
-// Map a fuzz selector + index onto the dense, valid tool-id space.  The
-// three id classes (GENERAL/SIMPLE/DIALOGE) are sparse high-bit points
-// in the 16-bit id range, so a raw 16-bit read almost never lands on a
-// real tool and the iteration bounces off create_tool() returning NULL.
-// Folding the index modulo each class's *_COUNT keeps the decode inside
-// the populated range; create_tool() still returns NULL for the handful
-// of deprecated / holey ids it covers (UNUSED_*), which the caller skips.
-uint16_t fuzz_tool_id(uint8_t class_sel, uint8_t index)
-{
-	switch (class_sel % 3) {
-		case 0:  return GENERAL_TOOL | (index % GENERAL_TOOL_COUNT);
-		case 1:  return SIMPLE_TOOL  | (index % SIMPLE_TOOL_COUNT);
-		default: return DIALOGE_TOOL | (index % DIALOGE_TOOL_COUNT);
-	}
-}
-
-
 // World-lifecycle tools re-enter karte_t::init / load / stop / switch_server
 // synchronously from init().  On a server that is the deferred-dispatch hazard
 // in documentation/world-mutation-deferral.md; in this single-process harness it
@@ -160,55 +153,146 @@ bool is_world_lifecycle_tool(uint16_t tool_id)
 }
 
 
-// Decode and apply a fuzzed sequence of nwc_tool_t commands to a live world.
-void apply_command_sequence(karte_t *welt, const uint8_t *data, size_t size)
+// The tools a player can pick, each with the parameter its menu entry or its
+// pakset object gave it: tool_t::read_menu and the builders' register_desc
+// append them to the id-indexed lists.  This is the dictionary of pakset
+// names: an action builds a real way, stop or bridge.  Tools a client never
+// sends to a server are left out (tool_t::is_init_keeps_game_state and
+// neighbours), and so are the world-lifecycle ones above.
+vector_tpl<tool_t *> vocabulary;
+
+void collect_vocabulary()
+{
+	for (vector_tpl<tool_t *> const *list : { &tool_t::general_tool, &tool_t::simple_tool, &tool_t::dialog_tool }) {
+		for (tool_t *t : *list) {
+			if (t != NULL
+			    && !(t->is_init_keeps_game_state() && t->is_work_keeps_game_state())
+			    && !t->is_enforce_local_work()
+			    && !is_world_lifecycle_tool(t->get_id())) {
+				vocabulary.append(t);
+			}
+		}
+	}
+}
+
+
+// One tool a player picks and clicks with.  Its custom_data, which the
+// commands carry, is the state these give the tool: the corner of a
+// raise or lower tool, the start of a two-click tool, Shift and Ctrl.
+struct action_t {
+	uint16             tool_id;
+	std::string        param;      // empty for none
+	uint8              player;     // public(1)/human(0)
+	uint8              modifiers;  // tool_t::WFL_SHIFT | WFL_CTRL
+	hex_corner_t::type corner;
+	std::vector<koord> clicks;
+};
+
+
+// A click: an earlier one, or the centre of the map before any, moved by a
+// tile of a hex disc.  Radius 0 clicks the same tile again, so a stop can go
+// at the end of a way built before; from near the edge a disc reaches past
+// the map, as a hostile client's position may.
+koord decode_click(byte_reader_t &r, const std::vector<koord> &earlier)
+{
+	const koord from = earlier[earlier.size() - 1 - r.u8() % earlier.size()];
+	const hex_disc step(r.u8() % (FUZZ_MAP_SIZE / 2));
+	return from + step.at(r.u16() % step.size());
+}
+
+
+std::vector<action_t> decode_actions(const uint8_t *data, size_t size)
 {
 	byte_reader_t r(data, size);
-
-	for (int cmd_count = 0; cmd_count < MAX_COMMANDS_PER_INPUT && !r.empty(); cmd_count++) {
-		uint8_t     class_sel = r.u8();
-		uint8_t     tool_idx  = r.u8();
-		uint16_t    tool_id = fuzz_tool_id(class_sel, tool_idx);
-		uint8_t     pl      = r.u8() & 1;            // public(1)/human(0)
-		sint16      x       = (sint16)((r.u8() % (FUZZ_MAP_SIZE + 4)) - 2); // allow slight OOB
-		sint16      y       = (sint16)((r.u8() % (FUZZ_MAP_SIZE + 4)) - 2);
-		std::string param   = r.str();
-		bool        is_init = (r.u8() & 1) != 0;
-
-		if (is_world_lifecycle_tool(tool_id)) {
-			continue; // re-enters world init/load/stop — see note above
+	std::vector<action_t> actions;
+	std::vector<koord> earlier = { koord((FUZZ_MAP_SIZE - 1) / 2, (FUZZ_MAP_SIZE - 1) / 2) };
+	while (actions.size() < MAX_ACTIONS_PER_INPUT && !r.empty()) {
+		const tool_t *pick = vocabulary[r.u16() % vocabulary.get_count()];
+		action_t a;
+		a.tool_id   = pick->get_id();
+		a.player    = r.u8() & 1;
+		a.modifiers = r.u8() & (tool_t::WFL_SHIFT | tool_t::WFL_CTRL);
+		a.corner    = (hex_corner_t::type)(r.u8() % hex_corner_t::count);
+		// the parameter the player picks, or one a hostile client sends
+		if (r.u8() & 1) {
+			a.param = r.str();
 		}
-
-		tool_t *t = create_tool(tool_id);
-		if (t == NULL) {
-			continue; // invalid/dialog id the dispatcher rejects
+		else if (pick->get_default_param()) {
+			a.param = pick->get_default_param();
 		}
-		t->set_default_param(param.empty() ? NULL : param.c_str());
-
-		// Tools that keep game state aren't broadcast (clone() drops
-		// them), so they never reach a server do_command — skip to stay
-		// faithful to the real handler surface.
-		const bool keeps = is_init ? t->is_init_keeps_game_state()
-		                           : t->is_work_keeps_game_state();
-		if (keeps) {
-			delete t;
-			continue;
+		const int clicks = 1 + r.u8() % 3;
+		for (int i = 0; i < clicks; i++) {
+			a.clicks.push_back(decode_click(r, earlier));
+			earlier.push_back(a.clicks.back());
 		}
+		actions.push_back(a);
+	}
+	return actions;
+}
 
-		player_t *player = welt->get_player(pl);
 
+koord3d ground(karte_t *welt, koord k)
+{
+	const grund_t *gr = welt->lookup_kartenboden(k);
+	return gr ? gr->get_pos() : koord3d(k, 0);
+}
+
+
+// The server applies one command of the client.
+void send(karte_t *welt, player_t *player, tool_t *t, koord3d pos, bool init)
+{
+	// The constructor copies tool_id / default_param / flags / custom_data
+	// off `t`; do_command re-creates the tool from them and runs init/work.
+	nwc_tool_t cmd(player, t, pos, 0, welt->get_map_counter(), init);
+	cmd.do_command(welt);
+}
+
+
+// Plays one action as a client does in network mode
+// (karte_t::set_tool_api, call_work_api), with the server in the same world:
+// what the client keeps to itself runs on its tool here,
+// the rest goes to the server as a command.
+void play(karte_t *welt, const action_t &a)
+{
+	player_t *player = welt->get_player(a.player);
+	tool_t *t = create_tool(a.tool_id);
+	t->set_default_param(a.param.empty() ? NULL : a.param.c_str());
+	t->set_cursor_corner(a.corner);
+	t->flags = a.modifiers;
+
+	if (!t->is_init_keeps_game_state()) {
+		// a tool that acts when picked takes no clicks
+		send(welt, player, t, ground(welt, a.clicks.front()), true);
+	}
+	else if (t->init(player)) {
+		for (koord k : a.clicks) {
+			const koord3d pos = ground(welt, k);
+			// init() and work() may reset them
+			t->flags = a.modifiers | tool_t::WFL_LOCAL;
+			if (t->is_work_here_keeps_game_state(player, pos)) {
+				// e.g. the first click of a two-click tool, which the second sends
+				t->work(player, pos);
+			}
+			else {
+				send(welt, player, t, pos, false);
+				t->init(player);
+			}
+		}
+		t->exit(player);
+	}
+	delete t;
+}
+
+
+void play_actions(karte_t *welt, const uint8_t *data, size_t size)
+{
+	for (const action_t &a : decode_actions(data, size)) {
 		fuzz_in_iteration = true;
 		if (setjmp(fuzz_recovery) == 0) {
-			// Constructor copies tool_id / default_param / custom_data
-			// off `t` (reading the global world); do_command then
-			// re-creates the tool from that and runs init/work.
-			nwc_tool_t cmd(player, t, koord3d(x, y, 0), 0,
-			               welt->get_map_counter(), is_init);
-			cmd.do_command(welt);
-			delete t;
+			play(welt, a);
 		}
 		else {
-			// Recovered from a command-reachable fatal; `t` and the
+			// Recovered from a command-reachable fatal; the tool and the
 			// in-flight command leak (detect_leaks=0).  Keep going.
 		}
 		fuzz_in_iteration = false;
@@ -221,6 +305,7 @@ void apply_command_sequence(karte_t *welt, const uint8_t *data, size_t size)
 extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 {
 	fuzz_standup_engine();
+	collect_vocabulary();
 
 	// Install the recovery hook only after standup, so standup errors
 	// abort normally rather than longjmp to an unset target.
@@ -253,7 +338,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	// network_core_shutdown() when networkmode is already set, clearing it.
 	env_t::networkmode = true;
 
-	apply_command_sequence(welt, data, size);
+	play_actions(welt, data, size);
 
 	// ~karte_t() runs destroy() and clears the global karte_t::world.
 	delete welt;
