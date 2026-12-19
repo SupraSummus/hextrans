@@ -76,6 +76,27 @@ inline uint16 chord_tile_steps(koord span)
 }
 
 
+/// Steps along a tile edge: VEHICLE_STEPS_PER_TILE / sqrt 3.
+static const uint16 STEPS_PER_TILE_EDGE = 148;
+
+
+/// Steps to cut the inside corner of the bend with axial @p span on a
+/// sidewalk @p inset steps in from the side of a road as wide as the tile
+/// edge: between the points @p inset from the inner ends of the entry and
+/// exit edge.  The cut is parallel to the chord through the tile and grows
+/// linearly into it at half an edge, from 0 where the two edges share a corner
+/// (120 degree bend) or STEPS_PER_TILE_EDGE where one edge lies between them.
+/// A road as wide as the tile pitch has no corner to cut in a 120 degree
+/// bend: its sidewalks meet before the tile.
+inline uint16 sidewalk_corner_steps(koord span, uint16 inset)
+{
+	const uint32 half_edge = STEPS_PER_TILE_EDGE / 2;
+	const uint32 in = min(inset, half_edge); // not beyond the middle of the road
+	const uint32 inner = koord_distance(span, koord(0, 0)) == 1 ? 0 : STEPS_PER_TILE_EDGE;
+	return (uint16)(inner + ((chord_tile_steps(span) - inner) * in + half_edge / 2) / half_edge);
+}
+
+
 /// Screen vector of the chord with axial @p span, in eighths of the raster
 /// width.  hex_proj.h at raster width 4 (unit u = 1) gives the span in u,
 /// which is the chord, half the span, in u/2 = W/8.  The longest, a straight

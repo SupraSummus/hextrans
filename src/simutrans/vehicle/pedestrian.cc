@@ -329,10 +329,13 @@ void pedestrian_t::hop(grund_t *gr)
 				: ribi_t::rotate60(current_direction) | ribi_t::rotate60(ribi_t::rotate60(current_direction));
 
 			if (near_side & new_direction) {
-				// short diagonal (turn but do not cross street)
+				// cut the corner (turn but do not cross street),
+				// drawn centred on the chord it is parallel to
 				direction = calc_set_direction(from, get_pos(), pos_next);
-				steps_next = (ped_offset*181) / 128; // * sqrt(2)
-				steps_offset = 0;
+				const koord here = get_pos().get_2d();
+				const koord span = chord_span(from.get_2d() - here, pos_next.get_2d() - here);
+				steps_next = (uint8)sidewalk_corner_steps(span, ped_offset);
+				steps_offset = (chord_tile_steps(span) - steps_next) / 2;
 			}
 			else {
 				// do not cross street diagonally, change side
