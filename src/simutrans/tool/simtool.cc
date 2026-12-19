@@ -1071,11 +1071,11 @@ void tool_raise_lower_base_t::append_status_text(cbuffer_t &info, koord3d pos) c
 
 	static const char *corner_name[hex_corner_t::count] = { "E", "SE", "SW", "W", "NW", "NE" };
 	const sint8 tile_hgt = gr->get_hoehe();
-	const sint8 vertex_hgt = gr->get_hoehe(cursor_corner);
+	const sint8 vertex_hgt = gr->get_hoehe(corner());
 	const sint8 rel_hgt = vertex_hgt - tile_hgt;
 	const char sign = rel_hgt < 0 ? '-' : '+';
 
-	info.printf(" v:%s h%c%i", corner_name[cursor_corner], sign, abs(rel_hgt));
+	info.printf(" v:%s h%c%i", corner_name[corner()], sign, abs(rel_hgt));
 }
 
 
@@ -1090,10 +1090,10 @@ const char* tool_raise_lower_base_t::drag(player_t *player, koord k, sint16 heig
 	// grid_raise / grid_lower refresh slopes and pos.z on the tile.
 	while(  height <= welt->get_max_allowed_height()  ) {
 		const grund_t *gr = welt->lookup_kartenboden(k);
-		if(  gr->get_hoehe(cursor_corner) >= height  ) {
+		if(  gr->get_hoehe(corner()) >= height  ) {
 			break;
 		}
-		int diff = welt->grid_raise( player, k, cursor_corner, err );
+		int diff = welt->grid_raise( player, k, corner(), err );
 		if(  diff == 0  ) {
 			break;
 		}
@@ -1104,10 +1104,10 @@ const char* tool_raise_lower_base_t::drag(player_t *player, koord k, sint16 heig
 	// cannot rely on check within lower as water height can be recalculated
 	while(  height >= welt->get_water_hgt(k)  &&  height >= welt->get_min_allowed_height()  ) {
 		const grund_t *gr = welt->lookup_kartenboden(k);
-		if(  gr->get_hoehe(cursor_corner) <= height  ) {
+		if(  gr->get_hoehe(corner()) <= height  ) {
 			break;
 		}
-		int diff = welt->grid_lower( player, k, cursor_corner, err );
+		int diff = welt->grid_lower( player, k, corner(), err );
 		if(  diff == 0  ) {
 			break;
 		}
@@ -1144,7 +1144,7 @@ sint16 tool_raise_t::get_drag_height(koord k)
 {
 	const grund_t *gr = welt->lookup_kartenboden(k);
 
-	return  gr->get_hoehe(cursor_corner) + 1;
+	return  gr->get_hoehe(corner()) + 1;
 }
 
 
@@ -1189,7 +1189,7 @@ const char *tool_raise_t::work(player_t* player, koord3d pos )
 				err = drag(player, k, atoi(default_param), n);
 			}
 			else {
-				n = welt->grid_raise(player, k, cursor_corner, err);
+				n = welt->grid_raise(player, k, corner(), err);
 			}
 			if(n>0) {
 				player_t::book_construction_costs(player, welt->get_settings().cst_alter_land * n, k, ignore_wt);
@@ -1210,7 +1210,7 @@ sint16 tool_lower_t::get_drag_height(koord k)
 {
 	const grund_t *gr = welt->lookup_kartenboden(k);
 
-	return  gr->get_hoehe(cursor_corner) - 1;
+	return  gr->get_hoehe(corner()) - 1;
 }
 
 
@@ -1253,7 +1253,7 @@ const char *tool_lower_t::work( player_t *player, koord3d pos )
 				err = drag(player, k, atoi(default_param), n);
 			}
 			else {
-				n = welt->grid_lower(player, k, cursor_corner, err);
+				n = welt->grid_lower(player, k, corner(), err);
 			}
 			if(n>0) {
 				player_t::book_construction_costs(player, welt->get_settings().cst_alter_land * n, k, ignore_wt);

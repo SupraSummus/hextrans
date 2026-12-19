@@ -241,10 +241,12 @@ hex_pos_t hex_vertex_pos(hex_vertex_t v);
  * This is the one definition of the map-rotation geometry.  Shifting
  * it into the rotated map's rhombus is map_shape_t::rotate_tile's job.
  *
- * The vertex form rotates the name too: corner c becomes corner c + steps,
+ * A corner c of a tile becomes corner c + steps.
+ * The vertex form turns tile and corner,
  * and all three names of a world vertex rotate to names of one world vertex.
  */
 koord hex_axial_rotate(koord c, int steps);
+hex_corner_t::type hex_axial_rotate(hex_corner_t::type c, int steps);
 
 /// Inverse of hex_axial_rotate: @p steps * 60° counter-clockwise.
 koord hex_axial_rotate_inv(koord c, int steps);

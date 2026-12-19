@@ -79,11 +79,10 @@ class tool_raise_lower_base_t : public tool_t {
 protected:
 	bool is_dragging;
 	sint16 drag_height;
-	/// Which of the 6 hex corners this tool will raise / lower.  Set
-	/// by the cursor mover via `set_cursor_corner` from the screen-space
-	/// picker; defaults to NW so callers without a cursor (Squirrel
-	/// `command_x.grid_raise`, AI scaffolds) get the legacy behaviour.
+	/// The corner to raise or lower as the caller sees the map,
+	/// also in custom_data; corner() turns it as world_slope turns a slope.
 	hex_corner_t::type cursor_corner;
+	hex_corner_t::type corner() const { return hex_axial_rotate(cursor_corner, script_steps()); }
 
 	const char* drag(player_t*, koord k, sint16 h, int &n);
 	virtual sint16 get_drag_height(koord k) = 0;

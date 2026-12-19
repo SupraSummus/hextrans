@@ -34,10 +34,8 @@ from `documentation/claude-code-web-dev.md`.
 and clicks each scene as a script that sees it unturned,
 so a tool has to turn what a script names in its own frame
 (`tool_t::world_layout` and its neighbours).
-The raise and lower tools don't:
-`lower_raise` in `api_command.cc` turns their corner for them.
-Next move: turn that corner in `tool_raise_lower_base_t`,
-then feed the input of `fuzz_command` (see "Command-handling fuzzer")
+Next move: feed the input of `fuzz_command`
+(see "Command-handling fuzzer")
 through the same check.
 Epic: #287.
 
