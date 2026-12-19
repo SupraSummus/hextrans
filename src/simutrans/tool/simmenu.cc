@@ -1089,14 +1089,6 @@ footprint_t tool_t::drag_area(koord start, koord end, koord &origin) const
 }
 
 
-bool tool_t::check_valid_pos(koord k) const
-{
-	if (is_grid_tool()) {
-		return welt->is_within_grid_limits(k);
-	}
-	return welt->is_within_limits(k);
-};
-
 /**
  * Initializes cursor object: image, y-offset, size of marked area,
  * has to be called after init().

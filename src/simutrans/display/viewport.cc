@@ -247,7 +247,7 @@ void viewport_t::change_world_position(const koord3d& pos, const koord& off, scr
 }
 
 
-grund_t* viewport_t::get_ground_on_screen_coordinate(scr_coord screen_pos, sint32 &found_i, sint32 &found_j, const bool intersect_grid, double *frac_dq, double *frac_dr) const
+grund_t* viewport_t::get_ground_on_screen_coordinate(scr_coord screen_pos, sint32 &found_i, sint32 &found_j, double *frac_dq, double *frac_dr) const
 {
 	const int rw1 = cached_img_size;
 
@@ -314,13 +314,6 @@ grund_t* viewport_t::get_ground_on_screen_coordinate(scr_coord screen_pos, sint3
 			// fallback in sliced mode, if no ground is under cursor
 			bd = world->lookup_kartenboden(found_i,found_j);
 		}
-		else if (intersect_grid){
-			// We try to intersect with virtual nonexistent border tiles in south and east.
-			if(  (gr = world->lookup_gridcoords( koord3d( found_i, found_j, hgt ) ))  ){
-				found = true;
-				break;
-			}
-		}
 
 		// Last resort, try to intersect with the same tile +1 height, seems to be necessary on steep slopes
 		// *NOTE* Don't do it on border tiles, since it will extend the range in which the cursor will be considered to be
@@ -384,7 +377,7 @@ koord3d viewport_t::get_new_cursor_position( const scr_coord &screen_pos, bool g
 
 	sint32 grid_x, grid_y;
 	double frac_dq = 0, frac_dr = 0;
-	const grund_t *bd = get_ground_on_screen_coordinate(scr_coord(screen_pos.x, screen_pos.y + offset_y), grid_x, grid_y, grid_coordinates, &frac_dq, &frac_dr);
+	const grund_t *bd = get_ground_on_screen_coordinate(scr_coord(screen_pos.x, screen_pos.y + offset_y), grid_x, grid_y, &frac_dq, &frac_dr);
 
 	// no suitable location found (outside map, ...)
 	if (!bd) {

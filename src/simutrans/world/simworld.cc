@@ -2406,7 +2406,7 @@ void karte_t::local_set_tool( tool_t *tool_in, player_t * player )
 			// set new cursor properties
 			tool_in->init_cursor(zeiger);
 			// .. and mark again (if the position is acceptable for the tool)
-			if( tool_in->check_valid_pos(zpos.get_2d())) {
+			if(  is_within_limits(zpos.get_2d())  ) {
 				zeiger->change_pos( zpos );
 			}
 			else {

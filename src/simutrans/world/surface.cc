@@ -171,7 +171,7 @@ bool surface_t::is_water(koord pos, const footprint_t &fp) const
 {
 	for(  koord d : fp  ) {
 		const koord k = pos + d;
-		if(  !is_within_grid_limits( k + koord(1, 1) )  ||  max_hgt(k) > get_water_hgt(k)  ) {
+		if(  !is_within_limits(k)  ||  max_hgt_nocheck(k) > get_water_hgt_nocheck(k)  ) {
 			return false;
 		}
 	}
@@ -630,7 +630,7 @@ bool surface_t::flatten_tile(player_t *player, koord k, sint8 hgt, bool keep_wat
 
 slope_t::type surface_t::calc_natural_slope( const koord k ) const
 {
-	if(!is_within_grid_limits(k.x, k.y)) {
+	if(!is_within_limits(k)) {
 		return slope_t::flat;
 	}
 

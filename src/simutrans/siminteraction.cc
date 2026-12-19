@@ -211,7 +211,7 @@ void interaction_t::interactive_event( const event_t &ev )
 		DBG_MESSAGE("interaction_t::interactive_event(event_t &ev)", "calling a tool");
 
 		koord3d pos = world->get_zeiger()->get_pos();
-		if(world->is_within_grid_limits(pos.get_2d())) {
+		if(world->is_within_limits(pos.get_2d())) {
 
 			bool suspended = false; // true if execution was suspended, i.e. sent to server
 			tool_t *tool = world->get_tool(world->get_active_player_nr());

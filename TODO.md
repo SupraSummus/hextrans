@@ -929,16 +929,6 @@ and a four-layout one never NW, as upstream.
 Next move: draw `simrand(get_all_layouts())`
 and offer the fix upstream.
 
-`is_within_grid_limits` is the square grid-point range,
-one past the far edges, where a hex map has neither tiles nor vertices of its own.
-Next move: review the six sites left (`git grep is_within_grid_limits`)
-against `is_within_limits`,
-and drop the virtual border tiles of `viewport_t::get_ground_on_screen_coordinate`
-(`lookup_gridcoords`):
-the vertex picker hands a grid tool an on-map tile and its corner.
-Hovering past the S edge then no longer grabs an edge vertex,
-so it wants a check at the keyboard.
-
 **`ribi_t::rotate_perpendicular` sweep.**
 Square-era "90° off this direction" sites, stubbed to `rotate60`.
 They are build geometry:
