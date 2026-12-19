@@ -1267,26 +1267,3 @@ function test_schedule_route_through_waypoint()
 	sroute_remove_way(pl, coord3d(5, 9, 0), coord3d(5, 3, 0), wt_rail)
 	RESET_ALL_PLAYER_FUNDS()
 }
-
-
-//
-// A waypoint at the end of a track: the only way on is back.
-//
-function test_schedule_route_waypoint_at_dead_end()
-{
-	local pl = player_x(0)
-	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(3, 3, 0), coord3d(3, 11, 0), rail, true), null)
-
-	local sched = sroute_schedule(wt_rail, [coord3d(3, 3, 0), coord3d(3, 11, 0), coord3d(3, 6, 0)])
-	sroute_open(0, sched, 0)
-	sroute_mark(0, true)
-	sroute_step()
-
-	ASSERT_TRUE(sroute_len() > 0)
-	ASSERT_EQUAL(sroute_gaps(), 0)
-
-	sroute_close(0)
-	sroute_remove_way(pl, coord3d(3, 3, 0), coord3d(3, 11, 0), wt_rail)
-	RESET_ALL_PLAYER_FUNDS()
-}

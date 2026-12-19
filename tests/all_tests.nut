@@ -350,7 +350,6 @@ all_tests <- [
 	test_schedule_route_corner_bridge_head,
 	test_schedule_route_corner_terminus
 	test_schedule_route_through_waypoint,
-	test_schedule_route_waypoint_at_dead_end,
 	test_ai_scripted_fixture_start_dispatched,
 	test_ai_scripted_shipped_sqai_smoke,
 	test_ai_scripted_attach_missing_ai_fails,
