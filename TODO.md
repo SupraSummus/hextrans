@@ -1163,17 +1163,6 @@ so a client holding a company may make the server quit, load or save.
 Next move: take it into `main` at the next upstream merge,
 or cherry-pick it if upstream declines it.
 
-*Two tool commands before `NWC_NICK`.*
-A socket can unlock a password-less company and send tool commands
-before it joins, while its nickname is still NULL.
-`nwc_tool_t::clone` records the sender in `company_active_clients`,
-and on the second command `append_unique` hands that NULL to `strcmp`
-in `connection_info_t::operator==`.
-`test_tool_nickname.py` pins the crash.
-#362 exports the fix for upstream: a NULL nickname compares as `""`.
-Next move: take it into `main` at the next upstream merge,
-or cherry-pick it if upstream declines it.
-
 ## Descriptor-driven allocation OOM in pak readers
 
 Several readers turn a decoded count/length field into an
