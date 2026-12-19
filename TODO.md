@@ -417,16 +417,7 @@ and the combined cells become an optimisation for edges at one height.
 **Phase C — flow-on.**  Label / halt screen-anchor positions ride
 along on `get_screen_coord`.
 Moving objects cross a tile on the chord between the middles of its
-entry and exit edges (`vehicle/screen_chord.h`),
-but a loaded game restores `dx, dy` from the saved `direction` alone,
-which names a straight run:
-an object loaded inside a bend runs off its chord until its next hop,
-straight across the tile in a 120° bend
-and standing still in a 60° one.
-`convoi_t::finish_rd` already reads each vehicle's route tiles
-before and after it (`vehicle_t::need_realignment`);
-setting the chord from them there
-(`set_chord(chord_span(...))`, display only) fixes convoys.
+entry and exit edges (`vehicle/screen_chord.h`).
 The road lane offsets (`driveleft_base_offsets`, `overtaking_base_offsets`)
 are still the square-era table, one row per sprite slot;
 once hex road art fixes where its lanes lie,

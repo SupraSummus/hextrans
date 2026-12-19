@@ -63,10 +63,6 @@ void vehicle_t::set_convoi(convoi_t *c)
 		if(leading) {
 			check_for_finish = r.empty() || route_index >= r.get_count() || get_pos() == r.at(route_index);
 		}
-		// and the edge this vehicle came in by, from the route tile before
-		if(  route_index >= 2  &&  route_index <= r.get_count()  &&  r.at(route_index - 1) == get_pos()  ) {
-			entry_edge = ribi_type(get_pos(), r.at(route_index - 2));
-		}
 		if(  pos_next != koord3d::invalid  ) {
 			if (!r.empty() && route_index < r.get_count() - 1) {
 				grund_t const* const gr = welt->lookup(pos_next);
@@ -971,6 +967,9 @@ DBG_MESSAGE("vehicle_t::rdwr_from_convoi()","bought at %i/%i.",(purchase_time%12
 		dummy.rdwr(file); // current pos (is already saved as ding => ignore)
 	}
 	pos_next.rdwr(file);
+	if(  file->is_loading()  ) {
+		restore_crossing();
+	}
 
 	if(file->is_saving()) {
 		const char *s = desc->get_name();
