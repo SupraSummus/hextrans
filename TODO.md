@@ -46,22 +46,6 @@ aborting on a problem.
 A click off the check's map is a fatal in `ground`,
 which the harness reads as a rejected input, as `fuzz_command` does.
 
-## Halt basis of a two-tile stop
-
-Epic: #287.
-
-`haltestelle_t::recalc_basis_pos` rounds the centre of a stop to a tile
-with `hex_round`.
-For two tiles of one level the centre sits on their shared edge,
-and the tie goes by direction:
-a `ShipStop` with water to the SE, S or NE has its basis on the water,
-otherwise on the shore,
-and a fare paid to a transfer counts the distance from it (`vehicle.cc`).
-Upstream truncates the centre and has the same tie.
-Fix: take the tile nearest the unrounded centre,
-ties to the current basis (`tiles.front()`),
-then drop "harbour on a shore" from `PENDING` in `tools/rotation_check.py`.
-
 ## Bridge double-height policy: art-permissive
 
 Epic: #379.

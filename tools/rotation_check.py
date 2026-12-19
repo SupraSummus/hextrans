@@ -23,9 +23,7 @@ SCENE = re.compile(r"rotationcheck: scene (.+): (\d+) problems$", re.MULTILINE)
 
 # Scenes known to fail, each with its TODO.md entry.
 # The check fails when one of them passes, so the list stays current.
-PENDING = {
-    "harbour on a shore",  # TODO.md: "Halt basis of a two-tile stop"
-}
+PENDING = set()
 
 
 def find_simutrans():

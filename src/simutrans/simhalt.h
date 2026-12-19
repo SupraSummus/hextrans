@@ -129,7 +129,9 @@ private:
 	vector_tpl<convoihandle_t> loading_here;
 	sint32 last_loading_step;
 
-	koord init_pos; // for halt without grounds, created during game initialisation
+	// The position of the basis; for a new stop, where it was made,
+	// until recalc_basis_pos once its building stands.
+	koord init_pos;
 
 	/**
 	 * Handle for ourselves. Can be used like the 'this' pointer
@@ -606,9 +608,6 @@ public:
 
 	// returns ground closest to this coordinate (and may exclude tunnel tiles)
 	grund_t* get_ground_closest_to(const koord here) const;
-
-	// returns ground closest to this coordinate (and may exclude tunnel tiles)
-	grund_t* get_ground_closest_to(const koord3d here, bool use_above = false) const;
 
 	/**
 	 * return the closest square that belongs to this halt
