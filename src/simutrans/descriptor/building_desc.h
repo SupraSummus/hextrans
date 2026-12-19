@@ -293,8 +293,10 @@ public:
 	/// fails on a set the engine cannot place (hausbauer_t::register_desc).
 	void init_cells();
 
-	/// The first layout of each different footprint, in layout order, into
-	/// @p first; returns how many there are, at most three.
+	/// Layout 0 turned by 0, 1 and 2 steps (get_turned_layout), one per
+	/// axis, into @p first; returns how many different footprints they
+	/// have, at most three.  Only for a building whose layout names its
+	/// side (layout_is_side): those of a through building name two axes.
 	uint8 get_footprint_layouts(uint8 first[3]) const;
 
 	uint8 get_all_layouts() const { return layouts; }

@@ -188,14 +188,14 @@ bool building_desc_t::cells_take_steps() const
 uint8 building_desc_t::get_footprint_layouts(uint8 first[3]) const
 {
 	uint8 n = 0;
-	for(  uint8 l = 0;  l < layouts  &&  n < 3;  l++  ) {
-		const footprint_t fp = get_footprint(l);
+	for(  uint8 steps = 0;  steps < 3;  steps++  ) {
+		const uint8 layout = get_turned_layout(0, steps);
 		uint8 i = 0;
-		while(  i < n  &&  get_footprint(first[i]) != fp  ) {
+		while(  i < n  &&  get_footprint(first[i]) != get_footprint(layout)  ) {
 			i++;
 		}
 		if(  i == n  ) {
-			first[n++] = l;
+			first[n++] = layout;
 		}
 	}
 	return n;
