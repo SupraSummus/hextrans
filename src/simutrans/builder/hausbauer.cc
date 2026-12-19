@@ -469,6 +469,12 @@ void hausbauer_t::remove( player_t *player, gebaeude_t *gb )
 }
 
 
+uint8 hausbauer_t::random_layout(const building_desc_t* desc)
+{
+	return desc->get_turned_layout(simrand(6), welt->get_settings().get_rotation());
+}
+
+
 gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, const building_desc_t* desc, void* param, ribi_t::ribi facing)
 {
 	gebaeude_t* first_building = NULL;

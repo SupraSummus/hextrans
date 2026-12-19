@@ -451,7 +451,7 @@ void factory_builder_t::distribute_attractions(int max_number)
 			continue;
 		}
 
-		int rotation=simrand(attraction->get_all_layouts()-1);
+		int rotation=hausbauer_t::random_layout(attraction);
 		pos = find_random_construction_site(pos.get_2d(), 20, attraction->get_footprint(rotation), factory_desc_t::Land, attraction, false, 0x0FFFFFFF); // so far -> land only
 		if(welt->lookup(pos)) {
 			// space found, build attraction
@@ -791,7 +791,7 @@ int factory_builder_t::build_chain_link(const fabrik_t* our_fab, const factory_d
 
 	while(  (lcount>lfound  ||  lcount==0)  &&  consumption>0  &&  retry>0  ) {
 		const factory_desc_t *producer_d = pick_any_weighted( producer );
-		int rotate = simrand(producer_d->get_building()->get_all_layouts()-1);
+		int rotate = hausbauer_t::random_layout(producer_d->get_building());
 		koord3d parent_pos = our_fab->get_pos();
 		// ignore climates after 40 tries
 
@@ -1006,7 +1006,7 @@ int factory_builder_t::increase_industry_density( bool tell_me )
 					continue;
 				}
 				koord3d pos;
-				int rotation = simrand( fab->get_building()->get_all_layouts() );
+				int rotation = hausbauer_t::random_layout(fab->get_building());
 				if(!in_city) {
 					// find somewhere on the map: the disc around its middle must reach the farthest corner,
 					// so most samples fall off the map (hence the larger budget)

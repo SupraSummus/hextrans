@@ -2507,13 +2507,10 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 			}
 		}
 
-		// Face any of the six sides, ungated by sprite count: adjust_layout()
-		// folds a missing orientation onto an available image.  The side is
-		// drawn as the map had it at rotation 0, so it turns with the map.
 		sint16 layout = old_layout;
 		const bool is_single = desc->get_size() == koord(1, 1);
 		if (old_layout == -1 || neugruendung) {
-			layout = desc->get_turned_layout(simrand(6), welt->get_settings().get_rotation());
+			layout = hausbauer_t::random_layout(desc);
 		}
 		const footprint_t fp = desc->get_footprint(layout);
 		if(neugruendung || umziehen) {

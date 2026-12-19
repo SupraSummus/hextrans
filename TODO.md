@@ -878,15 +878,6 @@ Next move: take the mouth's edge from the tunnel slope
 (its low edge, as the tunnel builder reads it)
 and hide the back wall whose `back_wall_geometry` edge it is.
 
-Random layouts that never take the last.
-`factory_builder_t::distribute_attractions`, `build_chain_link`
-and `tool_build_land_chain_t` draw a layout with
-`simrand(get_all_layouts() - 1)`,
-so a factory or attraction the world places never faces SW,
-and a four-layout one never NW, as upstream.
-Next move: draw `simrand(get_all_layouts())`
-and offer the fix upstream.
-
 **`ribi_t::rotate_perpendicular` sweep.**
 Square-era "90° off this direction" sites, stubbed to `rotate60`.
 They are build geometry:
