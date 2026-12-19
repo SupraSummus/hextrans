@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <iterator>
 #include <stdio.h>
+#include <string.h>
 #include <string>
 #include <vector>
 
@@ -37,21 +38,10 @@
 #include "../simconst.h"
 #include "../tool/simmenu.h"
 #include "../tool/tool_action.h"
+#include "../utils/simrandom.h"
 
 
-namespace {
-
-/// Differences printed per scene, step and direction.
-const unsigned PRINTED = 8;
-
-
-struct scene_t {
-	const char *name;
-	std::vector<tool_action_t> actions;
-};
-
-
-std::vector<scene_t> make_scenes(const karte_t *welt)
+std::vector<rotation_scene_t> rotation_check_scenes(const karte_t *welt)
 {
 	const uint16 year_month = welt->get_timeline_year_month();
 	const way_desc_t *road = way_builder_t::weg_search( road_wt, 50, year_month, type_flat );
@@ -61,7 +51,7 @@ std::vector<scene_t> make_scenes(const karte_t *welt)
 	const tunnel_desc_t *tunnel = tunnel_builder_t::get_tunnel_desc( road_wt, 50, year_month );
 	const building_desc_t *harbour = hausbauer_t::get_desc( "ShipStop" );
 	if(  !road  ||  !stop  ||  !depot  ||  !bridge  ||  !tunnel  ||  !harbour  ) {
-		dbg->fatal( "rotation_check()", "needs a road, bridge, tunnel, BusStop, CarDepot and ShipStop (pak64)" );
+		dbg->fatal( "rotation_check_scenes()", "needs a road, bridge, tunnel, BusStop, CarDepot and ShipStop (pak64)" );
 	}
 	const std::string road_param = std::string( road->get_name() ) + ",";
 	auto way = [&]( koord from, koord to ) {
@@ -103,6 +93,15 @@ std::vector<scene_t> make_scenes(const karte_t *welt)
 		{ "harbour on a shore",    { water( se, se + se ), slope( centre, slope_type( -se ) ), { GENERAL_TOOL | TOOL_BUILD_STATION, harbour->get_name(), { centre } } } },
 	};
 }
+
+
+namespace {
+
+/// Differences printed per scene, step and direction.
+const unsigned PRINTED = 8;
+
+/// How a build tells an action that fails, before its number.
+const char FAILS[] = "fails: action ";
 
 
 using script_api::coordinate_transform_t;
@@ -194,26 +193,28 @@ std::vector<std::string> describe(const karte_t *welt)
 
 
 /// Builds @p scene in a fresh world turned by @p steps × 60°,
-/// as a script sees the world at its rotation 0,
-/// prints the actions that fail and adds them to @p problems;
-/// returns the world as the script sees it, sorted.
-std::vector<std::string> build(karte_t *welt, settings_t &sets, const scene_t &scene, int steps, unsigned &problems)
+/// as a script sees the world at its rotation 0;
+/// returns what the actions answered and the world as the script sees it, sorted.
+std::vector<std::string> build(karte_t *welt, settings_t &sets, const rotation_scene_t &scene, int steps)
 {
+	// the same random numbers in every build
+	setsimrand( sets.get_map_number(), sets.get_map_number() );
 	welt->init( &sets, NULL );
 	welt->rotate( (uint8)steps );
 	// as a script started now does
 	coordinate_transform_t::initialize();
 	const koord centre = coordinate_transform_t::map_shape().get_centre();
 
+	std::vector<std::string> lines;
 	for(  size_t i = 0;  i < scene.actions.size();  i++  ) {
 		const std::string err = run( welt, scene.actions[i], centre );
 		if(  !err.empty()  ) {
-			fprintf( stderr, "rotationcheck: %s step %d action %u fails: %s\n", scene.name, steps, (unsigned)i, err.c_str() );
-			problems++;
+			lines.push_back( FAILS + std::to_string( i ) + ": " + err );
 		}
 	}
 
-	std::vector<std::string> lines = describe( welt );
+	const std::vector<std::string> world = describe( welt );
+	lines.insert( lines.end(), world.begin(), world.end() );
 	std::sort( lines.begin(), lines.end() );
 	return lines;
 }
@@ -233,26 +234,33 @@ unsigned report(const char *scene, int steps, const char *verb, const std::vecto
 } // namespace
 
 
-void rotation_check(karte_t *welt)
+unsigned rotation_check(karte_t *welt, const std::vector<rotation_scene_t> &scenes, bool must_work)
 {
 	settings_t sets = welt->get_settings();
-	// nothing random on the ground
+	// bare ground, which holds only what a scene builds
 	sets.set_tree_distribution( settings_t::TREE_DIST_NONE );
 	env_t::ground_object_probability = 0;
 	env_t::moving_object_probability = 0;
 
 	unsigned total = 0;
-	const std::vector<scene_t> scenes = make_scenes( welt );
-	for(  const scene_t &scene : scenes  ) {
+	for(  const rotation_scene_t &scene : scenes  ) {
+		const char *name = scene.name.c_str();
 		unsigned problems = 0;
-		const std::vector<std::string> reference = build( welt, sets, scene, 0, problems );
-		for(  int steps = 1;  steps < 6;  steps++  ) {
-			const std::vector<std::string> turned = build( welt, sets, scene, steps, problems );
-			problems += report( scene.name, steps, "lacks", reference, turned );
-			problems += report( scene.name, steps, "adds", turned, reference );
+		const std::vector<std::string> reference = build( welt, sets, scene, 0 );
+		for(  const std::string &line : reference  ) {
+			if(  must_work  &&  line.compare( 0, strlen( FAILS ), FAILS ) == 0  ) {
+				fprintf( stderr, "rotationcheck: %s step 0 %s\n", name, line.c_str() );
+				problems++;
+			}
 		}
-		fprintf( stderr, "rotationcheck: scene %s: %u problems\n", scene.name, problems );
+		for(  int steps = 1;  steps < 6;  steps++  ) {
+			const std::vector<std::string> turned = build( welt, sets, scene, steps );
+			problems += report( name, steps, "lacks", reference, turned );
+			problems += report( name, steps, "adds", turned, reference );
+		}
+		fprintf( stderr, "rotationcheck: scene %s: %u problems\n", name, problems );
 		total += problems;
 	}
 	fprintf( stderr, "rotationcheck: %u scenes, %u problems\n", (unsigned)scenes.size(), total );
+	return total;
 }

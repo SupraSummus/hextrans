@@ -2238,7 +2238,7 @@ int simu_main(int argc, char** argv)
 				save_roundtrip( welt );
 			}
 			if(  args.has_arg("-rotationcheck")  ) {
-				rotation_check( welt );
+				rotation_check( welt, rotation_check_scenes( welt ), true );
 			}
 			env_t::quit_simutrans = true;  // skip the interactive loop below
 		}

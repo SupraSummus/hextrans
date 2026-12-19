@@ -36,15 +36,30 @@ Epic: #287.
 and clicks each scene as a script that sees it unturned,
 so a tool has to turn what a script names in its own frame
 (`tool_t::world_layout` and its neighbours).
-Both it and `fuzz_command` (see "Command-handling fuzzer")
-spell an action as a `tool_action_t` (`tool/tool_action.h`),
-so a sequence the fuzzer decodes is a scene as it stands.
-Next move: `rotation_check` takes its scenes as an argument,
-`decode_actions` and its vocabulary move to a file both harnesses build,
-and a `fuzz_rotation` harness checks one decoded scene per input,
-aborting on a problem.
-A click off the check's map is a fatal in `ground`,
-which the harness reads as a rejected input, as `fuzz_command` does.
+`fuzz_rotation` checks one scene per input,
+decoded as `fuzz_command` decodes its actions (`src/fuzz/fuzz_actions.h`).
+Grown from no corpus, its inputs stay a few bytes long,
+one or two actions.
+Next move: seed it from `rotation_check_scenes`
+with the generator "Command-handling fuzzer" plans for `fuzz_command`,
+which serves both, as both decode alike;
+commit the seeds under `src/fuzz/corpus/rotation/`,
+replay them in CI's "Replay fuzz corpora" step,
+and add the harness to `.github/workflows/fuzz-campaign.yml`.
+
+## Straight way route picks its axis by direction
+
+Epic: #287.
+
+With Ctrl, the way tool builds `calc_straight_route`,
+whose `straight_route_dir` (`builder/wegbauer.cc`)
+steps off an axis along the larger of the axial `x` and `y`,
+ignores the third cube coordinate, and breaks a tie towards `x`.
+So a road from `(2, 2)` to `(0, 0)` runs another way on a turned map.
+Fix: step along the edge of `hex_heading` that carries more of the displacement,
+on a tie the one first in the order of rotation 0
+(as `rotation0_edge` in `simtool.cc` orders edges),
+and add a straight way off the axes to `rotation_check_scenes`.
 
 ## Bridge double-height policy: art-permissive
 

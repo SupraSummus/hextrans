@@ -96,10 +96,10 @@ regression (`fuzz_pak` tears down the descriptor DAG;
 `fuzz_command_preauth` resets `socket_list_t`, and its fatal hook throws
 into an exception-safe `read_from_packet` so a rejected input unwinds
 leak-clean — see the harness headers).  Active mutation
-campaigns run with `detect_leaks=1` too, except `fuzz_command` (the
-in-process world harness), whose per-rebuild freelist retention is
-reachable, not a pluggable leak, so it runs `detect_leaks=0` — the
-measurements are in `TODO.md`.
+campaigns run with `detect_leaks=1` too,
+except `fuzz_command` and `fuzz_rotation` (the in-process world harnesses),
+whose per-rebuild freelist retention is reachable, not a pluggable leak,
+so they run `detect_leaks=0` — the measurements are in `TODO.md`.
 `fuzz_savegame` replays with `detect_leaks=0`:
 the engine standup leaves allocations LeakSanitizer reports at exit,
 and with one input per process there is no per-input leak to find.

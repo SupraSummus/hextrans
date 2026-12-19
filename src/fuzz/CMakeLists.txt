@@ -156,8 +156,13 @@ endif ()
 # fuzz_command: network *command handling* (post-parse).  Stands the
 # engine up once, then per input builds a world and drives a fuzzed
 # sequence of nwc_tool_t commands through do_command.
-add_executable(fuzz_command fuzz_command.cc fuzz_engine.cc)
+add_executable(fuzz_command fuzz_command.cc fuzz_actions.cc fuzz_engine.cc)
 target_link_libraries(fuzz_command PRIVATE fuzz_simutrans)
+
+# fuzz_rotation: the rotation check of world/rotation_check.h on a
+# fuzzed sequence of actions, decoded as fuzz_command decodes them.
+add_executable(fuzz_rotation fuzz_rotation.cc fuzz_actions.cc fuzz_engine.cc)
+target_link_libraries(fuzz_rotation PRIVATE fuzz_simutrans)
 
 # fuzz_command_preauth: pre-auth wire surface for ingame commands.
 # Same socketpair → packet_t::recv() shape as fuzz_nettool, but with the
