@@ -1944,9 +1944,9 @@ bool convoi_t::can_go_alte_richtung()
 	// The first step is looked at on its own as well: the chord of two steps
 	// that bend is off-axis and names at most one edge, which may not be the
 	// one that leads back (a dead end with a bend behind it).
-	ribi_t::ribi neue_richtung_rwr = ribi_t::backward(vehicle_base_t::calc_chord_direction(route.front(), route.at(min(2, route.get_count() - 1))));
+	ribi_t::ribi neue_richtung_rwr = ribi_t::backward(vehicle_base_t::calc_direction(route.front(), route.at(min(2, route.get_count() - 1))));
 	if(route.get_count() > 1) {
-		neue_richtung_rwr |= ribi_t::backward(vehicle_base_t::calc_chord_direction(route.front(), route.at(1)));
+		neue_richtung_rwr |= ribi_t::backward(vehicle_base_t::calc_direction(route.front(), route.at(1)));
 	}
 //	DBG_MESSAGE("convoi_t::go_alte_richtung()","neu=%i,rwr_neu=%i,alt=%i",neue_richtung_rwr,ribi_t::backward(neue_richtung_rwr),alte_richtung);
 	if(neue_richtung_rwr&alte_richtung) {
@@ -2052,7 +2052,7 @@ bool convoi_t::can_go_alte_richtung()
 				// (same chord as the vehicle's own direction, see calc_set_direction)
 				const koord3d& pos_before = route.at(max(idx-1,0));
 				uint8 richtung = v->get_direction();
-				uint8 neu_richtung = vehicle_base_t::calc_chord_direction( pos_before, v->get_pos_next());
+				uint8 neu_richtung = v->calc_direction( pos_before, v->get_pos_next());
 				// the route bends here, unless it goes on in the same step
 				const bool bend = idx > 0  &&  pos_before.get_2d() + v->get_pos_next().get_2d() != v->get_pos().get_2d() * 2;
 				// we need to move to this place ...

@@ -111,8 +111,7 @@ ribi_t::ribi ribi_typ_intern(sint16 dx, sint16 dy)
 	// which OR-ed sign(dx) and sign(dy) bits so a straight multi-tile
 	// displacement gave a single-axis ribi (runway builder, etc.
 	// rely on this).  Off-axis multi-step inputs return none;
-	// previously they gave the combo of two sign bits, which under
-	// hex has no clean meaning.
+	// hex_heading gives them the two edges they lie between.
 	if (dx == 0 && dy == 0) return ribi_t::none;
 	if (dy == 0) return dx > 0 ? ribi_t::southeast : ribi_t::northwest;
 	if (dx == 0) return dy > 0 ? ribi_t::south     : ribi_t::north;

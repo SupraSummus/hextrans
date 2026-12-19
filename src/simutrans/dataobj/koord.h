@@ -251,6 +251,11 @@ koord hex_axial_rotate_inv(koord c, int steps);
 
 hex_vertex_t hex_axial_rotate(hex_vertex_t v, int steps);
 
+/// The edges less than 60° from the displacement @p d: the edge whose ray
+/// it lies on, or else the two edges whose rays it lies between; none for
+/// (0, 0).
+ribi_t::ribi hex_heading(koord d);
+
 /// The tile whose hexagon holds the point (@p q / @p n, @p r / @p n), n > 0,
 /// such as a mean of tiles.  The mean of tiles of a hexagon map is on it:
 /// the map is convex, and so is the union of its tiles' hexagons.
