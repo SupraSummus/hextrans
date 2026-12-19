@@ -1185,59 +1185,32 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 				//display climate transitions - only needed if below snowline (snow_transition>0)
 				//need to process whole tile for all heights anyway as water transitions are needed for all heights
 				const planquadrat_t * plan = welt->access( k );
-				uint8 climate_corners = plan->get_climate_corners();
+				const uint8 climate_corners = plan->get_climate_corners();
 				const sint8 snow_transition = welt->get_snowline() - pos.z;
 				weg_t *weg = get_weg(road_wt);
 				if(  climate_corners != 0  &&  (!weg  ||  !weg->hat_gehweg())  ) {
-					uint8 water_corners = 0;
-
 					const climate climate0 = plan->get_climate();
-
+					uint8 water_corners = 0;
+					// The climate drawn at each corner: the highest that meets it.
+					climate corner_climate[hex_corner_t::count];
 					for(  uint8 ci = 0;  ci < (uint8)hex_corner_t::count;  ci++  ) {
-						hex_vertex_t owners[3];
-						vertex_owners(k, (hex_corner_t::type)ci, owners);
-						const sint8 h_here = welt->vertex_corner_height(owners[0]);
-
-						climate transition_climate = climate0;
-						climate min_climate = arctic_climate;
-
-						for(  int oi = 1;  oi < 3;  oi++  ) {
-							if(  h_here == welt->vertex_corner_height(owners[oi])  ) {
-								const climate climatej = welt->climate_at_clamped(owners[oi].tile);
-								climatej > transition_climate ? transition_climate = climatej : 0;
-								climatej < min_climate ? min_climate = climatej : 0;
-							}
-						}
-
-						if(  min_climate == water_climate  ) {
+						const surface_t::corner_climates_t met = welt->get_corner_climates(k, (hex_corner_t::type)ci);
+						if(  met.water  ) {
 							water_corners |= (uint8)(1u << ci);
 						}
-						if(  (climate_corners >> ci) & 1  &&  !is_water()  &&  snow_transition > 0  ) {
-							if(  transition_climate > climate0  ) {
-								uint8 overlay_corners = (uint8)(1u << ci);
-								for(  uint8 cj = ci + 1;  cj < (uint8)hex_corner_t::count;  cj++  ) {
-									if(  !((climate_corners >> cj) & 1)  ) {
-										continue;
-									}
-									hex_vertex_t oj[3];
-									vertex_owners(k, (hex_corner_t::type)cj, oj);
-									const sint8 hj = welt->vertex_corner_height(oj[0]);
-
-									climate compare = climate0;
-									for(  int oi = 1;  oi < 3;  oi++  ) {
-										if(  hj == welt->vertex_corner_height(oj[oi])  ) {
-											const climate climatej = welt->climate_at_clamped(oj[oi].tile);
-											climatej > compare ? compare = climatej : 0;
-										}
-									}
-
-									if(  transition_climate == compare  ) {
-										overlay_corners |= (uint8)(1u << cj);
-										// Only clear cj > ci so the outer loop's (climate_corners >> ci) test stays valid.
-										climate_corners &= (uint8)~(1u << cj);
-									}
+						corner_climate[ci] = met.highest;
+					}
+					if(  !is_water()  &&  snow_transition > 0  ) {
+						// one overlay per climate, over the corners it is drawn at
+						for(  int cl = climate0 + 1;  cl < MAX_CLIMATES;  cl++  ) {
+							uint8 overlay_corners = 0;
+							for(  uint8 ci = 0;  ci < (uint8)hex_corner_t::count;  ci++  ) {
+								if(  corner_climate[ci] == cl  ) {
+									overlay_corners |= (uint8)(1u << ci);
 								}
-								gfx->draw_alpha( ground_desc_t::get_climate_tile( transition_climate, slope ), ground_desc_t::get_alpha_tile( slope, overlay_corners ), ALPHA_GREEN | ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
+							}
+							if(  overlay_corners  ) {
+								gfx->draw_alpha( ground_desc_t::get_climate_tile( (climate)cl, slope ), ground_desc_t::get_alpha_tile( slope, overlay_corners ), ALPHA_GREEN | ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
 							}
 						}
 					}

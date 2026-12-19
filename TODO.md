@@ -265,12 +265,10 @@ the legacy 1D 22-cell `Slopes` / `Basement` packing is gone,
 and the upstream Fabio Gonella rock-photo art for cliff faces
 is preserved under `hextrans-pak128/landscape/grounds/back_wall/src/`
 for future texture supervision.
-Climate transitions use
-`vertex_owners` plus `surface_t::vertex_corner_height` /
-`climate_at_clamped` (const members; height uses `canonical_vertex`
-then tile clamp like legacy neighbours) in both `recalc_transitions` and
-`display_boden`; the six-bit mask lives on `planquadrat_t` (save
-124.5: extra byte in `grund_t` for bits 4–5).  Shore alpha and
+Climate transitions read `surface_t::get_corner_climates`
+in both `recalc_transitions` and `display_boden`;
+the six-bit mask lives on `planquadrat_t`
+(save 124.5: extra byte in `grund_t` for bits 4–5).  Shore alpha and
 slope alpha (snowline / climate-corner mixing) both read pakset
 `(slope, mask)` blocks directly — `ShoreTrans` and `SlopeTrans`
 share `LightTexture`'s silhouette via `hex_synth.silhouette_mask`

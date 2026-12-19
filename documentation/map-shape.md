@@ -122,10 +122,8 @@ the city-info and listserver minimaps,
 and the raise and lower tools,
 which refuse a grid point whose tile is in a cut
 (`lookup_kartenboden_gridcoords` returns NULL there).
-`climate_at_clamped` and `vertex_corner_height` clamp
-through `get_closest_coordinate`,
-which now lands on the cut lines too,
-so a vertex next to a cut reads a real tile, not water.
+`surface_t::get_corner_climates` reads only tiles on the map,
+so a cut brings no climate to a vertex next to it.
 The season and image loops (`check_season_snowline`, `update_map_intern`)
 and `fabrikbauer`'s `fab_map` stay rectangular:
 they go through `get_boden_count()`, which is 0 off the map,
