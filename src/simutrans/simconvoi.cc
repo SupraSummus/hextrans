@@ -138,7 +138,6 @@ void convoi_t::init(player_t *player)
 	maxspeed_average_count = 0;
 	next_reservation_index = 0;
 
-	alte_richtung = ribi_t::none;
 	next_wolke = 0;
 
 	state = INITIAL;
@@ -525,10 +524,6 @@ DBG_MESSAGE("convoi_t::finish_rd()","next_stop_index=%d", next_stop_index );
 	}
 	// remove wrong freight
 	check_freight();
-	// some convois had wrong old direction in them
-	if(  state<DRIVING  ||  state==LOADING  ) {
-		alte_richtung = fahr[0]->get_direction();
-	}
 	// if lineless convoy -> register itself with stops
 	if(  !line.is_bound()  ) {
 		register_stops();
@@ -1557,7 +1552,6 @@ void convoi_t::start()
 		// put into sync list
 		welt->sync.add(this);
 
-		alte_richtung = ribi_t::none;
 		no_load = false;
 
 		state = ROUTING_1;
@@ -1609,7 +1603,6 @@ void convoi_t::start()
 void convoi_t::ziel_erreicht()
 {
 	const vehicle_t* v = fahr[0];
-	alte_richtung = v->get_direction();
 
 	// check, what is at destination!
 	const grund_t* gr = welt->lookup(v->get_pos());
@@ -1905,8 +1898,6 @@ bool convoi_t::set_schedule(schedule_t * f)
 	if(state != INITIAL) {
 		state = EDIT_SCHEDULE;
 	}
-	// to avoid jumping trains
-	alte_richtung = fahr[0]->get_direction();
 	wait_lock = 0;
 	return true;
 }
@@ -1940,16 +1931,9 @@ bool convoi_t::can_go_alte_richtung()
 	}
 
 	// going backwards? then recalculate all
-	// Chords are classified the way calc_set_direction stores alte_richtung.
-	// The first step is looked at on its own as well: the chord of two steps
-	// that bend is off-axis and names at most one edge, which may not be the
-	// one that leads back (a dead end with a bend behind it).
-	ribi_t::ribi neue_richtung_rwr = ribi_t::backward(vehicle_base_t::calc_direction(route.front(), route.at(min(2, route.get_count() - 1))));
-	if(route.get_count() > 1) {
-		neue_richtung_rwr |= ribi_t::backward(vehicle_base_t::calc_direction(route.front(), route.at(1)));
-	}
-//	DBG_MESSAGE("convoi_t::go_alte_richtung()","neu=%i,rwr_neu=%i,alt=%i",neue_richtung_rwr,ribi_t::backward(neue_richtung_rwr),alte_richtung);
-	if(neue_richtung_rwr&alte_richtung) {
+	// The route goes back if its first step leaves by the edge the leading
+	// vehicle came in by.
+	if(  route.get_count() > 1  &&  ribi_type(route.front(), route.at(1)) == fahr[0]->get_entry_edge()  ) {
 		akt_speed = 8;
 		return false;
 	}
@@ -2013,8 +1997,6 @@ bool convoi_t::can_go_alte_richtung()
 			}
 		}
 	}
-
-//DBG_MESSAGE("convoi_t::go_alte_richtung()","alte=%d, neu_rwr=%d",alte_richtung,neue_richtung_rwr);
 
 	// we continue our journey; however later cars need also a correct route entry
 	// eventually we need to add their positions to the convois route
@@ -2283,7 +2265,9 @@ void convoi_t::rdwr(loadsave_t *file)
 	file->rdwr_long(akt_speed_soll);
 	file->rdwr_long(sp_soll);
 	file->rdwr_enum(state, INITIAL, MAX_STATES-1);
-	file->rdwr_enum(alte_richtung);
+	// was alte_richtung, the direction the convoy stopped in
+	ribi_t::ribi dummy_ribi = ribi_t::none;
+	file->rdwr_enum(dummy_ribi);
 
 	// read the yearly income (which has since then become a 64 bit value)
 	// will be recalculated later directly from the history
@@ -2817,7 +2801,6 @@ void convoi_t::open_schedule_window( bool show )
 		state = EDIT_SCHEDULE;
 	}
 	wait_lock = 25000;
-	alte_richtung = fahr[0]->get_direction();
 
 	ptrdiff_t magic = (ptrdiff_t)(magic_convoi_info + self.get_id());
 	if(  show  ) {
@@ -3371,7 +3354,6 @@ void convoi_t::dump() const
 		"sp_soll = %d\n"
 		"state = %d\n"
 		"statename = %s\n"
-		"alte_richtung = %d\n"
 		"jahresgewinn = %ld\n" // %lld crashes mingw now, cast gewinn to long ...
 		"name = '%s'\n"
 		"line_id = '%d'\n"
@@ -3384,7 +3366,6 @@ void convoi_t::dump() const
 		(int)sp_soll,
 		(int)state,
 		(const char *)(state_names[state]),
-		(int)alte_richtung,
 		(long)(jahresgewinn/100),
 		(const char *)name_and_id,
 		line.is_bound() ? line.get_id() : 0,

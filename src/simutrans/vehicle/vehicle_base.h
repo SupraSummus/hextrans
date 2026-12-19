@@ -38,7 +38,7 @@ protected:
 
 	/// Edge of its tile the object entered by, set when it hops;
 	/// none where it was put on the tile.
-	/// Not saved: vehicle_t::initialise_journey restores it from the route.
+	/// Not saved: vehicle_t::set_convoi restores it from the route.
 	ribi_t::ribi entry_edge;
 
 	// true on slope (make calc_height much faster)
@@ -178,6 +178,8 @@ public:
 	ribi_t::dir get_sprite_dir() const;
 
 	koord3d get_pos_next() const {return pos_next;}
+
+	ribi_t::ribi get_entry_edge() const {return entry_edge;}
 
 	void set_pos_next(koord3d pn) { pos_next = pn; }
 
