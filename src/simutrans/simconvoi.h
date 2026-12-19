@@ -250,8 +250,6 @@ private:
 	 */
 	koord3d home_depot;
 
-	ribi_t::ribi alte_richtung;
-
 	/**
 	 * Name of the convoi.
 	 * @see set_name

@@ -58,13 +58,16 @@ void vehicle_t::set_convoi(convoi_t *c)
 	assert(  c==NULL  ||  cnv==NULL  ||  cnv==(convoi_t *)1  ||  c==cnv);
 	cnv = c;
 	if(cnv) {
+		route_t const& r = *cnv->get_route();
 		// we need to re-establish the finish flag after loading
 		if(leading) {
-			route_t const& r = *cnv->get_route();
 			check_for_finish = r.empty() || route_index >= r.get_count() || get_pos() == r.at(route_index);
 		}
+		// and the edge this vehicle came in by, from the route tile before
+		if(  route_index >= 2  &&  route_index <= r.get_count()  &&  r.at(route_index - 1) == get_pos()  ) {
+			entry_edge = ribi_type(get_pos(), r.at(route_index - 2));
+		}
 		if(  pos_next != koord3d::invalid  ) {
-			route_t const& r = *cnv->get_route();
 			if (!r.empty() && route_index < r.get_count() - 1) {
 				grund_t const* const gr = welt->lookup(pos_next);
 				if (!gr || !gr->get_weg(get_waytype())) {

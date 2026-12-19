@@ -417,15 +417,6 @@ are still the square-era table, one row per sprite slot;
 once hex road art fixes where its lanes lie,
 derive them from `chord_left_offset` like the pedestrians' far sidewalk.
 
-**Chord direction of vehicles.**
-`vehicle_base_t::direction` holds `calc_chord_direction`
-of the tiles before and after a tile,
-which files the off-axis chords of 60° bends as NE, SW or none,
-so it names only one of the two edges such a chord lies between.
-`can_go_alte_richtung` works around it by adding the route's first step.
-Next move: test the going-backwards against `vehicle_base_t::entry_edge`
-and drop the added step.
-
 A pedestrian turning on its own sidewalk
 crosses the corner in `ped_offset * sqrt(2)` steps (`pedestrian_t::hop`),
 the corner of a square turn.
