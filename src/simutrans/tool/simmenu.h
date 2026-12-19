@@ -341,6 +341,12 @@ public:
 	// when true, local execution would do no harm
 	virtual bool is_init_keeps_game_state() const { return false; }
 
+	// true for tools that act on this machine, not on the game (quit, new/load/save world, start scenario):
+	// they run unchecked where they are selected and never go over network
+	// (not is_enforce_local_work(): selected during a sync_step they wait in the command queue,
+	// so nwc_tool_t::do_command() must still run them)
+	virtual bool is_local_only() const { return false; }
+
 	// if is_work_keeps_game_state()==false
 	// and is_work_here_keeps_game_state(...)==false
 	// then work-command is sent over network or must execute outside a sync_step
