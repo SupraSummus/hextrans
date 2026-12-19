@@ -245,7 +245,7 @@ listed in `sim-symbols.dat` and `files_large`.
 Epic: #371.
 
 Correctness before looks:
-the zoom seams and the shore overlays that vanish come first.
+the shore overlays that vanish come first.
 
 The square renderer assumed a 2:1 iso "diamond" lattice everywhere
 (forward + inverse projection, render-loop iteration, visible-tile
@@ -355,15 +355,6 @@ the far one `VEHICLE_STEPS_PER_TILE - 2*ped_offset` to its left.
 `sidewalk_corner_steps` cuts corners on a road as wide as the tile edge.
 Next move: with hex pedestrian art on such a road,
 draw the far sidewalk `STEPS_PER_TILE_EDGE - 2*ped_offset` to the left.
-
-Zoom levels where the tile raster width is not a multiple of 4
-break the hex lattice: `u = W/4` truncates,
-so tiles step `4u` while sprites stay `W` wide and seams open.
-Upstream 125's zoom table (`zoom_num` / `zoom_den` in `simgraph16.cc`,
-`ZOOM_NEUTRAL` 7 of 13) only hits this at 4/3,
-e.g. 170 px for a 128 pak (85 px for pak64).
-Next move: make `set_zoom_factor` skip a level whose
-`base_tile_raster_width * num / den` is not divisible by 4.
 
 ## Relief legibility
 

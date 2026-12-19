@@ -7,6 +7,7 @@
 #include "simgraph_palette.h"
 
 #include "font.h"
+#include "hex_proj.h"
 
 #include "../dataobj/environment.h"
 #include "../dataobj/environment.h"
@@ -1119,36 +1120,41 @@ static void rezoom()
 }
 
 
-void set_zoom_factor(int z)
+bool set_zoom_factor(int z)
 {
+	const scr_coord_val w = (g_simgraph16.base_tile_raster_width * g_simgraph16.zoom_num[z]) / g_simgraph16.zoom_den[z];
 	// do not zoom beyond 4 pixels
-	if(  (g_simgraph16.base_tile_raster_width * g_simgraph16.zoom_num[z]) / g_simgraph16.zoom_den[z] > 4  ) {
+	if(  w > 4  &&  hex_lattice_fits_raster(w)  ) {
 		zoom_factor = z;
-		g_simgraph16.tile_raster_width = (g_simgraph16.base_tile_raster_width * g_simgraph16.zoom_num[zoom_factor]) / g_simgraph16.zoom_den[zoom_factor];
+		g_simgraph16.tile_raster_width = w;
 		dbg->message("set_zoom_factor()", "Zoom level now %d (%i/%i)", zoom_factor, g_simgraph16.zoom_num[zoom_factor], g_simgraph16.zoom_den[zoom_factor] );
 		rezoom();
+		return true;
 	}
+	return false;
+}
+
+
+static int step_zoom_factor(int dir)
+{
+	for(  int z = (int)zoom_factor + dir;  0 <= z  &&  z <= MAX_ZOOM_FACTOR;  z += dir  ) {
+		if(  set_zoom_factor( z )  ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 
 static int simgraph16_zoom_factor_up()
 {
-	// zoom out, if size permits
-	if(  zoom_factor > 0  ) {
-		set_zoom_factor( zoom_factor-1 );
-		return true;
-	}
-	return false;
+	return step_zoom_factor( -1 );
 }
 
 
 static int simgraph16_zoom_factor_down()
 {
-	if(  zoom_factor < MAX_ZOOM_FACTOR  ) {
-		set_zoom_factor( zoom_factor+1 );
-		return true;
-	}
-	return false;
+	return step_zoom_factor( +1 );
 }
 
 
