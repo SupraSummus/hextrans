@@ -96,8 +96,11 @@ static uint32 renovation_percentage = 12;
 /*
  * minimum ratio of city area to building area to allow expansion
  * the higher this value, the slower the city expansion if there are still "holes"
+ * The area is the hexagon round the town's buildings (recalc_city_size).
+ * Square-grid values were per tile of the axial box round it, which has
+ * 4/3 of the tiles of a round town's hexagon: 25 there is 33 here.
  */
-static uint32 min_building_density = 25;
+static uint32 min_building_density = 33;
 
 // the following are the scores for the different building types
 static sint16 ind_start_score =   0;
@@ -395,7 +398,7 @@ bool stadt_t::cityrules_init()
 	cluster_factor = (uint32)contents.get_int("cluster_factor", 10);
 	renovation_percentage = (uint32)contents.get_int("renovation_percentage", 25);
 	// to keep compatible with the typo, here both are ok
-	min_building_density = (uint32)contents.get_int("minimum_building_desity", 25);
+	min_building_density = (uint32)contents.get_int("minimum_building_desity", 33);
 	min_building_density = (uint32)contents.get_int("minimum_building_density", min_building_density);
 
 	// init the building value tables
@@ -700,11 +703,7 @@ void stadt_t::recalc_city_size()
 		}
 	}
 
-	// Buildings per tile of the axial box round them, which min_building_density
-	// is set for: per tile of the hexagon, towns grow sparser and longer
-	// (TODO.md, "Town density").
-	const koord box = area.max_qr() - area.min_qr() + koord(1, 1);
-	has_high_density = (buildings.get_count()<10  ||  get_homeless() > 2500  ||  get_unemployed() > 2500  ||  (buildings.get_count()*100l)/(box.x*box.y) > min_building_density);
+	has_high_density = (buildings.get_count()<10  ||  get_homeless() > 2500  ||  get_unemployed() > 2500  ||  (buildings.get_count()*100l)/area.tile_count() > min_building_density);
 	// wider borders for faster growth of sparse small towns
 	area.grow(has_high_density ? 2 : 1);
 }

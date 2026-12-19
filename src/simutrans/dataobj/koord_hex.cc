@@ -266,6 +266,18 @@ uint32 hex_hull_t::radius() const
 }
 
 
+uint32 hex_hull_t::tile_count() const
+{
+	// Row by row along q: r lies within its own bounds and those s = -q - r sets.
+	// No row is empty, as a tile inside reaches every bound.
+	uint32 n = 0;
+	for(  sint32 q=lo[0];  q<=hi[0];  q++  ) {
+		n += (uint32)(min((sint32)hi[1], -lo[2] - q) - max((sint32)lo[1], -hi[2] - q) + 1);
+	}
+	return n;
+}
+
+
 koord hex_hull_t::corner(uint8 i) const
 {
 	// The sides in order round the hexagon, high and low in turn:

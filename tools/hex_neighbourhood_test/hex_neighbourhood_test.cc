@@ -13,7 +13,7 @@
 // hex_hull_t, the hexagon around a set of tiles that stands in for its axial
 // bounding rectangle: its distance against a search over the tiles inside,
 // the hull of a hex disc, which is the disc again,
-// and its middle, reach and corners.
+// and its middle, reach, size and corners.
 //
 // And hex_turn_steps, the turn of a route at a tile, which way_builder_t::
 // build_river and tool_build_roadsign_t::mark_tiles use to find a route's
@@ -528,7 +528,7 @@ static void test_hull_of_disc_is_disc()
 
 // center() lies inside and turns with the tiles, to within the rounding of
 // a point halfway between two tiles; radius() reaches the farthest tile
-// inside; the six corners span the same hexagon.
+// inside and tile_count() counts them; the six corners span the same hexagon.
 static void test_hull_center_radius_corners()
 {
 	uint32 seed = 12345;
@@ -563,16 +563,19 @@ static void test_hull_center_radius_corners()
 				of_corners.include(hull.corner(i));
 			}
 			uint32 farthest = 0;
+			uint32 inside = 0;
 			for (sint16 y = -24; y <= 24; y++) {
 				for (sint16 x = -24; x <= 24; x++) {
 					const koord k(x, y);
 					CHECK(of_corners.distance(k) == hull.distance(k));
 					if (hull.distance(k) == 0) {
 						farthest = std::max(farthest, koord_distance(c, k));
+						inside++;
 					}
 				}
 			}
 			CHECK(hull.radius() == farthest);
+			CHECK(hull.tile_count() == inside);
 		}
 	}
 	// a disc's middle is its centre
