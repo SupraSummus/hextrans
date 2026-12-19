@@ -10,8 +10,10 @@ test changes inside one of those remote sessions.
 registered in `.claude/settings.json`,
 runs when a remote Claude Code session starts or resumes in this repo.
 It installs the build dependencies with `apt-get`
-and configures a headless Debug CMake build dir at `build/`;
-the hook itself lists the packages and says why the build is headless.
+and configures a headless Debug CMake build dir at `build/`,
+compiled with clang;
+the hook itself lists the packages
+and says why the build is headless and uses clang.
 Outside the remote container it does nothing.
 
 The hook is synchronous:

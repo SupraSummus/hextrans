@@ -44,10 +44,12 @@ apt-get install -y --no-install-recommends \
     libclang-rt-18-dev
 
 echo "session-start.sh: configuring CMake build dir (build/)..."
-# Headless, as CI builds the engine, so tests see what CI sees:
-# there every image has id 1 (simgraph0_register_image).
+# Headless and with clang, as CI builds the engine,
+# so builds and tests see what CI sees:
+# clang refuses code gcc only warns about,
+# and every image has id 1 (simgraph0_register_image).
 # tools/a11y.py runs an SDL engine from build-sdl/.
-cmake -S "$CLAUDE_PROJECT_DIR" -B "$CLAUDE_PROJECT_DIR/build" \
+CC=clang-18 CXX=clang++-18 cmake -S "$CLAUDE_PROJECT_DIR" -B "$CLAUDE_PROJECT_DIR/build" \
     -DCMAKE_BUILD_TYPE=Debug \
     -DSIMUTRANS_BACKEND=none \
     >/dev/null
