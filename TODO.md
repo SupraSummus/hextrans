@@ -47,20 +47,6 @@ commit the seeds under `src/fuzz/corpus/rotation/`,
 replay them in CI's "Replay fuzz corpora" step,
 and add the harness to `.github/workflows/fuzz-campaign.yml`.
 
-## Straight way route picks its axis by direction
-
-Epic: #287.
-
-With Ctrl, the way tool builds `calc_straight_route`,
-whose `straight_route_dir` (`builder/wegbauer.cc`)
-steps off an axis along the larger of the axial `x` and `y`,
-ignores the third cube coordinate, and breaks a tie towards `x`.
-So a road from `(2, 2)` to `(0, 0)` runs another way on a turned map.
-Fix: step along the edge of `hex_heading` that carries more of the displacement,
-on a tie the one first in the order of rotation 0
-(as `rotation0_edge` in `simtool.cc` orders edges),
-and add a straight way off the axes to `rotation_check_scenes`.
-
 ## Bridge double-height policy: art-permissive
 
 Epic: #379.

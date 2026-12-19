@@ -57,6 +57,10 @@ std::vector<rotation_scene_t> rotation_check_scenes(const karte_t *welt)
 	auto way = [&]( koord from, koord to ) {
 		return tool_action_t{ GENERAL_TOOL | TOOL_BUILD_WAY, road_param, { from, to } };
 	};
+	auto straight = []( tool_action_t action ) {
+		action.modifiers = tool_t::WFL_CTRL;
+		return action;
+	};
 	auto slope = [&]( koord at, int s ) {
 		return tool_action_t{ GENERAL_TOOL | TOOL_SETSLOPE, std::to_string( s ), { at } };
 	};
@@ -79,6 +83,7 @@ std::vector<rotation_scene_t> rotation_check_scenes(const karte_t *welt)
 	// so one scene per shape.
 	return {
 		{ "way off the axes",      { way( koord(-2, 0), koord(1, 2) ) } },
+		{ "straight way off the axes", { straight( way( koord(-2, 0), koord(1, 2) ) ) } },
 		{ "way with a 60 bend",    { way( koord(-2, 0), centre ), way( centre, koord(0, 2) ) } },
 		{ "way with a 120 bend",   { way( koord(-2, 0), centre ), way( centre, koord(-2, 2) ) } },
 		{ "stop at a way end",     { way( koord(-2, 0), centre ), { GENERAL_TOOL | TOOL_BUILD_STATION, stop->get_name(), { centre } } } },

@@ -270,6 +270,7 @@ Around any other set of tiles, such as a town,
 The direction of a displacement is `hex_heading`,
 not the signs of its `(q, r)`:
 by sign, `(2,-1)` and `(1,-2)` both look NE.
+The one edge to step along it is `hex_nearest_edge`.
 Scripts have `hex_disc` and `coord_distance` in `simutrans/script/script_base.nut`.
 Refresh from PR #201 if a finer symmetry question arises.
 

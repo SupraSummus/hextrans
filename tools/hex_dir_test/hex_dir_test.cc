@@ -1,4 +1,5 @@
-// Self-test for hex_heading() in src/simutrans/dataobj/koord_hex.cc and for
+// Self-test for hex_heading() and hex_nearest_edge() in
+// src/simutrans/dataobj/koord_hex.cc and for
 // sprite_dir_of_heading() in
 // src/simutrans/descriptor/sprite_dir.h: every heading a vehicle can have
 // must show the sprite whose screen heading is nearest to its own.
@@ -132,11 +133,17 @@ static void test_bend_chords()
 }
 
 
-// hex_heading against angles measured in the plane of the flat-top hexagons,
+// A tile displacement in the plane of the flat-top hexagons.
+static vec plane(koord k)
+{
+	return vec{ 1.5 * k.x, std::sqrt(3.0) * (k.y + 0.5 * k.x) };
+}
+
+
+// hex_heading against angles measured in that plane,
 // for every displacement up to 6 steps.
 static void test_heading()
 {
-	auto plane = [](koord k) { return vec{ 1.5 * k.x, std::sqrt(3.0) * (k.y + 0.5 * k.x) }; };
 	for (koord d : hex_disc(6)) {
 		ribi_t::ribi want = ribi_t::none;
 		if (d != koord(0, 0)) {
@@ -152,11 +159,34 @@ static void test_heading()
 }
 
 
+// hex_nearest_edge against the least angle in the plane,
+// a tie going to the edge clockwise of the displacement.
+static void test_nearest_edge()
+{
+	for (koord d : hex_disc(6)) {
+		ribi_t::ribi want = ribi_t::none;
+		double least = 180;
+		for (int i = 0; d != koord(0, 0)  &&  i < 6; i++) {
+			const koord e = koord::neighbours[i];
+			const bool clockwise = d.x * e.y - d.y * e.x > 0;
+			const double angle = angle_deg(plane(d), plane(e)) - (clockwise ? 1e-6 : 0);
+			if (angle < least) {
+				least = angle;
+				want = (ribi_t::ribi)(1 << i);
+			}
+		}
+		const ribi_t::ribi got = hex_nearest_edge(d);
+		CHECK(got == want, "(%d,%d): nearest edge %d, want %d", d.x, d.y, got, want);
+	}
+}
+
+
 int main()
 {
 	test_edges();
 	test_bend_chords();
 	test_heading();
+	test_nearest_edge();
 	if (failures) {
 		std::printf("hex_dir_test: %d failure(s)\n", failures);
 		return EXIT_FAILURE;
