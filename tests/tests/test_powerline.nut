@@ -592,6 +592,29 @@ function test_powerline_ways()
 }
 
 
+function test_powerline_remove_below_bridge_ramp()
+{
+	local pl = player_x(0)
+	local power_bridge = bridge_desc_x.get_available_bridges(wt_power)[0]
+	local powerline = way_desc_x.get_available_ways(wt_power, st_flat)[0]
+
+	// The ramps cut the line under the bridge off from the bridge,
+	// but it keeps the power net it shares with them.
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(3, 2, 0), coord3d(3, 6, 0), powerline, true), null)
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 6, 0), power_bridge), null)
+
+	// a piece under the bridge, the bridge, then the rest of the line,
+	// the last pieces of which free the nets
+	foreach (y in [3, 2, 4, 6, 5, 2]) {
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(3, y, 0)), null)
+	}
+	for (local y = 2; y <= 6; y++) {
+		ASSERT_TRUE(tile_x(3, y, 0).find_object(mo_powerline) == null)
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_powerline_remove_powerbridge()
 {
 	local pl = player_x(0)

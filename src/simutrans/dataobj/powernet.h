@@ -51,12 +51,23 @@ private:
 	// Computed normalized supply.
 	sint32 norm_supply;
 
+	// Number of powerlines and transformers on this network.
+	uint32 members;
+
 	// Just transfers power demand and supply to current step
 	void step(uint32 delta_t);
 
 public:
 	powernet_t();
 	~powernet_t();
+
+	/**
+	 * Changes the network of a powerline or transformer from @p from to @p to
+	 * (either may be NULL). A network is deleted when its last member leaves:
+	 * which pieces share a network is not always what their neighbourhood
+	 * says, e.g. after a bridge ramp was built on a powerline.
+	 */
+	static void change_member(powernet_t *from, powernet_t *to);
 
 	uint64 get_max_capacity() const { return max_capacity; }
 

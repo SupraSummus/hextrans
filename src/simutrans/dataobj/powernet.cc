@@ -54,6 +54,22 @@ powernet_t::powernet_t()
 
 	norm_demand = 0 << FRACTION_PRECISION;
 	norm_supply = 0 << FRACTION_PRECISION;
+
+	members = 0;
+}
+
+
+void powernet_t::change_member(powernet_t *from, powernet_t *to)
+{
+	if(  from == to  ) {
+		return;
+	}
+	if(  to  ) {
+		to->members++;
+	}
+	if(  from  &&  --from->members == 0  ) {
+		delete from;
+	}
 }
 
 
