@@ -18,6 +18,16 @@ and collapse the sites to one line each.
 Soft trigger:
 fold in next time a test file in this set is being rewritten anyway.
 
+Sessions test a Debug build without sanitizers,
+CI an autoconf build under ASAN and UBSAN,
+so a sanitizer bug shows only in CI.
+Next move: configure `build/` in `.claude/hooks/session-start.sh`
+with clang-18, `SIMUTRANS_SANITIZE_ADDRESS` and `SIMUTRANS_SANITIZE_UNDEFINED`
+and CI's `-fno-sanitize-recover=all -fno-sanitize=shift,function`,
+and time `tools/test.py` against today's;
+if it stays tolerable, drop the pointer to CI's steps
+from `documentation/claude-code-web-dev.md`.
+
 ## Rotation-equivariance harness
 
 `tools/rotation_check.py` builds each scene of `world/rotation_check.cc`
