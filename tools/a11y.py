@@ -39,10 +39,13 @@ PAK128 = ROOT.parent / "hextrans-pak128" / "simutrans" / "pak128"
 
 
 def find_exe():
-    for exe in (ROOT / "build" / "simutrans" / "simutrans", ROOT / "sim"):
-        if exe.is_file():
-            return exe
-    sys.exit("no engine found; build one (cmake --build build)")
+    # the windows need a graphical engine; build/ may be headless, as in CI
+    exe = ROOT / "build-sdl" / "simutrans" / "simutrans"
+    if exe.is_file():
+        return exe
+    sys.exit("no engine found; build one:\n"
+             "  cmake -B build-sdl -DSIMUTRANS_BACKEND=sdl2 -DCMAKE_BUILD_TYPE=Debug\n"
+             "  cmake --build build-sdl --target simutrans -j $(nproc)")
 
 
 def running():
