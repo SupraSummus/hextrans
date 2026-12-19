@@ -383,7 +383,7 @@ Generation samples the noise in the frame of rotation 0:
 and an enlargement moves the origin by what that frame shifts.
 Every other choice the engine makes itself among the sides of a tile
 goes in the same frame:
-a random building layout (`rotation0_layout` in `tool/simtool.cc`),
+a random building layout (`hausbauer_t::random_layout`),
 the tie-break of a town house between its streets,
 the order in which a traffic light turns its axes green.
 A game turned before such a choice then ends as the same game turned after it.

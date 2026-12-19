@@ -6334,7 +6334,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 	}
 	int rotation;
 	if(  strempty(default_param) || default_param[1]=='#'  ) {
-		rotation = rotation0_layout(desc, simrand(desc->get_all_layouts()));
+		rotation = hausbauer_t::random_layout(desc);
 	}
 	else if(  default_param[1]=='A'  ) {
 		if(  desc->get_type()!=building_desc_t::attraction_land  &&  desc->get_type()!=building_desc_t::attraction_city  ) {
@@ -6345,7 +6345,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 			}
 		}
 		else {
-			rotation = rotation0_layout(desc, simrand(desc->get_all_layouts()));
+			rotation = hausbauer_t::random_layout(desc);
 		}
 	}
 	else {
@@ -6450,7 +6450,7 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 	}
 
 	if (rotation == -1) {
-		rotation = rotation0_layout(fab->get_building(), simrand(fab->get_building()->get_all_layouts() - 1));
+		rotation = hausbauer_t::random_layout(fab->get_building());
 	}
 	const building_desc_t *bdesc = fab->get_building();
 	climate_bits cl = ignore_climates ? ALL_CLIMATES : bdesc->get_allowed_climate_bits();
@@ -6644,7 +6644,7 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 		return "";
 	}
 
-	int rotation = (!strempty(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), (default_param[1]-'0') % fab->get_building()->get_all_layouts()) : rotation0_layout(fab->get_building(), simrand(fab->get_building()->get_all_layouts()));
+	int rotation = (!strempty(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), (default_param[1]-'0') % fab->get_building()->get_all_layouts()) : hausbauer_t::random_layout(fab->get_building());
 
 	// process ignore climates switch
 	climate_bits cl = (!strempty(default_param)  &&  default_param[0]=='1') ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
