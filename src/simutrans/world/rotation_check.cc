@@ -91,6 +91,7 @@ std::vector<rotation_scene_t> rotation_check_scenes(const karte_t *welt)
 		{ "corners up and down",   { corner_up( centre, hex_corner_t::E ), corner_up( centre, hex_corner_t::E ),
 		                             corner_up( se, hex_corner_t::SW ), corner_down( centre, hex_corner_t::E ) } },
 		{ "harbour on a shore",    { water( se, se + se ), slope( centre, slope_type( -se ) ), { GENERAL_TOOL | TOOL_BUILD_STATION, harbour->get_name(), { centre } } } },
+		{ "headquarters",          { { GENERAL_TOOL | TOOL_HEADQUARTER, "", { centre } } } },
 	};
 }
 
