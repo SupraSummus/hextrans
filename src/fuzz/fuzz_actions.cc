@@ -82,6 +82,20 @@ bool is_world_lifecycle_tool(uint16_t tool_id)
 vector_tpl<tool_t *> vocabulary;
 
 
+// A tool id names its tool, so the bytes of an action keep their meaning
+// when the engine or the pakset adds a tool; any other number counts
+// through the vocabulary, so every number picks one.
+const tool_t *decode_tool(uint16_t n)
+{
+	for (const tool_t *t : vocabulary) {
+		if (t->get_id() == n) {
+			return t;
+		}
+	}
+	return vocabulary[n % vocabulary.get_count()];
+}
+
+
 // A click: an earlier one, or the centre of the map before any, moved by a
 // tile of a hex disc.  Radius 0 clicks the same tile again, so a stop can go
 // at the end of a way built before; from near the edge a disc reaches past
@@ -118,7 +132,7 @@ std::vector<tool_action_t> decode_actions(const uint8_t *data, size_t size, int 
 	std::vector<tool_action_t> actions;
 	std::vector<koord> earlier = { koord(0, 0) };
 	while (actions.size() < MAX_ACTIONS_PER_INPUT && !r.empty()) {
-		const tool_t *tool = vocabulary[r.u16() % vocabulary.get_count()];
+		const tool_t *tool = decode_tool(r.u16());
 		tool_action_t a;
 		a.tool_id   = tool->get_id();
 		a.player    = r.u8() & 1;  // human or public
