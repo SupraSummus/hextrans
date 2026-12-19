@@ -90,8 +90,9 @@ class Server:
     Each instance gets its own temp userdir so concurrent runs don't
     collide with each other or with a developer's ~/simutrans tree."""
 
-    def __init__(self, port: int | None = None):
+    def __init__(self, port: int | None = None, save: Path = EMPTY_SAVE):
         self.port = port if port is not None else _free_port()
+        self.save = save
         self.proc: subprocess.Popen | None = None
         self.userdir: Path | None = None
 
@@ -99,7 +100,7 @@ class Server:
         self.userdir = Path(tempfile.mkdtemp(prefix="nwc-e2e-"))
         save_dir = self.userdir / "save"
         save_dir.mkdir(parents=True)
-        shutil.copyfile(EMPTY_SAVE, save_dir / "empty.sve")
+        shutil.copyfile(self.save, save_dir / "start.sve")
 
         sim = find_simutrans()
         require_pakset()
@@ -112,7 +113,7 @@ class Server:
             "-objects", "pak",
             "-nomidi", "-nosound", "-mute",
             "-server", str(self.port),
-            "-load", "empty",
+            "-load", "start",
             "-debug", "2",
         ]
         self.proc = subprocess.Popen(
@@ -286,6 +287,48 @@ def assert_heartbeat(srv: "Server", pkt: bytes,
             "heartbeat seen but server failed to accept a new "
             "connection after; stderr tail:\n" + srv.read_stderr_tail()
         )
+
+
+def map_counter(srv: "Server") -> int:
+    """The world's map_counter, read off the NWC_STEP every connection
+    gets.  The server runs a world command only if it carries this
+    map_counter and has exec unset."""
+    with socket.create_connection(("127.0.0.1", srv.port),
+                                  timeout=2.0) as s:
+        for pkt_id, body in read_packets(s, timeout=3.0):
+            if pkt_id == NWC_STEP:
+                return struct.unpack_from("<III", body)[2]
+    raise AssertionError("no NWC_STEP to read map_counter from")
+
+
+def assert_survives_run(srv: "Server", pkt: bytes,
+                        timeout: float = 10.0) -> None:
+    """Send a world command the server will run.  Its echo names the
+    sync step it runs at; require a heartbeat past that step."""
+    sent_id = unpack_header(pkt)[2]
+    with socket.create_connection(("127.0.0.1", srv.port),
+                                  timeout=2.0) as s:
+        s.sendall(pkt)
+        run_at = None
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            head = recv_exact(s, HEADER_SIZE, timeout=2.0)
+            if len(head) < HEADER_SIZE:
+                break
+            size, _, pkt_id = unpack_header(head)
+            body = recv_exact(s, size - HEADER_SIZE, timeout=2.0)
+            if pkt_id not in (sent_id, NWC_STEP):
+                continue
+            # network_world_command_t: our_client_id, sync_step, ...
+            sync_step = struct.unpack_from("<II", body)[1]
+            if pkt_id == sent_id:
+                run_at = sync_step
+            elif run_at is not None and sync_step > run_at:
+                return
+    raise AssertionError(
+        f"no heartbeat past the command's sync step (run_at={run_at}); "
+        f"stderr tail:\n{srv.read_stderr_tail()}"
+    )
 
 
 class ServerTestCase:

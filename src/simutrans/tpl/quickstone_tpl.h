@@ -84,7 +84,7 @@ private:
 		else if(newsize) {
 			// increase size to larger than newsize
 			uint16 current_size = size;
-			while (newsize > current_size) {
+			while (newsize >= current_size) {
 				current_size *= 2;
 			}
 			newsize = current_size;
@@ -150,7 +150,9 @@ public:
 	{
 		uint16 i;
 
-		enlarge(65535);
+		if (size < 65535) {
+			enlarge(65535);
+		}
 		// Do not take next, take largest handle to avoid a request of that handle coming later
 		for(  i=size-1;  i>0;  i--  ) {
 			if(  data[i] == 0  ) {
@@ -247,8 +249,8 @@ public:
 			entry = 0;
 			return;
 		}
-		while (e > size) {
-			enlarge(0);
+		while (e >= size) {
+			enlarge(e);
 		}
 		entry=e;
 	}

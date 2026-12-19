@@ -14,6 +14,11 @@ import unittest
 from . import wire
 
 
+# src/simutrans/tool/simmenu.h, src/simutrans/simconst.h
+TOOL_RENAME = 31 | 0x2000  # | SIMPLE_TOOL
+PLAYER_UNOWNED = 15
+
+
 # nwc_tool_t wire layout (NETWORK_VERSION=1), built per
 # network_cmd_ingame.cc:nwc_tool_t::rdwr.
 def build(*,
@@ -65,3 +70,16 @@ class ToolTest(wire.ServerTestCase, unittest.TestCase):
         """Negative control: our_client_id=0 is the legitimate "no
         client" sentinel many clients send before NWC_READY."""
         wire.assert_heartbeat(self.srv, build(our_client_id=0))
+
+    def test_handle_id_past_table_does_not_crash(self):
+        """Pre-auth rename of convoy 1024, one past the 1024 entries a
+        fresh world's handle tables hold: the server must read the id
+        as unbound, not index past the table."""
+        wire.assert_survives_run(self.srv, build(
+            our_client_id=0,
+            exec_flag=False,
+            map_counter=wire.map_counter(self.srv),
+            tool_id=TOOL_RENAME,
+            player_nr=PLAYER_UNOWNED,
+            default_param=b"c1024,x",
+        ))
