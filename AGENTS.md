@@ -329,13 +329,16 @@ still needs doing". A growing TODO file is fine; a stale one is not.
 
 Work that spans several PRs, or waits on a decision,
 also gets a GitHub issue labelled `epic` or `decision`.
-The issue copies the goal and the next moves from `TODO.md`,
-says when it is done,
-and adds what a file can't hold:
+A section of `TODO.md` belongs to at most one epic,
+named on the line under its heading (`Epic: #N.`);
+an entry that waits on a decision names the decision issue in its text.
+The issue holds the goal
+and what a file can't hold:
 discussion, decisions and progress across PRs.
-`TODO.md` stays complete and wins when the two disagree.
-A PR that finishes an issue closes it with `Closes #N`
-and deletes the matching `TODO.md` entries.
+It does not copy the next moves,
+which live once, in the sections that name it.
+An epic is done when no section names it;
+the PR that deletes the last such section closes it with `Closes #N`.
 
 To surface stale entries, blame `TODO.md` and sort paragraphs
 (blank-line separated) by their max `author-time`: the lowest
