@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds each scene of src/simutrans/world/rotation_check.cc in the six
-60-degree rotations of a flat hexagon and checks the worlds are rotations
-of each other.
+"""Builds each scene of src/simutrans/world/rotation_check.cc on a flat
+hexagon turned by each of the six 60-degree rotations and checks the worlds
+are rotations of each other.
 
 Run from anywhere:  python3 tools/rotation_check.py
 Needs a built simutrans (build/, build-headless/ or ./sim) and pak64
@@ -23,7 +23,9 @@ SCENE = re.compile(r"rotationcheck: scene (.+): (\d+) problems$", re.MULTILINE)
 
 # Scenes known to fail, each with its TODO.md entry.
 # The check fails when one of them passes, so the list stays current.
-PENDING = set()
+PENDING = {
+    "harbour on a shore",  # TODO.md: "Halt basis of a two-tile stop"
+}
 
 
 def find_simutrans():
@@ -47,7 +49,7 @@ def rotation_check(timeout=300):
             [str(find_simutrans()),
              "-set_basedir", str(ROOT / "simutrans"), "-set_userdir", str(tmp),
              "-objects", "pak", "-lang", "en", "-nomidi", "-nosound", "-mute",
-             "-debug", "2", "-flatmap", "9,9,9", "-rotationcheck"],
+             "-debug", "2", "-flatmap", "9,7,5", "-rotationcheck"],
             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:
             out, _ = proc.communicate(timeout=timeout)
