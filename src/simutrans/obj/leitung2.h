@@ -38,6 +38,13 @@ protected:
 	// 4-5 every time `add_ribi` ORed them in).
 	ribi_t::ribi ribi;
 
+	/// Over a way, the axis the line was laid on: both of its directions.
+	/// No mast stands there, so the line neither branches nor turns,
+	/// and of the two axes the way leaves free only this one connects.
+	/// Saved, because the neighbours cannot tell it
+	/// when both free axes have a powerline on both sides.
+	ribi_t::ribi axis;
+
 	/**
 	* We are part of this network
 	*/
@@ -100,6 +107,12 @@ public:
 	void info(cbuffer_t & buf) const OVERRIDE;
 
 	ribi_t::ribi get_ribi() const { return ribi; }
+
+	ribi_t::ribi get_axis() const { return axis; }
+
+	/// Set where a crossing forms: as the line is laid over a way,
+	/// or as it runs when a way is laid under it.
+	void set_axis(ribi_t::ribi a) { axis = a; }
 
 	inline void set_image( image_id b ) { image = b; }
 	image_id get_image() const OVERRIDE {return is_crossing ? IMG_EMPTY : image;}

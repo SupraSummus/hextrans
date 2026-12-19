@@ -2129,6 +2129,11 @@ sint64 grund_t::neuen_weg_bauen(weg_t *weg, ribi_t::ribi ribi, player_t *player)
 			weg->set_pos(pos);
 			objlist.add( weg );
 			flags |= has_way1;
+
+			if (leitung_t *lt = get_leitung()) {
+				// only under a straight line (way_builder_t::check_powerline)
+				lt->set_axis(ribi_t::doubles(lt->get_ribi()));
+			}
 		}
 		else {
 			weg_t *other = (weg_t *)obj_bei(0);

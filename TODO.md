@@ -604,30 +604,6 @@ drawn as a stop on a way is, with back and front images
 from the house's own description,
 removed with the house or the road.
 
-## Building / crossing cluster
-
-Buildings and intersections that bake the square 4-axis crossroads
-into their gameplay logic, beyond the mechanical
-`rotate90`→`rotate60` rename covered by the `rotate_perpendicular`
-sweep in "ribi_t — audit surfaces".  Shared trigger is "hex
-crossroads have a real design" — the design choice is **full
-3-axis** (Y- and 6-way intersections are first-class, not
-forbidden or projected onto 2 axes).  The traffic-light FSM has
-landed under that policy, and so have collision avoidance
-(`documentation/hex-junctions.md`)
-and the airport the passenger AI lays out.
-
-*Powerline junction over a way.*
-A powerline connects to every neighbouring powerline
-in the directions its tile allows (`get_powerline_ribi`),
-and over a way those are the two axes the way does not take.
-A line passing a crossing on the third axis therefore branches over the way,
-where no mast can stand
-and `leitung_t::calc_image` finds no axis image, so it draws nothing.
-Next move: over a way, have `get_powerline_ribi` allow only the axis
-with a powerline on both sides
-(the builder never ends a line over a way).
-
 ## AI players — site selection still square
 
 The C++ AIs (`player/ai*.cc`) run on hex engine pieces
