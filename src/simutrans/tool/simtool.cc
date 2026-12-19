@@ -6867,7 +6867,7 @@ DBG_MESSAGE("tool_headquarter()", "building headquarters at (%d,%d)", pos.x, pos
 
 		// build new one
 		if (!built) {
-			int rotate = 0;
+			int rotate = rotation0_layout(desc, 0);
 			ok = fit_layout(desc, rotate, true, [&](uint8 layout) {
 				return welt->footprint_is_free(k, desc->get_footprint(layout), desc->get_allowed_climate_bits());
 			});
