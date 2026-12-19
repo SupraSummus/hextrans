@@ -87,7 +87,7 @@ public:
 
 	void set_convoi(convoi_t *c) OVERRIDE;
 
-	bool calc_route(koord3d start, koord3d ziel, sint32 max_speed, route_t* route) OVERRIDE;
+	bool calc_route(koord3d start, koord3d ziel, sint32 max_speed, route_t* route, ribi_t::ribi arrival_dir = ribi_t::none) OVERRIDE;
 
 	bool clear_route_to_runway(bool reserve);
 

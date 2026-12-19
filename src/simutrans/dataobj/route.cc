@@ -310,7 +310,7 @@ ribi_t::ribi *get_next_dirs(const koord3d& gr_pos, const koord3d& ziel)
 
 
 
-bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_speed, const sint32 max_cost)
+bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_speed, const sint32 max_cost, ribi_t::ribi arrival_dir)
 {
 	assert((get_random_mode() & SYNC_STEP_RANDOM) == 0);
 
@@ -378,7 +378,7 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 	tmp->g = 0;
 	tmp->dir = 0;
 	tmp->count = 0;
-	tmp->ribi_from = ribi_t::none;
+	tmp->ribi_from = arrival_dir; // the first step must not go back
 	tmp->jps_ribi  = ribi_t::all;
 
 	// nothing in lists
@@ -727,7 +727,7 @@ void route_t::postprocess_water_route(karte_t *welt)
  * searches route, uses intern_calc_route() for distance between stations
  * handles only driving in stations by itself
  */
-route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_khm, sint32 max_len )
+route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_khm, sint32 max_len, ribi_t::ribi arrival_dir )
 {
 	route.clear();
 
@@ -737,7 +737,11 @@ route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, c
 	const uint32 ms = dr_time();
 #endif
 
-	bool ok = intern_calc_route(welt, start, ziel, tdriver, max_khm, INT32_MAX);
+	bool ok = intern_calc_route(welt, start, ziel, tdriver, max_khm, INT32_MAX, arrival_dir);
+	if(  !ok  &&  arrival_dir != ribi_t::none  ) {
+		// the only way on is back
+		ok = intern_calc_route(welt, start, ziel, tdriver, max_khm, INT32_MAX, ribi_t::none);
+	}
 
 #ifdef DEBUG_ROUTES
 	if(tdriver->get_waytype()==water_wt) {

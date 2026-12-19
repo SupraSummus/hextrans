@@ -33,7 +33,7 @@ private:
 	/**
 	 * The actual route search
 	 */
-	bool intern_calc_route(karte_t *w, koord3d start, koord3d ziel, test_driver_t *tdriver, const sint32 max_kmh, const sint32 max_cost);
+	bool intern_calc_route(karte_t *w, koord3d start, koord3d ziel, test_driver_t *tdriver, const sint32 max_kmh, const sint32 max_cost, ribi_t::ribi arrival_dir);
 
 	koord3d_vector_t route;           // The coordinates for the vehicle route
 
@@ -149,8 +149,10 @@ public:
 
 	/**
 	 * Calculates the route from @p start to @p target
+	 * @param arrival_dir direction in which the vehicle entered @p start.
+	 *        The route leaves @p start backwards only if there is no other route.
 	 */
-	route_result_t calc_route(karte_t *welt, koord3d start, koord3d target, test_driver_t *tdriver, const sint32 max_speed_kmh, sint32 max_tile_len );
+	route_result_t calc_route(karte_t *welt, koord3d start, koord3d target, test_driver_t *tdriver, const sint32 max_speed_kmh, sint32 max_tile_len, ribi_t::ribi arrival_dir = ribi_t::none );
 
 	/**
 	 * Load/Save of the route.
