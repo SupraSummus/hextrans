@@ -1,9 +1,9 @@
 #!/bin/bash
 # Session-start hook for Claude Code on the web.
-# Installs the system libraries Simutrans needs to compile and run its
-# automated test scenario, the clang toolchain + compiler-rt the libFuzzer
-# harnesses link against (mirrors run-tests.yml), and primes a CMake
-# build directory.
+# Installs what building and testing need:
+# the libraries the CMake options look for, clang and compiler-rt for the
+# libFuzzer harnesses, ccache, and moreutils for the `ts` that
+# tools/run-automated-tests.sh pipes through. Then configures build/.
 #
 # Run only inside the Claude Code remote container. On a developer's local
 # machine this is a no-op so we don't surprise anyone with apt installs.
@@ -26,8 +26,10 @@ apt-get update -qq || true
 apt-get install -y --no-install-recommends \
     build-essential \
     cmake \
+    ccache \
     pkg-config \
     autoconf \
+    zlib1g-dev \
     libbz2-dev \
     libpng-dev \
     libfreetype-dev \
@@ -42,11 +44,12 @@ apt-get install -y --no-install-recommends \
     libclang-rt-18-dev
 
 echo "session-start.sh: configuring CMake build dir (build/)..."
-# Headless-friendly: SIMUTRANS_BACKEND=sdl2 is selected automatically when
-# SDL2 + Freetype are present; pass -DSIMUTRANS_BACKEND=none to force a
-# graphics-less build (used for fast compile-only checks).
+# Headless, as CI builds the engine, so tests see what CI sees:
+# there every image has id 1 (simgraph0_register_image).
+# tools/a11y.py runs an SDL engine from build-sdl/.
 cmake -S "$CLAUDE_PROJECT_DIR" -B "$CLAUDE_PROJECT_DIR/build" \
     -DCMAKE_BUILD_TYPE=Debug \
+    -DSIMUTRANS_BACKEND=none \
     >/dev/null
 
 echo "session-start.sh: done."

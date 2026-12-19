@@ -18,14 +18,6 @@ and collapse the sites to one line each.
 Soft trigger:
 fold in next time a test file in this set is being rewritten anyway.
 
-The session-start hook configures `build/` with SDL,
-and CI builds without graphics,
-where every image has id 1 (`simgraph0_register_image`).
-A test that tells two images apart by id then passes locally and fails in CI,
-as `test_way_road_crossing_hex_images` did.
-Next move: pass `-DSIMUTRANS_BACKEND=none` in `.claude/hooks/session-start.sh`
-and drop the SDL steps from `documentation/claude-code-web-dev.md`.
-
 ## Rotation-equivariance harness
 
 `tools/rotation_check.py` builds each scene of `world/rotation_check.cc`
