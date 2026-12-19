@@ -624,8 +624,8 @@ and asserts the dock and its water tiles.
 
 The passenger AI's hub test and hub search
 (`ai_passenger_t::get_our_hub` and `find_area_for_hub`)
-share the axial `lo`/`ur` rectangle of `stadt_t`,
-a sheared box rather than a hex disc,
+share the axial rectangle `get_linksoben()`/`get_rechtsunten()` of `stadt_t`,
+a sheared box round the town's hexagon,
 and `find_airport_pos` / `find_harbour_pos` measure "out of town"
 against it too.
 The hub test has to use whatever the search uses,
@@ -828,26 +828,18 @@ Most were found by a read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/
 `world/`, `dataobj/`, `script/`, `gui/` and `descriptor/`.
 Each paragraph is one PR-sized fix group.
 
-Town area.
-`stadt_t::get_area()` is the hexagon around a town's buildings,
-and `find_nearest_city` and stop names read it,
-but the other readers still take the axial box `lo`/`ur`,
-a parallelogram that reaches twice as far towards two corners.
-`get_center()` is the middle of that box,
-read by `find_nearest_city`, the compass word of stop names
-and the passenger destination weights.
-`stadt_t::build` samples the box
-and rejects samples outside the disc inscribed in it,
-the attraction search radius is `koord_distance(ur, lo) / 2`,
-which is the long diagonal,
-and the factory builder's radius, the city window's border label
-and the minimap outline read the box too.
-Next move: give `hex_hull_t` a centre,
-move these readers to `get_area()`,
-and measure the growth shape with `tools/city_anisotropy.py`
-before and after the sampling change;
-then `lo`/`ur` serve only the save and the script API.
-The passenger AI's hubs are in "AI players".
+Town density.
+`recalc_city_size` sets `has_high_density`
+from the buildings per tile of the axial box round the town's hexagon,
+a parallelogram about a third larger than the hexagon of a round town.
+Per tile of the hexagon (counted row by row),
+towns at the default `min_building_density` of 25
+came out larger and longer
+(`tools/city_anisotropy.py --run`, pop 3000 / 7000 / 12000:
+73 / 135 / 208 tiles and physical aspect 1.38 / 1.29 / 1.26,
+against 53 / 99 / 146 and 1.25 / 1.21 / 1.21).
+Next move: divide by the hexagon's tiles
+and find the `minimum_building_density` that gives back the box's towns.
 
 Back-wall redraw sets.
 `grund_t::recalc_back_wall_dependants` redraws the SE, S and SW tiles

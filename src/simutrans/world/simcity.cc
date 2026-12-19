@@ -693,42 +693,36 @@ void stadt_t::recalc_city_size()
 {
 	// WARNING: do not call this during multithreaded loading,
 	// as has_high_density may depend on the order the buildings list is filled
-	lo = pos;
-	ur = pos;
-	for(gebaeude_t* const i : buildings) {
-		if (i->get_tile()->get_desc()->get_type() != building_desc_t::headquarters) {
-			koord const& gb_pos = i->get_pos().get_2d();
-			lo.clip_max(gb_pos);
-			ur.clip_min(gb_pos+i->get_footprint().max_offset()+koord(1,1) );
-		}
-	}
-
-	has_high_density = (buildings.get_count()<10  ||  get_homeless() > 2500  ||  get_unemployed() > 2500  ||  (buildings.get_count()*100l)/((ur.x-lo.x)*(ur.y-lo.y)+1) > min_building_density);
-	recalc_area();
-	if(  has_high_density  ) {
-		// wider borders for faster growth of sparse small towns
-		lo -= koord(2,2);
-		ur += koord(2,2);
-	}
-	else {
-		lo -= koord(1, 1);
-		ur += koord(1, 1);
-	}
-
-	lo.clip_min(koord(0,0));
-	ur.clip_max(koord(welt->get_size().x-1,welt->get_size().y-1));
-}
-
-
-void stadt_t::recalc_area()
-{
 	area = hex_hull_t(pos);
 	for(gebaeude_t* const i : buildings) {
 		if (i->get_tile()->get_desc()->get_type() != building_desc_t::headquarters) {
 			area.include(i->get_pos().get_2d());
 		}
 	}
+
+	// Buildings per tile of the axial box round them, which min_building_density
+	// is set for: per tile of the hexagon, towns grow sparser and longer
+	// (TODO.md, "Town density").
+	const koord box = area.max_qr() - area.min_qr() + koord(1, 1);
+	has_high_density = (buildings.get_count()<10  ||  get_homeless() > 2500  ||  get_unemployed() > 2500  ||  (buildings.get_count()*100l)/(box.x*box.y) > min_building_density);
+	// wider borders for faster growth of sparse small towns
 	area.grow(has_high_density ? 2 : 1);
+}
+
+
+koord stadt_t::get_linksoben() const
+{
+	koord k = area.min_qr();
+	k.clip_min(koord(0, 0));
+	return k;
+}
+
+
+koord stadt_t::get_rechtsunten() const
+{
+	koord k = area.max_qr();
+	k.clip_max(welt->get_size() - koord(1, 1));
+	return k;
 }
 
 
@@ -1037,7 +1031,6 @@ stadt_t::stadt_t(player_t* player, koord pos, sint32 citizens, const building_de
 	arb = 0;
 	won = 0;
 
-	lo = ur = pos;
 	area = hex_hull_t(pos);
 
 	/* get a unique cityname */
@@ -1147,18 +1140,16 @@ void stadt_t::rdwr(loadsave_t* file)
 	if(  file->is_loading()  &&  !welt->is_within_limits(pos)  ) {
 		dbg->fatal("stadt_t::rdwr()", "City at %s is off the map", pos.get_str());
 	}
-	uint32 lli = lo.x;
-	uint32 lob = lo.y;
-	uint32 lre = ur.x;
-	uint32 lun = ur.y;
+	// the axial box round the area, measured again from the buildings on load
+	const koord nw = get_linksoben(), se = get_rechtsunten();
+	uint32 lli = nw.x;
+	uint32 lob = nw.y;
+	uint32 lre = se.x;
+	uint32 lun = se.y;
 	file->rdwr_long(lli);
 	file->rdwr_long(lob);
 	file->rdwr_long(lre);
 	file->rdwr_long(lun);
-	lo.x = lli;
-	lo.y = lob;
-	ur.x = lre;
-	ur.y = lun;
 	file->rdwr_long(owner_n);
 	file->rdwr_long(bev);
 	file->rdwr_long(arb);
@@ -1318,13 +1309,6 @@ void stadt_t::rdwr(loadsave_t* file)
 	}
 
 	if(file->is_loading()) {
-		// Due to some bugs in the special buildings/town hall
-		// placement code, li,re,ob,un could've gotten irregular values
-		// If a game is loaded, the game might suffer from such an mistake
-		// and we need to correct it here.
-		DBG_MESSAGE("stadt_t::rdwr()", "borders (%i,%i) -> (%i,%i)", lo.x, lo.y, ur.x, ur.y);
-
-		// recalculate borders
 		recalc_city_size();
 	}
 }
@@ -1389,8 +1373,7 @@ void stadt_t::rotate_one_step( const map_shape_t &from )
 	// rotate town origin
 	pos.rotate_one_step( from );
 	townhall_road.rotate_one_step( from );
-	// The buildings have turned already.  The axial box lo / ur has no
-	// 60° turn, so it is measured from them again, as after a load.
+	// The buildings have turned already: measure the town from them again.
 	recalc_city_size();
 	// reset building search
 	best_strasse.reset(pos);
@@ -2360,7 +2343,7 @@ void stadt_t::check_bau_spezial(bool new_town)
 
 			bool big_city = buildings.get_count() >= 10;
 			uint8 rotate = 0;
-			sint16 radius = koord_distance( get_rechtsunten(), get_linksoben() )/2 + 10;
+			sint16 radius = area.radius() + 10;
 			// find place
 			koord best_pos = building_place_with_road_finder(welt, radius, big_city).find_place(pos, desc, desc->get_allowed_climate_bits(), &rotate);
 
@@ -2391,7 +2374,7 @@ void stadt_t::check_bau_spezial(bool new_town)
 			// which the town's streets would carry on in its orientations.
 			const footprint_t fp = desc->get_footprint(0);
 			const footprint_t total(fp.size + koord(2, 2), fp.u, fp.v);
-			sint16 radius = koord_distance( get_rechtsunten(), get_linksoben() )/2 + 10;
+			sint16 radius = area.radius() + 10;
 			koord best_pos(monument_placefinder_t(welt, radius).find_place(pos, total, desc->get_allowed_climate_bits()));
 
 			if (best_pos != koord::invalid) {
@@ -2621,16 +2604,14 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 			bauer.calc_route(welt->lookup_kartenboden(alte_str)->get_pos(), welt->lookup_kartenboden(townhall_road)->get_pos());
 			bauer.build();
 		}
-		else if (neugruendung) {
-			lo = best_pos+offset + fp.min_offset() - koord(2, 2);
-			ur = best_pos+offset + fp.max_offset() + koord(1, 1) + koord(2, 2);
-		}
 		const koord new_pos = best_pos + offset;
 		if(  pos!=new_pos  ) {
 			// update position (where the name is)
 			welt->lookup_kartenboden(pos)->set_text( NULL );
 			pos = new_pos;
 			welt->lookup_kartenboden(pos)->set_text( name );
+			// the town's extent holds its position
+			recalc_city_size();
 		}
 	}
 }
@@ -3778,23 +3759,20 @@ bool stadt_t::clear_for_house(koord k)
 // will check a single random pos in the city, then build will be called
 void stadt_t::build()
 {
-	// Pick the rule-search start so the candidate cloud is round in physical
-	// space.  Uniform sampling over the axial box [lo,ur] is uniform over a
-	// sheared rhombus (aspect ~sqrt3 at 60 deg) -- the bulk of the measured
-	// city elongation, see TODO "City growth anisotropy".  Reject samples
-	// outside the physical disk inscribed in that rhombus (radius^2 =
-	// 3*min(dx,dy)^2/16); as the footprint rounds out [lo,ur] stretches along
-	// the physically-short axial direction and the disk tracks it.
-	const koord ctr = (lo + ur) / 2;
-	const sint32 dx = ur.x - lo.x;
-	const sint32 dy = ur.y - lo.y;
-	const uint32 r2 = 3 * min(dx, dy) * min(dx, dy) / 16;
-	koord k = koord(lo + koord::koord_random(dx, dy));
-	for (int tries = 0; tries < 6  &&  physical_distance_sq(k, ctr) > r2; tries++) {
-		k = koord(lo + koord::koord_random(dx, dy));
-	}
+	// Start the rule search in a round disc about the middle of the town:
+	// the one inscribed in the hex disc that holds the town,
+	// drawn from that hex disc until a draw lands inside.
+	// The other shapes measured grow the town longer or pack it tight
+	// (documentation/city-anisotropy.md).
+	const sint16 radius = (sint16)area.radius();
+	const hex_disc disc( radius );
+	koord d;
+	do {
+		d = disc.at( simrand( disc.size() ) );
+	} while(  4 * physical_distance_sq( d, koord(0, 0) ) > 3 * (uint32)(radius * radius)  );
+	const koord k = get_center() + d;
 
-	// do not build on any border tile
+	// do not build on any border tile, nor off the map
 	if(  welt->get_edge_distance(k) < 1  ) {
 		return;
 	}
