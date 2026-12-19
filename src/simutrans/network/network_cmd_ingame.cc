@@ -1164,6 +1164,11 @@ network_broadcast_world_command_t* nwc_tool_t::clone(karte_t *welt)
 		return NULL;
 	}
 
+	if (  tool->is_local_only()  ) {
+		dbg->warning("nwc_tool_t::clone", "tool_id=%s runs only locally", tool_t::id_to_string(tool_id));
+		return NULL;
+	}
+
 	// do not open dialog windows across network
 	if (  init  ?  tool->is_init_keeps_game_state() :  tool->is_work_keeps_game_state() ){
 		// no reason to send request over network
