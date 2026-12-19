@@ -563,8 +563,7 @@ call_tool_work lower_raise(player_t* pl, koord3d pos, sint8 corner, bool lower)
 	if (corner < 0  ||  corner >= (sint8)hex_corner_t::count) {
 		return call_tool_work("Invalid hex corner");
 	}
-	// pos is already in world coordinates; the corner turns with the tile
-	corner = (sint8)((corner + coordinate_transform_t::get_rotation()) % hex_corner_t::count);
+	// the tool turns the corner (tool_raise_lower_base_t::corner)
 	return call_tool_work((lower ? TOOL_LOWER_LAND : TOOL_RAISE_LAND) | GENERAL_TOOL, NULL, 0, pl, pos)
 		.set_cursor_corner((hex_corner_t::type)corner);
 }

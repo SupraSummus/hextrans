@@ -105,10 +105,15 @@ ribi_t::ribi hex_heading(koord d)
 }
 
 
+hex_corner_t::type hex_axial_rotate(hex_corner_t::type c, int steps)
+{
+	return (hex_corner_t::type)((((int)c + steps) % 6 + 6) % 6);
+}
+
+
 hex_vertex_t hex_axial_rotate(hex_vertex_t v, int steps)
 {
-	const int corner = (((int)v.corner + steps) % 6 + 6) % 6;
-	return { hex_axial_rotate(v.tile, steps), (hex_corner_t::type)corner };
+	return { hex_axial_rotate(v.tile, steps), hex_axial_rotate(v.corner, steps) };
 }
 
 

@@ -45,11 +45,13 @@ const unsigned PRINTED = 8;
 
 
 /// One tool call: one click, or two for a tool that drags,
-/// at steps from the centre of the map.
+/// at steps from the centre of the map,
+/// on `corner` of the tile for a tool that raises or lowers land.
 struct action_t {
 	uint16 tool_id;
 	std::string param;
 	std::vector<koord> clicks;
+	hex_corner_t::type corner = hex_corner_t::NW;
 };
 
 
@@ -81,6 +83,9 @@ std::vector<scene_t> make_scenes(const karte_t *welt)
 	auto water = [&]( koord from, koord to ) {
 		return action_t{ GENERAL_TOOL | TOOL_SET_CLIMATE, std::to_string( water_climate ), { from, to } };
 	};
+	auto grid = [&]( uint16 tool_id, koord at, hex_corner_t::type corner ) {
+		return action_t{ GENERAL_TOOL | tool_id, "", { at }, corner };
+	};
 	const koord centre( 0, 0 );
 	const koord se( 1, 0 );
 	// a raised centre and a ramp up to it from the north-west
@@ -100,6 +105,8 @@ std::vector<scene_t> make_scenes(const karte_t *welt)
 		{ "slope under a way end", { way( koord(-2, 0), centre ), raise } },
 		{ "bridge over a way",     { way( koord(0, -1), koord(0, 1) ), { GENERAL_TOOL | TOOL_BUILD_BRIDGE, bridge->get_name(), { koord(-2, 0), koord(2, 0) } } } },
 		{ "tunnel through a hill", { raise, ramp, slope( se, slope_type( -se ) ), { GENERAL_TOOL | TOOL_BUILD_TUNNEL, tunnel->get_name(), { -se } } } },
+		{ "corners up and down",   { grid( TOOL_RAISE_LAND, centre, hex_corner_t::E ), grid( TOOL_RAISE_LAND, centre, hex_corner_t::E ),
+		                             grid( TOOL_RAISE_LAND, se, hex_corner_t::SW ), grid( TOOL_LOWER_LAND, centre, hex_corner_t::E ) } },
 		{ "harbour on a shore",    { water( se, se + se ), slope( centre, slope_type( -se ) ), { GENERAL_TOOL | TOOL_BUILD_STATION, harbour->get_name(), { centre } } } },
 	};
 }
@@ -132,6 +139,7 @@ std::string run(karte_t *welt, player_t *player, const action_t &action, koord c
 {
 	tool_t *tool = create_tool( action.tool_id );
 	tool->set_default_param( action.param.c_str() );
+	tool->set_cursor_corner( action.corner );
 	tool->flags = tool_t::WFL_SCRIPT;
 	const char *err = tool->init( player ) ? NULL : "init failed";
 	// init() may reset them
