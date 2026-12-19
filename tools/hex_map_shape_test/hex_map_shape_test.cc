@@ -558,6 +558,17 @@ static void test_hex_round(const map_shape_t &s)
 }
 
 
+// A half turn about the centre of the map moves the centre tile
+// by a step at most; rounding both coordinates down moves it by two.
+static void test_centre(const map_shape_t &s)
+{
+	const koord c = s.get_centre();
+	CHECK(s.contains(c));
+	const koord turned((sint16)(s.get_size_q() - 1 - c.x), (sint16)(s.get_size_r() - 1 - c.y));
+	CHECK(koord_distance(c, turned) <= 1);
+}
+
+
 // array2d_tpl::rotate_one_step on an array with one cell per tile of the
 // bounding rhombus of s: each on-map cell moves with rotate_tile into
 // the bounding rhombus of the rotated hexagon, and the cells off it
@@ -606,6 +617,7 @@ int main()
 		test_slot_band(s);
 		test_noise_bound(s);
 		test_hex_round(s);
+		test_centre(s);
 	}
 	test_side_equivalent();
 	CHECK(!map_shape_t::from_image_size(5, 2, 1).is_valid());
@@ -621,7 +633,8 @@ int main()
 	for (sint32 n = 1; n <= 8; n++) {
 		const map_shape_t s(n, n, n);
 		CHECK(s.get_tile_count() == 3 * n * n - 3 * n + 1);
-		const koord centre((sint16)(n - 1), (sint16)(n - 1));
+		const koord centre = s.get_centre();
+		CHECK(centre == koord((sint16)(n - 1), (sint16)(n - 1)));
 		for (sint16 r = -1; r <= 2 * n; r++) {
 			for (sint16 q = -1; q <= 2 * n; q++) {
 				CHECK(s.contains(q, r) == (koord_distance(koord(q, r), centre) <= (uint32)(n - 1)));

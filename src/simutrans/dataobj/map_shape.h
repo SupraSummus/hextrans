@@ -48,6 +48,9 @@ struct map_shape_t
 
 	bool contains(koord k) const { return contains(k.x, k.y); }
 
+	/// The tile whose hexagon holds the centre of the map.
+	koord get_centre() const { return hex_round(get_size_q() - 1, get_size_r() - 1, 2); }
+
 	/**
 	 * The on-map tiles of row @p r (0 <= r < get_size_r()) are
 	 * get_q_begin(r) <= q < get_q_end(r); the range is never empty.
