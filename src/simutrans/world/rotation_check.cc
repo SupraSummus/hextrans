@@ -36,6 +36,7 @@
 #include "../script/api_param.h"
 #include "../simconst.h"
 #include "../tool/simmenu.h"
+#include "../tool/tool_action.h"
 
 
 namespace {
@@ -44,20 +45,9 @@ namespace {
 const unsigned PRINTED = 8;
 
 
-/// One tool call: one click, or two for a tool that drags,
-/// at steps from the centre of the map,
-/// on `corner` of the tile for a tool that raises or lowers land.
-struct action_t {
-	uint16 tool_id;
-	std::string param;
-	std::vector<koord> clicks;
-	hex_corner_t::type corner = hex_corner_t::NW;
-};
-
-
 struct scene_t {
 	const char *name;
-	std::vector<action_t> actions;
+	std::vector<tool_action_t> actions;
 };
 
 
@@ -75,25 +65,25 @@ std::vector<scene_t> make_scenes(const karte_t *welt)
 	}
 	const std::string road_param = std::string( road->get_name() ) + ",";
 	auto way = [&]( koord from, koord to ) {
-		return action_t{ GENERAL_TOOL | TOOL_BUILD_WAY, road_param, { from, to } };
+		return tool_action_t{ GENERAL_TOOL | TOOL_BUILD_WAY, road_param, { from, to } };
 	};
 	auto slope = [&]( koord at, int s ) {
-		return action_t{ GENERAL_TOOL | TOOL_SETSLOPE, std::to_string( s ), { at } };
+		return tool_action_t{ GENERAL_TOOL | TOOL_SETSLOPE, std::to_string( s ), { at } };
 	};
 	auto water = [&]( koord from, koord to ) {
-		return action_t{ GENERAL_TOOL | TOOL_SET_CLIMATE, std::to_string( water_climate ), { from, to } };
+		return tool_action_t{ GENERAL_TOOL | TOOL_SET_CLIMATE, std::to_string( water_climate ), { from, to } };
 	};
 	auto corner_up = [&]( koord at, hex_corner_t::type corner ) {
-		return action_t{ GENERAL_TOOL | TOOL_RAISE_LAND, "", { at }, corner };
+		return tool_action_t{ GENERAL_TOOL | TOOL_RAISE_LAND, "", { at }, corner };
 	};
 	auto corner_down = [&]( koord at, hex_corner_t::type corner ) {
-		return action_t{ GENERAL_TOOL | TOOL_LOWER_LAND, "", { at }, corner };
+		return tool_action_t{ GENERAL_TOOL | TOOL_LOWER_LAND, "", { at }, corner };
 	};
 	const koord centre( 0, 0 );
 	const koord se( 1, 0 );
 	// a raised centre and a ramp up to it from the north-west
-	const action_t raise = slope( centre, ALL_UP_SLOPE );
-	const action_t ramp = slope( -se, slope_type( se ) );
+	const tool_action_t raise = slope( centre, ALL_UP_SLOPE );
+	const tool_action_t ramp = slope( -se, slope_type( se ) );
 
 	// The six rotations take a scene in every direction,
 	// so one scene per shape.
@@ -138,15 +128,15 @@ koord3d ground(const karte_t *welt, koord k)
 
 /// Clicks @p action, at steps from @p centre, as a script does
 /// (api_command.cc); returns the tool's error, or "" if it worked.
-std::string run(karte_t *welt, player_t *player, const action_t &action, koord centre)
+std::string run(karte_t *welt, const tool_action_t &action, koord centre)
 {
-	tool_t *tool = create_tool( action.tool_id );
-	tool->set_default_param( action.param.c_str() );
-	tool->set_cursor_corner( action.corner );
-	tool->flags = tool_t::WFL_SCRIPT;
+	player_t *player = welt->get_player( action.player );
+	tool_t *tool = action.pick();
+	tool->flags |= tool_t::WFL_SCRIPT;
+	const uint8 flags = tool->flags;
 	const char *err = tool->init( player ) ? NULL : "init failed";
 	// init() may reset them
-	tool->flags = tool_t::WFL_SCRIPT;
+	tool->flags = flags;
 	for(  size_t i = 0;  err == NULL  &&  i < action.clicks.size();  i++  ) {
 		bool suspended = false;
 		err = welt->call_work_api( tool, player, ground( welt, world( centre + action.clicks[i] ) ), suspended );
@@ -162,6 +152,11 @@ std::vector<std::string> describe(const karte_t *welt)
 {
 	std::vector<std::string> lines;
 	char buf[256];
+	for(  uint8 i = 0;  i < MAX_PLAYER_COUNT;  i++  ) {
+		if(  const player_t *player = welt->get_player( i )  ) {
+			lines.push_back( "player " + std::to_string( i ) + " balance " + std::to_string( player->get_finance()->get_account_balance() ) );
+		}
+	}
 	welt->for_each_tile( [&]( koord k ) {
 		const planquadrat_t *plan = welt->access_nocheck( k );
 		for(  unsigned i = 0;  i < plan->get_boden_count();  i++  ) {
@@ -201,20 +196,17 @@ std::vector<std::string> describe(const karte_t *welt)
 /// Builds @p scene in a fresh world turned by @p steps × 60°,
 /// as a script sees the world at its rotation 0,
 /// prints the actions that fail and adds them to @p problems;
-/// returns the world as the script sees it, and the cost, sorted.
+/// returns the world as the script sees it, sorted.
 std::vector<std::string> build(karte_t *welt, settings_t &sets, const scene_t &scene, int steps, unsigned &problems)
 {
 	welt->init( &sets, NULL );
 	welt->rotate( (uint8)steps );
 	// as a script started now does
 	coordinate_transform_t::initialize();
-	const map_shape_t shape = coordinate_transform_t::map_shape();
-	const koord centre( (sint16)((shape.get_size_q() - 1) / 2), (sint16)((shape.get_size_r() - 1) / 2) );
+	const koord centre = coordinate_transform_t::map_shape().get_centre();
 
-	player_t *player = welt->get_player( 0 );
-	const sint64 money = player->get_finance()->get_account_balance();
 	for(  size_t i = 0;  i < scene.actions.size();  i++  ) {
-		const std::string err = run( welt, player, scene.actions[i], centre );
+		const std::string err = run( welt, scene.actions[i], centre );
 		if(  !err.empty()  ) {
 			fprintf( stderr, "rotationcheck: %s step %d action %u fails: %s\n", scene.name, steps, (unsigned)i, err.c_str() );
 			problems++;
@@ -222,7 +214,6 @@ std::vector<std::string> build(karte_t *welt, settings_t &sets, const scene_t &s
 	}
 
 	std::vector<std::string> lines = describe( welt );
-	lines.push_back( "cost " + std::to_string( money - player->get_finance()->get_account_balance() ) );
 	std::sort( lines.begin(), lines.end() );
 	return lines;
 }

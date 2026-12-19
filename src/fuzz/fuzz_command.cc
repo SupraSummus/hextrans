@@ -50,6 +50,7 @@
 #include "../simutrans/world/simworld.h"
 #include "../simutrans/ground/grund.h"
 #include "../simutrans/tool/simmenu.h"
+#include "../simutrans/tool/tool_action.h"
 #include "../simutrans/player/simplay.h"
 
 #include "../simutrans/network/network_cmd_ingame.h"
@@ -176,19 +177,6 @@ void collect_vocabulary()
 }
 
 
-// One tool a player picks and clicks with.  Its custom_data, which the
-// commands carry, is the state these give the tool: the corner of a
-// raise or lower tool, the start of a two-click tool, Shift and Ctrl.
-struct action_t {
-	uint16             tool_id;
-	std::string        param;      // empty for none
-	uint8              player;     // public(1)/human(0)
-	uint8              modifiers;  // tool_t::WFL_SHIFT | WFL_CTRL
-	hex_corner_t::type corner;
-	std::vector<koord> clicks;
-};
-
-
 // A click: an earlier one, or the centre of the map before any, moved by a
 // tile of a hex disc.  Radius 0 clicks the same tile again, so a stop can go
 // at the end of a way built before; from near the edge a disc reaches past
@@ -201,24 +189,24 @@ koord decode_click(byte_reader_t &r, const std::vector<koord> &earlier)
 }
 
 
-std::vector<action_t> decode_actions(const uint8_t *data, size_t size)
+std::vector<tool_action_t> decode_actions(const uint8_t *data, size_t size)
 {
 	byte_reader_t r(data, size);
-	std::vector<action_t> actions;
-	std::vector<koord> earlier = { koord((FUZZ_MAP_SIZE - 1) / 2, (FUZZ_MAP_SIZE - 1) / 2) };
+	std::vector<tool_action_t> actions;
+	std::vector<koord> earlier = { koord(0, 0) };
 	while (actions.size() < MAX_ACTIONS_PER_INPUT && !r.empty()) {
-		const tool_t *pick = vocabulary[r.u16() % vocabulary.get_count()];
-		action_t a;
-		a.tool_id   = pick->get_id();
-		a.player    = r.u8() & 1;
+		const tool_t *tool = vocabulary[r.u16() % vocabulary.get_count()];
+		tool_action_t a;
+		a.tool_id   = tool->get_id();
+		a.player    = r.u8() & 1;  // human or public
 		a.modifiers = r.u8() & (tool_t::WFL_SHIFT | tool_t::WFL_CTRL);
 		a.corner    = (hex_corner_t::type)(r.u8() % hex_corner_t::count);
 		// the parameter the player picks, or one a hostile client sends
 		if (r.u8() & 1) {
 			a.param = r.str();
 		}
-		else if (pick->get_default_param()) {
-			a.param = pick->get_default_param();
+		else if (tool->get_default_param()) {
+			a.param = tool->get_default_param();
 		}
 		const int clicks = 1 + r.u8() % 3;
 		for (int i = 0; i < clicks; i++) {
@@ -252,21 +240,19 @@ void send(karte_t *welt, player_t *player, tool_t *t, koord3d pos, bool init)
 // (karte_t::set_tool_api, call_work_api), with the server in the same world:
 // what the client keeps to itself runs on its tool here,
 // the rest goes to the server as a command.
-void play(karte_t *welt, const action_t &a)
+void play(karte_t *welt, const tool_action_t &a)
 {
+	const koord centre = welt->get_map_shape().get_centre();
 	player_t *player = welt->get_player(a.player);
-	tool_t *t = create_tool(a.tool_id);
-	t->set_default_param(a.param.empty() ? NULL : a.param.c_str());
-	t->set_cursor_corner(a.corner);
-	t->flags = a.modifiers;
+	tool_t *t = a.pick();
 
 	if (!t->is_init_keeps_game_state()) {
 		// a tool that acts when picked takes no clicks
-		send(welt, player, t, ground(welt, a.clicks.front()), true);
+		send(welt, player, t, ground(welt, centre + a.clicks.front()), true);
 	}
 	else if (t->init(player)) {
 		for (koord k : a.clicks) {
-			const koord3d pos = ground(welt, k);
+			const koord3d pos = ground(welt, centre + k);
 			// init() and work() may reset them
 			t->flags = a.modifiers | tool_t::WFL_LOCAL;
 			if (t->is_work_here_keeps_game_state(player, pos)) {
@@ -286,7 +272,7 @@ void play(karte_t *welt, const action_t &a)
 
 void play_actions(karte_t *welt, const uint8_t *data, size_t size)
 {
-	for (const action_t &a : decode_actions(data, size)) {
+	for (const tool_action_t &a : decode_actions(data, size)) {
 		fuzz_in_iteration = true;
 		if (setjmp(fuzz_recovery) == 0) {
 			play(welt, a);

@@ -36,12 +36,15 @@ Epic: #287.
 and clicks each scene as a script that sees it unturned,
 so a tool has to turn what a script names in its own frame
 (`tool_t::world_layout` and its neighbours).
-Next move: feed the actions `fuzz_command` decodes
-(see "Command-handling fuzzer")
-through the same check.
-Both files spell an action as a tool id, a parameter, a corner and clicks,
-in an `action_t` of their own;
-one type in a header both include comes first.
+Both it and `fuzz_command` (see "Command-handling fuzzer")
+spell an action as a `tool_action_t` (`tool/tool_action.h`),
+so a sequence the fuzzer decodes is a scene as it stands.
+Next move: `rotation_check` takes its scenes as an argument,
+`decode_actions` and its vocabulary move to a file both harnesses build,
+and a `fuzz_rotation` harness checks one decoded scene per input,
+aborting on a problem.
+A click off the check's map is a fatal in `ground`,
+which the harness reads as a rejected input, as `fuzz_command` does.
 
 ## Halt basis of a two-tile stop
 
