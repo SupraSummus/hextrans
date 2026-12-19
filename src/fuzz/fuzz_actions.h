@@ -29,5 +29,9 @@ void collect_vocabulary(bool (*leave_out)(uint16_t tool_id) = NULL);
 /// The actions @p data spells, each click fewer than @p reach steps from an earlier one.
 std::vector<tool_action_t> decode_actions(const uint8_t *data, size_t size, int reach);
 
+/// The bytes decode_actions reads back as @p actions;
+/// fatal for actions it cannot spell.
+std::vector<uint8_t> encode_actions(const std::vector<tool_action_t> &actions, int reach);
+
 
 #endif

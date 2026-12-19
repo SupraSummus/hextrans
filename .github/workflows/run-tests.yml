@@ -298,11 +298,22 @@ jobs:
         popd
     - name: Install language files
       run: tools/get_lang_files.sh
+    - name: Rotation seeds match their generator
+      # fuzz_rotation writes the scenes of -rotationcheck
+      # with pak64 loaded (see fuzz_rotation.cc).
+      run: |
+        rm -f src/fuzz/corpus/rotation/smoke_*
+        SIMUTRANS_FUZZ_SEEDS=$PWD/src/fuzz/corpus/rotation \
+        SIMUTRANS_FUZZ_BASE=$PWD/simutrans ASAN_OPTIONS=detect_leaks=0 \
+          ./build-fuzz/src/fuzz/fuzz_rotation
+        changed=$(git status --porcelain -- src/fuzz/corpus/rotation)
+        echo "$changed"
+        test -z "$changed"
     - name: Replay fuzz corpora
       # Every committed input once, no mutation (-runs=0):
       # a crash, leak or sanitizer hit fails the job.
       # What the corpus holds, and why leaks count for every harness
-      # but fuzz_savegame: documentation/fuzz-corpora.md.
+      # but fuzz_savegame and fuzz_rotation: documentation/fuzz-corpora.md.
       run: |
         export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
         export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=1"
@@ -317,3 +328,6 @@ jobs:
           ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0" \
             ./build-fuzz/src/fuzz/fuzz_savegame -detect_leaks=0 "$PWD/$f"
         done
+        SIMUTRANS_FUZZ_BASE=$PWD/simutrans \
+        ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0" \
+          ./build-fuzz/src/fuzz/fuzz_rotation -runs=0 "$PWD/src/fuzz/corpus/rotation/"
