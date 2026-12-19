@@ -15,8 +15,7 @@
 
 
 // Use a representative raster width.  Must be a multiple of 4 so the
-// W/4 unit divides evenly (simutrans rasters are always powers of 2;
-// 64 is the default).
+// W/4 unit divides evenly (`hex_lattice_fits_raster`).
 static constexpr sint16 W = 64;
 static constexpr sint16 U = W / 4; // = 16
 

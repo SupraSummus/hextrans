@@ -7,6 +7,7 @@
 
 #include "../simdebug.h"
 #include "../world/simworld.h"
+#include "../display/hex_proj.h"
 #include "../display/simgraph.h"
 #include "../simconst.h"
 #include "spezial_obj_tpl.h"
@@ -282,6 +283,9 @@ bool ground_desc_t::register_desc(const ground_desc_t *desc)
 {
 	if(strcmp("Outside", desc->get_name())==0) {
 		image_t const* const image = desc->get_child<image_array_t>(2)->get_image(0,0);
+		if(  !hex_lattice_fits_raster(image->get_pic()->w)  ) {
+			dbg->fatal("ground_desc_t::register_desc()", "raster width %i is not a multiple of 4", image->get_pic()->w);
+		}
 		dbg->message("ground_desc_t::register_desc()", "setting raster width to %i", image->get_pic()->w);
 		gfx->set_base_raster_width(image->get_pic()->w);
 	}

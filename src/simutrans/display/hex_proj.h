@@ -47,6 +47,12 @@
  */
 
 
+/// Whether the lattice fits a tile raster @p W wide:
+/// otherwise `u = W/4` truncates,
+/// a tile spans `4·u` while its sprite stays `W` wide, and seams open.
+inline bool hex_lattice_fits_raster(sint16 W) { return W % 4 == 0; }
+
+
 /**
  * Sprite-canvas visible-centre anchor.
  *
