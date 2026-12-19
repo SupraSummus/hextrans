@@ -395,6 +395,9 @@ public:
 	/// Hex steps from center() to the farthest tile inside.
 	uint32 radius() const;
 
+	/// The number of tiles inside.
+	uint32 tile_count() const;
+
 	/// The corners of the axial (q, r) box round the hexagon.
 	koord min_qr() const { return koord(lo[0], lo[1]); }
 	koord max_qr() const { return koord(hi[0], hi[1]); }

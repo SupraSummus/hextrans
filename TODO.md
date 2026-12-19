@@ -795,18 +795,13 @@ Most were found by a read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/
 `world/`, `dataobj/`, `script/`, `gui/` and `descriptor/`.
 Each paragraph is one PR-sized fix group.
 
-Town density.
-`recalc_city_size` sets `has_high_density`
-from the buildings per tile of the axial box round the town's hexagon,
-a parallelogram about a third larger than the hexagon of a round town.
-Per tile of the hexagon (counted row by row),
-towns at the default `min_building_density` of 25
-came out larger and longer
-(`tools/city_anisotropy.py --run`, pop 3000 / 7000 / 12000:
-73 / 135 / 208 tiles and physical aspect 1.38 / 1.29 / 1.26,
-against 53 / 99 / 146 and 1.25 / 1.21 / 1.21).
-Next move: divide by the hexagon's tiles
-and find the `minimum_building_density` that gives back the box's towns.
+Town density in the paks.
+`recalc_city_size` counts buildings per tile of the town's hexagon,
+where the square grid's 25 per tile of the axial box is 33.
+hextrans-pak128 sets `minimum_building_desity = 33`, a value for the box,
+so its towns grow larger, as pak64's do
+(`tools/city_anisotropy.py --run` at pop 7000: 130 tiles at 33, 93 at 44).
+Next move: set 44 in `pak128.prototype/config/cityrules.tab`.
 
 Back-wall redraw sets.
 `grund_t::recalc_back_wall_dependants` redraws the SE, S and SW tiles
