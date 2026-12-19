@@ -236,35 +236,6 @@ public:
 		for_each_tile(0, cached_grid_size.x, 0, cached_grid_size.y, f);
 	}
 
-	/**
-	 * @return True if the specified coordinate is inside the world height grid limits, false otherwise.
-	 * @param x,y Position
-	 * @note Inline because called very frequently!
-	 */
-	inline bool is_within_grid_limits(sint16 x, sint16 y) const {
-		// Since negative values will make the whole result negative, we can use bitwise or
-		// This is faster, since pentiums and other long pipeline processors do not like jumps
-		// return x>=0 &&  y>=0  &&  cached_grid_size.x>=x  &&  cached_grid_size.y>=y;
-		return (x|y|(cached_grid_size.x-x)|(cached_grid_size.y-y))>=0;
-	}
-
-	/**
-	 * @return True if the specified coordinate is inside the world height grid limits, false otherwise.
-	 * @param k (x,y) coordinate.
-	 * @note Inline because called very frequently!
-	 */
-	inline bool is_within_grid_limits(const koord &k) const { return is_within_grid_limits(k.x, k.y); }
-
-	/**
-	 * @return True if the specified coordinate is inside the world height grid limits, false otherwise.
-	 * @param x X coordinate.
-	 * @param y Y coordinate.
-	 * @note Inline because called very frequently!
-	 */
-	inline bool is_within_grid_limits(uint16 x, uint16 y) const {
-		return (x<=(unsigned)cached_grid_size.x && y<=(unsigned)cached_grid_size.y);
-	}
-
 	/// @returns the closest coordinate to @p outside_pos that is within the world
 	koord get_closest_coordinate(koord outside_pos) const;
 
@@ -303,30 +274,6 @@ public:
 	inline grund_t *lookup_nocheck(const koord3d &pos) const
 	{
 		return access_nocheck(pos.x, pos.y)->get_boden_in_hoehe(pos.z);
-	}
-
-	/**
-	 * This function takes grid coordinates as a parameter and a desired height (koord3d).
-	 * Will return the ground_t object that intersects with it in its northern corner if possible.
-	 * If that tile doesn't exist, returns the one that intersects with it in another corner.
-	 *
-	 * @param pos Grid coordinates to check for, the z points to the desired height.
-	 * @see corner_to_operate
-	 * @note Inline because called very frequently!
-	 */
-	inline grund_t *lookup_gridcoords(const koord3d &pos) const
-	{
-		if ( ( pos.x != cached_grid_size.x )  &&  ( pos.y != cached_grid_size.y ) ){
-			return lookup(koord3d(pos.x, pos.y, pos.z));
-		}
-
-		if ( ( pos.x == cached_grid_size.x )  &&  ( pos.y == cached_grid_size.y ) ) {
-			return lookup(koord3d(pos.x-1, pos.y-1, pos.z));
-		}
-		else if ( pos.x == cached_grid_size.x ) {
-			return lookup(koord3d(pos.x-1, pos.y, pos.z));
-		}
-		return lookup(koord3d(pos.x, pos.y-1, pos.z));
 	}
 
 public:

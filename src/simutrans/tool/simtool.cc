@@ -1472,16 +1472,16 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 
 			for(  size_t i = 0 ;  i < lengthof(koord::neighbours) ;  i++  ) {
 				const koord neighbour = k + koord::neighbours[i];
-
-				if(  welt->is_within_grid_limits( neighbour )  ) {
-					grund_t *gr2 = welt->lookup_kartenboden( neighbour );
-					const sint8 water_hgt_neighbour = welt->get_water_hgt( neighbour );
-					if(  gr2  &&  (water_hgt_neighbour >= (gr2->get_hoehe() + (gr2->get_grund_hang() ? 1 : 0)))  ) {
-						water_table = max( water_table, water_hgt_neighbour );
-					}
-					if(  gr2  &&  gr2->get_hoehe() < min_neighbour_height  ) {
-						min_neighbour_height = gr2->get_hoehe();
-					}
+				const grund_t *gr2 = welt->lookup_kartenboden( neighbour );
+				if(  !gr2  ) {
+					continue;
+				}
+				const sint8 water_hgt_neighbour = welt->get_water_hgt_nocheck( neighbour );
+				if(  water_hgt_neighbour >= (gr2->get_hoehe() + (gr2->get_grund_hang() ? 1 : 0))  ) {
+					water_table = max( water_table, water_hgt_neighbour );
+				}
+				if(  gr2->get_hoehe() < min_neighbour_height  ) {
+					min_neighbour_height = gr2->get_hoehe();
 				}
 			}
 

@@ -152,6 +152,53 @@ function test_map_shape_terraform_at_edge()
 }
 
 
+// A water factory is refused where a tile of it would lie off the map,
+// past an edge or in a cut corner: there is no ground there, so no water.
+// Tried on every tile of a sea, the rig fits inside and not at the far edges.
+function test_map_shape_no_water_factory_off_map()
+{
+	local pl = player_x(1)
+	local setclimate = command_x(tool_set_climate)
+	local w = settings.get_map_side_w()
+	local h = settings.get_map_side_h()
+	local d = settings.get_map_side_d()
+	local size = world.get_size()
+	local last = coord3d(size.x - 1, size.y - 1, 0)
+	local tiles = []
+	for (local y = 0; y < size.y; y++) {
+		for (local x = 0; x < size.x; x++) {
+			if (map_shape_contains(w, h, d, x, y)) {
+				tiles.append(square_x(x, y).get_ground_tile())
+			}
+		}
+	}
+
+	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), last, "" + cl_water), null)
+	local built = 0
+	foreach (t in tiles) {
+		local err = build_factory(pl, t, 1, 0, 1000, "Oelbohrinsel")
+		if (err == null) {
+			built++
+			ASSERT_EQUAL(command_x(tool_remover).work(pl, t), null)
+		}
+		else {
+			ASSERT_EQUAL(err, "No suitable ground!")
+		}
+	}
+	ASSERT_TRUE(built > 0)
+	ASSERT_TRUE(built < tiles.len())
+	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), last, "" + cl_mediterran), null)
+
+	// the climate tool leaves the water table of the land at -1,
+	// where lowering it would flood; raising a tile resets it
+	foreach (t in tiles) {
+		ASSERT_TRUE(aitest_flatten_tile(coord(t.x, t.y), t.z + 1))
+		ASSERT_TRUE(aitest_flatten_tile(coord(t.x, t.y), t.z))
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // The enlarge-map dialog opens on this map, a rhombus or a hexagon, and
 // draws its preview of the enlarged one.  Nothing here can look at the
 // picture: what it finds is a crash.

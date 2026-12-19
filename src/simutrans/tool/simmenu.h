@@ -446,14 +446,6 @@ public:
 	virtual bool move_has_effects() const { return false;}
 
 	/**
-	 * Returns whether the 2d koordinate passed it's a valid position for this tool to highlight a tile,
-	 * just takes into account is_grid_tool. It does not check if work is allowed there, that's check_pos() work.
-	 * @see check_pos
-	 * @return true is the coordinate it's found valid, false otherwise.
-	 */
-	bool check_valid_pos( koord k ) const;
-
-	/**
 	 * Specifies if the cursor will need a position update after this tool takes effect (ie: changed the height of the tile)
 	 * @note only used on lower_raise tools atm.
 	 * @return true if the cursor has to be moved.
