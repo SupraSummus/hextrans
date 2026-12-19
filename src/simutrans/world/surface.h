@@ -243,16 +243,19 @@ public:
 	/// rhombus, drawn again while it lands in a cut corner.
 	koord get_random_tile() const;
 
-	/**
-	 * Absolute height of the world vertex @p v from each owning tile's
-	 * kartenboden slope (climate / snowline transitions).  Uses
-	 * `canonical_vertex` then clamps the tile like legacy neighbour walks
-	 * so border vertices agree with `climate_at_clamped`.
-	 */
-	sint8 vertex_corner_height(hex_vertex_t v) const;
+	/// The climates that meet a tile at one of its corners.
+	struct corner_climates_t {
+		bool water;       ///< a water climate meets it
+		climate highest;  ///< water_climate if none meets it
+	};
 
-	/// Climate at @p k, clamped to the map rectangle (legacy neighbour walks).
-	climate climate_at_clamped(koord k) const;
+	/**
+	 * Climates of the other two tiles at corner @p c of tile @p k
+	 * that show the vertex at the height @p k shows it:
+	 * a climate transition does not pass a wall.
+	 * A tile off the map meets no corner.
+	 */
+	corner_climates_t get_corner_climates(koord k, hex_corner_t::type c) const;
 
 public:
 	/**

@@ -130,40 +130,23 @@ koord surface_t::get_random_tile() const
 }
 
 
-sint8 surface_t::vertex_corner_height(hex_vertex_t v) const
+surface_t::corner_climates_t surface_t::get_corner_climates(koord k, hex_corner_t::type c) const
 {
-	// Off-map (tile, corner) names still refer to a real vertex; use the
-	// lex-min canonical name so corner indices line up with the tile we read.
-	const hex_vertex_t c = canonical_vertex(v);
-	koord t = c.tile;
-	if(  !is_within_limits(t)  ) {
-		t = get_closest_coordinate(t);
+	corner_climates_t met = { false, water_climate };
+	const sint8 h = lookup_kartenboden(k)->get_hoehe(c);
+	hex_vertex_t owners[3];
+	vertex_owners(k, c, owners);
+	for(  int i = 1;  i < 3;  i++  ) {
+		const grund_t *gr = lookup_kartenboden(owners[i].tile);
+		if(  gr  &&  gr->get_hoehe(owners[i].corner) == h  ) {
+			const climate cl = get_climate(owners[i].tile);
+			met.water |= cl == water_climate;
+			if(  cl > met.highest  ) {
+				met.highest = cl;
+			}
+		}
 	}
-	const planquadrat_t *pl = access(t);
-	if(  !pl  ) {
-		return get_groundwater();
-	}
-	const grund_t *gr = pl->get_kartenboden();
-	const slope_t::type sl = gr->get_grund_hang();
-	const sint8 base = gr->get_hoehe();
-	switch(  c.corner  ) {
-		case hex_corner_t::E:  return base + (sint8)corner_e(sl);
-		case hex_corner_t::SE: return base + (sint8)corner_se(sl);
-		case hex_corner_t::SW: return base + (sint8)corner_sw(sl);
-		case hex_corner_t::W:  return base + (sint8)corner_w(sl);
-		case hex_corner_t::NW: return base + (sint8)corner_nw(sl);
-		case hex_corner_t::NE: return base + (sint8)corner_ne(sl);
-		default: return base;
-	}
-}
-
-
-climate surface_t::climate_at_clamped(koord k) const
-{
-	if(  !is_within_limits(k)  ) {
-		k = get_closest_coordinate(k);
-	}
-	return get_climate(k);
+	return met;
 }
 
 
@@ -748,29 +731,11 @@ void surface_t::recalc_transitions(koord k)
 
 	grund_t *gr = pl->get_kartenboden();
 	if(  !gr->is_water()  ) {
-		// Hex climate transitions: each tile corner is a world vertex shared
-		// by three tiles; compare heights at all three names and climates
-		// of the matching neighbours (same rule as legacy four-corner path).
 		uint8 climate_corners = 0;
 		const climate climate0 = get_climate(k);
-
 		for(  uint8 ci = 0;  ci < (uint8)hex_corner_t::count;  ci++  ) {
-			hex_vertex_t owners[3];
-			vertex_owners(k, (hex_corner_t::type)ci, owners);
-			const sint8 h_here = vertex_corner_height(owners[0]);
-
-			climate transition_climate = water_climate;
-			climate min_climate = arctic_climate;
-
-			for(  int oi = 1;  oi < 3;  oi++  ) {
-				if(  h_here == vertex_corner_height(owners[oi])  ) {
-					const climate climatej = climate_at_clamped(owners[oi].tile);
-					climatej > transition_climate ? transition_climate = climatej : 0;
-					climatej < min_climate ? min_climate = climatej : 0;
-				}
-			}
-
-			if(  min_climate == water_climate  ||  transition_climate > climate0  ) {
+			const corner_climates_t met = get_corner_climates(k, (hex_corner_t::type)ci);
+			if(  met.water  ||  met.highest > climate0  ) {
 				climate_corners |= (uint8)(1u << ci);
 			}
 		}
