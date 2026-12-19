@@ -668,19 +668,6 @@ for tests and screenshots
 (`tools/ai_soak.py --script network_builder --freeplay`).
 What its soaks still turn up:
 
-Trains wait for clearance for good.
-On pak64 seed 5 (`--until 1934.1 5`) the trains of Walmouth – Torham
-and Pinecross – Walmouth wait at their Walmouth terminal (19,46,3)
-from their first month on;
-each link has its own platforms and one train,
-so nothing should hold their route for long.
-The script of commit 577c774 showed another case on pak128 seed 5:
-the Newcastle-upon-Tyne – Basingstoke train stopped by a bridge at 123,35,2
-and stayed in state `DRIVING` with its reservation held.
-Next move: run with `--shots`, which photographs the waiting train
-(`aisoak-*-stuck.png`), list the convoy reserving each tile of its route
-(`schiene_t::get_reserved_convoi`), and see why that one never moves on.
-
 The way builder leaves a gap at a field foundation.
 On pak128 seed 4 the route Wells – Lichfield logs
 `Cannot remove fundation at (43,88,3) because Not enough fields would remain`
