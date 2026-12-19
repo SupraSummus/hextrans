@@ -347,7 +347,9 @@ public:
 	virtual bool is_work_keeps_game_state() const { return false; }
 	virtual bool is_work_here_keeps_game_state(player_t *, koord3d) { return false; }
 
-	// these commands cannot be recieved fromt he network!
+	// true for tools that act only where they are selected:
+	// they are never sent over network, never accepted from it (nwc_tool_t::clone),
+	// and run without the scenario and password checks of set_tool_api()
 	virtual bool is_enforce_local_work() { return false; }
 
 
