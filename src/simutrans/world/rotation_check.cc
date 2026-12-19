@@ -83,8 +83,11 @@ std::vector<scene_t> make_scenes(const karte_t *welt)
 	auto water = [&]( koord from, koord to ) {
 		return action_t{ GENERAL_TOOL | TOOL_SET_CLIMATE, std::to_string( water_climate ), { from, to } };
 	};
-	auto grid = [&]( uint16 tool_id, koord at, hex_corner_t::type corner ) {
-		return action_t{ GENERAL_TOOL | tool_id, "", { at }, corner };
+	auto corner_up = [&]( koord at, hex_corner_t::type corner ) {
+		return action_t{ GENERAL_TOOL | TOOL_RAISE_LAND, "", { at }, corner };
+	};
+	auto corner_down = [&]( koord at, hex_corner_t::type corner ) {
+		return action_t{ GENERAL_TOOL | TOOL_LOWER_LAND, "", { at }, corner };
 	};
 	const koord centre( 0, 0 );
 	const koord se( 1, 0 );
@@ -105,8 +108,8 @@ std::vector<scene_t> make_scenes(const karte_t *welt)
 		{ "slope under a way end", { way( koord(-2, 0), centre ), raise } },
 		{ "bridge over a way",     { way( koord(0, -1), koord(0, 1) ), { GENERAL_TOOL | TOOL_BUILD_BRIDGE, bridge->get_name(), { koord(-2, 0), koord(2, 0) } } } },
 		{ "tunnel through a hill", { raise, ramp, slope( se, slope_type( -se ) ), { GENERAL_TOOL | TOOL_BUILD_TUNNEL, tunnel->get_name(), { -se } } } },
-		{ "corners up and down",   { grid( TOOL_RAISE_LAND, centre, hex_corner_t::E ), grid( TOOL_RAISE_LAND, centre, hex_corner_t::E ),
-		                             grid( TOOL_RAISE_LAND, se, hex_corner_t::SW ), grid( TOOL_LOWER_LAND, centre, hex_corner_t::E ) } },
+		{ "corners up and down",   { corner_up( centre, hex_corner_t::E ), corner_up( centre, hex_corner_t::E ),
+		                             corner_up( se, hex_corner_t::SW ), corner_down( centre, hex_corner_t::E ) } },
 		{ "harbour on a shore",    { water( se, se + se ), slope( centre, slope_type( -se ) ), { GENERAL_TOOL | TOOL_BUILD_STATION, harbour->get_name(), { centre } } } },
 	};
 }
