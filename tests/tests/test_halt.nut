@@ -1592,6 +1592,36 @@ function test_halt_station_extension_hex_neighbours_only()
 }
 
 
+// A two-tile station building beside a stop turns a long side to it,
+// not an end, whichever side of the stop it is built on.
+function test_halt_station_building_long_side_to_stop()
+{
+	local pl = player_x(0)
+	local stationbuilder = command_x(tool_build_station)
+	local road_desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local station_desc = building_desc_x.get_available_stations(building_desc_x.station, wt_road, {})[0]
+	local stop = coord3d(4, 3, 0)
+
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(4, 2, 0), coord3d(4, 4, 0), road_desc, true), null)
+	ASSERT_EQUAL(stationbuilder.work(pl, stop, station_desc.get_name()), null)
+
+	// the four neighbours of the stop off the road
+	foreach (k in [coord3d(5, 3, 0), coord3d(5, 2, 0), coord3d(3, 3, 0), coord3d(3, 4, 0)]) {
+		ASSERT_EQUAL(stationbuilder.work(pl, k, "VictorianStation"), null)
+		local tiles = halt_x.get_halt(stop, pl).get_tile_list()
+		ASSERT_EQUAL(tiles.len(), 3)
+		foreach (t in tiles) {
+			// the far tile does not lie on the line from the stop through k
+			ASSERT_TRUE(t.x - k.x != k.x - stop.x  ||  t.y - k.y != k.y - stop.y)
+		}
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
+	}
+
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(4, 2, 0), coord3d(4, 4, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // Making a stop public merges it into a public halt next to it, which the
 // axial corners (1,1) and (-1,-1) are not.
 function test_halt_make_public_merges_hex_neighbours_only()

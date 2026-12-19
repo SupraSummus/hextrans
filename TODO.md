@@ -848,18 +848,6 @@ multi-tile extensions and docks also need descriptions with six layouts
 (`building_desc_t::get_footprint`),
 and so does the meaning of layouts 4..7 on 8-layout descriptions.
 
-Two-layout station extensions face two of the three axes.
-With no layout picked, `tool_station_building_aux` tries the footprints
-of the layouts a description ships (`building_desc_t::get_footprint_layouts`),
-and pak64's `VictorianStation` (2×1) ships two,
-so where it fits depends on how the world is turned.
-`fuzz_rotation` finds such a tile, beside a ramp,
-where the tool asks for a stop in one rotation
-and finds the tile not empty in another.
-Next move: give a two-layout description the footprint of its third axis,
-with the images of layout 0 or 1,
-then add that scene to `rotation_check_scenes`.
-
 Tunnel-mound walls in the underground level view.
 `calc_back_image` hides the back walls next to a tunnel mouth
 when the underground view shows one level (`ugm_level`)

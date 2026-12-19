@@ -191,6 +191,7 @@ all_tests <- [
 	test_halt_build_station_invalid_param,
 	test_halt_build_station_extension,
 	test_halt_station_extension_hex_neighbours_only,
+	test_halt_station_building_long_side_to_stop,
 	test_halt_stop_join_hex_neighbours_only,
 	test_halt_build_explicit_layout_way_orientation,
 	test_halt_name_from_building_within_two_steps,

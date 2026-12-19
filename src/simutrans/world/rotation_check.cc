@@ -50,8 +50,10 @@ std::vector<rotation_scene_t> rotation_check_scenes(const karte_t *welt)
 	const bridge_desc_t *bridge = bridge_builder_t::find_bridge( road_wt, 50, year_month );
 	const tunnel_desc_t *tunnel = tunnel_builder_t::get_tunnel_desc( road_wt, 50, year_month );
 	const building_desc_t *harbour = hausbauer_t::get_desc( "ShipStop" );
-	if(  !road  ||  !stop  ||  !depot  ||  !bridge  ||  !tunnel  ||  !harbour  ) {
-		dbg->fatal( "rotation_check_scenes()", "needs a road, bridge, tunnel, BusStop, CarDepot and ShipStop (pak64)" );
+	// a 2x1 station building with two layouts
+	const building_desc_t *station = hausbauer_t::get_desc( "VictorianStation" );
+	if(  !road  ||  !stop  ||  !depot  ||  !bridge  ||  !tunnel  ||  !harbour  ||  !station  ) {
+		dbg->fatal( "rotation_check_scenes()", "needs a road, bridge, tunnel, BusStop, CarDepot, ShipStop and VictorianStation (pak64)" );
 	}
 	const std::string road_param = std::string( road->get_name() ) + ",";
 	auto way = [&]( koord from, koord to ) {
@@ -97,6 +99,8 @@ std::vector<rotation_scene_t> rotation_check_scenes(const karte_t *welt)
 		                             corner_up( se, hex_corner_t::SW ), corner_down( centre, hex_corner_t::E ) } },
 		{ "harbour on a shore",    { water( se, se + se ), slope( centre, slope_type( -se ) ), { GENERAL_TOOL | TOOL_BUILD_STATION, harbour->get_name(), { centre } } } },
 		{ "headquarters",          { { GENERAL_TOOL | TOOL_HEADQUARTER, "", { centre } } } },
+		{ "station building beside a stop", { way( koord(-2, 0), koord(2, 0) ), { GENERAL_TOOL | TOOL_BUILD_STATION, stop->get_name(), { centre } },
+		                             { GENERAL_TOOL | TOOL_BUILD_STATION, station->get_name(), { koord(0, 1) } } } },
 	};
 }
 

@@ -4421,6 +4421,8 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 	koord offsets;
 	halthandle_t halt;
 	const char *msg = NOTICE_TILE_FULL;
+	// none: hausbauer_t::build takes the facing of the layout
+	ribi_t::ribi facing = ribi_t::none;
 
 	if(  rotation==-1  ) {
 		//no predefined rotation
@@ -4428,17 +4430,19 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 		int best_halt = 0;
 		int any_halt = 0;
 
-		// find valid rotations: one per footprint, which may have any of its corners at k
+		// find valid rotations: layout 0 in each of the six facings a turn of the map
+		// gives it, with any corner of its footprint at k, in the order the map had at rotation 0
 		bool any_ok = false;
-		uint8 first[3];
-		const uint8 n = desc->get_footprint_layouts(first);
-		for(  uint8 r=0;  r<n;  r++  ) {
-			const footprint_t fp = desc->get_footprint(first[r]);
-			const koord testsize = fp.size;
+		const koord testsize = desc->get_footprint(0).size;
+		for(  uint8 steps=0;  steps<6;  steps++  ) {
 			for(  sint8 j=3;  j>=0;  j-- ) {
 				bool ok = true;
+				uint8 layout = 0;
+				ribi_t::ribi layout_facing = desc->get_facing(0);
+				const koord corner = desc->turn_tile(layout, layout_facing, koord((sint16)(((j&1)^1)*(testsize.x-1)), (sint16)(((j>>1)&1)*(testsize.y-1))), steps + welt->get_settings().get_rotation());
+				const footprint_t fp = desc->get_footprint(layout, layout_facing);
 				// the corner of the footprint at k
-				koord offset = fp.at((sint16)(((j&1)^1)*(testsize.x-1)), (sint16)(((j>>1)&1)*(testsize.y-1)));
+				koord offset = fp.at(corner.x, corner.y);
 				if(welt->footprint_is_free(k-offset, fp, desc->get_allowed_climate_bits())) {
 					// first we must check over/under halt
 					halthandle_t last_halt;
@@ -4473,17 +4477,17 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 					if(rotation==-1) {
 						// we can build it. reserve this one
 						// This needs to build a building at under/over a halt.
-						rotation = first[r];
+						rotation = layout;
+						facing = layout_facing;
 						offsets = offset;
 					}
 					koord test_start = k-offset;
 
-					// the layouts on this footprint face either way; each counts
-					// the stops behind it, those with a way and a building of
-					// this kind as better ones
-					const uint8 layouts[2] = { first[r], desc->get_turned_layout(first[r], 3) };
-					int neighbour_halts[2] = { 0, 0 };
-					int best_halts[2] = { 0, 0 };
+					// count the stops behind it, those with a way and a building
+					// of this kind as better ones; a through building faces
+					// both ends of its axis
+					int neighbour_halts = 0;
+					int best_halts = 0;
 					for(  koord d : footprint_ring(fp)  ) {
 						const planquadrat_t *pl = welt->access( test_start+d );
 						if(  pl  ) {
@@ -4493,10 +4497,10 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 									halt = gr->get_halt();
 									gebaeude_t *gb = gr->find<gebaeude_t>();
 									bool best = gr->hat_wege()  &&  gb  &&  gb->get_tile()->get_desc()->get_extra()==desc->get_extra();
-									for(  uint8 t = 0;  t < 2;  t++  ) {
-										if(  fp.is_ahead(d, -koord(desc->get_facing(layouts[t])))  ) {
-											neighbour_halts[t] ++;
-											best_halts[t] += best;
+									for(  uint8 i = 0;  i < 6;  i++  ) {
+										if(  (layout_facing & ribi_t::nesw[i])  &&  fp.is_ahead(d, -koord::neighbours[i])  ) {
+											neighbour_halts ++;
+											best_halts += best;
 										}
 									}
 								}
@@ -4505,13 +4509,12 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 					}
 
 					// now find out, if this offset/rotation is better ... (i.e. matches more fitting buildings)
-					for(  uint8 t = 0;  t < 2;  t++  ) {
-						if(  best_halts[t]>best_halt  ||  (best_halt==0  &&  neighbour_halts[t]>any_halt)  ) {
-							best_halt = best_halts[t];
-							any_halt = neighbour_halts[t];
-							rotation = layouts[t];
-							offsets = offset;
-						}
+					if(  best_halts>best_halt  ||  (best_halt==0  &&  neighbour_halts>any_halt)  ) {
+						best_halt = best_halts;
+						any_halt = neighbour_halts;
+						rotation = layout;
+						facing = layout_facing;
+						offsets = offset;
 					}
 				}
 			}
@@ -4566,11 +4569,7 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 		}
 	}
 
-	if(  rotation>desc->get_all_layouts()  ) {
-		rotation %= desc->get_all_layouts();
-	}
-
-	hausbauer_t::build(player, pos.get_2d()-offsets, rotation, desc, &halt);
+	hausbauer_t::build(player, pos.get_2d()-offsets, rotation, desc, &halt, facing);
 
 	sint32     const  factor = desc->get_x() * desc->get_y();
 	sint64     cost = -desc->get_price(welt) * factor;
