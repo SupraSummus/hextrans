@@ -18,7 +18,7 @@ jobs:
         echo "revision=`tools/get_revision.sh`" >> $GITHUB_ENV
 
     - name: set current head to nightly
-      uses: richardsimko/update-tag@v1
+      uses: richardsimko/update-tag@v3
       with:
           tag_name: Nightly
       env:
