@@ -520,6 +520,46 @@ function test_powerline_ways()
 }
 
 
+function test_powerline_crossing_axis()
+{
+	local pl = player_x(0)
+	local wayremover = command_x(tool_remove_way)
+	local powerline = way_desc_x.get_available_ways(wt_power, st_flat)[0]
+	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local c = coord3d(3, 3, 0)
+	local r = dir.to_coord(dir.southeast)
+	local s = dir.to_coord(dir.south)
+	local sw = dir.to_coord(dir.southwest)
+	local lt = @(p) powerline_x(p.x, p.y, p.z)
+
+	// a line crossing a road on the S axis,
+	// and one beside the crossing on the third axis,
+	// which touches the first line only north of the road
+	ASSERT_EQUAL(command_x.build_way(pl, c - r, c + r, road, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, c - s - s, c + s + s, powerline, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, c - sw, c - sw - sw, powerline, true), null)
+
+	// the line does not leave the crossing on the third axis
+	ASSERT_EQUAL(command_x.build_way(pl, c, c + sw, powerline, true), "No suitable ground!")
+
+	// with one side gone, the crossing still carries the other,
+	// and does not branch to the line beside it
+	ASSERT_EQUAL(wayremover.work(pl, c - s, c - s, "" + wt_power), null)
+	ASSERT_TRUE(lt(c).is_connected(lt(c + s)))
+	ASSERT_FALSE(lt(c).is_connected(lt(c - sw)))
+
+	ASSERT_EQUAL(wayremover.work(pl, c - s - s, c - s - s, "" + wt_power), null)
+	ASSERT_EQUAL(wayremover.work(pl, c, c + s + s, "" + wt_power), null)
+	ASSERT_EQUAL(wayremover.work(pl, c - sw, c - sw - sw, "" + wt_power), null)
+	ASSERT_EQUAL(wayremover.work(pl, c - r, c + r, "" + wt_road), null)
+
+	local empty = array(8, array(8, 0))
+	ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 0), empty)
+	ASSERT_WAY_PATTERN(wt_power, coord3d(0, 0, 0), empty)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_powerline_remove_powerbridge()
 {
 	local pl = player_x(0)

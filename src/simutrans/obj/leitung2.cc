@@ -28,6 +28,7 @@ static pthread_mutex_t calc_image_mutex = PTHREAD_MUTEX_INITIALIZER;
 #include "../dataobj/powernet.h"
 #include "../dataobj/environment.h"
 #include "../dataobj/pakset_manager.h"
+#include "../simversion.h"
 
 #include "../ground/grund.h"
 #include "../builder/wegbauer.h"
@@ -38,9 +39,9 @@ const uint32 POWER_TO_MW = 12;
 const uint8 leitung_t::FRACTION_PRECISION = powernet_t::FRACTION_PRECISION;
 
 /**
- * returns possible directions for powerline on this tile
+ * returns possible directions for powerline @p lt on its tile @p gr
  */
-ribi_t::ribi get_powerline_ribi(grund_t *gr)
+static ribi_t::ribi get_powerline_ribi(const leitung_t *lt, grund_t *gr)
 {
 	slope_t::type slope = gr->get_weg_hang();
 	ribi_t::ribi ribi = (ribi_t::ribi)ribi_t::all;
@@ -53,12 +54,8 @@ ribi_t::ribi get_powerline_ribi(grund_t *gr)
 	else {
 		ribi = ribi_t::doubles( ribi_type(slope) );
 	}
-	// never along a way, as the way builders lay powerlines,
-	// so one over a way keeps the axis of its crossing image
-	for (int i = 0; i < 2; i++) {
-		if (const weg_t *w = gr->get_weg_nr(i)) {
-			ribi &= ~ribi_t::doubles(w->get_ribi_unmasked());
-		}
+	if (gr->hat_wege()) {
+		ribi &= lt->get_axis();
 	}
 	return ribi;
 }
@@ -67,7 +64,7 @@ int leitung_t::gimme_neighbours(leitung_t **conn)
 {
 	int count = 0;
 	grund_t *gr_base = welt->lookup(get_pos());
-	ribi_t::ribi ribi = get_powerline_ribi(gr_base);
+	ribi_t::ribi ribi = get_powerline_ribi(this, gr_base);
 	for(int i=0; i<6; i++) {
 		// get next connected tile (if there)
 		grund_t *gr;
@@ -77,7 +74,7 @@ int leitung_t::gimme_neighbours(leitung_t **conn)
 			// check that we can connect to the other tile: correct slope,
 			// both ground or both tunnel or both not tunnel
 			bool const ok = (gr->ist_karten_boden()  &&  gr_base->ist_karten_boden())  ||  (gr->ist_tunnel()==gr_base->ist_tunnel());
-			if(  lt  &&  (ribi_t::backward(ribi_t::nesw[i]) & get_powerline_ribi(gr))  &&  ok  ) {
+			if(  lt  &&  (ribi_t::backward(ribi_t::nesw[i]) & get_powerline_ribi(lt, gr))  &&  ok  ) {
 				const player_t *owner = get_owner();
 				const player_t *other = lt->get_owner();
 				const player_t *super = welt->get_public_player();
@@ -120,6 +117,7 @@ leitung_t::leitung_t(loadsave_t *file) : obj_t()
 	image = IMG_EMPTY;
 	set_net(NULL);
 	ribi = ribi_t::none;
+	axis = ribi_t::none;
 	is_transformer = false;
 	rdwr(file);
 }
@@ -130,6 +128,7 @@ leitung_t::leitung_t(koord3d pos, player_t *player) : obj_t(pos)
 	image = IMG_EMPTY;
 	set_net(NULL);
 	set_owner( player );
+	axis = ribi_t::none;
 	set_desc(way_builder_t::leitung_desc);
 	is_transformer = false;
 }
@@ -192,6 +191,7 @@ void leitung_t::rotate_one_step()
 {
 	obj_t::rotate_one_step();
 	ribi = ribi_t::rotate60(ribi );
+	axis = ribi_t::rotate60(axis);
 }
 
 
@@ -307,7 +307,7 @@ void leitung_t::calc_image()
 	else {
 		if(gr->hat_wege()) {
 			// crossing with road or rail
-			set_image( desc->get_axis_image_id(ribi, true, snow));
+			set_image( desc->get_axis_image_id(axis, true, snow));
 			is_crossing = true;
 		}
 		else {
@@ -372,6 +372,19 @@ void leitung_t::info(cbuffer_t & buf) const
 
 bool leitung_t::finish_rd()
 {
+	grund_t *gr = welt->lookup(get_pos());
+	assert(gr);
+	if (axis == ribi_t::none  &&  gr->hat_wege()) {
+		// saved before SAVE_VERSION_HEX_POWERLINE_AXIS:
+		// connect on every axis the ways leave free, as it did then
+		axis = ribi_t::all;
+		for (int i = 0; i < 2; i++) {
+			if (const weg_t *w = gr->get_weg_nr(i)) {
+				axis &= ~ribi_t::doubles(w->get_ribi_unmasked());
+			}
+		}
+	}
+
 #ifdef MULTI_THREAD
 	pthread_mutex_lock( &verbinde_mutex );
 	verbinde();
@@ -383,9 +396,6 @@ bool leitung_t::finish_rd()
 	verbinde();
 	calc_neighbourhood();
 #endif
-
-	grund_t *gr = welt->lookup(get_pos());
-	assert(gr); (void)gr;
 
 	player_t::add_maintenance(get_owner(), get_maintenance(), powerline_wt);
 	return false;
@@ -437,6 +447,9 @@ void leitung_t::rdwr(loadsave_t *file)
 			if (file->is_loading()) {
 				set_desc(way_builder_t::leitung_desc);
 			}
+		}
+		if (!file->is_hex_version_less(SAVE_VERSION_HEX_POWERLINE_AXIS)) {
+			file->rdwr_byte(axis);
 		}
 	}
 }

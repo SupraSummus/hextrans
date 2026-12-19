@@ -1096,6 +1096,14 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 					}
 				}
 			}
+			// over a way, follow a powerline only along its axis
+			for (const grund_t *gr : { from, to }) {
+				const leitung_t *lt = gr->get_leitung();
+				if (lt  &&  gr->hat_wege()  &&  (ribi_type(zv) & lt->get_axis()) == 0) {
+					warn_fail = "No suitable ground!";
+					return STEP_GENERAL;
+				}
+			}
 			// do not connect to other powerlines
 			if(leitung_t *lt = to->get_leitung()) {
 				if (!check_owner(player_builder, lt->get_owner())) {
@@ -3399,6 +3407,10 @@ void way_builder_t::build_powerline()
 				player_t::book_construction_costs(player_builder, -cost, gr->get_pos().get_2d(), powerline_wt);
 			}
 			lt = new leitung_t(route[i], player_builder );
+			if (gr->hat_wege()) {
+				// a route neither ends nor turns over a way
+				lt->set_axis(ribi_t::doubles(ribi_type(route[i], route[i+1])));
+			}
 			gr->obj_add(lt);
 
 			// into UNDO-list, so we can remove it later

@@ -226,6 +226,7 @@ all_tests <- [
 	test_powerline_build_transformer_multiple,
 	test_powerline_remove_powerbridge,
 	test_powerline_ways,
+	test_powerline_crossing_axis,
 	test_reservation_clear_ground,
 	test_reservation_clear_road,
 	test_reservation_clear_rail,
