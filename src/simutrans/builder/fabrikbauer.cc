@@ -1015,8 +1015,7 @@ int factory_builder_t::increase_industry_density( bool tell_me )
 				else {
 					// or within the city limit
 					const stadt_t *city = pick_any_weighted(welt->get_cities());
-					koord diff = city->get_rechtsunten()-city->get_linksoben();
-					pos = find_random_construction_site( city->get_center(), max(diff.x,diff.y)/2, fab->get_building()->get_footprint(rotation),fab->get_placement(),fab->get_building(),ignore_climates, 1000);
+					pos = find_random_construction_site( city->get_center(), city->get_area().radius(), fab->get_building()->get_footprint(rotation),fab->get_placement(),fab->get_building(),ignore_climates, 1000);
 				}
 				if(welt->lookup(pos)) {
 					// Space found...

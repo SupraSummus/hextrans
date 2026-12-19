@@ -381,6 +381,23 @@ public:
 		}
 		return (uint32)d;
 	}
+
+	/// The tile in the middle: halfway between the bounds on each axis,
+	/// moved back onto q + r + s = 0 along (1, 1, 1) so that no axis is
+	/// favoured, and rounded.  It lies inside.
+	koord center() const;
+
+	/// Hex steps from center() to the farthest tile inside.
+	uint32 radius() const;
+
+	/// The corners of the axial (q, r) box round the hexagon.
+	koord min_qr() const { return koord(lo[0], lo[1]); }
+	koord max_qr() const { return koord(hi[0], hi[1]); }
+
+	/// Corner @p i (0..5) of the hexagon, in order round it, where two of
+	/// its sides meet.  The tile there lies inside: a tile on the one bound
+	/// lies within the other.
+	koord corner(uint8 i) const;
 };
 
 // multiply the value by the distance weight

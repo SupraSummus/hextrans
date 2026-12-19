@@ -421,9 +421,8 @@ void city_info_t::update_labels()
 	lb_size.buf().printf( "%d (%.1f)", c->get_einwohner(), c->get_wachstum() / 10.0);         lb_size.update();
 	lb_buildings.buf().printf( translator::translate("%d buildings\n"), c->get_buildings() ); lb_buildings.update();
 
-	const koord ul = c->get_linksoben();
-	const koord lr = c->get_rechtsunten();
-	lb_border.buf().printf( "%d,%d - %d,%d", ul.x, ul.y, lr.x , lr.y); lb_border.update();
+	const koord center = c->get_center();
+	lb_border.buf().printf( "%d,%d + %d", center.x, center.y, c->get_area().radius() ); lb_border.update();
 
 	lb_unemployed.buf().printf("%s: %d", translator::translate("Unemployed"), c->get_unemployed()); lb_unemployed.update();
 	lb_homeless.buf().printf("%s: %d", translator::translate("Homeless"), c->get_homeless());       lb_homeless.update();

@@ -12,7 +12,8 @@
 //
 // hex_hull_t, the hexagon around a set of tiles that stands in for its axial
 // bounding rectangle: its distance against a search over the tiles inside,
-// and the hull of a hex disc, which is the disc again.
+// the hull of a hex disc, which is the disc again,
+// and its middle, reach and corners.
 //
 // And hex_turn_steps, the turn of a route at a tile, which way_builder_t::
 // build_river and tool_build_roadsign_t::mark_tiles use to find a route's
@@ -525,6 +526,65 @@ static void test_hull_of_disc_is_disc()
 }
 
 
+// center() lies inside and turns with the tiles, to within the rounding of
+// a point halfway between two tiles; radius() reaches the farthest tile
+// inside; the six corners span the same hexagon.
+static void test_hull_center_radius_corners()
+{
+	uint32 seed = 12345;
+	auto next = [&seed](int n) {
+		seed = seed * 1103515245u + 12345u;
+		return (int)((seed >> 16) % (uint32)n);
+	};
+	for (int round = 0; round < 300; round++) {
+		const int count = 1 + next(5);
+		koord tiles[5];
+		for (int i = 0; i < count; i++) {
+			tiles[i] = koord((sint16)(next(17) - 8), (sint16)(next(17) - 8));
+		}
+		const sint16 margin = (sint16)next(3);
+		auto hull_turned = [&](int steps) {
+			hex_hull_t hull(hex_axial_rotate(tiles[0], steps));
+			for (int i = 1; i < count; i++) {
+				hull.include(hex_axial_rotate(tiles[i], steps));
+			}
+			hull.grow(margin);
+			return hull;
+		};
+		const koord c0 = hull_turned(0).center();
+		for (int steps = 0; steps < 6; steps++) {
+			const hex_hull_t hull = hull_turned(steps);
+			const koord c = hull.center();
+			CHECK(hull.distance(c) == 0);
+			CHECK(koord_distance(c, hex_axial_rotate(c0, steps)) <= 1);
+
+			hex_hull_t of_corners(hull.corner(0));
+			for (uint8 i = 1; i < 6; i++) {
+				of_corners.include(hull.corner(i));
+			}
+			uint32 farthest = 0;
+			for (sint16 y = -24; y <= 24; y++) {
+				for (sint16 x = -24; x <= 24; x++) {
+					const koord k(x, y);
+					CHECK(of_corners.distance(k) == hull.distance(k));
+					if (hull.distance(k) == 0) {
+						farthest = std::max(farthest, koord_distance(c, k));
+					}
+				}
+			}
+			CHECK(hull.radius() == farthest);
+		}
+	}
+	// a disc's middle is its centre
+	for (sint16 r = 0; r <= 4; r++) {
+		hex_hull_t hull(koord(2, -1));
+		hull.grow(r);
+		CHECK(hull.center() == koord(2, -1));
+		CHECK(hull.radius() == (uint32)r);
+	}
+}
+
+
 int main()
 {
 	test_pos_list_is_sorted_disc();
@@ -532,6 +592,7 @@ int main()
 	test_disc_indexing();
 	test_hull_distance_matches_brute_force();
 	test_hull_of_disc_is_disc();
+	test_hull_center_radius_corners();
 	test_turn_steps();
 	test_turn_steps_vs_legacy_bend();
 	test_turn_steps_chord_weight();

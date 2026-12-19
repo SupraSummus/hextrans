@@ -20,15 +20,34 @@ The gross elongation is fixed.  Pre-fix baseline (flat 192x192, 25
 cities spaced 40 to stay clear of each other): physical aspect 1.68
 along ~60°.  Two fixes landed: `bewerte_pos`/`bewerte_loc` widened from
 4 to 6 rotations, and `build()`'s candidate-start sampling confined to
-the physical disk inscribed in the `[lo,ur]` box-rhombus (radius^2 =
-3*min(dx,dy)^2/16 via `koord.h`'s `physical_distance_sq`, the Euclidean
+a physical disk (`koord.h`'s `physical_distance_sq`, the Euclidean
 metric, not the hex-step `koord_distance`).  Physical aspect is now
-~1.16 (round); axial rose to ~1.67, the footprint deliberately
-axial-elongated to cancel the basis shear.  Two caveats when re-running:
-the disk confinement packs cities denser (~100 tiles vs ~130 — revisit
-only if a pakset looks cramped), and the aspect number is only honest at
-spacing that keeps neighbours from colliding (spacing 30 reads ~2.3 from
-competition for ground).
+~1.2 (round); axial rose to ~1.7, the footprint deliberately
+axial-elongated to cancel the basis shear.  The aspect number is only
+honest at spacing that keeps neighbours from colliding (spacing 30 reads
+~2.3 from competition for ground).
+
+The disk was first the one inscribed in the axial box `[lo,ur]`.
+It is now the disk inscribed in the hex disc of `get_area().radius()`
+round `get_area().center()`,
+drawn from that hex disc until a draw lands inside.
+Other starts were measured and dropped
+(default `--run`, mean physical aspect and tiles per city
+at `--pop` 3000 / 7000 / 12000;
+"6 draws" keeps the sixth draw when none lands inside):
+
+| start of the rule search                     | aspect           | tiles       |
+|----------------------------------------------|------------------|-------------|
+| disk inscribed in `[lo,ur]`, 6 draws         | 1.29, 1.22, 1.28 | 60, 96, 143 |
+| disk inscribed in hex disc `radius()`        | 1.25, 1.21, 1.21 | 53, 99, 146 |
+| hex disc `radius()`                          | 1.55, 1.57, 1.54 | 71, 137, 198 |
+| disk inscribed in the hexagon                | 1.24, 1.19, 1.29 | 33, 53, 64  |
+| hex disc inscribed in the hexagon            | 1.22, 1.45, 1.24 | 55, 75, 120 |
+
+Drawing from the whole hexagon read 1.39 at 7000:
+a town grown along one axis grows on along it.
+A disk that fits inside the hexagon shrinks with the town's short side,
+and the town packs tight.
 
 The per-city m=2 angular-density mode (not a hex symmetry) is the only
 residual the gyration aspect can't see, and it is now understood, not

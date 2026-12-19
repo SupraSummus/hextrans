@@ -230,3 +230,39 @@ hex_pos_t hex_vertex_pos(hex_vertex_t v)
 	const double cy = HEX_SQRT3 * (v.tile.y + 0.5 * v.tile.x);
 	return { cx + OX[v.corner], cy + OY[v.corner] };
 }
+
+
+koord hex_hull_t::center() const
+{
+	// six times that point: 3 (lo + hi) on each axis, less the sum of all three
+	const sint64 sum = (sint64)lo[0] + hi[0] + lo[1] + hi[1] + lo[2] + hi[2];
+	return hex_round(3 * ((sint64)lo[0] + hi[0]) - sum, 3 * ((sint64)lo[1] + hi[1]) - sum, 6);
+}
+
+
+uint32 hex_hull_t::radius() const
+{
+	const koord k = center();
+	const sint32 c[3] = { k.x, k.y, -k.x - k.y };
+	sint32 d = 0;
+	for(  int i=0;  i<3;  i++  ) {
+		d = max(d, max(hi[i] - c[i], c[i] - lo[i]));
+	}
+	return (uint32)d;
+}
+
+
+koord hex_hull_t::corner(uint8 i) const
+{
+	// The sides in order round the hexagon, high and low in turn:
+	// q high, s low, r high, q low, s high, r low.
+	static const uint8 axis[6] = { 0, 2, 1, 0, 2, 1 };
+	i %= 6;
+	const uint8 a = axis[i];
+	const uint8 b = axis[(i + 1) % 6];
+	sint16 c[3];
+	c[a] = i % 2 == 0 ? hi[a] : lo[a];
+	c[b] = i % 2 == 0 ? lo[b] : hi[b];
+	c[3 - a - b] = -c[a] - c[b];
+	return koord(c[0], c[1]);
+}

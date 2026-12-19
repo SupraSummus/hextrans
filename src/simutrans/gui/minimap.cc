@@ -1678,26 +1678,16 @@ void minimap_t::draw(scr_coord pos)
 
 		// for all cities
 		for(stadt_t* const stadt :  world->get_cities()  ) {
-			koord k[4];
-			k[0] = stadt->get_linksoben(); // top left
-			k[2] = stadt->get_rechtsunten(); // bottom right
-			k[1] =  koord(k[0].x, k[2].y); // bottom left
-			k[3] =  koord(k[2].x, k[0].y); // top right
-
-			k[0] += koord(0, -1); // top left
-			k[2] += koord(1,  0); // bottom right
-			k[3] += koord(1, -1); // top right
-
-			// calculate and draw the rotated coordinates
-			scr_coord c[4];
-			for(uint i=0; i<lengthof(c); i++) {
-				c[i] = map_to_screen_coord(k[i]) + pos;
+			// The area is grown past the houses, so a line through the
+			// corner tiles still runs round them.
+			scr_coord c[6];
+			for(  uint8 i=0;  i<lengthof(c);  i++  ) {
+				c[i] = map_to_screen_coord( stadt->get_area().corner(i) ) + pos;
 			}
-
-			gfx->draw_line_dotted( c[0].x, c[0].y, c[1].x, c[1].y, 3, 3, col );
-			gfx->draw_line_dotted( c[1].x, c[1].y, c[2].x, c[2].y, 3, 3, col );
-			gfx->draw_line_dotted( c[2].x, c[2].y, c[3].x, c[3].y, 3, 3, col );
-			gfx->draw_line_dotted( c[3].x, c[3].y, c[0].x, c[0].y, 3, 3, col );
+			for(  uint8 i=0;  i<lengthof(c);  i++  ) {
+				const scr_coord &d = c[(i + 1) % lengthof(c)];
+				gfx->draw_line_dotted( c[i].x, c[i].y, d.x, d.y, 3, 3, col );
+			}
 		}
 	}
 
