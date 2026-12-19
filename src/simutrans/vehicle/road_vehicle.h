@@ -44,7 +44,7 @@ public:
 
 	uint32 get_cost_upslope() const OVERRIDE { return 15; }
 
-	bool calc_route(koord3d start, koord3d ziel, sint32 max_speed, route_t* route) OVERRIDE;
+	bool calc_route(koord3d start, koord3d ziel, sint32 max_speed, route_t* route, ribi_t::ribi arrival_dir = ribi_t::none) OVERRIDE;
 
 	bool can_enter_tile(const grund_t *gr_next, sint32 &restart_speed, uint8 second_check_count) OVERRIDE;
 

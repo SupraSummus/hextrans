@@ -130,7 +130,7 @@ void rail_vehicle_t::set_convoi(convoi_t *c)
 
 
 // need to reset halt reservation (if there was one)
-bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, route_t* route)
+bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, route_t* route, ribi_t::ribi arrival_dir)
 {
 	if(leading  &&  route_index<cnv->get_route()->get_count()) {
 		// free all reserved blocks
@@ -141,7 +141,7 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 	target_halt = halthandle_t(); // no block reserved
 	// use length 8888 tiles to advance to the end of all stations
 	const uint16 convoy_length = world()->get_settings().get_stop_halt_as_scheduled() ? cnv->get_tile_length() : 8888;
-	return route->calc_route(welt, start, ziel, this, max_speed, convoy_length );
+	return route->calc_route(welt, start, ziel, this, max_speed, convoy_length, arrival_dir );
 }
 
 

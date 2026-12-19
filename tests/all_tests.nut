@@ -213,6 +213,7 @@ all_tests <- [
 	test_transport_pax_valid_route,
 	test_transport_mail_valid_route,
 	test_transport_freight_valid_route,
+	test_transport_drive_through_waypoint,
 	test_trees_plant_single_invalid_pos,
 	test_trees_plant_single_invalid_param,
 	test_trees_plant_single_null_param,
@@ -348,6 +349,8 @@ all_tests <- [
 	test_schedule_route_corner_slope,
 	test_schedule_route_corner_bridge_head,
 	test_schedule_route_corner_terminus
+	test_schedule_route_through_waypoint,
+	test_schedule_route_waypoint_at_dead_end,
 	test_ai_scripted_fixture_start_dispatched,
 	test_ai_scripted_shipped_sqai_smoke,
 	test_ai_scripted_attach_missing_ai_fails,

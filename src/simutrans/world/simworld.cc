@@ -5980,7 +5980,13 @@ void karte_t::step_schedule_route()
 					continue;
 				}
 				leg.clear();
-				if(  leg.calc_route( this, start, target, test_driver, speed, 1 ) == route_t::no_route  ) {
+				// as convoi_t::get_waypoint_arrival_dir()
+				ribi_t::ribi arrival_dir = ribi_t::none;
+				const uint32 n = schedule_route.get_count();
+				if(  wt != water_wt  &&  n > 1  &&  schedule_route[n-1] == start  &&  schedule_route[n-2] != koord3d::invalid  &&  !haltestelle_t::get_halt( start, pl, false ).is_bound()  ) {
+					arrival_dir = ribi_type( schedule_route[n-2], start );
+				}
+				if(  leg.calc_route( this, start, target, test_driver, speed, 1, arrival_dir ) == route_t::no_route  ) {
 					// mark the gap, so that the display does not connect across it
 					if(  !schedule_route.empty()  &&  schedule_route.back() != koord3d::invalid  ) {
 						schedule_route.append( koord3d::invalid );

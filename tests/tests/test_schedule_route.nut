@@ -681,8 +681,11 @@ function test_schedule_route_diesel_ignores_catenary()
 
 	ASSERT_TRUE(sroute_len() > 0)
 	ASSERT_EQUAL(sroute_gaps(), 0)
-	ASSERT_TRUE(sroute_has(coord3d(4, 7, 0)))
-	ASSERT_FALSE(sroute_has(coord3d(8, 7, 0)))
+	// the first leg is the corridor; on the way back the convoi drives on
+	// through the waypoint (4,11), around the loop
+	local corridor = sroute_tile(4)
+	ASSERT_EQUAL(corridor.x, 4)
+	ASSERT_EQUAL(corridor.y, 7)
 	ASSERT_ROUTE_ON_WAY(wt_rail)
 
 	sroute_close(0)
@@ -1230,5 +1233,60 @@ function test_schedule_route_corner_terminus()
 	ASSERT_EQUAL(setslope(pl, coord3d(5, 6, 0), slope.flat), null)
 	ASSERT_EQUAL(setslope(pl, coord3d(7, 6, 1), slope.all_down_slope), null)
 	ASSERT_EQUAL(setslope(pl, coord3d(6, 6, 1), slope.all_down_slope), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+//
+// The leg after a waypoint goes on in the direction the vehicle arrived.
+// Behind the waypoint at (8,3) a short branch leads to (5,6),
+// ahead of it a long loop leads to the same tile.
+//
+function test_schedule_route_through_waypoint()
+{
+	local pl = player_x(0)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(2, 3, 0), coord3d(12, 3, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(12, 3, 0), coord3d(12, 9, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(12, 9, 0), coord3d(5, 9, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(5, 9, 0), coord3d(5, 3, 0), rail, true), null)
+
+	local sched = sroute_schedule(wt_rail, [coord3d(2, 3, 0), coord3d(8, 3, 0), coord3d(5, 6, 0)])
+	sroute_open(0, sched, 0)
+	sroute_mark(0, true)
+	sroute_step()
+
+	ASSERT_EQUAL(sroute_gaps(), 0)
+	ASSERT_TRUE(sroute_has(coord3d(12, 6, 0)))
+	ASSERT_ROUTE_ON_WAY(wt_rail)
+
+	sroute_close(0)
+	sroute_remove_way(pl, coord3d(2, 3, 0), coord3d(12, 3, 0), wt_rail)
+	sroute_remove_way(pl, coord3d(12, 3, 0), coord3d(12, 9, 0), wt_rail)
+	sroute_remove_way(pl, coord3d(12, 9, 0), coord3d(5, 9, 0), wt_rail)
+	sroute_remove_way(pl, coord3d(5, 9, 0), coord3d(5, 3, 0), wt_rail)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+//
+// A waypoint at the end of a track: the only way on is back.
+//
+function test_schedule_route_waypoint_at_dead_end()
+{
+	local pl = player_x(0)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(3, 3, 0), coord3d(3, 11, 0), rail, true), null)
+
+	local sched = sroute_schedule(wt_rail, [coord3d(3, 3, 0), coord3d(3, 11, 0), coord3d(3, 6, 0)])
+	sroute_open(0, sched, 0)
+	sroute_mark(0, true)
+	sroute_step()
+
+	ASSERT_TRUE(sroute_len() > 0)
+	ASSERT_EQUAL(sroute_gaps(), 0)
+
+	sroute_close(0)
+	sroute_remove_way(pl, coord3d(3, 3, 0), coord3d(3, 11, 0), wt_rail)
 	RESET_ALL_PLAYER_FUNDS()
 }
