@@ -3375,19 +3375,15 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 						}
 					}
 
-					// try to connect: check if other tile on slope
-					if (gr->get_weg_hang()  &&  ribi_t::doubles(ribi_type(gr->get_weg_hang())) != ribi_t::doubles(ribi_t::nesw[r])) {
-						// this is on a slope => we can only connect in straight direction
+					if (!gr->slope_carries(road_wt, ribi_t::backward(ribi_t::nesw[r]))) {
 						continue;
 					}
 
-					if (!terraform_allowed  &&  bd->get_weg_hang()  &&  ribi_t::doubles(ribi_type(bd->get_weg_hang())) != ribi_t::doubles(ribi_t::nesw[r])) {
-						// we are on a slope => we can only connect in straight direction
-						continue;
-					}
-
-					if (!terraform_allowed  &&  bd->get_vmove(ribi_t::nesw[r]) != gr->get_vmove(ribi_t::backward(ribi_t::nesw[r]))) {
-						// connection height do not match and we cannot terraform
+					// the height the road has at the edge between the tiles
+					const sint8 target_h = gr->get_vmove(ribi_t::backward(ribi_t::nesw[r]));
+					const bool meets = slope_t::is_way_double(bd->get_weg_hang(), city_road->has_double_slopes())
+						&&  bd->slope_carries(road_wt, ribi_t::nesw[r])  &&  bd->get_vmove(ribi_t::nesw[r]) == target_h;
+					if (!terraform_allowed  &&  !meets) {
 						continue;
 					}
 
@@ -3414,14 +3410,13 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 					}
 
 					// so we should be able to connect
-					sint8 target_h = gr->get_vmove(ribi_t::backward(ribi_t::nesw[r]));
 					if (terraform_allowed) {
 						// only try to alter to accomodate
 						bool connected_across = false;
 						if (const grund_t* gr2 = welt->lookup_kartenboden(k - koord::neighbours[r])) {
 							if (gr2->hat_weg(road_wt)) {
 								// we may want to connect or give up, if this is impossible
-								if (gr2->get_grund_hang() == slope_t::flat || ribi_t::is_straight(ribi_t::doubles(ribi_t::nesw[r]) | gr2->get_weg_ribi_unmasked(road_wt))) {
+								if (gr2->slope_carries(road_wt, ribi_t::nesw[r])) {
 									// we want also to connect to this target slope since it can go in our direction
 									sint8 target_h2 = gr2->get_vmove(ribi_t::nesw[r]);
 									if (abs(target_h - target_h2) > max_step) {
@@ -3457,12 +3452,7 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 						if (!connected_across) {
 							// not already sucessful
 
-							slope_t::type this_slope = bd->get_grund_hang();
-							if ((slope_t::is_way_double(this_slope,city_road->has_double_slopes()) &&
-								(bd->get_hoehe() == target_h && (this_slope == slope_t::flat ||
-									(ribi_type(this_slope) & ribi_t::upper_half & ribi_t::nesw[r]) != 0)))
-								|| (((ribi_type(this_slope) & ribi_t::lower_half & ribi_t::nesw[r]) != 0)  &&  target_h == bd->get_hoehe() + slope_t::max_diff(this_slope))
-								) {
+							if (meets) {
 								// we can connect => no further preparations needed
 
 							}

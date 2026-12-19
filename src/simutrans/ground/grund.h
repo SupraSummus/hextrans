@@ -770,6 +770,10 @@ public:
 	 */
 	virtual ribi_t::ribi get_weg_ribi_unmasked(waytype_t typ) const;
 
+	/// Whether the way slope carries a way of type @p wt in the directions
+	/// @p ribi, together with those of the way of that type already here.
+	bool slope_carries(waytype_t wt, ribi_t::ribi ribi) const;
+
 	/**
 	* checks a ways on this ground tile and returns the highest speedlimit.
 	* only used for the minimap

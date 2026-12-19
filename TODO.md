@@ -977,18 +977,6 @@ break ties).  Next move: a 60°-family case beside
 incrementally and asserts the rows stay apart,
 then the candidate fix that passes it without breaking the 120° case.
 
-City roads join a sloped tile only along its slope.
-`stadt_t::build_road` skips a neighbour whose way slope
-does not point along the step (`ribi_type(get_weg_hang())`),
-and without terraforming does the same for its own tile:
-the square-grid rule that a way on a slope runs straight.
-The hex port lays bends and cross-slope chords on slopes
-(`slope_allows_ribi`), and the way builder admits them,
-so towns on hills grow fewer streets than the terrain carries.
-Next move: test each tile's existing ribi plus the step
-with `slope_allows_ribi` on its way slope, as `way_builder_t::slope_carries` does,
-and measure the change with `tools/city_anisotropy.py`.
-
 ## Pak reader child-count expectations are implicit
 
 Epic: #380.
