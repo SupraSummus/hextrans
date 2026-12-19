@@ -107,7 +107,8 @@ public:
 
 	/**
 	 * Picks the place of the tree on its tile, from its position, age and
-	 * kind (or at @p x, @p y), on a tile of @p slope.  Map rotation plants
+	 * kind (or at @p x, @p y, its offsets on flat ground), and stands it on
+	 * the ground drawn there on a tile of @p slope.  Map rotation plants
 	 * it anew, since its offset has no 60° turn (obj_t::rotate_one_step).
 	 */
 	void calc_off(slope_t::type slope, sint8 x=-128, sint8 y=-128);

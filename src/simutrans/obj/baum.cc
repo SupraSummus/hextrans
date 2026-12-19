@@ -8,6 +8,7 @@
 #include "groundobj.h"
 
 #include "../ground/grund.h"
+#include "../ground/ground_surface.h"
 #include "../dataobj/environment.h"
 #include "../dataobj/freelist.h"
 #include "../dataobj/loadsave.h"
@@ -240,44 +241,29 @@ bool baum_t::check_season(const bool)
 
 void baum_t::recalc_off()
 {
-	// reconstruct position on tile
-	const sint8 xoff = get_xoff() + 32;       // = x+y
-	const sint8 yoff = 2*(get_yoff() + zoff); // = y-x
-	sint8 x = (xoff - yoff) / 2;
-	sint8 y = (xoff + yoff) / 2;
-
-	calc_off(welt->lookup( get_pos())->get_grund_hang(), x, y);
+	calc_off(welt->lookup( get_pos())->get_grund_hang(), get_xoff(), get_yoff() + zoff);
 }
 
 
-// calculates tree position on a tile
-// takes care of slopes
 void baum_t::calc_off(slope_t::type slope, sint8 x_, sint8 y_)
 {
 	// to avoud jumping of trees after spawning
-	const sint16 random = (sint16)( get_pos().x + get_pos().y + get_pos().z + slope + tree_id + geburt + (spawned*baum_t::SPAWN_PERIOD_LENGTH) );
+	const uint16 random = (uint16)( get_pos().x + get_pos().y + get_pos().z + slope + tree_id + geburt + (spawned*baum_t::SPAWN_PERIOD_LENGTH) );
 
-	// point on tile (imaginary origin at sw corner, x axis: north, y axis: east
-	sint16 x = x_==-128 ? (random + tree_id) & 31  : x_;
-	sint16 y = y_==-128 ? (random + geburt) & 31 : y_;
+	// A point in one of the six rhombi spanned from the centre by two
+	// corners 120 degrees apart: every other one of them tiles the hexagon.
+	const uint8 a = random % hex_corner_t::count, b = (a + 2) % hex_corner_t::count;
+	const sint16 s = (random + tree_id) & 15;
+	const sint16 t = (random + geburt) & 15;
+	const bool pick = x_==-128;
+	const sint16 x = pick ? (s * ground_surface::corner_x[a] + t * ground_surface::corner_x[b]) / 16 : x_;
+	const sint16 y = pick ? (s * ground_surface::corner_y[a] + t * ground_surface::corner_y[b]) / 16 : y_;
 
-	// the last bit has to be the same
-	y ^= x&1;
+	const sint32 zoff_ = ground_surface::ground_height_at(slope, x, y, TILE_HEIGHT_STEP);
+	zoff = zoff_ < TILE_HEIGHT_STEP ? zoff_ : TILE_HEIGHT_STEP-1;
 
-	// bilinear interpolation of tile height
-	const uint32 zoff_ =
-		((corner_ne(slope) * x      * y       +
-		  corner_nw(slope) * x      * (32-y)  +
-		  corner_se(slope) * (32-x) * y       +
-		  corner_sw(slope) * (32-x) * (32-y))
-		* TILE_HEIGHT_STEP) / (32*32);
-
-	// now zoff between 0 and TILE_HEIGHT_STEP-1
-	zoff = zoff_ < (uint32)TILE_HEIGHT_STEP ? zoff_ : TILE_HEIGHT_STEP-1u;
-
-	// xoff must be even
-	set_xoff( x + y - 32 );
-	set_yoff( (y - x)/2 - zoff);
+	set_xoff( x );
+	set_yoff( y - zoff );
 }
 
 
