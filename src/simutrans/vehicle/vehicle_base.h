@@ -155,17 +155,14 @@ public:
 
 	void rotate_one_step() OVERRIDE;
 
-	/// Direction through a tile for the displacement @p start -> @p ende;
-	/// what calc_set_direction() stores in `direction`.
-	static ribi_t::ribi calc_chord_direction(const koord& start, const koord& ende);
-	static ribi_t::ribi calc_chord_direction(const koord3d& start, const koord3d& ende) { return calc_chord_direction(start.get_2d(), ende.get_2d()); }
-
-	/// The chords of a route classified as the vehicles' `direction`, so
-	/// that the two compare on a 60 degree bend.
+	/// Direction of the chord @p from -> @p to (one step, or the tile before
+	/// to the tile after), as stored in `direction`.  A 60 degree bend's chord
+	/// names both its edges, so opposite chords get opposite directions,
+	/// which the checks for oncoming road traffic compare.
 	template<class K1, class K2>
 	static ribi_t::ribi calc_direction(const K1& from, const K2& to)
 	{
-		return calc_chord_direction(koord(from.x, from.y), koord(to.x, to.y));
+		return hex_heading(koord((sint16)(to.x - from.x), (sint16)(to.y - from.y)));
 	}
 
 	/// Sets direction, dx, dy and steps_next for crossing the tile @p cur,

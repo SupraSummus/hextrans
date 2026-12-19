@@ -1,4 +1,5 @@
-// Self-test for sprite_dir_of_heading() in
+// Self-test for hex_heading() in src/simutrans/dataobj/koord_hex.cc and for
+// sprite_dir_of_heading() in
 // src/simutrans/descriptor/sprite_dir.h: every heading a vehicle can have
 // must show the sprite whose screen heading is nearest to its own.
 //
@@ -108,25 +109,10 @@ static void test_edges()
 }
 
 
-// The step a vehicle crossing a 60 degree bend heads along, as
-// vehicle_base_t::calc_chord_direction stores it: the edge whose step has the
-// chord's signs, or for (1,1) and (-1,-1), which have no such edge, both
-// edges, whose koord is the chord.
+// The chords of the 6 bends, each the sum of two neighbouring edge steps:
+// nearest slot, at most atan(1/3) = 18.43° off.
 // Straights and 120 degree bends have a chord on an edge and are covered by
 // test_edges.
-static koord stored_step(koord chord)
-{
-	auto sgn = [](sint16 v) { return (v > 0) - (v < 0); };
-	for (const koord &e : koord::neighbours) {
-		if (sgn(e.x) == sgn(chord.x) && sgn(e.y) == sgn(chord.y)) {
-			return e;
-		}
-	}
-	return chord;
-}
-
-// The chords of the 6 bends: nearest slot when the chord is stored as itself,
-// and at most atan(1/2) = 26.57° off when it is stored as an edge.
 static void test_bend_chords()
 {
 	double max_err = 0;
@@ -134,19 +120,35 @@ static void test_bend_chords()
 		const koord a = koord::neighbours[i];
 		const koord b = koord::neighbours[(i + 1) % 6];
 		const koord chord(a.x + b.x, a.y + b.y);
-		const koord stored = stored_step(chord);
-		const ribi_t::dir got = sprite_dir_of_heading(stored);
-		double nearest_err;
-		const int want = nearest_slot(hex_screen(chord), nearest_err);
-		if (stored.x == chord.x && stored.y == chord.y) {
-			CHECK(got == want, "chord (%d,%d): slot %s, nearest is %s",
-			      chord.x, chord.y, slot_name[got], slot_name[want]);
-		}
-		const double err = angle_deg(hex_screen(chord), slot_screen(got));
+		double err;
+		const int want = nearest_slot(hex_screen(chord), err);
+		const ribi_t::dir got = sprite_dir_of_heading(chord);
+		CHECK(got == want, "chord (%d,%d): slot %s, nearest is %s",
+		      chord.x, chord.y, slot_name[got], slot_name[want]);
 		max_err = std::fmax(max_err, err);
 	}
-	CHECK(std::fabs(max_err - deg_atan(1.0 / 2)) < 1e-9, "chords: max error %.4f°", max_err);
+	CHECK(std::fabs(max_err - deg_atan(1.0 / 3)) < 1e-9, "chords: max error %.4f°", max_err);
 	std::printf("chords: max error %.2f°\n", max_err);
+}
+
+
+// hex_heading against angles measured in the plane of the flat-top hexagons,
+// for every displacement up to 6 steps.
+static void test_heading()
+{
+	auto plane = [](koord k) { return vec{ 1.5 * k.x, std::sqrt(3.0) * (k.y + 0.5 * k.x) }; };
+	for (koord d : hex_disc(6)) {
+		ribi_t::ribi want = ribi_t::none;
+		if (d != koord(0, 0)) {
+			for (int i = 0; i < 6; i++) {
+				if (angle_deg(plane(d), plane(koord::neighbours[i])) < 60 - 1e-9) {
+					want |= (ribi_t::ribi)(1 << i);
+				}
+			}
+		}
+		const ribi_t::ribi got = hex_heading(d);
+		CHECK(got == want, "(%d,%d): heading %d, want %d", d.x, d.y, got, want);
+	}
 }
 
 
@@ -154,6 +156,7 @@ int main()
 {
 	test_edges();
 	test_bend_chords();
+	test_heading();
 	if (failures) {
 		std::printf("hex_dir_test: %d failure(s)\n", failures);
 		return EXIT_FAILURE;

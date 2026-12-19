@@ -90,6 +90,21 @@ koord hex_axial_rotate_inv(koord c, int steps)
 }
 
 
+// An edge is less than 60° from d if d lies strictly between the rays of the
+// edge's two neighbours, which are 120° apart.
+ribi_t::ribi hex_heading(koord d)
+{
+	auto cross = [d](koord e) { return (sint32)e.x * d.y - (sint32)e.y * d.x; };
+	ribi_t::ribi heading = ribi_t::none;
+	for (int i = 0; i < 6; i++) {
+		if (cross(koord::neighbours[(i + 5) % 6]) > 0  &&  cross(koord::neighbours[(i + 1) % 6]) < 0) {
+			heading |= (ribi_t::ribi)(1 << i);
+		}
+	}
+	return heading;
+}
+
+
 hex_vertex_t hex_axial_rotate(hex_vertex_t v, int steps)
 {
 	const int corner = (((int)v.corner + steps) % 6 + 6) % 6;

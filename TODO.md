@@ -294,44 +294,6 @@ break ties).  Next move: a 60°-family case beside
 incrementally and asserts the rows stay apart,
 then the candidate fix that passes it without breaking the 120° case.
 
-**Vehicle direction enum — compound 2-step displacements.**
-`vehicle_base_t::calc_set_direction(start, end)` is called both with
-adjacent (1-step) and 2-apart (2-step) position pairs —
-the caller decides which based on what it wants,
-e.g. `calc_set_direction(pos_next, pos_next_next)` for the
-"what direction is the vehicle about to move" query
-vs `calc_set_direction(get_pos(), pos_next_next)` for the
-"what 2-tile diagonal is this visually".
-Under the square grid that produced 8 displacement values
-(4 cardinal 1-steps + 4 diagonal 2-steps),
-which the old enum captured exactly.
-Under hex the space explodes:
-6 1-step hex neighbours,
-6 "same-direction" 2-steps (2,0)/(2,-2)/...,
-12 "turn" 2-steps like (1,1) from S+SE or (2,-1) from NE+SE,
-and (0,0) for u-turns.
-Around 18 distinct visual states in total,
-none of which fit cleanly in the 8-value `ribi_t::_dir` sprite enum either.
-The current port pattern-matches on the sign of (di, dj)
-and maps to the closest of the 6 hex neighbour ribis;
-the (1,1) and (-1,-1) cases
-(produced only by S+SE, SE+S, N+NW, NW+N pairs)
-fall into a defensive `ribi_t::none` fallback.
-The screen motion keeps the exact chord in `dx, dy`,
-but collision avoidance and `disp_lane` read `direction`
-and are wrong in exactly the cases where 2-step compound paths arise.
-Proper fix is a hex-aware vehicle direction model —
-likely 12 states (6 hex edges × 2 magnitudes for 1-step vs 2-step)
-or a distinct `path_t` that carries both entry and exit edge names —
-and lands together with the viewport / sprite port.
-Sprites take the slot of the 8-direction table
-whose square screen heading is nearest
-(`sprite_dir_of_heading` in `descriptor/sprite_dir.h`):
-at most 8° off on an edge,
-27° on a bend chord stored as NE or SW.
-Hex art with more directions would widen `ribi_t::_dir`,
-that table and `vehicle_writer.cc`'s `dir_codes[8]` together.
-
 **Wind direction in the settings window.**
 `settings_climates_stats_t` (`gui/settings_stats.cc`, inherited from upstream)
 edits `wind_direction` as a number 0..3,
@@ -444,7 +406,8 @@ entry and exit edges (`vehicle/screen_chord.h`),
 but a loaded game restores `dx, dy` from the saved `direction` alone,
 which names a straight run:
 an object loaded inside a bend runs off its chord until its next hop,
-and one on a (1,1) or (-1,-1) chord stands still.
+straight across the tile in a 120° bend
+and standing still in a 60° one.
 `convoi_t::finish_rd` already reads each vehicle's route tiles
 before and after it (`vehicle_t::need_realignment`);
 setting the chord from them there

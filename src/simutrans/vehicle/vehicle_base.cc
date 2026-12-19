@@ -353,39 +353,6 @@ void vehicle_base_t::get_screen_offset( int &xoff, int &yoff, const sint16 raste
 }
 
 
-// Direction through a tile for the displacement start -> ende: one edge
-// step (tile to next tile) or two (tile before to tile after).
-// A displacement on a hex axis names its edge.  The chords of the 60 degree
-// bends are off-axis and are sorted into NE / SW by their signs, except
-// (1,1) and (-1,-1) (the SE-S and NW-N bends), which name both edges:
-// koord() of either is the chord, and the two ways along it stay opposite,
-// which road traffic needs to tell oncoming cars from those ahead.
-ribi_t::ribi vehicle_base_t::calc_chord_direction(const koord& start, const koord& ende)
-{
-	const sint32 di = ende.x - start.x;
-	const sint32 dj = ende.y - start.y;
-
-	if(dj < 0 && di == 0) {          // N
-		return ribi_t::north;
-	} else if(dj > 0 && di == 0) {   // S
-		return ribi_t::south;
-	} else if(di < 0 && dj == 0) {   // NW (was square "west")
-		return ribi_t::northwest;
-	} else if(di >0 && dj == 0) {    // SE (was square "east")
-		return ribi_t::southeast;
-	} else if(di > 0 && dj < 0) {    // NE
-		return ribi_t::northeast;
-	} else if(di < 0 && dj > 0) {    // SW
-		return ribi_t::southwest;
-	} else if(di > 0 && dj > 0) {    // SE-S bend
-		return ribi_t::southeast | ribi_t::south;
-	} else if(di < 0 && dj < 0) {    // NW-N bend
-		return ribi_t::northwest | ribi_t::north;
-	}
-	return ribi_t::none;
-}
-
-
 // A vehicle saved on a (1,1) or (-1,-1) bend chord before those had a
 // direction has none; calc_set_direction left the sign of their r in dy.
 ribi_t::dir vehicle_base_t::get_sprite_dir() const
@@ -411,7 +378,7 @@ uint8 vehicle_base_t::calc_chord_steps_next(const koord3d& prev, const koord3d& 
 // calcs new direction and applies it to the vehicles
 ribi_t::ribi vehicle_base_t::calc_set_direction(const koord3d& prev, const koord3d& cur, const koord3d& next)
 {
-	const ribi_t::ribi direction = calc_chord_direction(prev, next);
+	const ribi_t::ribi direction = calc_direction(prev, next);
 
 	steps_next = calc_chord_steps_next(prev, cur, next);
 	set_chord(chord_span(prev.get_2d() - cur.get_2d(), next.get_2d() - cur.get_2d()));
