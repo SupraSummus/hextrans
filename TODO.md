@@ -30,15 +30,30 @@ from `documentation/claude-code-web-dev.md`.
 
 ## Rotation-equivariance harness
 
-`tools/rotation_check.py` builds each scene of `world/rotation_check.cc`
-in the six rotations of a flat hexagon, so far ways, a stop and a depot.
-Next move: scenes on terrain made by the set-slope tool,
-a way up a ramp, a bridge and a tunnel,
-then a through stop and a harbour;
-`describe()` turns back the directions of each new kind of object.
-Then feed the input of `fuzz_command` (see "Command-handling fuzzer")
+`tools/rotation_check.py` turns the world
+and clicks each scene as a script that sees it unturned,
+so a tool has to turn what a script names in its own frame
+(`tool_t::world_layout` and its neighbours).
+The raise and lower tools don't:
+`lower_raise` in `api_command.cc` turns their corner for them.
+Next move: turn that corner in `tool_raise_lower_base_t`,
+then feed the input of `fuzz_command` (see "Command-handling fuzzer")
 through the same check.
 Epic: #287.
+
+## Halt basis of a two-tile stop
+
+`haltestelle_t::recalc_basis_pos` rounds the centre of a stop to a tile
+with `hex_round`.
+For two tiles of one level the centre sits on their shared edge,
+and the tie goes by direction:
+a `ShipStop` with water to the SE, S or NE has its basis on the water,
+otherwise on the shore,
+and a fare paid to a transfer counts the distance from it (`vehicle.cc`).
+Upstream truncates the centre and has the same tie.
+Fix: take the tile nearest the unrounded centre,
+ties to the current basis (`tiles.front()`),
+then drop "harbour on a shore" from `PENDING` in `tools/rotation_check.py`.
 
 ## Bridge double-height policy: art-permissive
 
