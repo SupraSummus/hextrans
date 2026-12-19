@@ -30,6 +30,8 @@ from `documentation/claude-code-web-dev.md`.
 
 ## Rotation-equivariance harness
 
+Epic: #287.
+
 `tools/rotation_check.py` turns the world
 and clicks each scene as a script that sees it unturned,
 so a tool has to turn what a script names in its own frame
@@ -37,9 +39,10 @@ so a tool has to turn what a script names in its own frame
 Next move: feed the input of `fuzz_command`
 (see "Command-handling fuzzer")
 through the same check.
-Epic: #287.
 
 ## Halt basis of a two-tile stop
+
+Epic: #287.
 
 `haltestelle_t::recalc_basis_pos` rounds the centre of a stop to a tile
 with `hex_round`.
@@ -54,6 +57,8 @@ ties to the current basis (`tiles.front()`),
 then drop "harbour on a shore" from `PENDING` in `tools/rotation_check.py`.
 
 ## Bridge double-height policy: art-permissive
+
+Epic: #379.
 
 `bridge_desc_t::has_double_start()` and `has_double_ramp()` are
 satisfied by `max_height == 0 || max_height >= 2` —
@@ -75,6 +80,8 @@ once Start2 / Ramp2 art is shipped.
 
 ## build_bridge auto-extension misses delta-2 ramps
 
+Epic: #378.
+
 `bridge_builder_t::build_bridge` (`brueckenbauer.cc:911`) walks
 each endpoint after the bridge is built and, when the bridgehead's
 way ribi is single, runs a 2-tile `way_builder_t::calc_route` to
@@ -90,6 +97,8 @@ overkill when one flat neighbour is the target, a direct
 `neuen_weg_bauen` would do.
 
 ## Way .dat migration to hex ribi keys
+
+Epic: #379.
 
 `way_writer.cc`'s flat-image table is now 64 slots indexed by full
 6-bit hex ribi (keys `Image[se]`, `Image[se_nw]`, …; `_` separator
@@ -146,6 +155,8 @@ still loads and draws its square images in the hex slots.
 
 ## Signals on the left stand on the track
 
+Epic: #379.
+
 With signals on the left, `roadsign_t::calc_dir_images` moves each image
 by `offset_left` steps laid out for the square grid.
 A hex signal drawn on the right of its edge
@@ -160,6 +171,8 @@ the pak bakes the post at the left corner into it.
 
 ## Climate generator wind direction
 
+Epic: #378.
+
 `karte_t::calc_humidity_map_region` branches on `ribi_t::northwest`
 / `southeast` / `north` for wind direction, leaving NE, SW and
 explicit S unhandled — only 4 of the 6 hex wind directions feed the
@@ -169,7 +182,18 @@ square-axis read), so it's still computing the same horizontal slope
 regardless of wind direction.  Both quirks land together in a
 hex-aware rewrite of the climate generator.
 
+**Wind direction in the settings window.**
+`settings_climates_stats_t` (`gui/settings_stats.cc`, inherited from upstream)
+edits `wind_direction` as a number 0..3,
+so the window can only set none, SE, S or SE|S;
+anything but a single edge leaves planes with no takeoff end.
+The new-map dialog in `climates.cc` already has a 6-entry combobox.
+Next move: reuse that combobox there, or drop the field,
+and clamp the value as `settings_t::rdwr` does.
+
 ## Slope readers that still look at four corners
+
+Epic: #371.
 
 `baum_t::calc_off` in `obj/baum.cc` interpolates a tree's vertical
 offset bilinearly over `corner_sw/se/ne/nw` inside a 32x32 box.
@@ -182,6 +206,8 @@ The sample-point choice is square-shaped too, so both move together,
 ahead of the tree sprite offsets in the renderer port.
 
 ## W×H×D hexagon world
+
+Epic: #378.
 
 **Enlarging moves the old grid.**
 `cleanup_karte` smooths an enlargement by raising each new slot and the old
@@ -202,6 +228,8 @@ or a `debug` hook that reads a vertex slot, in a test.
 
 ## `set_slope` leaves its neighbours behind
 
+Epic: #378.
+
 `tool_setslope_t` writes the corners of its tile into the shared vertex grid
 but sets the slope of that tile alone.
 After `set_slope(south_narrow)` on a flat tile,
@@ -214,28 +242,9 @@ the slope the grid now holds, as the grid raise and lower tools do,
 and refuse the change where a neighbour cannot take it;
 check it with `aitest_terrain_faults` in a `set_slope` test.
 
-## ribi_t — audit surfaces
+## Vertex slots off the map after a rotation
 
-These are the shim / stub patterns spread across the caller port
-that need a second sweep once their trigger condition lands.  Each
-is named / tagged so a global grep surfaces all sites.
-
-**Rotation cascade.**
-#281 decided on real world rotation in 60° steps,
-built on upstream's `karte_t::rotate90` cascade,
-here `karte_t::rotate` and `rotate_one_step` on every object
-(`documentation/map-shape.md`, "Rotation").
-One call of the cascade is one 60° step of every stateful object,
-positions through `koord::rotate_one_step(shape)` = `map_shape_t::rotate_tile`.
-The rotate tool takes single steps, offline,
-and the compass skins hold an image per step (`simskin.h`).
-pak64 and the `themes.src/pak64german` theme still carry four square images,
-so their compass points wrong at every rotation but 0;
-hextrans-pak128 has none.
-Next move: give the theme six images each in `compass-iso.png` and `compass-map.png`
-(twelve for the map, flat and isometric),
-the needle on the edge that was N at rotation 0,
-listed in `sim-symbols.dat` and `files_large`.
+Epic: #378.
 
 A step sets the height slots of vertices that no on-map tile has
 to groundwater, where generation left heights of its own,
@@ -245,80 +254,26 @@ Next move: fill them with groundwater after generation,
 and check in `tools/save_roundtrip_test.py`
 that six steps give the same save.
 
-A footprint is laid out per axis, so the two sides of an axis share its tiles
-and a 60° step lands the origin on another corner:
-`building_desc_t::turn_tile` finds that corner,
-and `get_origin`, `get_turned_offset` and `fabrik_t::rotate_one_step` move the origin to it.
-Laying the footprint of each side out as the 60° turns of layout 0's
-about the origin tile would keep the origin and the tile index through a step,
-and those four would go.
-Next move: do that in `get_footprint`,
-with the odd layouts' transposed tile order mapped onto layout 0's,
-and let the rotate tool move the origin
-where it turns a building onto the other side of its axis.
+## Compass images
 
-`is_within_grid_limits` is the square grid-point range,
-one past the far edges, where a hex map has neither tiles nor vertices of its own.
-Next move: review the six sites left (`git grep is_within_grid_limits`)
-against `is_within_limits`,
-and drop the virtual border tiles of `viewport_t::get_ground_on_screen_coordinate`
-(`lookup_gridcoords`):
-the vertex picker hands a grid tool an on-map tile and its corner.
-Hovering past the S edge then no longer grabs an edge vertex,
-so it wants a check at the keyboard.
+Epic: #379.
 
-**`ribi_t::rotate_perpendicular` sweep.**
-Square-era "90° off this direction" sites, stubbed to `rotate60`.
-They are build geometry:
-broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`),
-canal orthogonality (`wasser.cc`),
-and the parallel-way and shore-perpendicular heuristics in `simtool.cc`.
-The two dock tools pick that shore axis differently,
-and it does not turn with the map:
-a line of pak64 docks with 16 layouts keeps its platform ends through a 60° step,
-though its tiles then lie along an axis the tools would not chain.
-Next move: per site, decide whether it wants
-the 60° or the 120° neighbour axis, or both,
-or a check redesigned for three axes;
-for docks, one shore axis per water side that turns with it.
-
-**Growing-chord overhang in 60°-pair parallel builds.**
-`tool_build_way_t::calc_route` flips `prefer_parallel` when both
-endpoints have a way among their 6 hex edge-neighbours, inverting
-the cost so detours through existing ways become expensive.
-Successive chord tips of an incrementally-longer parallel build
-land at displacement `A+B` where A is the chord axis and B the
-offset axis; under hex 6-fold symmetry the (A, B) pairs split
-into two closed families: 120°-pairs where A+B is itself a hex
-axis (1 edge-step, caught by the scan) and 60°-pairs where A+B
-is between axes (2 edge-steps, outside the scan).  The 60°-pair
-family silently disables detection and the router reuses earlier
-rows as a cheap highway.  `test_way_road_build_parallel_routefinder`
-covers the 120°-family; the 60°-family is a coverage gap, not an
-axis bias — both families are closed under rotation and
-reflection.  Visible cost: half of the (chord, offset) build
-patterns zig-zag when built incrementally without ctrl.  Candidate
-fixes: widen the proximity scan to also cover the 6 "wedge-tip"
-2-step neighbours symmetrically across all three axis pairs (with
-the caveat that wider detection may over-fire when the user wants
-to join into an existing network 2 steps away), or restructure
-the cost so prefer_parallel detection isn't load-bearing (e.g.
-always treat fresh-with-way-neighbour as cheap and let curve cost
-break ties).  Next move: a 60°-family case beside
-`test_way_road_build_parallel_routefinder` that builds a parallel road
-incrementally and asserts the rows stay apart,
-then the candidate fix that passes it without breaking the 120° case.
-
-**Wind direction in the settings window.**
-`settings_climates_stats_t` (`gui/settings_stats.cc`, inherited from upstream)
-edits `wind_direction` as a number 0..3,
-so the window can only set none, SE, S or SE|S;
-anything but a single edge leaves planes with no takeoff end.
-The new-map dialog in `climates.cc` already has a 6-entry combobox.
-Next move: reuse that combobox there, or drop the field,
-and clamp the value as `settings_t::rdwr` does.
+The rotate tool takes single 60° steps, offline,
+and the compass skins hold an image per step (`simskin.h`).
+pak64 and the `themes.src/pak64german` theme still carry four square images,
+so their compass points wrong at every rotation but 0;
+hextrans-pak128 has none.
+Next move: give the theme six images each in `compass-iso.png` and `compass-map.png`
+(twelve for the map, flat and isometric),
+the needle on the edge that was N at rotation 0,
+listed in `sim-symbols.dat` and `files_large`.
 
 ## Renderer port
+
+Epic: #371.
+
+Correctness before looks:
+the zoom seams and the shore overlays that vanish come first.
 
 The square renderer assumed a 2:1 iso "diamond" lattice everywhere
 (forward + inverse projection, render-loop iteration, visible-tile
@@ -440,6 +395,8 @@ Next move: make `set_zoom_factor` skip a level whose
 
 ## Relief legibility
 
+Epic: #449.
+
 Plateaus at different heights look alike.
 A ground image depends only on slope and climate
 (`ground_desc_t::get_ground_tile`),
@@ -471,6 +428,8 @@ with the per-band draw above.
 
 ## Depth-clip plane spec sits partially used
 
+Epic: #371.
+
 `hex_way_axis_t` + the "Depth-clip plane spec" docstring in
 `display/hex_proj.h` define the per-axis vertical plane that splits
 multi-layer way assets into Back / Front layers under hex projection;
@@ -488,6 +447,8 @@ against those NE-SW / NW-SE cells;
 the rule was sketched against pak128's NS bridge convention only.
 
 ## Shore-water tile composition still square
+
+Epic: #371.
 
 `descriptor/ground_desc.cc::create_texture_from_tile`, reached via
 `get_water_tile(slope, stage)`, splats `water_ani[0][stage]` with
@@ -520,7 +481,34 @@ Next move, for the first pak that wants it:
 the townhall and the monument lay their roads round `footprint_ring`,
 and `init_cells` lets that type through.
 
-## City growth
+A footprint is laid out per axis, so the two sides of an axis share its tiles
+and a 60° step lands the origin on another corner:
+`building_desc_t::turn_tile` finds that corner,
+and `get_origin`, `get_turned_offset` and `fabrik_t::rotate_one_step` move the origin to it.
+Laying the footprint of each side out as the 60° turns of layout 0's
+about the origin tile would keep the origin and the tile index through a step,
+and those four would go.
+Next move: do that in `get_footprint`,
+with the odd layouts' transposed tile order mapped onto layout 0's,
+and let the rotate tool move the origin
+where it turns a building onto the other side of its axis.
+
+## Town housing and jobs
+
+A town's housing and jobs (`won`, `arb`) drop when the town replaces
+or tears down a house, but not when a player removes one,
+so they drift up with every house a player clears.
+The tally by building type is written out
+wherever `simcity.cc` builds, replaces or tears down a house.
+Next move: keep it where the town's building list changes
+(`add_gebaeude_to_stadt`, `update_gebaeude_from_stadt`, `remove_gebaeude_from_stadt`)
+and drop the copies, then offer the fix upstream.
+
+## City frontage
+
+Epic: #415.
+
+`documentation/hex-city-frontage.md` is the design.
 
 City street grid.
 Towns grow by the hex-disc rules of `simutrans/config/cityrules.tab`,
@@ -546,32 +534,6 @@ Next move: write such rules into `cityrules.tab`,
 tuned with `tools/city_streets.py`
 until districts span several blocks.
 
-A town's housing and jobs (`won`, `arb`) drop when the town replaces
-or tears down a house, but not when a player removes one,
-so they drift up with every house a player clears.
-The tally by building type is written out
-wherever `simcity.cc` builds, replaces or tears down a house.
-Next move: keep it where the town's building list changes
-(`add_gebaeude_to_stadt`, `update_gebaeude_from_stadt`, `remove_gebaeude_from_stadt`)
-and drop the copies, then offer the fix upstream.
-
-City roads join a sloped tile only along its slope.
-`stadt_t::build_road` skips a neighbour whose way slope
-does not point along the step (`ribi_type(get_weg_hang())`),
-and without terraforming does the same for its own tile:
-the square-grid rule that a way on a slope runs straight.
-The hex port lays bends and cross-slope chords on slopes
-(`slope_allows_ribi`), and the way builder admits them,
-so towns on hills grow fewer streets than the terrain carries.
-Next move: test each tile's existing ribi plus the step
-with `slope_allows_ribi` on its way slope, as `way_builder_t::slope_carries` does,
-and measure the change with `tools/city_anisotropy.py`.
-
-## City frontage
-
-`documentation/hex-city-frontage.md` is the design.
-Epic: #415.
-
 City houses facing a run of road edges.
 A facade on the chord across the road edges of a house
 faces one of 18 ways, set when the house is built,
@@ -594,6 +556,8 @@ from the house's own description,
 removed with the house or the road.
 
 ## AI players — site selection still square
+
+Epic: #283.
 
 The C++ AIs (`player/ai*.cc`) run on hex engine pieces
 (`koord_distance`, the way builder, hex-disc coverage),
@@ -691,6 +655,8 @@ walking the taxiways from them as a flood fill over `air_wt`.
 
 ## Scripted network builder
 
+Epic: #449.
+
 `simutrans/ai/network_builder` grows a railway between towns
 for tests and screenshots
 (`tools/ai_soak.py --script network_builder --freeplay`).
@@ -719,9 +685,10 @@ so it plans around it instead of failing at build time.
 
 ## AI policy learning
 
+Epic: #346.
+
 `-ai_policy`, `-ai_policy_passenger` and `tools/ai_learn.py`
 fit the AIs' link choices to what links earned in soaks.
-Progress and results are in issue #346.
 
 Some links the goods AI builds never carry anything.
 `-ai_soak 128 5 -ai_policy tools/ai_policies/pak64-goods.policy`
@@ -735,7 +702,7 @@ that may have been it.
 Next move: load that map at the build month,
 check whether both stops cover their factory
 and whether the trucks find a route,
-against the square site selection described in the section above.
+against the square site selection in "AI players — site selection still square".
 
 A link's value depends on the rest of the network.
 A link into a factory whose output nobody moves fills the factory's input store,
@@ -791,6 +758,8 @@ so that soaks with several goods AIs on one map
 fit policies that compete for the same suppliers.
 
 ## Found playing through the interface
+
+Epic: #449.
 
 Gaps a player meets, found while playing through `-a11y`
 (`documentation/a11y.md`).
@@ -858,11 +827,13 @@ in a pak128 `-ai_soak 384 1` to 1945 (`documentation/perf-testing.md`).
 Next move: the maintainer offers that line on the upstream forum,
 and the fork takes it with upstream ("Refactors without a hex reason").
 
-## Square-grid residue — audit backlog
+## Square-grid residue
 
-A read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/`, `obj/`,
-`world/`, `dataobj/`, `script/`, `gui/` and `descriptor/`
-found the sites below still reasoning in four directions or axial squares.
+Epic: #297.
+
+The sites below still reason in four directions or axial squares.
+Most were found by a read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/`, `obj/`,
+`world/`, `dataobj/`, `script/`, `gui/` and `descriptor/`.
 Each paragraph is one PR-sized fix group.
 
 Town area.
@@ -949,7 +920,6 @@ Next move: take the mouth's edge from the tunnel slope
 (its low edge, as the tunnel builder reads it)
 and hide the back wall whose `back_wall_geometry` edge it is.
 
-
 Random layouts that never take the last.
 `factory_builder_t::distribute_attractions`, `build_chain_link`
 and `tool_build_land_chain_t` draw a layout with
@@ -959,7 +929,73 @@ and a four-layout one never NW, as upstream.
 Next move: draw `simrand(get_all_layouts())`
 and offer the fix upstream.
 
+`is_within_grid_limits` is the square grid-point range,
+one past the far edges, where a hex map has neither tiles nor vertices of its own.
+Next move: review the six sites left (`git grep is_within_grid_limits`)
+against `is_within_limits`,
+and drop the virtual border tiles of `viewport_t::get_ground_on_screen_coordinate`
+(`lookup_gridcoords`):
+the vertex picker hands a grid tool an on-map tile and its corner.
+Hovering past the S edge then no longer grabs an edge vertex,
+so it wants a check at the keyboard.
+
+**`ribi_t::rotate_perpendicular` sweep.**
+Square-era "90° off this direction" sites, stubbed to `rotate60`.
+They are build geometry:
+broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`),
+canal orthogonality (`wasser.cc`),
+and the parallel-way and shore-perpendicular heuristics in `simtool.cc`.
+The two dock tools pick that shore axis differently,
+and it does not turn with the map:
+a line of pak64 docks with 16 layouts keeps its platform ends through a 60° step,
+though its tiles then lie along an axis the tools would not chain.
+Next move: per site, decide whether it wants
+the 60° or the 120° neighbour axis, or both,
+or a check redesigned for three axes;
+for docks, one shore axis per water side that turns with it.
+
+**Growing-chord overhang in 60°-pair parallel builds.**
+`tool_build_way_t::calc_route` flips `prefer_parallel` when both
+endpoints have a way among their 6 hex edge-neighbours, inverting
+the cost so detours through existing ways become expensive.
+Successive chord tips of an incrementally-longer parallel build
+land at displacement `A+B` where A is the chord axis and B the
+offset axis; under hex 6-fold symmetry the (A, B) pairs split
+into two closed families: 120°-pairs where A+B is itself a hex
+axis (1 edge-step, caught by the scan) and 60°-pairs where A+B
+is between axes (2 edge-steps, outside the scan).  The 60°-pair
+family silently disables detection and the router reuses earlier
+rows as a cheap highway.  `test_way_road_build_parallel_routefinder`
+covers the 120°-family; the 60°-family is a coverage gap, not an
+axis bias — both families are closed under rotation and
+reflection.  Visible cost: half of the (chord, offset) build
+patterns zig-zag when built incrementally without ctrl.  Candidate
+fixes: widen the proximity scan to also cover the 6 "wedge-tip"
+2-step neighbours symmetrically across all three axis pairs (with
+the caveat that wider detection may over-fire when the user wants
+to join into an existing network 2 steps away), or restructure
+the cost so prefer_parallel detection isn't load-bearing (e.g.
+always treat fresh-with-way-neighbour as cheap and let curve cost
+break ties).  Next move: a 60°-family case beside
+`test_way_road_build_parallel_routefinder` that builds a parallel road
+incrementally and asserts the rows stay apart,
+then the candidate fix that passes it without breaking the 120° case.
+
+City roads join a sloped tile only along its slope.
+`stadt_t::build_road` skips a neighbour whose way slope
+does not point along the step (`ribi_type(get_weg_hang())`),
+and without terraforming does the same for its own tile:
+the square-grid rule that a way on a slope runs straight.
+The hex port lays bends and cross-slope chords on slopes
+(`slope_allows_ribi`), and the way builder admits them,
+so towns on hills grow fewer streets than the terrain carries.
+Next move: test each tile's existing ribi plus the step
+with `slope_allows_ribi` on its way slope, as `way_builder_t::slope_carries` does,
+and measure the change with `tools/city_anisotropy.py`.
+
 ## Pak reader child-count expectations are implicit
+
+Epic: #380.
 
 `obj_desc_t::get_child` now `dbg->fatal`s on out-of-bounds child
 access, which catches the malformed-pak class in one place and
@@ -973,6 +1009,8 @@ each contract as a regression seed; opportunistic and low priority
 until the next pak-loader bug or a CI gate motivates it.
 
 ## fuzz_pak CMake source-list inheritance fragility
+
+Epic: #380.
 
 `src/fuzz/CMakeLists.txt` builds `fuzz_pak`
 (and the `fuzz_simutrans` object library behind the other world harnesses,
@@ -1003,6 +1041,8 @@ or when touching this CMake file for another reason.
 
 ## Freelists hide use-after-free from ASAN
 
+Epic: #380.
+
 `freelist_t` and `freelist_tpl` keep freed nodes for reuse,
 so ASAN never sees the free,
 and a dangling pointer to a reused node reads as a live object.
@@ -1016,6 +1056,8 @@ then run the scenario suite and the AI soaks under it
 and fix the use-after-free they turn up.
 
 ## Command-handling fuzzer: go fork-based for the real campaign
+
+Epic: #380.
 
 `src/fuzz/fuzz_command.cc` fuzzes network command *handling* (the
 post-parse surface `fuzz_nettool` / `fuzz_command_preauth` don't reach): it stands up one
@@ -1090,6 +1132,8 @@ re-enter `karte_t::init`/`load`/`stop`/`switch_server` synchronously
 
 ## Harnesses missing from the nightly fuzz campaign
 
+Epic: #380.
+
 `.github/workflows/fuzz-campaign.yml` mutates `nettool` and `command_preauth`.
 `pak` joins its matrix once a night can pass:
 after the UBSAN batch in "fuzz_pak UBSAN-class reader findings"
@@ -1102,6 +1146,8 @@ with AFL's `queue/` kept between nights as the libFuzzer corpora are.
 once it has a committed seed corpus (see "Command-handling fuzzer").
 
 ## Network tool handlers: attacker default_param / pos hardening
+
+Epic: #380.
 
 With `fuzz_command` now reaching real handlers (`fuzz_tool_id` folds the
 fuzz bytes onto the dense valid id space), it enumerates two classes of
@@ -1148,6 +1194,8 @@ or take what upstream does with it at a later merge.
 
 ## Descriptor-driven allocation OOM in pak readers
 
+Epic: #380.
+
 Several readers turn a decoded count/length field into an
 allocation (`desc->alloc(decode_*(p))`, `new[count]`) without first
 checking the count against the bytes remaining — a hostile value
@@ -1165,6 +1213,8 @@ Trigger: fuzz_pak active mutation surfaces the next one on top of
 the seeded corpus.
 
 ## fuzz_pak UBSAN-class reader findings (post-OOB-read batch)
+
+Epic: #380.
 
 An active fuzz_pak campaign (dictionary of the obj_type tags from
 `objversion.h`, ~5M execs) on top of the seeded corpus cleared the two
@@ -1194,6 +1244,8 @@ The crash artifacts are not committed — rerun the campaign to
 resurface them.
 
 ## TRACK_DESCRIPTORS engine teardown: verify and extend to reload
+
+Epic: #380.
 
 `free_all_descriptors()` is wired into `simu_main`'s shutdown under
 `TRACK_DESCRIPTORS` (after `gfx->exit()`) and is compile-verified, but
@@ -1229,6 +1281,8 @@ existing `karte_t` when freed).
 
 ## libcurl rollback gate retirement
 
+Epic: #380.
+
 Legacy in-house HTTP socket code in `network_file_transfer.cc`
 (the `network_http_get` / `_post` / `_get_file` bodies)
 and the desktop fan-out in `pakset_downloader.cc`
@@ -1248,6 +1302,8 @@ remain present in the legacy branch —
 fixing them there is wasted work ahead of retirement.
 
 ## Pakset download hardening leftovers
+
+Epic: #380.
 
 The `#if 0` block at the bottom of `pakset_downloader.cc` (the
 "curl code broken for now" libcurl+libzip variant) carries its own
