@@ -1162,7 +1162,7 @@ and the table clearing in "TRACK_DESCRIPTORS engine teardown".
 `fuzz_savegame` joins as an entry of its own:
 build with `afl-clang-fast` and run `afl-fuzz`
 as the recipe in `documentation/fuzz-corpora.md` does,
-with AFL's `queue/` kept in the Actions cache as the libFuzzer corpora are.
+with AFL's `queue/` kept between nights as the libFuzzer corpora are.
 `fuzz_command` follows the same way
 once it has a committed seed corpus (see "Command-handling fuzzer").
 
