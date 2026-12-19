@@ -105,6 +105,20 @@ ribi_t::ribi hex_heading(koord d)
 }
 
 
+// Around the six edges, physical_dot_x2 with d rises and falls once,
+// so the nearest edge is its peak.
+ribi_t::ribi hex_nearest_edge(koord d)
+{
+	auto along = [d](int i) { return physical_dot_x2(koord::neighbours[i % 6], d); };
+	for (int i = 0; i < 6; i++) {
+		if (along(i) >= along(i + 5)  &&  along(i) > along(i + 1)) {
+			return (ribi_t::ribi)(1 << i);
+		}
+	}
+	return ribi_t::none;
+}
+
+
 hex_corner_t::type hex_axial_rotate(hex_corner_t::type c, int steps)
 {
 	return (hex_corner_t::type)((((int)c + steps) % 6 + 6) % 6);

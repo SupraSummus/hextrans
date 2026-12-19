@@ -3618,16 +3618,7 @@ void tool_build_tunnel_t::calc_route( way_builder_t &bauigel, const koord3d &sta
 				local_end.z = start.z;
 				const koord d = end.get_2d() - start.get_2d();
 				if (d.x != 0  ||  d.y != 0) {
-					ribi_t::ribi dir = ribi_type(d);
-					if (dir == ribi_t::none) {
-						if (abs(d.x) >= abs(d.y)) {
-							dir = d.x < 0 ? ribi_t::northwest : ribi_t::southeast;
-						}
-						else {
-							dir = d.y < 0 ? ribi_t::north : ribi_t::south;
-						}
-					}
-					local_end.z = gr->get_vmove(dir);
+					local_end.z = gr->get_vmove(hex_nearest_edge(d));
 				}
 			}
 		}

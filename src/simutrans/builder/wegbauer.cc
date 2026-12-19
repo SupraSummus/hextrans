@@ -106,24 +106,6 @@ static ribi_t::ribi compute_test_dir(slope_t::type sl, ribi_t::ribi straight_dir
 }
 
 
-// Next step of a straight route: along the hex axis when the displacement
-// lies on one (N-S, NW-SE, NE-SW), else along the dominant axial
-// coordinate (x runs NW-SE, y runs N-S) until it does.
-static ribi_t::ribi straight_route_dir(const koord pos, const koord ziel)
-{
-	ribi_t::ribi diff = ribi_type(ziel - pos);
-	if (diff == ribi_t::none) {
-		if(abs(pos.x-ziel.x)>=abs(pos.y-ziel.y)) {
-			diff = (pos.x>ziel.x) ? ribi_t::northwest : ribi_t::southeast;
-		}
-		else {
-			diff = (pos.y>ziel.y) ? ribi_t::north : ribi_t::south;
-		}
-	}
-	return diff;
-}
-
-
 // Steps a straight route from pos takes before it changes direction:
 // the longest bridge or tunnel it can hold from here.
 static sint32 straight_route_run(koord pos, const koord ziel)
@@ -131,9 +113,9 @@ static sint32 straight_route_run(koord pos, const koord ziel)
 	if (pos == ziel) {
 		return 0;
 	}
-	const ribi_t::ribi dir = straight_route_dir(pos, ziel);
+	const ribi_t::ribi dir = hex_nearest_edge(ziel - pos);
 	sint32 n = 0;
-	while (pos != ziel  &&  straight_route_dir(pos, ziel) == dir) {
+	while (pos != ziel  &&  hex_nearest_edge(ziel - pos) == dir) {
 		pos += koord(dir);
 		n++;
 	}
@@ -2074,7 +2056,7 @@ void way_builder_t::intern_calc_straight_route(const koord3d start, const koord3
 	while(pos.get_2d()!=ziel.get_2d()  &&  ok) {
 
 		bool do_terraform = false;
-		const ribi_t::ribi diff = straight_route_dir(pos.get_2d(), ziel.get_2d());
+		const ribi_t::ribi diff = hex_nearest_edge(ziel.get_2d() - pos.get_2d());
 		const koord zv = diff;
 		if(bautyp&tunnel_flag) {
 			// create fake tunnel grounds if needed
