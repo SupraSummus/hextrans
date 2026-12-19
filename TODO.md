@@ -293,14 +293,20 @@ is `IMG_EMPTY`, matching the rezoomed sister and the contract
 `f9b0a072` relied on.
 Drift between the `(slope, water_corners)` combos
 `grund.cc::display_boden` emits and the set `texture_shore/` ships
-is therefore invisible — the overlay just disappears.  The
-"lifted corners can't appear on real terrain" premise was hit in
-practice (the ASAN SEGV that prompted the guard); enumerate the
-combos `display_boden` actually produces vs. those the bake covers
-before trusting the init-time silhouette tripwire as sufficient
-coverage, or move the realisability check to a tripwire in
-`grund.cc` where "we expected an overlay" is a checkable
-condition.
+is therefore invisible — the overlay just disappears.
+The bake keeps a mask only if every wet corner lies at the tile's base
+and has a wet corner beside it.
+A lake rim breaks both:
+a tile whose base lies below the lake's level
+meets the lake at its raised corners,
+and where the two corners of the shared edge lie at different heights
+only the one at the lake's level is wet.
+Generated maps have a handful of such tiles each,
+all with the lake above the base.
+A tripwire in `grund.cc` would fire on that terrain, so it is no fix.
+Next move: in `texture_shore/build_pakset.py`,
+bake every mask whose wet corners lie at one height of the slope,
+whichever height, single wet corners included.
 Deep water still pairs with the pakset `Water` animation block as
 below; on-slope water and snow now use LightTexture-derived shapes.
 
