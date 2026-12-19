@@ -1141,8 +1141,10 @@ so a client holding a company may make the server quit, load or save.
 `test_tool_local.py` pins this as it stands.
 #359 exports the fix for upstream
 (`tool_t::is_local_only()`, read by `set_tool_api()` and `clone()`).
-Next move: take it into `main` at the next upstream merge,
-or cherry-pick it if upstream declines it.
+Upstream's r12436, merged, stops a peer's `work()`
+only for the schedule add and insert tools (`is_enforce_local_work`).
+Next move: cherry-pick #359,
+or take what upstream does with it at a later merge.
 
 ## Descriptor-driven allocation OOM in pak readers
 
