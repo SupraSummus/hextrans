@@ -68,10 +68,19 @@ void fuzz_standup_engine()
 	env_t::pak_dir  = std::string(pak) + PATH_SEPARATOR;
 	env_t::pak_name = pak;
 
-	// Pull pakset-independent defaults from the base simuconf.
+	// The base simuconf, then the pakset's, as simu_main() reads them:
+	// the pakset sets the way height clearance a tunnel mouth needs.
 	tabfile_t simuconf;
 	if (simuconf.open((std::string("config") + PATH_SEPARATOR + "simuconf.tab").c_str())) {
 		env_t::default_settings.parse_simuconf(simuconf);
+		simuconf.close();
+	}
+	if (simuconf.open((env_t::pak_dir + "config" + PATH_SEPARATOR + "simuconf.tab").c_str())) {
+		env_t::default_settings.set_way_height_clearance(0);
+		env_t::default_settings.parse_simuconf(simuconf);
+		if (env_t::default_settings.get_way_height_clearance() == 0) {
+			env_t::default_settings.set_way_height_clearance(env_t::pak_height_conversion_factor);
+		}
 		simuconf.close();
 	}
 
