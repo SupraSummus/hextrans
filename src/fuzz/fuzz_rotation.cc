@@ -20,13 +20,20 @@
  *
  * Needs a pakset and base files on disk (fuzz_engine.h).
  * Run with ASAN_OPTIONS=detect_leaks=0, for the reasons fuzz_command.cc gives.
+ *
+ * With SIMUTRANS_FUZZ_SEEDS set to an absolute directory,
+ * the harness writes the scenes of -rotationcheck there as seeds and stops:
+ * the scenes name the objects of the pakset it loaded.
  */
 
+#include <algorithm>
 #include <setjmp.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string>
+#include <vector>
 
 #include "fuzz_actions.h"
 #include "fuzz_engine.h"
@@ -34,6 +41,7 @@
 #include "../simutrans/dataobj/environment.h"
 #include "../simutrans/dataobj/koord.h"
 #include "../simutrans/dataobj/settings.h"
+#include "../simutrans/simdebug.h"
 #include "../simutrans/tool/simmenu.h"
 #include "../simutrans/utils/log.h"
 #include "../simutrans/world/rotation_check.h"
@@ -66,6 +74,21 @@ static jmp_buf       fuzz_recovery;
 static volatile bool fuzz_in_iteration = false;
 
 
+static void write_seeds(const char *dir)
+{
+	for (const rotation_scene_t &scene : rotation_check_scenes(welt)) {
+		std::string name = scene.name;
+		std::replace(name.begin(), name.end(), ' ', '_');
+		const std::string path = std::string(dir) + "/smoke_" + name;
+		const std::vector<uint8_t> bytes = encode_actions(scene.actions, MAP_SIDE);
+		FILE *f = fopen(path.c_str(), "wb");
+		if (f == NULL || fwrite(bytes.data(), 1, bytes.size(), f) != bytes.size() || fclose(f) != 0) {
+			dbg->fatal("write_seeds()", "cannot write %s", path.c_str());
+		}
+	}
+}
+
+
 static void fuzz_fatal_hook(const char * /*buffer*/)
 {
 	if (fuzz_in_iteration) {
@@ -91,6 +114,11 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 	sets.set_river_number(0);
 	welt = new karte_t();
 	welt->init(&sets, NULL);
+
+	if (const char *dir = getenv("SIMUTRANS_FUZZ_SEEDS")) {
+		write_seeds(dir);
+		exit(0);
+	}
 
 	log_t::set_fatal_hook(fuzz_fatal_hook);
 	return 0;

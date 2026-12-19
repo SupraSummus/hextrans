@@ -5,10 +5,12 @@
 
 #include "fuzz_actions.h"
 
+#include <algorithm>
 #include <string>
 
 #include "../simutrans/dataobj/koord.h"
 #include "../simutrans/dataobj/ribi.h"
+#include "../simutrans/simdebug.h"
 #include "../simutrans/tool/simmenu.h"
 #include "../simutrans/tpl/vector_tpl.h"
 
@@ -107,6 +109,13 @@ koord decode_click(byte_reader_t &r, const std::vector<koord> &earlier, int reac
 	return from + step.at(r.u16() % step.size());
 }
 
+
+bool same(const tool_action_t &a, const tool_action_t &b)
+{
+	return a.tool_id == b.tool_id && a.param == b.param && a.clicks == b.clicks
+	    && a.corner == b.corner && a.modifiers == b.modifiers && a.player == b.player;
+}
+
 } // namespace
 
 
@@ -153,4 +162,45 @@ std::vector<tool_action_t> decode_actions(const uint8_t *data, size_t size, int 
 		actions.push_back(a);
 	}
 	return actions;
+}
+
+
+std::vector<uint8_t> encode_actions(const std::vector<tool_action_t> &actions, int reach)
+{
+	std::vector<uint8_t> bytes;
+	auto u8  = [&](uint32 v) { bytes.push_back((uint8_t)v); };
+	auto u16 = [&](uint32 v) { u8(v & 0xFF); u8(v >> 8); };
+	koord last(0, 0);
+	for (const tool_action_t &a : actions) {
+		u16(a.tool_id);
+		u8(a.player);
+		u8(a.modifiers);
+		u8(a.corner);
+		// the parameter the action gives, not the tool's default
+		u8(1);
+		u8(a.param.size());
+		bytes.insert(bytes.end(), a.param.begin(), a.param.end());
+		u8(a.clicks.size() - 1);
+		for (koord k : a.clicks) {
+			// a step from the click before, which is the centre at first
+			const uint32 radius = koord_distance(k, last);
+			const hex_disc disc(radius);
+			uint32 i = 0;
+			while (last + disc.at(i) != k) {
+				i++;
+			}
+			u8(0);
+			u8(radius);
+			u16(i);
+			last = k;
+		}
+	}
+
+	// what the bytes cannot spell (a tool out of the vocabulary,
+	// a long parameter, a step out of reach) decodes to another action
+	const std::vector<tool_action_t> decoded = decode_actions(bytes.data(), bytes.size(), reach);
+	if (!std::equal(actions.begin(), actions.end(), decoded.begin(), decoded.end(), same)) {
+		dbg->fatal("encode_actions()", "the bytes decode to other actions");
+	}
+	return bytes;
 }

@@ -9,7 +9,7 @@ campaign produces is deliberately *not* committed — see "Out-of-band"
 below.
 
 One subdirectory per harness: `nettool/`, `pak/`, `command_preauth/`,
-`savegame/` (see "Savegames" below).
+`rotation/`, `savegame/` (see "Savegames" below).
 Each harness documents itself in its file header.
 
 ## Two committed categories
@@ -25,6 +25,9 @@ reproducers and do not pin a specific defect.  The bytes of each seed
 are spelled out and commented in the generator, so a seed stays
 readable and regenerable rather than an opaque blob.
 CI regenerates them and fails if the committed files differ.
+The seeds of `rotation/` are the scenes of `-rotationcheck`,
+which `fuzz_rotation` writes itself with pak64 loaded
+(`SIMUTRANS_FUZZ_SEEDS`, see its header).
 
 **Minimized reproducers** (named after the bug — `oom_image_len`,
 `double_free_shared_image_child`, `xref_unterminated_name`, …).  One
@@ -100,6 +103,7 @@ campaigns run with `detect_leaks=1` too,
 except `fuzz_command` and `fuzz_rotation` (the in-process world harnesses),
 whose per-rebuild freelist retention is reachable, not a pluggable leak,
 so they run `detect_leaks=0` — the measurements are in `TODO.md`.
+`fuzz_rotation` replays with `detect_leaks=0` too.
 `fuzz_savegame` replays with `detect_leaks=0`:
 the engine standup leaves allocations LeakSanitizer reports at exit,
 and with one input per process there is no per-input leak to find.

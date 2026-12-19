@@ -28,25 +28,6 @@ and time `tools/test.py` against today's;
 if it stays tolerable, drop the pointer to CI's steps
 from `documentation/claude-code-web-dev.md`.
 
-## Rotation-equivariance harness
-
-Epic: #287.
-
-`tools/rotation_check.py` turns the world
-and clicks each scene as a script that sees it unturned,
-so a tool has to turn what a script names in its own frame
-(`tool_t::world_layout` and its neighbours).
-`fuzz_rotation` checks one scene per input,
-decoded as `fuzz_command` decodes its actions (`src/fuzz/fuzz_actions.h`).
-Grown from no corpus, its inputs stay a few bytes long,
-one or two actions.
-Next move: seed it from `rotation_check_scenes`
-with the generator "Command-handling fuzzer" plans for `fuzz_command`,
-which serves both, as both decode alike;
-commit the seeds under `src/fuzz/corpus/rotation/`,
-replay them in CI's "Replay fuzz corpora" step,
-and add the harness to `.github/workflows/fuzz-campaign.yml`.
-
 ## Bridge double-height policy: art-permissive
 
 Epic: #379.
@@ -877,6 +858,18 @@ multi-tile extensions and docks also need descriptions with six layouts
 (`building_desc_t::get_footprint`),
 and so does the meaning of layouts 4..7 on 8-layout descriptions.
 
+Two-layout station extensions face two of the three axes.
+With no layout picked, `tool_station_building_aux` tries the footprints
+of the layouts a description ships (`building_desc_t::get_footprint_layouts`),
+and pak64's `VictorianStation` (2×1) ships two,
+so where it fits depends on how the world is turned.
+`fuzz_rotation` finds such a tile, beside a ramp,
+where the tool asks for a stop in one rotation
+and finds the tile not empty in another.
+Next move: give a two-layout description the footprint of its third axis,
+with the images of layout 0 or 1,
+then add that scene to `rotation_check_scenes`.
+
 Tunnel-mound walls in the underground level view.
 `calc_back_image` hides the back walls next to a tunnel mouth
 when the underground view shows one level (`ugm_level`)
@@ -1047,11 +1040,9 @@ which forks a child per input after standup,
 and re-measure without the ASAN fork tax;
 (2) seed it.
 The `tests/*.nut` scenario scripts already drive real tool sequences;
-a generator beside `gen_smoke_seeds.py` that encodes some of them as actions
+encoding some of them with `encode_actions` (`src/fuzz/fuzz_actions.h`),
+as `fuzz_rotation` writes its seeds,
 starts a campaign from built ways, stops and depots.
-It has to look tools up by name,
-since an action names a tool by its index among all of them,
-which moves with the pakset.
 (3) give the world land:
 120 of the 1024 tiles of the 32×32 world of the default settings are land,
 so most clicks hit water and every land tool refuses them.
@@ -1091,6 +1082,11 @@ as the recipe in `documentation/fuzz-corpora.md` does,
 with AFL's `queue/` kept between nights as the libFuzzer corpora are.
 `fuzz_command` follows the same way
 once it has a committed seed corpus (see "Command-handling fuzzer").
+`rotation` joins once a night can pass,
+after the two-layout station extensions in "Square-grid residue",
+which a campaign finds within a minute;
+its entry installs pak64 and the language files
+and runs with `SIMUTRANS_FUZZ_BASE` and `detect_leaks=0`.
 
 ## Network tool handlers: attacker default_param / pos hardening
 
