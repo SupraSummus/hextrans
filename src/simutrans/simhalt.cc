@@ -4,6 +4,7 @@
  */
 
 #include <algorithm>
+#include <tuple>
 
 #include "freight_list_sorter.h"
 
@@ -261,30 +262,6 @@ grund_t *haltestelle_t::get_ground_closest_to( const koord here ) const
 	return closest;
 }
 
-// and the same in 3D
-grund_t* haltestelle_t::get_ground_closest_to(const koord3d here, bool only_overground) const
-{
-	uint32 distance = 0x7FFFFFFFu;
-	grund_t* closest = NULL;
-	for (tile_t const& i : tiles) {
-		if (only_overground  &&  i.grund->ist_im_tunnel()) {
-			continue;
-		}
-		uint32 dist = koord_distance(i.grund->get_pos(), here);
-		if (dist < distance  ||  (  dist == distance  &&  abs(i.grund->get_pos().z-here.z) < abs(closest->get_pos().z-here.z)  )  ) {
-			distance = dist;
-			closest = i.grund;
-			if (distance == 0) {
-				break;
-			}
-		}
-	}
-
-	return closest;
-}
-
-
-
 /**
  * return the closest square that belongs to this halt
  */
@@ -299,8 +276,7 @@ koord haltestelle_t::get_next_pos( koord start ) const
 
 
 /* Calculate and set basis position of this station
- * It is the avarage of all tiles' coordinate weighed by level of the building
- * Tries to put it on the map ground
+ * It is the tile nearest the avarage of all tiles' coordinate weighed by level of the building
  */
 void haltestelle_t::recalc_basis_pos()
 {
@@ -310,9 +286,10 @@ void haltestelle_t::recalc_basis_pos()
 		return;
 	}
 
+	// offsets from a tile of the stop, which keep the squares below in range
+	const koord3d origin = tiles.front().grund->get_pos();
 	sint64 cent_x = 0, cent_y = 0, cent_z = 0;
-	uint64 level_sum;
-	level_sum = 0;
+	sint64 level_sum = 0;
 	bool has_above = false;
 
 	for (tile_t const& i : tiles) {
@@ -336,20 +313,14 @@ void haltestelle_t::recalc_basis_pos()
 		if (gebaeude_t* const gb = i.grund->find<gebaeude_t>()) {
 			sint32 lv;
 			lv = gb->get_tile()->get_desc()->get_level() + 1;
-			cent_x += gb->get_pos().x * lv;
-			cent_y += gb->get_pos().y * lv;
-			cent_z += gb->get_pos().z * lv;
+			cent_x += (gb->get_pos().x - origin.x) * lv;
+			cent_y += (gb->get_pos().y - origin.y) * lv;
+			cent_z += (gb->get_pos().z - origin.z) * lv;
 			level_sum += lv;
 			if (gb->get_owner_nr() != PLAYER_UNOWNED) {
 				owners |= 1 << gb->get_owner_nr();
 			}
 		}
-	}
-
-	koord3d cent(hex_round(cent_x, cent_y, (sint64)level_sum), (sint8)(cent_z / (sint64)level_sum));
-	if (!welt->lookup(cent)) {
-		// no ground for label? Put on surface
-		cent = welt->lookup_kartenboden(cent.get_2d())->get_pos();
 	}
 
 	// save old name
@@ -358,14 +329,34 @@ void haltestelle_t::recalc_basis_pos()
 	set_name(NULL);
 
 	if (level_sum > 0) {
-		grund_t* new_center = get_ground_closest_to(cent, has_above);
+		// The tile nearest the centre c = cent / level_sum in the plane, then in height,
+		// then the one at the basis, so that a tie keeps it.
+		// Rounding c to a tile first would break a tie on a shared edge by its direction.
+		grund_t* new_center = NULL;
+		std::tuple<sint64, sint64, bool> best;
+		for (tile_t const& i : tiles) {
+			if (has_above && i.grund->ist_im_tunnel()) {
+				continue;
+			}
+			// the tile's offset from c, times level_sum; its squared length
+			// is dq^2 + dq*dr + dr^2, the axial vectors being 60 degrees apart
+			const koord3d pos = i.grund->get_pos();
+			const sint64 dq = level_sum * (pos.x - origin.x) - cent_x;
+			const sint64 dr = level_sum * (pos.y - origin.y) - cent_y;
+			const sint64 dz = level_sum * (pos.z - origin.z) - cent_z;
+			const std::tuple<sint64, sint64, bool> key( dq*dq + dq*dr + dr*dr, dz < 0 ? -dz : dz, pos.get_2d() != init_pos );
+			if (new_center == NULL  ||  key < best) {
+				new_center = i.grund;
+				best = key;
+			}
+		}
 		if (new_center != tiles.front().grund  &&  new_center->get_text() == NULL) {
 			// move to new center, if there is not yet a name on it
 			tiles.remove(new_center);
 			tiles.insert(new_center);
-			init_pos = new_center->get_pos().get_2d();
 		}
 	}
+	init_pos = tiles.front().grund->get_pos().get_2d();
 	// .. and set name again (and do all the book-keeping)
 	set_name(name);
 
@@ -3561,7 +3552,6 @@ bool haltestelle_t::add_grund(grund_t *gr, bool relink_factories)
 	if (  !grund_is_where_it_should_be || gr->get_halt() != self || !gr->is_halt()  ) {
 		dbg->error( "haltestelle_t::add_grund()", "no ground added to (%s)", gr->get_pos().get_str() );
 	}
-	init_pos = tiles.front().grund->get_pos().get_2d();
 
 	// need to add lines or convois?
 	if (relink_factories  &&  rebuilt_schedule_registration(false,true)) {

@@ -520,6 +520,7 @@ fabrik_t* factory_builder_t::build_factory(koord3d* parent, const factory_desc_t
 					}
 				}
 			}
+			halt->recalc_basis_pos();
 			halt->set_name( translator::translate(info->get_name()) );
 			halt->recalc_station_type();
 			halt->set_permissions(0);
