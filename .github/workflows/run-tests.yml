@@ -289,7 +289,7 @@ jobs:
           -DSIMUTRANS_SANITIZE_ADDRESS=ON -DSIMUTRANS_SANITIZE_UNDEFINED=ON \
           -DSIMUTRANS_BACKEND=none -DCMAKE_BUILD_TYPE=Debug
         cmake --build build-fuzz --target svnheader
-        cmake --build build-fuzz --target fuzz_nettool fuzz_pak fuzz_command_preauth fuzz_savegame -j$(nproc)
+        cmake --build build-fuzz --target fuzz_nettool fuzz_pak fuzz_command_preauth fuzz_command fuzz_savegame -j$(nproc)
         ccache --show-stats
     - name: Install pak64
       run: |
