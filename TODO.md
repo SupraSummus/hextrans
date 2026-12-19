@@ -163,20 +163,6 @@ The new-map dialog in `climates.cc` already has a 6-entry combobox.
 Next move: reuse that combobox there, or drop the field,
 and clamp the value as `settings_t::rdwr` does.
 
-## Slope readers that still look at four corners
-
-Epic: #371.
-
-`baum_t::calc_off` in `obj/baum.cc` interpolates a tree's vertical
-offset bilinearly over `corner_sw/se/ne/nw` inside a 32x32 box.
-On a slope whose only raised corner is E or W the offset comes out
-0, so the tree stands on the tile base.
-Replace the box with the hex tile: pick the in-tile sample point in
-hex coordinates and interpolate over the three corners of the
-triangle it falls in.
-The sample-point choice is square-shaped too, so both move together,
-ahead of the tree sprite offsets in the renderer port.
-
 ## W×H×D hexagon world
 
 Epic: #378.

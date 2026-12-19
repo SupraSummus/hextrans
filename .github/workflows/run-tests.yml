@@ -72,6 +72,10 @@ jobs:
       # slope_t::raise_base in dataobj/ribi.h: all 6 corners, E and W
       # included, follow a water surface raised over a tile.  ~1 second.
       run: make -C tools/hex_slope_test run
+    - name: Drawn ground height self-test
+      # ground/ground_surface.h: the ground trees stand on passes through
+      # every corner and turns and mirrors with its slope.  ~1 second.
+      run: make -C tools/hex_ground_surface_test run
     - name: Map generation shape self-test
       # dataobj/mapgen_shape.h and physical_dot_x2 in dataobj/koord.h:
       # the climate smoothing weights add up to their divisor, and the
