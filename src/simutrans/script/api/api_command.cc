@@ -507,12 +507,13 @@ SQInteger command_build_bridge_at(HSQUIRRELVM vm)
 }
 
 
-call_tool_work set_slope(player_t* pl, koord3d start, my_slope_t slope)
+call_tool_work set_slope(player_t* pl, koord3d start, sint16 slope)
 {
-	// communicate per default_param.  Buffer wide enough for 4^6 = 4096
+	// communicate per default_param, as the script sees the map
+	// (tool_t::world_slope).  Buffer wide enough for 4^6 = 4096
 	// slope values and the 4097+ terraform sentinels.
 	static char buf[8];
-	sprintf(buf, "%d", (int)(slope_t::type)slope);
+	sprintf(buf, "%d", (int)slope);
 	static tool_setslope_t tool;
 	tool.set_default_param(buf);
 	return call_tool_work(&tool, pl, start);

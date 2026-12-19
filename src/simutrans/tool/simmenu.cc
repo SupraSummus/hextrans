@@ -1059,6 +1059,18 @@ uint8 tool_t::world_layout(const building_desc_t *desc, uint8 layout) const
 }
 
 
+int tool_t::world_slope(int slope) const
+{
+	// a value outside the slope table, such as a terraform sentinel, has no direction
+	if(  is_scripted()  &&  slope >= 0  &&  slope <= slope_t::max_number  ) {
+		slope_t::type s = (slope_t::type)slope;
+		script_api::coordinate_transform_t::slope_sq2w( s );
+		return s;
+	}
+	return slope;
+}
+
+
 uint8 tool_t::script_steps() const
 {
 	return is_scripted() ? script_api::coordinate_transform_t::get_rotation() : 0;
