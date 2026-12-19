@@ -2038,6 +2038,15 @@ ribi_t::ribi grund_t::get_weg_ribi_unmasked(waytype_t typ) const
 }
 
 
+bool grund_t::slope_carries(waytype_t wt, ribi_t::ribi ribi) const
+{
+	if (const weg_t* existing = get_weg(wt)) {
+		ribi |= existing->get_ribi_unmasked();
+	}
+	return slope_allows_ribi(get_weg_hang(), ribi);
+}
+
+
 /**
 * If there's a depot here, return this
 */

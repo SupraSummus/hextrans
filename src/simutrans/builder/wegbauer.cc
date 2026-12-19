@@ -512,24 +512,11 @@ bool way_builder_t::validate_route_slopes() const
 	for (uint32 i = 0; i < route.get_count(); i++) {
 		if (terraform_index.is_contained(i)) continue;
 		const grund_t* gr = welt->lookup(route[i]);
-		if (gr  &&  !slope_carries(gr, route.get_short_ribi(i))) {
+		if (gr  &&  !gr->slope_carries(desc->get_wtyp(), route.get_short_ribi(i))) {
 			return false;
 		}
 	}
 	return true;
-}
-
-
-bool way_builder_t::slope_carries(const grund_t *gr, ribi_t::ribi ribi) const
-{
-	const slope_t::type sl = gr->get_weg_hang();
-	if (sl == slope_t::flat) {
-		return true;
-	}
-	if (const weg_t* existing = gr->get_weg(desc->get_wtyp())) {
-		ribi |= existing->get_ribi_unmasked();
-	}
-	return slope_allows_ribi(sl, ribi);
 }
 
 
@@ -1930,10 +1917,10 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 			// leave no tile on a slope that validate_route_slopes() would refuse
 			if (bautyp != river) {
 				const ribi_t::ribi here = short_ribi(gr, to) | (tmp->parent ? short_ribi(gr, tmp->parent->gr) : (ribi_t::ribi)ribi_t::none);
-				if (!(tmp->count & terraform)  &&  !slope_carries(gr, here)) {
+				if (!(tmp->count & terraform)  &&  !gr->slope_carries(desc->get_wtyp(), here)) {
 					continue;
 				}
-				if (!(r.flag & terraform)  &&  ziel.is_contained(to->get_pos())  &&  !slope_carries(to, short_ribi(to, gr))) {
+				if (!(r.flag & terraform)  &&  ziel.is_contained(to->get_pos())  &&  !to->slope_carries(desc->get_wtyp(), short_ribi(to, gr))) {
 					continue;
 				}
 			}
