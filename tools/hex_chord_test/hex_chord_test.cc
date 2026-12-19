@@ -145,6 +145,63 @@ static void test_lengths()
 }
 
 
+// A point of the ground at axial k, in tile pitches.
+static vec on_ground(koord k)
+{
+	return { k.x * std::sqrt(3.0) / 2, k.x / 2.0 + k.y };
+}
+
+// The point d pitches from the end of the edge towards e that it shares
+// with the edge towards f, the centroid of the tile and the two neighbours.
+static vec from_corner(koord e, koord f, double d)
+{
+	const vec g_e = on_ground(e), g_f = on_ground(f);
+	const vec corner = { (g_e.x + g_f.x) / 3, (g_e.y + g_f.y) / 3 };
+	const vec to_middle = { g_e.x / 2 - corner.x, g_e.y / 2 - corner.y };
+	const double k = d / len(to_middle);
+	return { corner.x + k * to_middle.x, corner.y + k * to_middle.y };
+}
+
+
+// A pedestrian turning between two edges that are not opposite cuts the
+// corner between the points the inset from their inner ends, and is drawn
+// on the middle of the chord through the tile: where the cut projects onto it.
+static void test_sidewalk_corner()
+{
+	const int n = 6;
+	for (int i = 0; i < n; i++) {
+		for (int k = 1; k < n; k++) {
+			if (k == n / 2) {
+				continue;
+			}
+			// the inner side is the way round the tile with fewer edges
+			const int side = k < n / 2 ? 1 : -1;
+			const int j = (i + k) % n;
+			const koord in = koord::neighbours[i], out = koord::neighbours[j];
+			const koord inner_in = koord::neighbours[(i + side + n) % n];
+			const koord inner_out = koord::neighbours[(j - side + n) % n];
+			const koord span = chord_span(in, out);
+			const vec m_in = { on_ground(in).x / 2, on_ground(in).y / 2 };
+			const vec m_out = { on_ground(out).x / 2, on_ground(out).y / 2 };
+			const vec chord = { m_out.x - m_in.x, m_out.y - m_in.y };
+			for (uint16 inset = 0; inset <= STEPS_PER_TILE_EDGE / 2; inset++) {
+				const double d = (double)inset / VEHICLE_STEPS_PER_TILE;
+				const vec a = from_corner(in, inner_in, d), b = from_corner(out, inner_out, d);
+				const double want = len({ b.x - a.x, b.y - a.y }) * VEHICLE_STEPS_PER_TILE;
+				const uint16 steps = sidewalk_corner_steps(span, inset);
+				CHECK(std::fabs(steps - want) < 1.0,
+				      "in (%d,%d) out (%d,%d) inset %u: %u steps, cut %g", in.x, in.y, out.x, out.y, inset, steps, want);
+				const double start = ((a.x - m_in.x) * chord.x + (a.y - m_in.y) * chord.y) / len(chord) * VEHICLE_STEPS_PER_TILE;
+				const double centred = (chord_tile_steps(span) - steps) / 2.0;
+				CHECK(std::fabs(start - centred) < 1.0,
+				      "in (%d,%d) out (%d,%d) inset %u: cut starts %g steps in, centred %g", in.x, in.y, out.x, out.y, inset, start, centred);
+			}
+		}
+	}
+	std::printf("sidewalk corner: OK\n");
+}
+
+
 // The objects with no tile before or after, or that turn back on a tile,
 // cross it straight, centred on the tile.
 static void test_degenerate()
@@ -233,6 +290,7 @@ int main()
 {
 	test_chord_ends();
 	test_lengths();
+	test_sidewalk_corner();
 	test_degenerate();
 	test_inverse_and_rotation();
 	test_left();

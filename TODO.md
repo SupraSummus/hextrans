@@ -416,13 +416,12 @@ The road lane offsets (`driveleft_base_offsets`, `overtaking_base_offsets`)
 are still the square-era table, one row per sprite slot;
 once hex road art fixes where its lanes lie,
 derive them from `chord_left_offset` like the pedestrians' far sidewalk.
-
-A pedestrian turning on its own sidewalk
-crosses the corner in `ped_offset * sqrt(2)` steps (`pedestrian_t::hop`),
-the corner of a square turn.
-On hex the 60° and the 120° turn have corners of different lengths.
-Next move: take the length of the chord between the two sidewalk points
-`ped_offset` in from the entry and exit edges.
+Pedestrians are drawn on a road as wide as the tile pitch:
+the near sidewalk where the square-era art puts it,
+the far one `VEHICLE_STEPS_PER_TILE - 2*ped_offset` to its left.
+`sidewalk_corner_steps` cuts corners on a road as wide as the tile edge.
+Next move: with hex pedestrian art on such a road,
+draw the far sidewalk `STEPS_PER_TILE_EDGE - 2*ped_offset` to the left.
 
 Zoom levels where the tile raster width is not a multiple of 4
 break the hex lattice: `u = W/4` truncates,
