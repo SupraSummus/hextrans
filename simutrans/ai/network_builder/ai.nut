@@ -27,6 +27,8 @@ depot <- null
 loco <- null
 catenary <- null // overhead line, when loco needs one
 wagons <- []
+// distance each train had travelled at the end of last month, by convoy id
+distance <- {}
 
 // Each link is [town key a, town key b], a town key its centre as "x,y".
 persistent.links <- []
@@ -176,21 +178,31 @@ function step()
 	}
 }
 
-// one line a month on how our trains fare, for a soak log to show stalls
+// One line a month on how our trains fare, for a soak log to show stalls.
+// A stuck train is mostly a long link starved on track it shares:
+// with no signals each train reserves its whole route, as upstream does.
+// A frozen one stood all month without waiting for anything: an engine bug.
 function new_month()
 {
-	local moving = 0, waiting = 0, in_depot = 0, no_route = 0, stuck = 0
+	local moving = 0, waiting = 0, in_depot = 0, no_route = 0, stuck = 0, frozen = 0
 	foreach (l in pl.get_line_list()) {
 		foreach (c in l.get_convoy_list()) {
+			local d = c.get_distance_traveled_total()
+			local still = c.id in distance  &&  distance[c.id] == d
+			distance[c.id] <- d
 			if (c.is_in_depot()) in_depot++
 			else if (c.has_no_route()) { no_route++; log("no route: " + l.get_name()) }
 			else if (c.is_stuck()) { stuck++; log("stuck: " + l.get_name()) }
 			else if (c.get_speed() > 0) moving++
+			else if (still  &&  !c.is_waiting()  &&  !c.is_loading()) {
+				frozen++
+				log("frozen: " + l.get_name() + " at " + c.get_pos())
+			}
 			else waiting++
 		}
 	}
 	log("trains moving=" + moving + " waiting=" + waiting + " depot=" + in_depot
-		+ " no_route=" + no_route + " stuck=" + stuck)
+		+ " no_route=" + no_route + " stuck=" + stuck + " frozen=" + frozen)
 }
 
 function new_year()
