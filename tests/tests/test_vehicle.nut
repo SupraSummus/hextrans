@@ -109,8 +109,9 @@ function vehicle_cross_times(road)
 
 	// clean up
 	cnv.destroy(pl)
-	sleep()
-	sleep() // make sure the convoy is destroyed
+	while (cnv.is_valid()) {
+		sleep()
+	}
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, to), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, near), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, from), null)
@@ -240,8 +241,9 @@ function test_vehicle_buses_meet_on_bend()
 		// clean up
 		cnv_a.destroy(pl)
 		cnv_c.destroy(pl)
-		sleep()
-		sleep() // make sure the convoys are destroyed
+		while (cnv_a.is_valid()  ||  cnv_c.is_valid()) {
+			sleep()
+		}
 		ASSERT_EQUAL(command_x(tool_remover).work(pl, stop_a), null)
 		ASSERT_EQUAL(command_x(tool_remover).work(pl, stop_c), null)
 		ASSERT_EQUAL(command_x(tool_remover).work(pl, a), null)
