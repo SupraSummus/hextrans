@@ -3059,6 +3059,65 @@ static void set_bridge_piece_images(zeiger_t* z, const bridge_desc_t* desc, brid
 }
 
 
+/**
+ * The marker in @p marked on the tile at @p pos, a new one if it has none.
+ * A tile shows one piece of a preview:
+ * a ramp or a tunnel portal takes over the way marker on its tile.
+ */
+static zeiger_t* marker_at(slist_tpl<zeiger_t*>& marked, player_t* player, const koord3d& pos)
+{
+	for (zeiger_t* z : marked) {
+		if (z->get_pos() == pos) {
+			return z;
+		}
+	}
+	zeiger_t* z = new zeiger_t(pos, player);
+	world()->lookup(pos)->obj_add(z);
+	marked.insert(z);
+	return z;
+}
+
+
+/**
+ * Marks the bridge from @p start to @p end with its deck at @p height,
+ * as bridge_builder_t::build_bridge builds it:
+ * an end below the deck gets a ramp, an end at its height a way.
+ */
+static void mark_bridge(player_t* player, const bridge_desc_t* desc, const koord3d& start, const koord3d& end, sint8 height, slist_tpl<zeiger_t*>& marked)
+{
+	karte_t* welt = world();
+	const ribi_t::ribi ribi = ribi_type(end - start);
+
+	// the ramp on the end at @p pos, climbing towards the other end
+	auto mark_ramp = [&](const koord3d& pos, const koord3d& other) {
+		if (height <= pos.z) {
+			return;
+		}
+		const slope_t::type slope = welt->lookup(pos)->get_grund_hang();
+		const sint8 rise = height - pos.z;
+		zeiger_t* z = marker_at(marked, player, pos);
+		set_bridge_piece_images(z, desc, desc->get_end(slope, slope, slope ? slope_t::flat : slope_type(ribi_type(other - pos), rise)));
+		z->set_yoff(slope ? -TILE_HEIGHT_STEP * rise : 0);
+		z->mark_image_dirty(z->get_image(), 0);
+	};
+	mark_ramp(start, end);
+	mark_ramp(end, start);
+
+	const koord zv(ribi);
+	for (koord3d pos(start.get_2d() + zv, height); pos.get_2d() != end.get_2d(); pos = pos + zv) {
+		if (!welt->lookup(pos)) {
+			welt->access(pos.get_2d())->boden_hinzufuegen(new monorailboden_t(pos, slope_t::flat));
+		}
+		const grund_t* kb = welt->lookup_kartenboden(pos.get_2d());
+		const bridge_desc_t::img_t img = desc->get_straight(ribi, height - kb->get_pos().z - slope_t::max_diff(kb->get_grund_hang()));
+		zeiger_t* z = marker_at(marked, player, pos);
+		z->set_image(desc->get_background(img, 0));
+		z->set_foreground_image(desc->get_foreground(img, 0));
+		z->mark_image_dirty(z->get_image(), 0);
+	}
+}
+
+
 void tool_build_way_t::mark_tiles(player_t* player, const koord3d& start, const koord3d& end)
 {
 	way_builder_t bauigel(player);
@@ -3079,91 +3138,13 @@ void tool_build_way_t::mark_tiles(player_t* player, const koord3d& start, const 
 		// Set tooltip first (no dummygrounds, if bauigel.calc_casts() is called).
 		win_set_tool_estimate(this, bauigel.get_count(), bauigel.calc_costs());
 
-		// make dummy route from bauigel
+		// make dummy route from bauigel: a way marker on each tile,
+		// then the bridges and tunnels over the markers of their ends
 		for (uint32 j = 0; j < bauigel.get_count(); j++) {
 			koord3d base_pos = bauigel.get_route()[j];
 			grund_t* base_gr = welt->lookup(base_pos);
 			sint8 extra_h = (is_elevated && base_gr) ? base_gr->get_bridge_slope_extra_height() : 0;
 			koord3d pos = base_pos + koord3d(0, 0, offset + extra_h);
-			if (j > 0) {
-				koord3d old_pos = bauigel.get_route()[j - 1];
-				if (koord_distance(pos, old_pos) > 1) {
-					// bridge or tunnel here
-					grund_t* from = welt->lookup(old_pos);
-					// elevates way and bridges ... we leave this for now
-					slope_t::type h = from->get_grund_hang();
-					ribi_t::ribi wr = ribi_type(old_pos-pos);
-					koord zv = koord(wr);
-					if (h == slope_t::flat || ribi_type(h) == wr) {
-						// bridges
-						// we have already put a zeiger here
-						zeiger_t* z = from->find<zeiger_t>();
-						slope_t::type wh = h ? slope_t::flat : slope_type(-zv);
-						set_bridge_piece_images(z, bridge, bridge->get_end(h, h, wh));
-						z->mark_image_dirty(z->get_image(), 0);
-						sint8 z_offset = -slope_t::max_diff(h) * TILE_HEIGHT_STEP;
-						z->set_yoff(z_offset);
-						if (z_offset == 0) {
-							z_offset -= TILE_HEIGHT_STEP;
-						}
-						// now the bridge
-						while(1) {
-							old_pos -= zv;
-							if (old_pos.get_2d() == pos.get_2d()) {
-								break;
-							}
-							// now the other slope
-							grund_t* gr = welt->lookup(old_pos);
-							if (!gr) {
-								gr = new monorailboden_t(old_pos, slope_t::flat);
-								// should only be here when elevated/monorail, therefore will be at height offset above ground
-								welt->access(old_pos.get_2d())->boden_hinzufuegen(gr);
-							}
-							z = new zeiger_t(old_pos, player);
-							z->set_image(bridge->get_background(bridge->get_straight(wr, 1),false));
-							z->set_foreground_image(bridge->get_foreground(bridge->get_straight(wr, 1),false));
-							gr->obj_add(z);
-							marked.insert(z);
-							z->mark_image_dirty(z->get_image(), 0);
-							z->set_yoff(z_offset);
-						}
-						// now the other slope
-						grund_t* to = welt->lookup(pos);
-						if (!to) {
-							to = new monorailboden_t(pos, slope_t::flat);
-							// should only be here when elevated/monorail, therefore will be at height offset above ground
-							to->set_grund_hang(base_gr->get_weg_hang());
-							welt->access(pos.get_2d())->boden_hinzufuegen(to);
-						}
-						h = base_gr->get_grund_hang();
-						z = new zeiger_t(pos, player);
-						wh = h ? slope_t::flat : slope_type(wr);
-						set_bridge_piece_images(z, bridge, bridge->get_end(h, h, wh));
-						to->obj_add(z);
-						marked.insert(z);
-						z->mark_image_dirty(z->get_image(), 0);
-						z->set_yoff(-slope_t::max_diff(h) * TILE_HEIGHT_STEP);
-					}
-					else {
-						// tunnel
-						// we have already put a zeiger here
-						zeiger_t* z = from->find<zeiger_t>();
-						z->set_image(tunnel->get_background_id(h, 0, 0));
-						z->set_foreground_image(tunnel->get_foreground_id(h, 0, 0));
-						z->mark_image_dirty(z->get_image(), 0);
-						// now the other slope
-						h = base_gr->get_grund_hang();
-						z = new zeiger_t(pos, player);
-						z->set_image(tunnel->get_background_id(h, 0, 0));
-						z->set_foreground_image(tunnel->get_foreground_id(h, 0, 0));
-						z->mark_image_dirty(z->get_image(), 0);
-						base_gr->obj_add(z);
-						marked.insert(z);
-						z->mark_image_dirty(z->get_image(), 0);
-					}
-					continue;
-				}
-			}
 			grund_t* gr = welt->lookup(pos);
 			if (!gr) {
 				gr = new monorailboden_t(pos, slope_t::flat);
@@ -3171,24 +3152,42 @@ void tool_build_way_t::mark_tiles(player_t* player, const koord3d& start, const 
 				gr->set_grund_hang(base_gr->get_weg_hang());
 				welt->access(pos.get_2d())->boden_hinzufuegen(gr);
 			}
-			if (gr->is_water()) {
-				continue;
-			}
-			ribi_t::ribi zeige = gr->get_weg_ribi_unmasked(desc->get_wtyp()) | bauigel.get_route().get_ribi(j);
-
 			// do not replace city roads if requested
-			if (keep_city_roads && gr->get_weg(road_wt) && gr->get_weg(road_wt)->hat_gehweg()) {
-				continue;
+			const bool kept = keep_city_roads && gr->get_weg(road_wt) && gr->get_weg(road_wt)->hat_gehweg();
+			if (!gr->is_water()  &&  !kept) {
+				ribi_t::ribi zeige = gr->get_weg_ribi_unmasked(desc->get_wtyp()) | bauigel.get_route().get_ribi(j);
+				zeiger_t* way = new zeiger_t(pos, player);
+				const slope_t::type hang = gr->get_weg_hang();
+				const way_image_slot_t slot = way_image_slot_t::for_way(hang, zeige, false);
+				way->set_image(slot.resolve(desc, false));
+				way->set_yoff(weg_t::calc_render_yoff(hang, slot));
+				gr->obj_add(way);
+				marked.insert(way);
+				way->mark_image_dirty(way->get_image(), 0);
 			}
 
-			zeiger_t* way = new zeiger_t(pos, player);
-			const slope_t::type hang = gr->get_weg_hang();
-			const way_image_slot_t slot = way_image_slot_t::for_way(hang, zeige, false);
-			way->set_image(slot.resolve(desc, false));
-			way->set_yoff(weg_t::calc_render_yoff(hang, slot));
-			gr->obj_add(way);
-			marked.insert(way);
-			way->mark_image_dirty(way->get_image(), 0);
+			if (j == 0  ||  koord_distance(base_pos, bauigel.get_route()[j - 1]) <= 1) {
+				continue;
+			}
+			// a bridge or a tunnel, as way_builder_t::build_tunnel_and_bridges builds it
+			const koord3d from = bauigel.get_route()[j - 1];
+			const slope_t::type h = welt->lookup(from)->get_grund_hang();
+			if (h == slope_t::flat || ribi_type(h) == ribi_type(from - base_pos)) {
+				sint8 height;
+				if (!bridge_builder_t::can_build_bridge(player, from, base_pos, height, bridge)) {
+					mark_bridge(player, bridge, from, base_pos, height, marked);
+				}
+			}
+			else {
+				for (const koord3d& portal : { from, base_pos }) {
+					const slope_t::type sl = welt->lookup(portal)->get_grund_hang();
+					zeiger_t* z = marker_at(marked, player, portal);
+					z->set_image(tunnel->get_background_id(sl, 0, 0));
+					z->set_foreground_image(tunnel->get_foreground_id(sl, 0, 0));
+					z->set_yoff(0);
+					z->mark_image_dirty(z->get_image(), 0);
+				}
+			}
 		}
 	}
 }
@@ -3317,8 +3316,6 @@ void tool_build_bridge_t::rdwr_custom_data(memory_rw_t *packet)
 
 void tool_build_bridge_t::mark_tiles( player_t *player, const koord3d &start, const koord3d &end )
 {
-	const ribi_t::ribi ribi_mark = ribi_type(end-start);
-	const koord zv(ribi_mark);
 	const bridge_desc_t *desc = bridge_builder_t::get_desc(default_param);
 	sint8 bridge_height;
 
@@ -3327,108 +3324,35 @@ void tool_build_bridge_t::mark_tiles( player_t *player, const koord3d &start, co
 		return;
 	}
 
-	sint64 costs = 0;
-	// start
-	grund_t *gr = welt->lookup(start);
+	mark_bridge(player, desc, start, end, bridge_height, marked);
 
-	// get initial height of bridge from start tile
-	// flat -> height is 1 if conversion factor 1, 2 if conversion factor 2
-	// single height -> height is 1
-	// double height -> height is 2
-	const slope_t::type slope = gr->get_weg_hang() ? gr->get_weg_hang() : gr->get_grund_hang();
-	uint8 max_height = slope ?  slope_t::max_diff(slope) : bridge_height-start.z;
-
-	zeiger_t *way = new zeiger_t(start, player );
-	const bridge_desc_t::img_t img0 = desc->get_end( slope, slope, slope ? slope_t::flat : slope_type(zv, max_height) );
-
-	gr->obj_add( way );
-	set_bridge_piece_images( way, desc, img0 );
-
-	if(  gr->get_grund_hang() != 0  ) {
-		way->set_yoff( -TILE_HEIGHT_STEP * max_height );
-	}
-	// eventually we have to remove trees on start tile
-	if (desc->get_waytype() != powerline_wt) {
-		for(  uint8 i=0;  i<gr->obj_count();  i++  ) {
-			obj_t *obj = gr->obj_bei(i);
-			switch(obj->get_typ()) {
-				case obj_t::baum:
-					costs -= welt->get_settings().cst_remove_tree;
-					break;
-				case obj_t::groundobj:
-					costs += ((groundobj_t *)obj)->get_desc()->get_price();
-					break;
-				default: break;
+	// the deck, and on each end a ramp or a way, as for mark_bridge
+	sint64 costs = desc->get_price() * (koord_distance(start, end) - 1);
+	for (const koord3d &pos : { start, end }) {
+		const grund_t *gr = welt->lookup(pos);
+		if (bridge_height > pos.z) {
+			costs += desc->get_price();
+		}
+		else if (desc->get_waytype() == powerline_wt  ? !gr->find<leitung_t>() : !gr->hat_weg(desc->get_waytype())) {
+			costs += way_builder_t::weg_search(desc->get_waytype(), desc->get_topspeed(), welt->get_timeline_year_month(), type_flat)->get_price();
+		}
+		// eventually we have to remove trees
+		if (desc->get_waytype() != powerline_wt) {
+			for(  uint8 i=0;  i<gr->obj_count();  i++  ) {
+				obj_t *obj = gr->obj_bei(i);
+				switch(obj->get_typ()) {
+					case obj_t::baum:
+						costs -= welt->get_settings().cst_remove_tree;
+						break;
+					case obj_t::groundobj:
+						costs += ((groundobj_t *)obj)->get_desc()->get_price();
+						break;
+					default: break;
+				}
 			}
 		}
 	}
-	marked.insert( way );
-	way->mark_image_dirty( way->get_image(), 0 );
-	// loop
-	koord3d pos( start.get_2d()+zv, bridge_height );
-	while (pos.get_2d()!=end.get_2d()) {
-		grund_t *gr = welt->lookup( pos );
-		if( !gr ) {
-			gr = new monorailboden_t(pos, slope_t::flat);
-			gr->set_grund_hang( slope_t::flat );
-			welt->access(pos.get_2d())->boden_hinzufuegen(gr);
-		}
-		zeiger_t *way = new zeiger_t(pos, player );
-		gr->obj_add( way );
-		grund_t *kb = welt->lookup_kartenboden(pos.get_2d());
-		sint16 height = pos.z - kb->get_pos().z;
-		way->set_image(desc->get_background(desc->get_straight(ribi_mark,height-slope_t::max_diff(kb->get_grund_hang())),0));
-		way->set_foreground_image(desc->get_foreground(desc->get_straight(ribi_mark,height-slope_t::max_diff(kb->get_grund_hang())), 0));
-		marked.insert( way );
-		way->mark_image_dirty( way->get_image(), 0 );
-		pos = pos + zv;
-	}
-	costs += desc->get_price() * koord_distance(start, pos);
-	// end
-	gr = welt->lookup(end);
-
-	// get initial height of bridge from start tile
-	// flat -> height is 1 if conversion factor 1, 2 if conversion factor 2
-	// single height -> height is 1
-	// double height -> height is 2
-	const slope_t::type end_slope = gr->get_weg_hang() ? gr->get_weg_hang() : gr->get_grund_hang();
-	const uint8 end_max_height = end_slope ? (is_one_high(end_slope) ? 1 : 2) : (pos.z-end.z);
-
-	if(  gr->ist_karten_boden()  &&  end.z + end_max_height == start.z + max_height  ) {
-		zeiger_t *way = new zeiger_t(end, player );
-		const bridge_desc_t::img_t img1 = desc->get_end( end_slope, end_slope, end_slope ? slope_t::flat : slope_type(-zv, pos.z-end.z) );
-		gr->obj_add( way );
-		set_bridge_piece_images( way, desc, img1 );
-		if(  gr->get_grund_hang() != 0  ) {
-			way->set_yoff( -TILE_HEIGHT_STEP * end_max_height );
-		}
-		marked.insert( way );
-		way->mark_image_dirty( way->get_image(), 0 );
-		costs += desc->get_price();
-	}
-	else {
-		// should be elevated ground
-		if (desc->get_waytype() == powerline_wt  ? !gr->find<leitung_t>() : !gr->hat_weg(desc->get_waytype())) {
-			const way_desc_t *way_desc = way_builder_t::weg_search(desc->get_waytype(), desc->get_topspeed(), welt->get_timeline_year_month(), type_flat);
-			costs += way_desc->get_price();
-		}
-	}
-	// eventually we have to remove trees on end tile
-	if (desc->get_waytype() != powerline_wt) {
-		for(  uint8 i=0;  i<gr->obj_count();  i++  ) {
-			obj_t *obj = gr->obj_bei(i);
-			switch(obj->get_typ()) {
-				case obj_t::baum:
-					costs -= welt->get_settings().cst_remove_tree;
-					break;
-				case obj_t::groundobj:
-					costs += ((groundobj_t *)obj)->get_desc()->get_price();
-					break;
-				default: break;
-			}
-		}
-	}
-	win_set_tool_estimate( this, koord_distance(start, pos)+1, costs );
+	win_set_tool_estimate( this, koord_distance(start, end)+1, costs );
 }
 
 

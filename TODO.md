@@ -230,6 +230,9 @@ listed in `sim-symbols.dat` and `files_large`.
 
 Epic: #371.
 
+Correctness before looks:
+the shore overlays that vanish come first.
+
 The square renderer assumed a 2:1 iso "diamond" lattice everywhere
 (forward + inverse projection, render-loop iteration, visible-tile
 bbox, slope corners, ribi edges, sprite tables, minimap).  Phase A
@@ -251,12 +254,45 @@ for future texture supervision.
 Climate transitions read `surface_t::get_corner_climates`
 in both `recalc_transitions` and `display_boden`;
 the six-bit mask lives on `planquadrat_t`
-(save 124.5: extra byte in `grund_t` for bits 4–5).
-Shore alpha and slope alpha (snowline / climate-corner mixing)
-draw a corner mask as its corner atoms
-(`ground_desc_t::for_each_corner_atom`),
-read from pakset `ShoreTrans` and `SlopeTrans` cells
-that share `LightTexture`'s silhouette.
+(save 124.5: extra byte in `grund_t` for bits 4–5).  Shore alpha and
+slope alpha (snowline / climate-corner mixing) both read pakset
+`(slope, mask)` blocks directly — `ShoreTrans` and `SlopeTrans`
+share `LightTexture`'s silhouette via `hex_synth.silhouette_mask`
+so source and alpha RLE walks stay in lockstep, and
+`init_ground_textures` tripwires both invariants once at startup.
+The snowline path —
+`get_alpha_tile(slope)` derives its mask from the slope's elevated
+corners (`corner_*(slope) > 0`),
+which is an isolated-bit mask on slopes
+with non-edge-union elevated corners (single-corner-up,
+opposite-corners-up, alternating-corners-up — ~41 of 141 valid
+slopes).  `SlopeTrans`'s bake omits isolated-bit masks (they aren't
+realisable for the climate-mixing path), so on those slopes the
+lookup returns `IMG_EMPTY` and the snowline overlay is skipped —
+visible regression vs. the legacy 15-cell square pakset.  Resolve
+either by an engine-side mask derivation that always returns an
+edge-union (e.g. expand each isolated corner by adding one
+neighbour bit) or by baking the snow-only cells separately from
+the climate-keyed table.
+`simgraph16_draw_base_img_alpha` silently skips when either image
+is `IMG_EMPTY`, matching the rezoomed sister and the contract
+`f9b0a072` relied on.
+Drift between the `(slope, water_corners)` combos
+`grund.cc::display_boden` emits and the set `texture_shore/` ships
+is therefore invisible — the overlay just disappears.
+The bake keeps a mask only if every wet corner lies at the tile's base
+and has a wet corner beside it.
+A lake rim breaks both:
+a tile whose base lies below the lake's level
+meets the lake at its raised corners,
+and where the two corners of the shared edge lie at different heights
+only the one at the lake's level is wet.
+Generated maps have a handful of such tiles each,
+all with the lake above the base.
+A tripwire in `grund.cc` would fire on that terrain, so it is no fix.
+Next move: in `texture_shore/build_pakset.py`,
+bake every mask whose wet corners lie at one height of the slope,
+whichever height, single wet corners included.
 Deep water still pairs with the pakset `Water` animation block as
 below; on-slope water and snow now use LightTexture-derived shapes.
 
@@ -747,20 +783,6 @@ hextrans-pak128 sets `minimum_building_desity = 33`, a value for the box,
 so its towns grow larger, as pak64's do
 (`tools/city_anisotropy.py --run` at pop 7000: 130 tiles at 33, 93 at 44).
 Next move: set 44 in `pak128.prototype/config/cityrules.tab`.
-
-Descriptor visuals.
-The bridge branch of `tool_build_way_t::mark_tiles` previews every ramp
-with the single-height slope (`wh`) and every deck one level up,
-although `way_builder_t` builds delta-2 ramps from flat ground
-where the span needs them.
-Next move: ask `bridge_builder_t::can_build_bridge` for the height of each
-gap in the preview, pass `slope_type(zv, height - z)` as `wh` and
-`-(height - z) * TILE_HEIGHT_STEP` as the deck offset,
-as `tool_build_bridge_t::mark_tiles` now does for its ramps.
-Neither preview is reachable from the script API;
-a test wants a hook in a `script/api/*_test.cc` (like
-`api_schedule_route_test.cc`) that calls `two_click_tool_t::move` twice
-and reads the marker images off the tiles.
 
 GUI views.
 The facing lists are four-way.

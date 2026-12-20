@@ -27,6 +27,10 @@
 
 #include "api.h"
 
+#include <algorithm>
+#include <memory>
+
+#include "../api_class.h"
 #include "../api_function.h"
 #include "../script.h"
 
@@ -36,15 +40,19 @@
 #include "../../dataobj/scenario.h"
 #include "../../descriptor/building_desc.h"
 #include "../../ground/grund.h"
+#include "../../obj/simobj.h"
 #include "../../player/ai.h"
 #include "../../player/ai_passenger.h"
 #include "../../player/ai_scripted.h"
 #include "../../player/simplay.h"
 #include "../../simconst.h"
 #include "../../simhalt.h"
+#include "../../tool/simmenu.h"
+#include "../../tpl/vector_tpl.h"
 #include "../../utils/cbuffer.h"
 #include "../../utils/plainstring.h"
 #include "../../world/simcity.h"
+#include "../../world/simplan.h"
 #include "../../world/simworld.h"
 
 /// env_t::server is a read-only reference onto this
@@ -458,6 +466,59 @@ static SQInteger aitest_terrain_faults(HSQUIRRELVM vm)
 
 
 /**
+ * The markers of player @p nr that the two-click tool @p id with @p default_param
+ * lays while it is dragged from @p start to @p end, as " x,y,level;" for each,
+ * row by row as the script sees the map; level is the height the marker is drawn at.
+ * The markers are gone again when it returns.
+ */
+static SQInteger aitest_tool_preview(HSQUIRRELVM vm)
+{
+	const uint8 nr = param<uint8>::get(vm, 2);
+	player_t* player = nr < MAX_PLAYER_COUNT ? welt->get_player(nr) : NULL;
+	std::unique_ptr<tool_t> tool(create_tool(param<uint16>::get(vm, 3)));
+	if (player == NULL  ||  dynamic_cast<two_click_tool_t*>(tool.get()) == NULL) {
+		return sq_raise_error(vm, "aitest_tool_preview: no such player or two-click tool");
+	}
+	const plainstring default_param = param<plainstring>::get(vm, 4);
+	tool->set_default_param(default_param);
+	tool->init(player);
+	tool->move(player, 1, param<koord3d>::get(vm, 5));
+	tool->move(player, 1, param<koord3d>::get(vm, 6));
+
+	vector_tpl<koord3d> markers;
+	for (sint16 y = 0; y < welt->get_size().y; y++) {
+		for (sint16 x = 0; x < welt->get_size().x; x++) {
+			const planquadrat_t* plan = welt->access(koord(x, y));
+			if (plan == NULL) {
+				continue;
+			}
+			for (uint8 b = 0; b < plan->get_boden_count(); b++) {
+				const grund_t* gr = plan->get_boden_bei(b);
+				for (uint8 i = 0; i < gr->obj_count(); i++) {
+					const obj_t* obj = gr->obj_bei(i);
+					if (obj->get_typ() == obj_t::zeiger  &&  obj->get_owner_nr() == nr) {
+						koord sq(x, y);
+						coordinate_transform_t::koord_w2sq(sq);
+						markers.append(koord3d(sq, gr->get_pos().z - obj->get_yoff() / TILE_HEIGHT_STEP));
+					}
+				}
+			}
+		}
+	}
+	tool->exit(player);
+
+	std::sort(markers.begin(), markers.end(), [](const koord3d& a, const koord3d& b) {
+		return a.y != b.y ? a.y < b.y : a.x != b.x ? a.x < b.x : a.z < b.z;
+	});
+	cbuffer_t out;
+	for (const koord3d& m : markers) {
+		out.printf(" %d,%d,%d;", m.x, m.y, m.z);
+	}
+	return param<plainstring>::push(vm, plainstring(out.get_str()));
+}
+
+
+/**
  * Test access to ai_passenger_t, whose airport builder is private.  It builds
  * its road to town for the bus the AI picks when it starts its first route.
  */
@@ -537,4 +598,5 @@ void export_ai_test(HSQUIRRELVM vm, bool scenario)
 	register_function(vm, aitest_set_water_hgt,     "aitest_set_water_hgt",     3, "..i");
 	register_function(vm, aitest_flatten_tile,      "aitest_flatten_tile",      3, "..i");
 	register_function(vm, aitest_terrain_faults,    "aitest_terrain_faults",    3, "...");
+	register_function(vm, aitest_tool_preview,      "aitest_tool_preview",      6, ".iis..");
 }
