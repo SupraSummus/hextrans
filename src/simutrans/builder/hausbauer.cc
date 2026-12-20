@@ -662,101 +662,77 @@ ribi_t::ribi hausbauer_t::get_facing_ribi(const grund_t* gr, const building_tile
 }
 
 
+/// The building at @p pos, or on a bridge end one or two levels lower
+/// whose way rises to @p pos, or else the stop on another level there.
+static gebaeude_t *platform_neighbour(karte_t *welt, koord3d pos)
+{
+	grund_t *gr = welt->lookup( pos );
+	for(  sint8 dz = 1;  !gr  &&  dz <= 2;  dz++  ) {
+		grund_t *below = welt->lookup( pos - koord3d( 0, 0, dz ) );
+		if(  below  &&  below->get_weg_yoff()/TILE_HEIGHT_STEP == dz  ) {
+			gr = below;
+		}
+	}
+	if(  !gr  ) {
+		return NULL;
+	}
+	if(  gebaeude_t *gb = gr->find<gebaeude_t>()  ) {
+		return gb;
+	}
+	const planquadrat_t *pl = welt->access( pos.get_2d() );
+	for(  uint8 i = 0;  i < pl->get_boden_count();  i++  ) {
+		const grund_t *level = pl->get_boden_bei( i );
+		if(  level->is_halt()  &&  level->get_halt().is_bound()  ) {
+			return level->find<gebaeude_t>();
+		}
+	}
+	return NULL;
+}
+
+
+uint8 hausbauer_t::join_platform(koord3d pos, const building_desc_t *desc, ribi_t::ribi facing, bool join)
+{
+	uint8 open = 6;
+	const grund_t *here = welt->lookup( pos );
+	if(  !here  ) {
+		return open;
+	}
+	const sint8 offset = here->get_weg_yoff()/TILE_HEIGHT_STEP;
+	for(  uint8 i = 0;  i < 6;  i++  ) {
+		const ribi_t::ribi edge = ribi_t::nesw[i];
+		const uint8 mine = desc->get_platform_end( facing, edge );
+		if(  mine == 0  ) {
+			continue;
+		}
+		gebaeude_t *gb = platform_neighbour( welt, pos + koord3d( koord::neighbours[i], offset ) );
+		if(  !gb  ||  !gb->get_tile()->get_desc()->is_transport_building()  ) {
+			continue;
+		}
+		// two platforms meet end to end, the one's 2 at the other's 4
+		const building_desc_t *nd = gb->get_tile()->get_desc();
+		const uint8 theirs = 6 ^ mine;
+		if(  nd->get_platform_end( gb->get_facing(), ribi_t::backward( edge ) ) != theirs  ) {
+			continue;
+		}
+		open &= ~mine;
+		if(  nd->has_platform_ends()  ) {
+			const uint8 layout = gb->get_tile()->get_layout();
+			const uint8 ends = join ? nd->get_platform_ends( layout ) & ~theirs : nd->get_platform_ends( layout ) | theirs;
+			const koord xy = gb->get_offset();
+			gb->set_tile( nd->get_tile( nd->with_platform_ends( layout, ends ), xy.x, xy.y ), false );
+		}
+	}
+	return open;
+}
+
+
 gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d pos, int built_layout, const building_desc_t *desc, void *param)
 {
 	uint8 corner_layout = 6; // assume single building (for platform ends)
 	const ribi_t::ribi facing = get_facing_ribi(welt->lookup(pos), desc->get_tile(desc->adjust_layout(built_layout) % desc->get_all_layouts(), 0, 0));
 
-	// adjust layout of neighbouring building
 	if(desc->is_transport_building()  &&  desc->get_all_layouts()>1) {
-
-		// the platform runs along the axis of the way
-		const ribi_t::ribi axis = ribi_t::doubles(facing);
-		const koord far_step  = koord::step(axis & ribi_t::lower_half); // S, SE or SW
-		const koord near_step = koord::step(axis & ribi_t::upper_half); // N, NW or NE
-
-		// joined towards S, SE or SW?
-		sint8 offset = welt->lookup( pos )->get_weg_yoff()/TILE_HEIGHT_STEP;
-		koord3d checkpos = pos+koord3d( far_step, offset);
-		grund_t * gr = welt->lookup( checkpos );
-
-		if(!gr) {
-			// check whether bridge end tile
-			grund_t * gr_tmp = welt->lookup( pos+koord3d( far_step,offset - 1) );
-			if(gr_tmp && gr_tmp->get_weg_yoff()/TILE_HEIGHT_STEP == 1) {
-				gr = gr_tmp;
-			}
-			else {
-				gr_tmp = welt->lookup( pos+koord3d( far_step,offset - 2) );
-				if(gr_tmp && gr_tmp->get_weg_yoff()/TILE_HEIGHT_STEP == 2) {
-					gr = gr_tmp;
-				}
-			}
-		}
-
-		if(gr) {
-			gebaeude_t* gb = gr->find<gebaeude_t>();
-			if(gb==NULL) {
-				// no building on same level, check other levels
-				const planquadrat_t *pl = welt->access(checkpos.get_2d());
-				if (pl) {
-					for(  uint8 i=0;  i<pl->get_boden_count();  i++  ) {
-						gr = pl->get_boden_bei(i);
-						if(gr->is_halt() && gr->get_halt().is_bound() ) {
-							break;
-						}
-					}
-				}
-				gb = gr->find<gebaeude_t>();
-			}
-			if(  gb  &&  gb->get_tile()->get_desc()->is_transport_building()  ) {
-				corner_layout &= ~2; // close our S, SE or SW end
-				if(gb->get_tile()->get_desc()->has_platform_ends()) {
-					koord xy = gb->get_offset();
-					uint8 layoutbase = gb->get_tile()->get_layout();
-
-					if(ribi_t::doubles(gb->get_facing()) == axis) {
-						// and the neighbour's N, NW or NE end
-						const building_desc_t *nd = gb->get_tile()->get_desc();
-						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) & ~4);
-						gb->set_tile( nd->get_tile(layoutbase, xy.x, xy.y), false );
-					}
-				}
-			}
-		}
-
-		// joined towards N, NW or NE?
-		gr = welt->lookup( pos+koord3d( near_step, offset) );
-		if(!gr) {
-			// check whether bridge end tile
-			grund_t * gr_tmp = welt->lookup( pos+koord3d( near_step,offset - 1) );
-			if(gr_tmp && gr_tmp->get_weg_yoff()/TILE_HEIGHT_STEP == 1) {
-				gr = gr_tmp;
-			}
-			else {
-				gr_tmp = welt->lookup( pos+koord3d( near_step,offset - 2) );
-				if(gr_tmp && gr_tmp->get_weg_yoff()/TILE_HEIGHT_STEP == 2) {
-					gr = gr_tmp;
-				}
-			}
-		}
-		if(gr) {
-			gebaeude_t* gb = gr->find<gebaeude_t>();
-			if(gb  &&  gb->get_tile()->get_desc()->is_transport_building()) {
-				corner_layout &= ~4; // close our N, NW or NE end
-
-				if(gb->get_tile()->get_desc()->has_platform_ends()) {
-					koord xy = gb->get_offset();
-					uint8 layoutbase = gb->get_tile()->get_layout();
-					if(ribi_t::doubles(gb->get_facing()) == axis) {
-						// and the neighbour's S, SE or SW end
-						const building_desc_t *nd = gb->get_tile()->get_desc();
-						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) & ~2);
-						gb->set_tile( nd->get_tile(layoutbase, xy.x, xy.y), false );
-					}
-				}
-			}
-		}
+		corner_layout = join_platform(pos, desc, facing, true);
 	}
 
 	// adjust layouts of the new building

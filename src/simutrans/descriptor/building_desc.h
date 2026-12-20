@@ -465,13 +465,15 @@ public:
 	/// less the ends it lacks; NE and SW fold onto N and S.
 	uint8 get_dock_layout(ribi_t::ribi water, uint8 ends) const;
 
-	/// The axis along which the platform of a stop in @p layout, facing
-	/// @p facing, joins its neighbours: the way's, or for a dock with
-	/// has_dock_layouts() the axis its images name.
-	ribi_t::ribi get_platform_axis(uint8 layout, ribi_t::ribi facing) const;
+	/// The end, 2 or 4, of the platform of a stop facing @p facing
+	/// that lies across its @p edge, or 0 for none.
+	/// A stop's platform runs along its way, 2 towards S, SE or SW.
+	/// A dock's runs along the shore, which may leave it by either edge
+	/// on each side of the water, 4 clockwise of it.
+	uint8 get_platform_end(ribi_t::ribi facing, ribi_t::ribi edge) const;
 
-	/// The open platform ends a through stop's @p layout shows: 2 for the
-	/// end towards S, SE or SW, 4 towards N, NW or NE, both for a lone tile.
+	/// The open platform ends @p layout shows (get_platform_end),
+	/// both for a lone tile.
 	uint8 get_platform_ends(uint8 layout) const;
 
 	/// @p layout showing the platform ends @p ends (2 and 4 as above).

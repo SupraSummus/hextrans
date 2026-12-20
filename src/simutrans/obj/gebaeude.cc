@@ -1101,63 +1101,8 @@ void gebaeude_t::cleanup(player_t *player)
 
 	// may need to update next buildings, in the case of start, middle, end buildings (only for stations for now)
 	if(tile->get_desc()->get_all_layouts()>1  &&  tile->get_desc()->is_transport_building()) {
-
-		// realign surrounding buildings...
-
-		// the neighbours along the axis get their ends facing us back
-		grund_t * gr = welt->lookup( get_pos() );
-		if(gr) {
-			// the platform runs along the axis of the way
-			const ribi_t::ribi axis = tile->get_desc()->get_platform_axis(tile->get_layout(), facing);
-			const koord far_step  = koord::step(axis & ribi_t::lower_half); // S, SE or SW
-			const koord near_step = koord::step(axis & ribi_t::upper_half); // N, NW or NE
-
-			sint8 offset = gr->get_weg_yoff()/TILE_HEIGHT_STEP;
-			gr = welt->lookup( get_pos()+koord3d( far_step, offset) );
-			if(!gr) {
-				// check whether bridge end tile
-				grund_t * gr_tmp = welt->lookup( get_pos()+koord3d( far_step,offset - 1) );
-				if(gr_tmp && gr_tmp->get_weg_yoff()/TILE_HEIGHT_STEP == 1) {
-					gr = gr_tmp;
-				}
-			}
-			if(gr) {
-				gebaeude_t* gb = gr->find<gebaeude_t>();
-				if(gb  &&  gb->get_tile()->get_desc()->has_platform_ends()) {
-					koord xy = gb->get_offset();
-					uint8 layoutbase = gb->get_tile()->get_layout();
-					if(gb->get_tile()->get_desc()->get_platform_axis(layoutbase, gb->get_facing()) == axis) {
-						// the S, SE or SW neighbour's N, NW or NE end
-						const building_desc_t *nd = gb->get_tile()->get_desc();
-						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) | 4);
-						gb->set_tile( nd->get_tile(layoutbase, xy.x, xy.y), false );
-					}
-				}
-			}
-
-			// and the other way
-			gr = welt->lookup( get_pos()+koord3d( near_step, offset) );
-			if(!gr) {
-				// check whether bridge end tile
-				grund_t * gr_tmp = welt->lookup( get_pos()+koord3d( near_step,offset - 1) );
-				if(gr_tmp && gr_tmp->get_weg_yoff()/TILE_HEIGHT_STEP == 1) {
-					gr = gr_tmp;
-				}
-			}
-			if(gr) {
-				gebaeude_t* gb = gr->find<gebaeude_t>();
-				if(gb  &&  gb->get_tile()->get_desc()->has_platform_ends()) {
-					koord xy = gb->get_offset();
-					uint8 layoutbase = gb->get_tile()->get_layout();
-					if(gb->get_tile()->get_desc()->get_platform_axis(layoutbase, gb->get_facing()) == axis) {
-						// the N, NW or NE neighbour's S, SE or SW end
-						const building_desc_t *nd = gb->get_tile()->get_desc();
-						layoutbase = nd->with_platform_ends(layoutbase, nd->get_platform_ends(layoutbase) | 2);
-						gb->set_tile( nd->get_tile(layoutbase, xy.x, xy.y), false );
-					}
-				}
-			}
-		}
+		// the neighbours get their ends facing us back
+		hausbauer_t::join_platform( get_pos(), tile->get_desc(), facing, false );
 	}
 
 	mark_images_dirty();

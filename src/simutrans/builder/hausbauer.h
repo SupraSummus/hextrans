@@ -182,6 +182,15 @@ public:
 	static gebaeude_t* build_station_extension_depot(player_t* player, koord3d pos, int layout, const building_desc_t* desc, void* param = NULL);
 
 	/**
+	 * Joins the platform of a stop of @p desc facing @p facing at @p pos
+	 * to the stops beside it, closing the ends of theirs that meet it,
+	 * or with @p join false opens those ends again.
+	 * @returns the ends of its own that no stop beside it closes
+	 * (building_desc_t::get_platform_end)
+	 */
+	static uint8 join_platform(koord3d pos, const building_desc_t *desc, ribi_t::ribi facing, bool join);
+
+	/**
 	 * The gebaeude_t::get_facing of a building built from @p tile on @p gr.
 	 * For a stop or depot the ways on @p gr tell, as they told the tool the
 	 * layout: its single exit for a terminal, the axis for a through one.

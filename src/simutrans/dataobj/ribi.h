@@ -611,8 +611,8 @@ public:
 	}
 
 	/// Rotate a ribi to the "perpendicular axis" of @p x — the axis
-	/// used by square-era broad-tunnel side tiles, the dock shore,
-	/// and similar concepts that asked "what's 90° off this direction?".
+	/// used by square-era broad-tunnel side tiles, which asked
+	/// "what's 90° off this direction?".
 	///
 	/// Flat-top hex has no 90° axis relation; there are 3 hex axes
 	/// (N-S, NE-SW, NW-SE) at 60° spacing.  Stubbed as `rotate60`:
