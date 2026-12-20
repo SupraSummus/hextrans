@@ -2213,7 +2213,7 @@ void karte_t::set_tool_api( tool_t *tool_in, player_t *player, bool& suspended)
 		dbg->warning("karte_t::set_tool", "Ignored tool %s during loading.", tool_in->get_name() );
 		return;
 	}
-	bool needs_check = !tool_in->no_check();
+	bool needs_check = !tool_in->no_check()  &&  !tool_in->is_enforce_local_work();
 	// check for scenario conditions
 	if(  needs_check  &&  !scenario->is_tool_allowed(player, tool_in->get_id(), tool_in->get_waytype(), tool_in->get_default_param())  ) {
 		return;
@@ -2227,7 +2227,7 @@ void karte_t::set_tool_api( tool_t *tool_in, player_t *player, bool& suspended)
 		return;
 	}
 	tool_in->flags |= (event_get_last_control_shift() ^ tool_t::control_invert);
-	if(!env_t::networkmode  ||  tool_in->is_local_execution()  ||  tool_in->is_init_keeps_game_state()  ) {
+	if(!env_t::networkmode  ||  tool_in->is_enforce_local_work()  ||  tool_in->is_init_keeps_game_state()  ) {
 
 		if (tool_in->is_init_keeps_game_state()  ||  (get_random_mode() & INTERACTIVE_RANDOM) == 0) {
 			// network safe or not during sync_step: call directly
