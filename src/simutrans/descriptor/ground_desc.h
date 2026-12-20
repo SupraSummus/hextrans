@@ -86,7 +86,8 @@ public:
 	 * every edge with both its corners in the mask,
 	 * and every corner with neither neighbour in it.
 	 * ShoreTrans and SlopeTrans hold a cell per atom
-	 * (`hex_synth.corner_atoms` in the pakset).
+	 * (`hex_synth.corner_atoms` in the pakset),
+	 * 12 a slope where a cell per mask would take 63.
 	 * Their alpha is all or nothing, so where atoms overlap,
 	 * drawing a pixel twice changes nothing.
 	 */
@@ -100,7 +101,7 @@ public:
 			if(  (corners & here)  &&  (corners & next)  ) {
 				draw( (uint8)(here | next) );
 			}
-			else if(  (corners & here)  &&  !(corners & prev)  ) {
+			if(  (corners & here)  &&  !(corners & (prev | next))  ) {
 				draw( here );
 			}
 		}
