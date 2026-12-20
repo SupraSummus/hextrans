@@ -523,6 +523,12 @@ the way `koord_hex.cc` came out of `koord.cc`.
 
 Real-game GUI play is not testable in this environment;
 flag assumptions that depend on a human at the keyboard.
+What the game draws can be looked at, though:
+`tools/ai_soak.py --exe <engine> --pak pak128 --shots N`
+saves screenshots from a virtual display,
+with an engine configured with `-DSIMUTRANS_BACKEND=sdl2`
+and the nightly zip that `tools/run-hextrans-pak128-nightly.sh` fetches
+unpacked into `simutrans/`.
 
 Claude Code on the web checks out a shallow clone — `git log` only
 reaches back a handful of commits and `git blame` on older lines
