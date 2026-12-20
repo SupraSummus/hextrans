@@ -784,22 +784,6 @@ so its towns grow larger, as pak64's do
 (`tools/city_anisotropy.py --run` at pop 7000: 130 tiles at 33, 93 at 44).
 Next move: set 44 in `pak128.prototype/config/cityrules.tab`.
 
-Back-wall redraw sets.
-`grund_t::recalc_back_wall_dependants` redraws the SE, S and SW tiles
-after a height or building change,
-the tiles that read it as their NW, N and NE neighbour
-in `calc_back_image`,
-and the terraform, building and city sites call it.
-What is left is the hide test in `calc_back_image` that sets `draw_as_obj`.
-It still steps along the square back diagonal
-(`testdir` and `koord(step, step)`, up to `MAXIMUM_HIDE_TEST_DISTANCE`),
-which runs up and to the left on the hex screen,
-so the tiles it reads are not the tiles the helper redraws.
-Next move: step the hide test straight up the screen
-(`koord(0, -1)` per step, see `display/hex_proj.h`)
-and add the tiles that read a tile that way to the helper,
-reading both from one table as the wall table does for the walls.
-
 Descriptor visuals.
 The bridge branch of `tool_build_way_t::mark_tiles` previews every ramp
 with the single-height slope (`wh`) and every deck one level up,

@@ -64,7 +64,7 @@
 #include "../obj/way/strasse.h"
 #include "../obj/way/weg.h"
 
-#include "back_image_decode.h"
+#include "back_wall_geometry.h"
 #include "fundament.h"
 #include "grund.h"
 #include "tunnelboden.h"
@@ -689,37 +689,18 @@ image_id grund_t::get_back_image(uint8 wall) const
 }
 
 
-// HEX-PORT: per-back-wall geometry shared by `calc_back_image` and
-// `display_boden`.  Under flat-top hex the 3 screen-up neighbours
-// (NW, N, NE) each share an edge with this tile.  For each wall this
-// table records:
-//   * `nbr`        — the neighbour's axial offset
-//   * `nbr_ribi`   — the matching ribi bit (used by the fence-on-bridge
-//                    bypass to ask whether a way runs in that direction)
-//   * `this_a/b`   — this tile's two corners along the shared edge
-//                    (screen-left endpoint first, screen-right second)
-//   * `nbr_a/b`    — the same two world vertices named on the neighbour
-//                    tile (each shared hex vertex has 3 (tile, corner)
-//                    owners; pick the one whose tile is the neighbour
-//                    — see `vertex_owners()` in `dataobj/koord_hex.cc`).
-struct back_wall_geometry_t {
-	koord nbr;
-	ribi_t::ribi nbr_ribi;
-	hex_corner_t::type this_a, this_b, nbr_a, nbr_b;
-};
-static const back_wall_geometry_t back_wall_geometry[grund_t::BACK_WALL_COUNT] = {
-	{ koord(-1,  0), ribi_t::northwest, hex_corner_t::W,  hex_corner_t::NW, hex_corner_t::SE, hex_corner_t::E  }, // wall 0: NW edge
-	{ koord( 0, -1), ribi_t::north,     hex_corner_t::NW, hex_corner_t::NE, hex_corner_t::SW, hex_corner_t::SE }, // wall 1: N  edge
-	{ koord( 1, -1), ribi_t::northeast, hex_corner_t::NE, hex_corner_t::E,  hex_corner_t::W,  hex_corner_t::SW }, // wall 2: NE edge
-};
+static_assert(back_wall_count == grund_t::BACK_WALL_COUNT, "back_wall_geometry.h");
 
 
 void grund_t::recalc_back_wall_dependants(koord k)
 {
 	for(  const back_wall_geometry_t &g : back_wall_geometry  ) {
-		// the tile that has `k` as its `g.nbr` neighbour
-		if(  grund_t *gr = welt->lookup_kartenboden(k - g.nbr)  ) {
-			gr->calc_image();
+		// the tiles that have `k` as their `g.nbr` neighbour (step 0)
+		// or reach it from there in their hide test
+		for(  sint16 step = 0;  step < MAXIMUM_HIDE_TEST_DISTANCE;  step++  ) {
+			if(  grund_t *gr = welt->lookup_kartenboden(k - g.nbr + koord(0, step))  ) {
+				gr->calc_image();
+			}
 		}
 	}
 }
@@ -951,10 +932,8 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 		(sint16)(wall_corners[3] + wall_corners_add[3]),
 	};
 
-	// now test more tiles behind whether they are hidden by this tile.
-	// Each step shifts by koord(1,1) — screen back-diagonal — so the
-	// per-corner seed picks the back neighbour roughly above that corner.
-	static const koord  testdir[grund_t::BACK_CORNER_COUNT] = { koord(-1,0), koord(-1,-1), koord(0,-1), koord(1,-1) };
+	// now test more tiles behind whether they are hidden by this tile:
+	// up the screen from each back corner, a row further each step
 	for(sint16 step = 0; step<grund_t::MAXIMUM_HIDE_TEST_DISTANCE  &&  !get_flag(draw_as_obj); step ++) {
 		sint16 test[grund_t::BACK_CORNER_COUNT];
 
@@ -962,27 +941,19 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 			test[i] = corners[i] + 1;
 		}
 
-		for(uint i=0; i<grund_t::BACK_CORNER_COUNT; i++) {
-			if(  const grund_t *gr=welt->lookup_kartenboden(k + testdir[i] - koord(step,step))  ) {
-				sint16 h = gr->get_disp_height()*scale_z_step;
+		for(  size_t i=0;  i<grund_t::BACK_WALL_COUNT;  i++  ) {
+			const back_wall_geometry_t &g = back_wall_geometry[i];
+			if(  const grund_t *gr=welt->lookup_kartenboden(k + g.nbr + koord(0, -step))  ) {
+				const sint16 h = gr->get_disp_height()*scale_z_step + step*scale_y_step;
 				slope_t::type s = gr->get_disp_slope();
 				// tile should hide anything in tunnel portal behind (tile not in direction of tunnel)
-				if (step == 0  &&  ((i&1)==0)  &&  s  &&  gr->ist_tunnel()) {
-					if ( ribi_t::reverse_single(ribi_type(s)) != ribi_type(testdir[i])) {
-						s = slope_t::flat;
-					}
+				if (step == 0  &&  s  &&  gr->ist_tunnel()  &&  ribi_t::reverse_single(ribi_type(s)) != g.nbr_ribi) {
+					s = slope_t::flat;
 				}
-				const back_image_wall_floors_t floors = decode_back_image_wall_floors(abs(gr->back_imageid), s, grund_t::WALL_IMAGE_COUNT);
-				const hide_test_contribution_t c = compute_hide_test_contribution(
-					h, s, floors, i, grund_t::BACK_CORNER_COUNT,
-					scale_z_step, scale_y_step, step);
-				if (i>0) {
-					test[i-1] = min(test[i-1], c.left);
-				}
-				test[i] = min(test[i], c.mid);
-				if (i+1<grund_t::BACK_CORNER_COUNT) {
-					test[i+1] = min(test[i+1], c.right);
-				}
+				const sint16 back_image = abs(gr->back_imageid);
+				// wall i runs from back corner i to back corner i+1
+				test[i]   = min(test[i],   hide_test_height(h, s, back_image, grund_t::WALL_IMAGE_COUNT, g.nbr_a, scale_z_step, scale_y_step));
+				test[i+1] = min(test[i+1], hide_test_height(h, s, back_image, grund_t::WALL_IMAGE_COUNT, g.nbr_b, scale_z_step, scale_y_step));
 			}
 		}
 		bool any_hidden = false, all_above = true;
