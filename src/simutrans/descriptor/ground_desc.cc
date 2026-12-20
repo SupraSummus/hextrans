@@ -439,21 +439,19 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 		}
 	}
 
-	// Every slope needs every corner atom (`for_each_corner_atom`),
-	// shaped as its `LightTexture` cell: `draw_alpha` walks the alpha
-	// cell and the source tile in lockstep.
+	// Every atom any mask is drawn as, shaped as its `LightTexture`
+	// cell: `draw_alpha` walks the alpha cell and the source tile in
+	// lockstep.
 	for(  int dslope = 0;  dslope < totalslopes - 1;  dslope++  ) {
 		const image_t* const lightmap = ground_light_map->get_image_ptr( dslope );
 		if(  lightmap == NULL  ) {
 			continue;
 		}
-		for(  uint8 ci = 0;  ci < (uint8)hex_corner_t::count;  ci++  ) {
-			const uint8 here = (uint8)(1u << ci);
-			const uint8 edge = (uint8)(here | (1u << ((ci + 1) % hex_corner_t::count)));
-			check_alpha_cell( transition_water_texture, "ShoreTrans", dslope, here, lightmap );
-			check_alpha_cell( transition_water_texture, "ShoreTrans", dslope, edge, lightmap );
-			check_alpha_cell( transition_slope_texture, "SlopeTrans", dslope, here, lightmap );
-			check_alpha_cell( transition_slope_texture, "SlopeTrans", dslope, edge, lightmap );
+		for(  uint8 corners = 1;  corners < (1u << hex_corner_t::count);  corners++  ) {
+			for_each_corner_atom( corners, [&]( uint8 atom ) {
+				check_alpha_cell( transition_water_texture, "ShoreTrans", dslope, atom, lightmap );
+				check_alpha_cell( transition_slope_texture, "SlopeTrans", dslope, atom, lightmap );
+			} );
 		}
 	}
 
@@ -636,11 +634,11 @@ image_id ground_desc_t::get_alpha_tile(slope_t::type slope, uint8 corners)
 uint8 ground_desc_t::get_snow_corners(slope_t::type slope)
 {
 	// slopes are normalised to `min(ch) == 0`
-	return
-		  ((corner_e (slope) > 0) ? (1 << hex_corner_t::E ) : 0)
-		| ((corner_se(slope) > 0) ? (1 << hex_corner_t::SE) : 0)
-		| ((corner_sw(slope) > 0) ? (1 << hex_corner_t::SW) : 0)
-		| ((corner_w (slope) > 0) ? (1 << hex_corner_t::W ) : 0)
-		| ((corner_nw(slope) > 0) ? (1 << hex_corner_t::NW) : 0)
-		| ((corner_ne(slope) > 0) ? (1 << hex_corner_t::NE) : 0);
+	uint8 corners = 0;
+	for(  uint8 ci = 0;  ci < (uint8)hex_corner_t::count;  ci++  ) {
+		if(  corner_height( slope, (hex_corner_t::type)ci ) > 0  ) {
+			corners |= (uint8)(1u << ci);
+		}
+	}
+	return corners;
 }

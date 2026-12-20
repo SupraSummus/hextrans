@@ -1158,6 +1158,12 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 					gfx->draw_blend( get_image(), xpos, ypos, 0, gfx->palette_lookup(COL_RED) | OUTLINE_FLAG |TRANSPARENT50_FLAG, true, dirty CLIP_NUM_PAR );
 				}
 #endif
+				// `src` over the tile's `corners`, cut by the `alpha` cell of each corner atom
+				const auto draw_corners = [&]( image_id src, image_id (*alpha)(slope_t::type, uint8), uint8 corners, unsigned alpha_flags, bool dirty_src ) {
+					ground_desc_t::for_each_corner_atom( corners, [&]( uint8 atom ) {
+						gfx->draw_alpha( src, alpha( slope, atom ), alpha_flags, xpos, ypos, 0, 0, true, dirty_src CLIP_NUM_PAR );
+					} );
+				};
 				//display climate transitions - only needed if below snowline (snow_transition>0)
 				//need to process whole tile for all heights anyway as water transitions are needed for all heights
 				const planquadrat_t * plan = welt->access( k );
@@ -1185,18 +1191,14 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 									overlay_corners |= (uint8)(1u << ci);
 								}
 							}
-							ground_desc_t::for_each_corner_atom( overlay_corners, [&]( uint8 atom ) {
-								gfx->draw_alpha( ground_desc_t::get_climate_tile( (climate)cl, slope ), ground_desc_t::get_alpha_tile( slope, atom ), ALPHA_GREEN | ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
-							} );
+							draw_corners( ground_desc_t::get_climate_tile( (climate)cl, slope ), ground_desc_t::get_alpha_tile, overlay_corners, ALPHA_GREEN | ALPHA_BLUE, dirty );
 						}
 					}
 					// finally overlay any water transition
 					if(  water_corners  ) {
 						// a flat tile shows the animated sea
 						const image_id water = slope ? ground_desc_t::get_water_tile(slope, wasser_t::stage) : ground_desc_t::sea->get_image(0,wasser_t::stage);
-						ground_desc_t::for_each_corner_atom( water_corners, [&]( uint8 atom ) {
-							gfx->draw_alpha( water, ground_desc_t::get_beach_tile( slope, atom ), ALPHA_RED, xpos, ypos, 0, 0, true, dirty|wasser_t::change_stage CLIP_NUM_PAR );
-						} );
+						draw_corners( water, ground_desc_t::get_beach_tile, water_corners, ALPHA_RED, dirty|wasser_t::change_stage );
 						if(  slope  ) {
 							if(  ground_desc_t::shore  ) {
 								// additional shore image
@@ -1216,16 +1218,12 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 					const uint8 snow_corners = ground_desc_t::get_snow_corners(slope);
 					switch(  snow_transition  ) {
 						case 1: {
-							ground_desc_t::for_each_corner_atom( snow_corners, [&]( uint8 atom ) {
-								gfx->draw_alpha( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile(slope, atom), ALPHA_GREEN | ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
-							} );
+							draw_corners( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_GREEN | ALPHA_BLUE, dirty );
 							break;
 						}
 						case 2: {
 							if(  slope_t::max_diff(slope) > 1  ) {
-								ground_desc_t::for_each_corner_atom( snow_corners, [&]( uint8 atom ) {
-									gfx->draw_alpha( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile(slope, atom), ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
-								} );
+								draw_corners( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_BLUE, dirty );
 							}
 							break;
 						}
