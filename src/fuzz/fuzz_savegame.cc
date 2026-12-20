@@ -20,10 +20,8 @@
  * with nothing on disk.
  *
  * The game exits on dbg->fatal, and so does this harness, so a fatal is a
- * rejected input and nothing touches the half-built world afterwards.
- * That makes it one input per process: mutate with AFL++, which forks a
- * child per input after the standup when AFL_FUZZER_LOOPCOUNT=1, and
- * replay with libFuzzer one file per run.
+ * rejected input and nothing touches the half-built world afterwards,
+ * which needs one input per process, as tools/fuzz.sh runs every harness.
  */
 
 #include <stddef.h>

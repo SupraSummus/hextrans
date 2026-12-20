@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # Regenerate the well-formed smoke seeds under nettool/ and
 # command_preauth/.  These exist so CI exercises the fuzzer wiring
-# (build + libFuzzer init + dispatch) on every push, even when no real
+# (build + harness init + dispatch) on every push, even when no real
 # crash repro lives in the corpus yet.  They also act as starting
 # points for active mutation campaigns — a campaign that begins from
 # well-formed nwc_* packets reaches the deeper handler surface much
 # faster than one starting from /dev/urandom.  Crash reproducers come
-# from -minimize_crash=1 on actual fuzzer findings, not from this
+# from `tools/fuzz.sh minimize` on actual fuzzer findings, not from this
 # script.  Full corpus-commit policy: documentation/fuzz-corpora.md.
 
 import struct
@@ -242,7 +242,7 @@ def main() -> None:
     )
 
     # Every rdwr_custom_data override, the empty base included, is
-    # reached by at least one seed.  Starting libFuzzer from well-formed
+    # reached by at least one seed.  Starting the fuzzer from well-formed
     # NWC_TOOL packets covering every tool family it can construct
     # short-circuits the wire-format discovery phase and gets the
     # mutator into the per-tool branch logic.

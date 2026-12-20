@@ -3,11 +3,9 @@
 # (see licence.txt)
 #
 
-# Coverage-guided fuzz harnesses.
-#
-# Opt in with -DSIMUTRANS_BUILD_FUZZERS=ON on a clang configure, and
-# enable the sanitizer flags the fuzzer link expects (-fsanitize=fuzzer
-# plus address/undefined).  fuzz_nettool reuses the NETTOOL source
+# Coverage-guided fuzz harnesses, built and run by tools/fuzz.sh
+# (afl-clang-fast links -fsanitize=fuzzer to the AFL++ driver).
+# fuzz_nettool reuses the NETTOOL source
 # subset (parser-only, no karte_t/game-state dependencies).  fuzz_pak
 # inherits the simutrans target's full source list — the descriptor
 # readers self-register via static initialisers, so the type table is
@@ -64,8 +62,8 @@ target_compile_options(fuzz_nettool PRIVATE -fsanitize=fuzzer-no-link)
 # linking the full simutrans source set.  Rather than duplicate the
 # list, we inherit it from the simutrans target (already populated by
 # this point in configure), force the headless backend's compile
-# defines, and skip simsys main() via SIMUTRANS_NO_MAIN so libFuzzer's
-# own main wins at link time.
+# defines, and skip simsys main() via SIMUTRANS_NO_MAIN so the fuzz
+# driver's main wins at link time.
 
 if (NOT SIMUTRANS_BACKEND STREQUAL "none")
 	# fuzz_pak inherits the simutrans target's source set, which under
@@ -154,8 +152,8 @@ if (TARGET svnheader)
 endif ()
 
 # fuzz_command: network *command handling* (post-parse).  Stands the
-# engine up once, then per input builds a world and drives a fuzzed
-# sequence of nwc_tool_t commands through do_command.
+# engine and a world up once, then drives a fuzzed sequence of
+# nwc_tool_t commands through do_command, one input per process.
 add_executable(fuzz_command fuzz_command.cc fuzz_actions.cc fuzz_engine.cc)
 target_link_libraries(fuzz_command PRIVATE fuzz_simutrans)
 

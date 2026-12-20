@@ -4,7 +4,7 @@
  */
 
 /*
- * libFuzzer harness for rotation equivariance:
+ * Fuzz harness for rotation equivariance:
  * the check of tools/rotation_check.py (world/rotation_check.h)
  * on scenes the fuzzer writes.
  *
@@ -13,13 +13,15 @@
  * the harness aborts when the worlds, or what the actions answered,
  * are not rotations of each other.
  *
- * A dbg->fatal reads as a rejected input, as in fuzz_command.cc,
+ * The world is built once, before the input,
+ * and each rotation is played on a copy of it,
+ * one input per process, as tools/fuzz.sh runs every harness.
+ * A dbg->fatal ends the process as a rejected input, as in fuzz_command.cc,
  * which is where a fatal a client reaches is a finding.
  * A click off the map is one:
  * the hexagon turns onto itself, so the click is off it in every rotation.
  *
  * Needs a pakset and base files on disk (fuzz_engine.h).
- * Run with ASAN_OPTIONS=detect_leaks=0, for the reasons fuzz_command.cc gives.
  *
  * With SIMUTRANS_FUZZ_SEEDS set to an absolute directory,
  * the harness writes the scenes of -rotationcheck there as seeds and stops:
@@ -27,12 +29,12 @@
  */
 
 #include <algorithm>
-#include <setjmp.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "fuzz_actions.h"
@@ -69,9 +71,7 @@ static bool is_random_tool(uint16_t tool_id)
 }
 
 
-static karte_t      *welt = NULL;
-static jmp_buf       fuzz_recovery;
-static volatile bool fuzz_in_iteration = false;
+static karte_t *welt = NULL;
 
 
 static void write_seeds(const char *dir)
@@ -91,10 +91,7 @@ static void write_seeds(const char *dir)
 
 static void fuzz_fatal_hook(const char * /*buffer*/)
 {
-	if (fuzz_in_iteration) {
-		longjmp(fuzz_recovery, 1);
-	}
-	// a fatal while standing up has nothing to recover to
+	_exit(0);
 }
 
 
@@ -120,6 +117,7 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 		exit(0);
 	}
 
+	// only after standup, so a misconfigured pak or base dir still aborts
 	log_t::set_fatal_hook(fuzz_fatal_hook);
 	return 0;
 }
@@ -131,20 +129,16 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	if (scene.actions.empty()) {
 		return 0;
 	}
-	fuzz_in_iteration = true;
-	if (setjmp(fuzz_recovery) == 0) {
-		if (rotation_check(welt, { scene }, false) > 0) {
-			for (const tool_action_t &a : scene.actions) {
-				fprintf(stderr, "fuzz_rotation: tool 0x%04x param '%s' corner %d modifiers %d player %d clicks",
-					a.tool_id, a.param.c_str(), (int)a.corner, (int)a.modifiers, (int)a.player);
-				for (koord k : a.clicks) {
-					fprintf(stderr, " %s", k.get_str());
-				}
-				fprintf(stderr, "\n");
+	if (rotation_check(welt, { scene }, false) > 0) {
+		for (const tool_action_t &a : scene.actions) {
+			fprintf(stderr, "fuzz_rotation: tool 0x%04x param '%s' corner %d modifiers %d player %d clicks",
+				a.tool_id, a.param.c_str(), (int)a.corner, (int)a.modifiers, (int)a.player);
+			for (koord k : a.clicks) {
+				fprintf(stderr, " %s", k.get_str());
 			}
-			abort();
+			fprintf(stderr, "\n");
 		}
+		abort();
 	}
-	fuzz_in_iteration = false;
 	return 0;
 }

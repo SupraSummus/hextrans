@@ -4,7 +4,7 @@
  */
 
 /*
- * libFuzzer harness for the .pak descriptor reader.
+ * Fuzz harness for the .pak descriptor reader.
  *
  * Fuzz bytes go in via `fmemopen` and are handed to
  * `pakset_manager_t::load_pak_from_fp` — the same entry the in-game
@@ -15,8 +15,8 @@
  * Defensive `dbg->fatal` sites inside the readers would otherwise
  * abort on bad input and drown real findings under expected aborts;
  * we route them through `log_t::set_fatal_hook` to a C++ exception
- * that unwinds back to the per-iteration recovery point, so they read
- * as input rejection instead.  Throwing (rather than longjmp) runs the
+ * that unwinds back to the harness, so they read as input rejection
+ * instead.  Throwing (rather than longjmp) runs the
  * destructors of stack objects live across the fatal, and the
  * free_all_descriptors() below reclaims the in-flight descriptor a fatal
  * orphaned, so a rejected input stays clean under detect_leaks=1.
@@ -50,7 +50,7 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 	log_t::set_fatal_hook(fuzz_fatal_hook);
 	// Descriptor tracking is compiled in via TRACK_DESCRIPTORS (always set on
 	// this target); obj_desc_t::operator new/delete record every node this
-	// process builds, ready for the per-iteration free_all_descriptors below.
+	// process builds, ready for the free_all_descriptors below.
 	return 0;
 }
 
@@ -71,9 +71,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	}
 
 	// Delete the descriptors this input built (including those orphaned by
-	// a fatal unwinding out of a reader) and drop the load registries, so the
-	// next iteration starts from a clean slate and LeakSanitizer flags only
-	// genuinely new leaks rather than this baseline retention.
+	// a fatal unwinding out of a reader) and drop the load registries, so
+	// LeakSanitizer at exit flags only a leak of the reader itself.
 	pakset_manager_t::free_all_descriptors();
 
 	fclose(fp);

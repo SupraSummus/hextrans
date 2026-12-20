@@ -881,97 +881,34 @@ in builds with ASAN (`__SANITIZE_ADDRESS__`, or `__has_feature` on clang),
 then run the scenario suite and the AI soaks under it
 and fix the use-after-free they turn up.
 
-## Command-handling fuzzer: go fork-based for the real campaign
+## A tunnel portal on a slope its way cannot climb
 
 Epic: #380.
 
-`src/fuzz/fuzz_command.cc` fuzzes network command *handling* (the
-post-parse surface `fuzz_nettool` / `fuzz_command_preauth` don't reach): it stands up one
-real world per input
-and plays a sequence of actions on it as a client does,
-the commands it sends driving `do_command` → `tool->init`/`work`.
+`tool_build_tunnel_t` reaches the assertion of `grund_t::neuen_weg_bauen`
+that a way's slope is one a way can climb,
+from `tunnel_builder_t::build_tunnel_portal`;
+`fuzz_command` found it, and a client's command makes it a server crash.
+Next move: a scenario test with the portal a night's input builds,
+then the slope check of the portal before it builds.
 
-Throwaway benchmarks during bring-up settled the engine question, so
-the numbers live here rather than as code.  Against pak64 (124-4) on a
-32x32 map, in-process per-input world reset runs **~2 execs/sec** at
-full world-gen, **~5** with cities/factories/tourist attractions off
-(`karte_t::init` terrain/climate/grid alloc is the floor), and RSS
-grows ~1.36 MB **per world rebuilt** and never returns.  That growth
-is reset churn, not per-command, so a client streaming commands is not
-a slow-DoS vector; and LeakSanitizer attributes only ~13 KB of it to
-genuine lost pointers (one-time standup + a freed-only-at-shutdown
-translator list) — the rest is reachable freelist/pool retention LSan
-does not flag, so it is not a pluggable leak.  Standing the world up
-once and `fork()`ing per test (kernel COW snapshot) ran **~94
-execs/sec even under ASAN** with parent RSS flat (~20-45× in-process,
-retention gone because each child reclaims its pages on exit).
-
-So a real campaign wants **fork-after-init** (AFL++ fork mode or
-Centipede); the in-process libFuzzer build is the structured-input dev
-surface.
-CI builds it but does not run it yet,
-though a `-runs=0` replay gate would lock in the handler fixes below.
-The `replay-fuzz-corpora` job already sets up what it needs for `fuzz_savegame`:
-pak64 and base files under an absolute `SIMUTRANS_FUZZ_BASE`,
-run with `detect_leaks=0`
-(here because of the incomplete per-world teardown above).
-What is left is a replay line
-and a committed seed corpus under `src/fuzz/corpus/command/`
-(a generator hitting each fixed tool, plus the minimized repros).
-Concrete next steps:
-(1) build it with `afl-clang-fast` and run it with `AFL_FUZZER_LOOPCOUNT=1`,
-as `fuzz_savegame` already does (recipe in `documentation/fuzz-corpora.md`),
-which forks a child per input after standup,
-and re-measure without the ASAN fork tax;
-(2) seed it.
-The `tests/*.nut` scenario scripts already drive real tool sequences;
-encoding some of them with `encode_actions` (`src/fuzz/fuzz_actions.h`),
-as `fuzz_rotation` writes its seeds,
-starts a campaign from built ways, stops and depots.
-(3) give the world land:
-120 of the 1024 tiles of the 32×32 world of the default settings are land,
-so most clicks hit water and every land tool refuses them.
-`map_roughness` 0.9 instead of 0.6 gives 336;
-pick settings in `LLVMFuzzerTestOneInput` that leave most tiles dry.
-Run with `ASAN_OPTIONS=detect_leaks=0`.  The pre-auth surface
-(`init_tool` / `rdwr_custom_data` with attacker `tool_id` before any
-auth check) is covered by `fuzz_command_preauth` and lives in CI.
-
-Harness fidelity caveats worth keeping in mind when reading its findings.
-`SIMUTRANS_FUZZ_BASE` must be an *absolute* path for `-fork` mode: standup
-does a relative `dr_chdir`, so a re-exec'd child (already inside the data
-dir from the parent's chdir) would chdir to a non-existent nested dir and
-fatal — every fork child then aborts during standup and the run reports
-bogus crashes.  The harness sets `env_t::networkmode = true` *after* each
-`welt->init()` (init calls `network_core_shutdown()` which clears it) to
-model the server `do_command` environment — without it the
-`if(!networkmode)` GUI-window branches a real server never runs (e.g.
-`dialog_enlarge_map_t::init`'s map re-gen) fire and dangle a settings
-window across worlds, which surfaces as a `settings_general_stats_t::read`
-use-after-free that is a harness artifact, not a server bug.  Tools that
-re-enter `karte_t::init`/`load`/`stop`/`switch_server` synchronously
-(`TOOL_QUIT`, `TOOL_WORK_WORLD`, `TOOL_LOAD_SCENARIO`) are skipped — see
-`is_world_lifecycle_tool`.
-
-## Harnesses missing from the nightly fuzz campaign
+## Savegame loader findings of the nightly campaign
 
 Epic: #380.
 
-`.github/workflows/fuzz-campaign.yml` mutates `nettool` and `command_preauth`.
-`pak` joins its matrix once a night can pass:
-after the UBSAN batch in "fuzz_pak UBSAN-class reader findings"
-and the table clearing in "TRACK_DESCRIPTORS engine teardown".
-`fuzz_savegame` joins as an entry of its own:
-build with `afl-clang-fast` and run `afl-fuzz`
-as the recipe in `documentation/fuzz-corpora.md` does,
-with AFL's `queue/` kept between nights as the libFuzzer corpora are.
-`fuzz_command` follows the same way
-once it has a committed seed corpus (see "Command-handling fuzzer").
-`rotation` joins once a night can pass,
-after the two-layout station extensions in "Square-grid residue",
-which a campaign finds within a minute;
-its entry installs pak64 and the language files
-and runs with `SIMUTRANS_FUZZ_BASE` and `detect_leaks=0`.
+A save is read from a server by every client that joins,
+and `fuzz_savegame` finds two faults in the loader within minutes.
+`grund_t::rdwr` takes a saved slope as it comes,
+and a tree on the tile then indexes the 4096 slopes of
+`ground_height_at` with it (`baum_t::calc_off`).
+Next move: a fatal for a slope `slope_t::max_slopes` cannot hold,
+as `stadt_t::rdwr` rejects a city off the map,
+with a night's input, minimized, as its reproducer.
+`brueckenboden_t::rdwr` asks `bridge_desc_t::get_straight`
+for the image of a saved bridge way with no direction,
+and its assertion fires.
+Next move: reject a bridge ground whose way has no direction
+in the same way, with its reproducer.
 
 ## Network tool handlers: attacker default_param / pos hardening
 
@@ -997,7 +934,8 @@ reject the non-positional tools that legitimately carry `koord3d::invalid`):
 *Off-map `pos` → NULL ground deref.*  `welt->lookup_kartenboden(pos)` /
 `welt->lookup(pos)` derefed without an `if(gr)` guard in tool `work()`s;
 ~13 of 64 lookup sites in `simtool.cc` already guard, the rest are
-candidates.  Next move: continue the campaign, add `if(!gr) return "";`
+candidates; the night finds `tool_change_water_height_t::work`.
+Next move: continue the campaign, add `if(!gr) return "";`
 per offending site (the pattern the guarded sites already use).
 
 *`default_param` content that is not a length problem.*
@@ -1005,6 +943,14 @@ per offending site (the pattern the guarded sites already use).
 so a parameter with exactly one comma (`"5,nonexistent"`) writes to address 0.
 Next move: move the stray `*p = 0;` into the `if` that assigns `p`
 and add an invalid-parameter test.
+A waytype is read from a parameter by casting `atoi` to `waytype_t`
+in `tool_build_way_t::get_desc`, `tool_wayremover_t::get_waytype`
+and `tool_build_wayobj_t::init` (and in the GUI-only icons and labels),
+and UBSAN reports any number past 255 as a load out of range.
+Next move: one parser beside them that gives `ignore_wt`
+for a number `waytype_t` cannot hold;
+`get_desc` and `tool_build_wayobj_t::init` already refuse `ignore_wt`,
+and `tool_wayremover_t::is_valid_pos` needs the same check.
 
 ## Slope tool on water uses a replaced ground
 
@@ -1017,6 +963,9 @@ call `welt->flatten_tile` to build an underwater hill,
 which can replace the ground of the tile,
 and then call `obj_loesche_alle` on the `gr1` it looked up before;
 UBSAN reports an invalid vptr there.
+The trees of that ground are then recalculated
+on a tile that no longer holds it,
+and `baum_t::recalc_off` finds no ground at their position.
 `fuzz_command` found it; upstream has the same code.
 Fix: look `gr1` up again after `flatten_tile`,
 with a scenario test that sets the slope on water.
@@ -1052,8 +1001,8 @@ spatial OOB *reads* — the xref name fed unterminated into
 legacy `convert_from_old` table with an unchecked uint8 (both fixed,
 seeds `xref_unterminated_name` / `vehicle_legacy_waytype_oob`).  ~700
 inputs remain that trip UBSAN but not ASAN; none corrupt memory, but
-each aborts under CI's `abort_on_error`, so they gate any move to fuzz
-under UBSAN with a non-empty mutation budget.
+each aborts under `abort_on_error`, so the night's `pak` campaign
+fails on them as it reaches them.
 
 A name child of the wrong type is still read as a name:
 `obj_named_desc_t::get_name` downcasts `get_child<text_desc_t>(0)` unconditionally.
@@ -1086,18 +1035,16 @@ use-after-free at exit.  Next move: build `-DSIMUTRANS_TRACK_DESCRIPTORS=ON`
 with ASAN, run a headless load-then-quit, and resolve any post-free
 deref by reordering the call or clearing the offending holder before it.
 
-`fuzz_pak` given a complete pak64 file
-(`bridge.ClassicRoad.pak`, `ground_obj.flowers.pak`)
-hits a heap-use-after-free when libFuzzer runs the input a second time:
+A pak loaded after `free_all_descriptors()`
+hits a heap-use-after-free:
 `free_all_descriptors()` frees the descriptors,
 but the per-type tables they were registered into
 (`bridge_builder_t::desc_table`, the ground-object list, …)
 keep their name pointers,
 and the next `register_desc` calls `remove(name)` on them.
-The committed corpus holds no complete descriptor, so CI does not see it.
+No fuzz harness reaches it, as each loads one input per process.
 Next move: clear those tables in `free_all_descriptors()`
-(one `clear` per `register_desc` owner),
-then commit a minimized real-pak seed under `src/fuzz/corpus/pak/`.
+(one `clear` per `register_desc` owner).
 
 The production payoff that motivated the engine-side option is freeing
 on *pakset reload* (GUI pakset switch, server map reload), where the

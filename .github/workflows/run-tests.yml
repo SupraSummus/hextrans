@@ -269,7 +269,7 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get -y update
-        sudo apt-get -ym install libbz2-dev zlib1g-dev libpng-dev libcurl4-openssl-dev clang-18 libclang-rt-18-dev cmake ccache
+        sudo apt-get -ym install libbz2-dev zlib1g-dev libpng-dev libcurl4-openssl-dev afl++ libclang-rt-17-dev cmake ccache
     - name: Cache
       uses: actions/cache@v5
       with:
@@ -284,27 +284,19 @@ jobs:
         changed=$(git status --porcelain -- src/fuzz/corpus)
         echo "$changed"
         test -z "$changed"
-    - name: Build fuzz harnesses
+    - name: Replay fuzz corpora
+      # Every committed input once, no mutation:
+      # a crash, sanitizer hit or, where the harness is leak-clean,
+      # a leak fails the job.  What the corpus holds:
+      # documentation/fuzz-corpora.md.
       run: |
-        ccache --zero-stats
-        cmake -S . -B build-fuzz \
-          -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
-          -DSIMUTRANS_BUILD_FUZZERS=ON \
-          -DSIMUTRANS_SANITIZE_ADDRESS=ON -DSIMUTRANS_SANITIZE_UNDEFINED=ON \
-          -DSIMUTRANS_BACKEND=none -DCMAKE_BUILD_TYPE=Debug
-        cmake --build build-fuzz --target svnheader
-        cmake --build build-fuzz --target fuzz_nettool fuzz_pak fuzz_command_preauth fuzz_command fuzz_rotation fuzz_savegame -j$(nproc)
-        ccache --show-stats
-    - name: Install pak64
-      run: |
-        pushd simutrans
-        ../tools/get_pak.sh pak64
-        popd
-    - name: Install language files
-      run: tools/get_lang_files.sh
+        for h in nettool pak command_preauth rotation command savegame; do
+          tools/fuzz.sh replay $h
+        done
     - name: Rotation seeds match their generator
       # fuzz_rotation writes the scenes of -rotationcheck
-      # with pak64 loaded (see fuzz_rotation.cc).
+      # with pak64 loaded (see fuzz_rotation.cc);
+      # the replay above built it and installed pak64.
       run: |
         rm -f src/fuzz/corpus/rotation/smoke_*
         SIMUTRANS_FUZZ_SEEDS=$PWD/src/fuzz/corpus/rotation \
@@ -313,25 +305,3 @@ jobs:
         changed=$(git status --porcelain -- src/fuzz/corpus/rotation)
         echo "$changed"
         test -z "$changed"
-    - name: Replay fuzz corpora
-      # Every committed input once, no mutation (-runs=0):
-      # a crash, leak or sanitizer hit fails the job.
-      # What the corpus holds, and why leaks count for every harness
-      # but fuzz_savegame and fuzz_rotation: documentation/fuzz-corpora.md.
-      run: |
-        export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
-        export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=1"
-        for h in nettool pak command_preauth; do
-          ./build-fuzz/src/fuzz/fuzz_$h -runs=0 src/fuzz/corpus/$h/
-        done
-        # fuzz_savegame: each save in a process of its own, as a client
-        # loads it (see fuzz_savegame.cc), against the pak64 installed above.
-        # The harness changes into simutrans/, hence the absolute paths.
-        for f in src/fuzz/corpus/savegame/*.sve tests/*.sve; do
-          SIMUTRANS_FUZZ_BASE=$PWD/simutrans \
-          ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0" \
-            ./build-fuzz/src/fuzz/fuzz_savegame -detect_leaks=0 "$PWD/$f"
-        done
-        SIMUTRANS_FUZZ_BASE=$PWD/simutrans \
-        ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0" \
-          ./build-fuzz/src/fuzz/fuzz_rotation -runs=0 "$PWD/src/fuzz/corpus/rotation/"

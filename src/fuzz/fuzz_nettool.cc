@@ -4,7 +4,7 @@
  */
 
 /*
- * libFuzzer harness for the `nettool` binary's wire parser.
+ * Fuzz harness for the `nettool` binary's wire parser.
  *
  * Compiled with `NETTOOL=1`, the same conditional-compile mode the
  * shipped `nettool` utility uses — so this fuzzes nettool's parser
@@ -26,7 +26,7 @@
  * `nwc_auth_player_t::rdwr`, and `nwc_service_t::rdwr` (which in turn
  * exercises `socket_list_t::rdwr` and `address_list_t::rdwr`).
  *
- * Build with -fsanitize=fuzzer,address,undefined to catch the
+ * tools/fuzz.sh builds it with ASAN and UBSAN to catch the
  * memory/UB regressions a malformed wire packet can drive.
  */
 

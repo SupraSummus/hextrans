@@ -57,11 +57,10 @@ struct byte_reader_t {
 
 // World-lifecycle tools re-enter karte_t::init / load / stop / switch_server
 // synchronously from init().  On a server that is the deferred-dispatch hazard
-// in documentation/world-mutation-deferral.md; in this single-process harness it
-// also tears down the very world the loop is driving, so the next command (and
-// the harness's own teardown) run against freed state — a teardown-ordering
-// artifact, not a command-handler bug.  Out of scope for the in-process handler
-// fuzzer; the fork-after-init campaign in TODO.md covers them, one world per child.
+// in documentation/world-mutation-deferral.md; in a harness it
+// also tears down the very world the loop is driving, so the next command
+// runs against freed state — a teardown-ordering
+// artifact, not a command-handler bug, so no harness plays them.
 bool is_world_lifecycle_tool(uint16_t tool_id)
 {
 	switch (tool_id) {
