@@ -4,6 +4,7 @@
  */
 
 #include <stdio.h>
+#include <vector>
 
 #include "../simdebug.h"
 #include "../world/simworld.h"
@@ -13,6 +14,9 @@
 #include "spezial_obj_tpl.h"
 #include "ground_desc.h"
 #include "../dataobj/environment.h"
+#include "../tpl/hashtable_tpl.h"
+#include "../tpl/vector_tpl.h"
+#include "../utils/simthread.h"
 
 // Number of possible slope values under the 6-corner base-4 encoding.
 // 4^6 = 4096.  Was 81 under square 4-corner base-3.
@@ -235,6 +239,229 @@ static const char* const climate_names[MAX_CLIMATES] =
 image_id ground_desc_t::image_offset = IMG_EMPTY;
 static const uint8 number_of_climates = 7;
 static slist_tpl<image_t *> ground_image_list;
+
+
+void ground_layers_t::add(image_id src, image_id alpha, uint8 alpha_flags, bool is_animated)
+{
+	if(  src == IMG_EMPTY  ||  (alpha_flags  &&  alpha == IMG_EMPTY)  ) {
+		return;
+	}
+	if(  count == MAX_LAYERS  ) {
+		dbg->fatal( "ground_layers_t::add", "more than %d layers", MAX_LAYERS );
+	}
+	if(  is_animated  ) {
+		assert( animated == IMG_EMPTY  ||  animated == src );
+		animated = src;
+		src = IMG_EMPTY;
+	}
+	layer[count++] = layer_t{ src, alpha_flags ? alpha : IMG_EMPTY, alpha_flags };
+}
+
+
+#if COLOUR_DEPTH != 0
+struct ground_layers_hash_t
+{
+	typedef sint64 diff_type;
+
+	static uint32 hash(const ground_layers_t &key)
+	{
+		uint32 h = 2166136261u;
+		for(  uint8 i = 0;  i < key.count;  i++  ) {
+			h = (h ^ key.layer[i].src) * 16777619u;
+			h = (h ^ key.layer[i].alpha) * 16777619u;
+			h = (h ^ key.layer[i].alpha_flags) * 16777619u;
+		}
+		return h;
+	}
+
+	static diff_type comp(const ground_layers_t &a, const ground_layers_t &b)
+	{
+		if(  a.count != b.count  ) {
+			return (diff_type)a.count - b.count;
+		}
+		for(  uint8 i = 0;  i < a.count;  i++  ) {
+			const ground_layers_t::layer_t &la = a.layer[i], &lb = b.layer[i];
+			if(  la.src != lb.src  ) {
+				return (diff_type)la.src - lb.src;
+			}
+			if(  la.alpha != lb.alpha  ) {
+				return (diff_type)la.alpha - lb.alpha;
+			}
+			if(  la.alpha_flags != lb.alpha_flags  ) {
+				return (diff_type)la.alpha_flags - lb.alpha_flags;
+			}
+		}
+		return 0;
+	}
+};
+
+/// IMG_EMPTY for layers that cannot be one image
+static hashtable_tpl<ground_layers_t, image_id, ground_layers_hash_t> composites;
+static vector_tpl<ground_layers_t> composites_asked;
+#ifdef MULTI_THREAD
+static pthread_mutex_t composites_asked_mutex = PTHREAD_MUTEX_INITIALIZER;
+#endif
+
+
+/// The channels of an alpha cell that @p alpha_flags reads, as simgraph16's get_alpha_mask.
+static STORED_PIXVAL alpha_mask(uint8 alpha_flags)
+{
+	return ((alpha_flags & ALPHA_RED) ? 0x7c00 : 0) | ((alpha_flags & ALPHA_GREEN) ? 0x03e0 : 0) | ((alpha_flags & ALPHA_BLUE) ? 0x001f : 0);
+}
+
+
+/**
+ * @p layers drawn as `grund_t::display_boden` draws them, into one image_t,
+ * transparent where the animated image shows;
+ * NULL if a layer has partly transparent pixels,
+ * which an image drawn over others cannot hold.
+ * The alpha cells are all or nothing (`check_alpha_cell`),
+ * so a layer copies its pixels where its cell has any of the channels it reads.
+ */
+static image_t *compose(const ground_layers_t &layers)
+{
+	// A layer's pixels and where they are: its src, or for the animated image its alpha cell,
+	// which the screen walks in step with the src it cuts, so they share their shape.
+	scr_rect rect[ground_layers_t::MAX_LAYERS];
+	const STORED_PIXVAL *shape[ground_layers_t::MAX_LAYERS];
+	const STORED_PIXVAL *alpha[ground_layers_t::MAX_LAYERS];
+	scr_coord_val x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+	for(  uint8 i = 0;  i < layers.count;  i++  ) {
+		const ground_layers_t::layer_t &l = layers.layer[i];
+		const image_id shape_id = l.src != IMG_EMPTY ? l.src : l.alpha;
+		rect[i] = gfx->get_base_image_offset( shape_id );
+		shape[i] = gfx->get_base_image_data( shape_id );
+		alpha[i] = l.alpha_flags ? gfx->get_base_image_data( l.alpha ) : NULL;
+		if(  shape[i] == NULL  ||  (l.alpha_flags  &&  alpha[i] == NULL)  ) {
+			return NULL;
+		}
+		if(  i == 0  ) {
+			x0 = rect[i].x;  y0 = rect[i].y;
+			x1 = rect[i].get_right();  y1 = rect[i].get_bottom();
+		}
+		else {
+			x0 = min( x0, rect[i].x );  y0 = min( y0, rect[i].y );
+			x1 = max( x1, rect[i].get_right() );  y1 = max( y1, rect[i].get_bottom() );
+		}
+	}
+	const scr_coord_val w = x1 - x0, h = y1 - y0;
+	if(  w <= 0  ||  h <= 0  ) {
+		return NULL;
+	}
+
+	std::vector<STORED_PIXVAL> pix( w*h );
+	std::vector<bool> set( w*h );
+
+	for(  uint8 i = 0;  i < layers.count;  i++  ) {
+		const ground_layers_t::layer_t &l = layers.layer[i];
+		const STORED_PIXVAL mask = alpha_mask( l.alpha_flags );
+		const STORED_PIXVAL *sp = shape[i];
+		for(  scr_coord_val row = 0;  row < rect[i].h;  row++  ) {
+			const sint32 line = (rect[i].y + row - y0) * w;
+			scr_coord_val x = rect[i].x - x0;
+			uint16 runlen = *sp++;
+			do {
+				x += runlen & ~TRANSPARENT_RUN;
+				runlen = *sp++;
+				if(  runlen & TRANSPARENT_RUN  ) {
+					return NULL;
+				}
+				for(  uint16 k = 0;  k < runlen;  k++  ) {
+					if(  l.alpha_flags  &&  !(alpha[i][sp - shape[i] + k] & mask)  ) {
+						continue;
+					}
+					const sint32 p = line + x + k;
+					pix[p] = sp[k];
+					set[p] = l.src != IMG_EMPTY;  // or the animated image shows
+				}
+				sp += runlen;
+				x += runlen;
+			} while(  (runlen = *sp++)  );
+		}
+	}
+
+	// encode as makeobj does: per row (clear run, coloured run, pixels)... 0,
+	// the first pair always there, a trailing clear run left out
+	std::vector<STORED_PIXVAL> out;
+	for(  scr_coord_val row = 0;  row < h;  row++  ) {
+		const sint32 line = row * w;
+		scr_coord_val x = 0;
+		bool first = true;
+		while(  x < w  ) {
+			const scr_coord_val clear_start = x;
+			while(  x < w  &&  !set[line + x]  ) {
+				x++;
+			}
+			const scr_coord_val start = x;
+			while(  x < w  &&  set[line + x]  ) {
+				x++;
+			}
+			if(  x == start  &&  !first  ) {
+				break;
+			}
+			out.push_back( (STORED_PIXVAL)(start - clear_start) );
+			out.push_back( (STORED_PIXVAL)(x - start) );
+			for(  scr_coord_val k = start;  k < x;  k++  ) {
+				out.push_back( pix[line + k] );
+			}
+			first = false;
+		}
+		out.push_back( 0 );
+	}
+
+	image_t *image = new image_t( out.size() );
+	image->x = x0;
+	image->y = y0;
+	image->w = w;
+	image->h = h;
+	image->zoomable = 1;
+	memcpy( image->data, out.data(), out.size() * sizeof(STORED_PIXVAL) );
+	return image;
+}
+#endif
+
+
+image_id ground_desc_t::get_composite(const ground_layers_t &layers)
+{
+	if(  layers.count == 1  &&  !layers.layer[0].alpha_flags  &&  layers.animated == IMG_EMPTY  ) {
+		return layers.layer[0].src;
+	}
+#if COLOUR_DEPTH != 0
+	if(  const image_id *composite = composites.access( layers )  ) {
+		return *composite;
+	}
+#ifdef MULTI_THREAD
+	pthread_mutex_lock( &composites_asked_mutex );
+#endif
+	composites_asked.append( layers );
+#ifdef MULTI_THREAD
+	pthread_mutex_unlock( &composites_asked_mutex );
+#endif
+#endif
+	return IMG_EMPTY;
+}
+
+
+void ground_desc_t::make_composites()
+{
+#if COLOUR_DEPTH != 0
+	for(  ground_layers_t const& layers : composites_asked  ) {
+		if(  composites.access( layers )  ) {
+			continue;  // asked for twice
+		}
+		image_id id = IMG_EMPTY;
+		if(  image_t *image = compose( layers )  ) {
+			image->register_image();
+			ground_image_list.append( image );
+			id = image->get_id();
+		}
+		composites.put( layers, id );
+	}
+	composites_asked.clear();
+#endif
+}
+
+
 static image_id climate_image[32], water_image;
 
 // Way-ground composited atlas.  `way_ground` ships as Lambert
@@ -327,6 +554,23 @@ static void check_alpha_cell(const ground_desc_t *alpha, const char *name, int d
 			dslope,
 			lightmap->x, lightmap->y, lightmap->w, lightmap->h, (unsigned long)lightmap->len );
 	}
+	// all or nothing: `for_each_corner_atom` draws overlapping atoms, and a composite copies
+	const STORED_PIXVAL *sp = cell->data;
+	for(  scr_coord_val row = 0;  row < cell->h;  row++  ) {
+		uint16 runlen = *sp++;
+		do {
+			runlen = *sp++ & ~TRANSPARENT_RUN;
+			for(  uint16 k = 0;  k < runlen;  k++  ) {
+				const STORED_PIXVAL v = sp[k];
+				const STORED_PIXVAL full = (red_comp(v) ? 0x7c00 : 0) | (green_comp(v) ? 0x03e0 : 0) | (blue_comp(v) ? 0x001f : 0);
+				if(  v != full  ) {
+					dbg->fatal( "ground_desc_t::init_ground_textures",
+						"%s[%d][%d] has the alpha %04x, not all or nothing", name, dslope, corners, v );
+				}
+			}
+			sp += runlen;
+		} while(  (runlen = *sp++)  );
+	}
 }
 #endif
 
@@ -345,6 +589,9 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 	while (!ground_image_list.empty()) {
 		delete ground_image_list.remove_first();
 	}
+	// their images were among those just freed
+	composites.clear();
+	composites_asked.clear();
 #endif
 
 	// not the wrong tile size?

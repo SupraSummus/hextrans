@@ -333,6 +333,7 @@ static bool            simgraph16_load_font                  (const char *fname,
 //static image_id        simgraph16_register_image             (const image_t *image_in);
 //static void            simgraph16_free_all_images_above      (image_id above );
 static scr_rect        simgraph16_get_base_image_offset      (image_id image);
+static const STORED_PIXVAL *simgraph16_get_base_image_data   (image_id image);
 static scr_rect        simgraph16_get_image_offset           (image_id image);
 static void            simgraph16_mark_img_dirty             (image_id image, scr_coord_val xp, scr_coord_val yp);
 static void            simgraph16_mark_rect_dirty_wc         (scr_coord_val x1, scr_coord_val y1, scr_coord_val x2, scr_coord_val y2);
@@ -439,6 +440,7 @@ simgraph_t g_simgraph16 = {
 	/*.register_image              =*/ imagemanager_t::register_image,
 	/*.free_all_images_above       =*/ imagemanager_t::free_all_images_above,
 	/*.get_base_image_offset       =*/ simgraph16_get_base_image_offset,
+	/*.get_base_image_data         =*/ simgraph16_get_base_image_data,
 	/*.get_image_offset            =*/ simgraph16_get_image_offset,
 	/*.mark_img_dirty              =*/ simgraph16_mark_img_dirty,
 	/*.mark_rect_dirty_wc          =*/ simgraph16_mark_rect_dirty_wc,
@@ -1035,6 +1037,13 @@ static scr_rect simgraph16_get_image_offset(image_id image)
 	else {
 		return scr_rect{ 0, 0, 0, 0 };
 	}
+}
+
+
+static const STORED_PIXVAL *simgraph16_get_base_image_data(image_id image)
+{
+	img_t* img = imagemanager_t::get_base_image_size(image);
+	return img ? img->data : NULL;
 }
 
 

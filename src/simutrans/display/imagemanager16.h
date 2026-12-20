@@ -18,8 +18,6 @@ struct img_t {
 	PIXVAL* data;
 };
 
-#define TRANSPARENT_RUN (0x8000u)
-
 class imagemanager_t {
 public:
 	static void calc_base_pal_from_night_shift(const int night);

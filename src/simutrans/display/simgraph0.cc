@@ -36,6 +36,7 @@ static image_id        simgraph0_get_image_count            ();
 static image_id        simgraph0_register_image             (const image_t *image_in);
 static void            simgraph0_free_all_images_above      (image_id above );
 static scr_rect        simgraph0_get_base_image_offset      (image_id image);
+static const STORED_PIXVAL *simgraph0_get_base_image_data   (image_id image);
 static scr_rect        simgraph0_get_image_offset           (image_id image);
 static void            simgraph0_mark_img_dirty             (image_id image, scr_coord_val xp, scr_coord_val yp);
 static void            simgraph0_mark_rect_dirty_wc         (scr_coord_val x1, scr_coord_val y1, scr_coord_val x2, scr_coord_val y2);
@@ -149,6 +150,7 @@ simgraph_t g_simgraph0 = {
 	/*.register_image              =*/ simgraph0_register_image,
 	/*.free_all_images_above       =*/ simgraph0_free_all_images_above,
 	/*.get_base_image_offset       =*/ simgraph0_get_base_image_offset,
+	/*.get_base_image_data         =*/ simgraph0_get_base_image_data,
 	/*.get_image_offset            =*/ simgraph0_get_image_offset,
 	/*.mark_img_dirty              =*/ simgraph0_mark_img_dirty,
 	/*.mark_rect_dirty_wc          =*/ simgraph0_mark_rect_dirty_wc,
@@ -360,6 +362,12 @@ static scr_rect simgraph0_get_image_offset(image_id)
 static scr_rect simgraph0_get_base_image_offset(image_id)
 {
 	return scr_rect{ 0, 0, 0, 0 };
+}
+
+
+static const STORED_PIXVAL *simgraph0_get_base_image_data(image_id)
+{
+	return NULL;
 }
 
 

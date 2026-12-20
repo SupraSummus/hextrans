@@ -329,6 +329,8 @@ void main_view_t::display(bool force_dirty)
 
 #if COLOUR_DEPTH != 0
 	DBG_DEBUG4("main_view_t::display", "starting ...");
+	// before the display threads start
+	ground_desc_t::make_composites();
 	gfx->set_image_procs(true);
 
 	const scr_size screen = gfx->get_screen_size();
