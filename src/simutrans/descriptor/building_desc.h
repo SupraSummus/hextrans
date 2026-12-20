@@ -37,6 +37,7 @@ class building_tile_desc_t : public obj_desc_t {
 	uint8  phases;  ///< number of animation phases
 	uint16 index;
 	bool   in_footprint; ///< false for a tile of dims the building leaves out
+	uint8  free_corners;
 
 public:
 	void set_desc(const building_desc_t *building_desc) { building = building_desc; }
@@ -45,6 +46,11 @@ public:
 
 	uint16 get_index() const { return index; }
 	bool is_in_footprint() const { return in_footprint; }
+
+	/// The corners of this tile that its images leave uncovered,
+	/// one bit per hex_corner_t (surface_t::is_corner_movable).
+	/// Images do not turn with the building's facing, so neither do these.
+	uint8 get_free_corners() const { return free_corners; }
 	uint8 get_seasons() const { return seasons; }
 	uint8 get_phases() const { return phases; }
 
@@ -252,8 +258,9 @@ private:
 	uint8 *cells = NULL;
 
 	/// Whether every tile of each layout lands on a tile of its turned
-	/// layout after a 60° step of the map (turn_tile).
-	bool cells_take_steps() const;
+	/// layout after a 60° step of the map (turn_tile),
+	/// with its free corners turned onto those of that tile.
+	bool tiles_take_steps() const;
 
 	/// Whether get_facing_layouts counts @p layout.
 	bool offers_layout(uint8 layout) const;
@@ -293,7 +300,8 @@ public:
 	footprint_t get_footprint(uint8 layout) const { return get_footprint(layout, get_facing(layout)); }
 
 	/// Collects which tiles the building stands on from its tiles, and
-	/// fails on a set the engine cannot place (hausbauer_t::register_desc).
+	/// fails on a set the engine cannot place (hausbauer_t::register_desc)
+	/// or free corners that do not turn with the map.
 	void init_cells();
 
 	/// The first of the layouts get_facing_layouts counts on each footprint

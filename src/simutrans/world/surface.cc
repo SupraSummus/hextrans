@@ -11,6 +11,8 @@
 #include "../simdebug.h"
 #include "../descriptor/ground_desc.h"
 #include "../ground/grund.h"
+#include "../obj/gebaeude.h"
+#include "../descriptor/building_desc.h"
 #include "../gui/minimap.h"
 #include "../player/simplay.h"
 #include "../tpl/vector_tpl.h"
@@ -382,6 +384,36 @@ bool surface_t::is_plan_height_changeable(sint16 x, sint16 y) const
 }
 
 
+bool surface_t::is_corner_movable(koord k, hex_corner_t::type c, sint8 h) const
+{
+	if(  is_plan_height_changeable(k.x, k.y)  ) {
+		return true;
+	}
+	const grund_t *gr = lookup_kartenboden(k);
+	if(  gr == NULL  ||  gr->get_typ() != grund_t::fundament  ) {
+		return false;
+	}
+
+	// documentation/hex-vertex-storage.md, "Under a foundation"
+	const sint8 h0 = lookup_hgt_nocheck(k, c);
+	const sint8 floor = gr->get_hoehe();
+	if(  (h0 <= h  &&  h <= floor)  ||  (floor <= h  &&  h <= h0)  ) {
+		return true;
+	}
+	bool free = false;
+	for(  uint8 i = 0;  i < gr->obj_count();  i++  ) {
+		const obj_t *obj = gr->obj_bei(i);
+		if(  const gebaeude_t *gb = obj_cast<gebaeude_t>(obj)  ) {
+			free = (gb->get_tile()->get_free_corners() >> c) & 1;
+		}
+		else if(  obj->get_typ() != obj_t::zeiger  &&  obj->get_typ() != obj_t::cloud  ) {
+			return false;
+		}
+	}
+	return free;
+}
+
+
 int surface_t::grid_raise(const player_t *player, koord k, hex_corner_t::type corner, const char*&err)
 {
 	int n = 0;
@@ -393,7 +425,9 @@ int surface_t::grid_raise(const player_t *player, koord k, hex_corner_t::type co
 
 		const sint16 x = gr->get_pos().x;
 		const sint16 y = gr->get_pos().y;
-		const sint8 hgt = gr->get_hoehe(corner);
+		// the ground there, lifted to the water where it lies under it:
+		// what the tile shows, unless the floor of a foundation hides it
+		const sint8 hgt = max(lookup_hgt_nocheck(k, corner), get_water_hgt_nocheck(k));
 
 		// All 6 corners track the same target height: the picked corner
 		// rises by `f`, the others may stay anywhere `≥ hgt - o`.  The
@@ -443,7 +477,7 @@ int surface_t::grid_lower(const player_t *player, koord k, hex_corner_t::type co
 
 		const sint16 x = gr->get_pos().x;
 		const sint16 y = gr->get_pos().y;
-		const sint8 hgt = gr->get_hoehe(corner);
+		const sint8 hgt = max(lookup_hgt_nocheck(k, corner), get_water_hgt_nocheck(k));
 
 		// Mirror of grid_raise.
 		const sint8 f = ground_desc_t::double_grounds ?  2 : 1;
@@ -711,14 +745,7 @@ void surface_t::rotate_transitions(koord k)
 		return;
 	}
 
-	uint8 climate_corners = pl->get_climate_corners();
-	if(  climate_corners != 0  ) {
-		// 90° map rotate is not a hex symmetry; approximate by one 60° step
-		// on the six-corner mask (matches slope_t::rotate60 on slopes).
-		climate_corners = (uint8)(
-			(((climate_corners & 0x3f) << 1) | ((climate_corners & 0x3f) >> 5)) & 0x3f);
-		pl->set_climate_corners( climate_corners );
-	}
+	pl->set_climate_corners( hex_corner_t::rotate60( pl->get_climate_corners() ) );
 }
 
 

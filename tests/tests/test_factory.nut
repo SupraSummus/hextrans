@@ -587,3 +587,42 @@ function test_factory_on_cells()
 	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(7, 6, 0), coord3d(7, 7, 0), "" + wt_road), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+// The images of TEST_FREE_CORNER_FACTORY at (5,5) leave corners E and SE of
+// its tile uncovered: the ground moves there, beside a foundation that keeps
+// its floor, and stays at the other four.  The free corners turn with the
+// factory through the six steps of the map.
+function test_factory_free_corners()
+{
+	local pl = player_x(0)
+	local public_pl = player_x(1)
+
+	ASSERT_EQUAL(build_factory(pl, coord3d(5, 5, 0), 1, 0, 1024, "TEST_FREE_CORNER_FACTORY"), null)
+
+	for (local i = 0; i < 6; i++) {
+		// corner E of (5,5) is NW of (6,5)
+		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(5, 5, 0), hex_corner.E), null)
+		ASSERT_EQUAL(tile_x(5, 5, 0).get_slope(), slope.flat)
+		ASSERT_TRUE(tile_x(5, 5, 0).find_object(mo_building) != null)
+		ASSERT_EQUAL(tile_x(6, 5, 0).get_slope(), slope.raised_NW)
+		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(5, 5, 0), hex_corner.E), null)
+		ASSERT_EQUAL(tile_x(6, 5, 0).get_slope(), slope.flat)
+
+		// corner SE of (5,5) is NE of (5,6)
+		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(5, 5, 0), hex_corner.SE), null)
+		ASSERT_EQUAL(tile_x(5, 5, 0).get_slope(), slope.flat)
+		ASSERT_EQUAL(square_x(5, 6).get_ground_tile().z, -1)
+		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(5, 5, 0), hex_corner.SE), null)
+		ASSERT_EQUAL(tile_x(5, 6, 0).get_slope(), slope.flat)
+
+		foreach (c in [hex_corner.SW, hex_corner.W, hex_corner.NW, hex_corner.NE]) {
+			ASSERT_TRUE(command_x.grid_raise_at_corner(pl, coord3d(5, 5, 0), c) != null)
+			ASSERT_TRUE(command_x.grid_lower_at_corner(pl, coord3d(5, 5, 0), c) != null)
+		}
+
+		ASSERT_TRUE(debug.rotate_map(1))
+	}
+
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(5, 5, 0)), null)
+	RESET_ALL_PLAYER_FUNDS()
+}

@@ -418,7 +418,7 @@ const char *terraformer_t::can_lower_all(const player_t *player) const
 		hex_vertex_t owners[3];
 		vertex_owners(r.v.tile, r.v.corner, owners);
 		for(  hex_vertex_t const& o : owners  ) {
-			if(  welt->is_within_limits(o.tile)  &&  !welt->is_plan_height_changeable(o.tile.x, o.tile.y)  ) {
+			if(  welt->is_within_limits(o.tile)  &&  !welt->is_corner_movable(o.tile, o.corner, r.h)  ) {
 				return "";
 			}
 		}
@@ -570,6 +570,10 @@ const char *terraformer_t::can_raise_tile_to(const node_t &node, const player_t 
 		return "";
 	}
 
+	if(  !corners_may_move(node, h0, hn)  ) {
+		return "";
+	}
+
 	return can_raise_plan_to(player, node.x, node.y, max_hgt);
 }
 
@@ -590,7 +594,11 @@ const char* terraformer_t::can_lower_tile_to(const node_t &node, const player_t 
 		return "Maximum tile height difference reached.";
 	}
 
-	return can_lower_plan_to(player, node.x, node.y, hneu );
+	if(  !corners_may_move(node, h0, hn)  ) {
+		return "";
+	}
+
+	return can_lower_plan_to(player, node.x, node.y, hneu);
 }
 
 
@@ -600,11 +608,8 @@ void terraformer_t::settle_tile(const move_t &m)
 	sint8 hneu, hmax_ignored;
 	min_max_corners(m.hn, hneu, hmax_ignored);
 
-	// Nothing reads the grid under a foundation, and can_lower_plan_to
-	// lets its corners down only to its floor or above.
 	grund_t *gr = welt->lookup_kartenboden_nocheck(k);
 	if(  gr->get_typ() == grund_t::fundament  ) {
-		assert(  op == terraformer_t::lower  &&  gr->get_hoehe() <= hneu  );
 		return;
 	}
 
@@ -696,6 +701,17 @@ sint8 terraformer_t::lowered_water_table(const move_t &m, sint8 water_hgt) const
 }
 
 
+bool terraformer_t::corners_may_move(const node_t &node, const sint8 h0[HEX_N], const sint8 hn[HEX_N]) const
+{
+	for(  uint8 c = 0;  c < HEX_N;  c++  ) {
+		if(  hn[c] != h0[c]  &&  !welt->is_corner_movable(koord(node.x, node.y), (hex_corner_t::type)c, hn[c])  ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+
 const char *terraformer_t::can_lower_plan_to(const player_t *player, sint16 x, sint16 y, sint8 h) const
 {
 	const planquadrat_t *plan = welt->access(x,y);
@@ -710,12 +726,8 @@ const char *terraformer_t::can_lower_plan_to(const player_t *player, sint16 x, s
 	}
 
 	const sint8 hmax = plan->get_kartenboden()->get_hoehe();
-	if(  (hmax == h  ||  hmax == h - 1)  &&  (plan->get_kartenboden()->get_grund_hang() == 0  ||  welt->is_plan_height_changeable( x, y ))  ) {
+	if(  hmax == h  ||  hmax == h - 1  ) {
 		return NULL;
-	}
-
-	if(  !welt->is_plan_height_changeable(x, y)  ) {
-		return "";
 	}
 
 	// tunnel slope below?
@@ -752,7 +764,7 @@ const char *terraformer_t::can_lower_plan_to(const player_t *player, sint16 x, s
 const char *terraformer_t::can_raise_plan_to(const player_t *player, sint16 x, sint16 y, sint8 h) const
 {
 	const planquadrat_t *plan = welt->access(x,y);
-	if(  plan == NULL  ||  !welt->is_plan_height_changeable(x, y)  ) {
+	if(  plan == NULL  ) {
 		return "";
 	}
 

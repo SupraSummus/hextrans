@@ -42,6 +42,16 @@ struct hex_corner_t {
 		NE = 5,
 		count = 6
 	};
+
+	/// All six corners, as a set with one bit per corner.
+	static const uint8 all = 0x3F;
+
+	/// Turns a set of corners by 60° clockwise, as ribi_t::rotate60 turns edges.
+	static uint8 rotate60(uint8 corners)
+	{
+		corners &= all;
+		return (uint8)(((corners << 1) | (corners >> 5)) & all);
+	}
 };
 
 
