@@ -23,12 +23,9 @@
  *
  * Needs a pakset and base files on disk (fuzz_engine.h).
  *
- * With SIMUTRANS_FUZZ_SEEDS set to an absolute directory,
- * the harness writes the scenes of -rotationcheck there as seeds and stops:
- * the scenes name the objects of the pakset it loaded.
+ * Its seeds are the scenes of -rotationcheck (write_scene_seeds).
  */
 
-#include <algorithm>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -74,21 +71,6 @@ static bool is_random_tool(uint16_t tool_id)
 static karte_t *welt = NULL;
 
 
-static void write_seeds(const char *dir)
-{
-	for (const rotation_scene_t &scene : rotation_check_scenes(welt)) {
-		std::string name = scene.name;
-		std::replace(name.begin(), name.end(), ' ', '_');
-		const std::string path = std::string(dir) + "/smoke_" + name;
-		const std::vector<uint8_t> bytes = encode_actions(scene.actions, MAP_SIDE);
-		FILE *f = fopen(path.c_str(), "wb");
-		if (f == NULL || fwrite(bytes.data(), 1, bytes.size(), f) != bytes.size() || fclose(f) != 0) {
-			dbg->fatal("write_seeds()", "cannot write %s", path.c_str());
-		}
-	}
-}
-
-
 static void fuzz_fatal_hook(const char * /*buffer*/)
 {
 	_exit(0);
@@ -112,10 +94,7 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 	welt = new karte_t();
 	welt->init(&sets, NULL);
 
-	if (const char *dir = getenv("SIMUTRANS_FUZZ_SEEDS")) {
-		write_seeds(dir);
-		exit(0);
-	}
+	write_scene_seeds(welt, MAP_SIDE);
 
 	// only after standup, so a misconfigured pak or base dir still aborts
 	log_t::set_fatal_hook(fuzz_fatal_hook);

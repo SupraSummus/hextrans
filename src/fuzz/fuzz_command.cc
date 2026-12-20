@@ -17,8 +17,8 @@
  *
  * The input decodes into such a sequence (fuzz_actions.h),
  * and a client plays it (play).
- * The scenes of -rotationcheck, which fuzz_rotation writes as its seeds,
- * decode the same way here, so they seed this harness too.
+ * The scenes of -rotationcheck are its seeds (write_scene_seeds),
+ * as they are fuzz_rotation's.
  *
  * Like fuzz_pak.cc it links the full simutrans source set (tools self-
  * register; world standup needs the engine).  Needs a real pakset and
@@ -153,6 +153,7 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 	sets.set_max_mountain_height(80.0);
 	welt = new karte_t();   // sets the global karte_t::world
 	welt->init(&sets, NULL);
+	write_scene_seeds(welt, FUZZ_MAP_SIZE / 2);
 
 	// do_command is the *server* applying a network command, so model a
 	// server: networkmode gates the tool init/work paths (ownership checks

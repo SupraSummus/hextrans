@@ -490,7 +490,8 @@ CI runs these:
   - `tools/rotation_check.py` — tool actions in all six rotations of a scene.
   - `tools/ai_soak.py` — the computer players unattended (`-ai_soak`).
   - `src/fuzz/` — AFL++ harnesses, through `tools/fuzz.sh`:
-    `replay` runs `src/fuzz/corpus/`, `campaign` mutates as the night does.
+    `replay` runs the seeds and `src/fuzz/corpus/`,
+    `campaign` mutates as the night does.
 
 These run by hand:
 

@@ -278,14 +278,8 @@ jobs:
         restore-keys: |
           ccache:${{ github.job }}:${{ github.ref }}
           ccache:${{ github.job }}
-    - name: Smoke seeds match their generator
-      run: |
-        python3 src/fuzz/corpus/gen_smoke_seeds.py
-        changed=$(git status --porcelain -- src/fuzz/corpus)
-        echo "$changed"
-        test -z "$changed"
     - name: Replay fuzz corpora
-      # Every committed input once, no mutation:
+      # Every seed and committed input once, no mutation:
       # a crash, sanitizer hit or, where the harness is leak-clean,
       # a leak fails the job.  What the corpus holds:
       # documentation/fuzz-corpora.md.
@@ -293,15 +287,3 @@ jobs:
         for h in nettool pak command_preauth rotation command savegame; do
           tools/fuzz.sh replay $h
         done
-    - name: Rotation seeds match their generator
-      # fuzz_rotation writes the scenes of -rotationcheck
-      # with pak64 loaded (see fuzz_rotation.cc);
-      # the replay above built it and installed pak64.
-      run: |
-        rm -f src/fuzz/corpus/rotation/smoke_*
-        SIMUTRANS_FUZZ_SEEDS=$PWD/src/fuzz/corpus/rotation \
-        SIMUTRANS_FUZZ_BASE=$PWD/simutrans ASAN_OPTIONS=detect_leaks=0 \
-          ./build-fuzz/src/fuzz/fuzz_rotation
-        changed=$(git status --porcelain -- src/fuzz/corpus/rotation)
-        echo "$changed"
-        test -z "$changed"
