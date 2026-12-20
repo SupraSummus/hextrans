@@ -1,5 +1,6 @@
 #
-# Nightly mutation campaign of the libFuzzer harnesses in the matrix below.
+# Nightly mutation campaign of the harnesses in the matrix below,
+# through tools/fuzz.sh.
 # The corpus each grows lives in an artifact of the night, not in git;
 # a finding fails the job and is uploaded as an artifact too.
 # See documentation/fuzz-corpora.md.
@@ -22,31 +23,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        harness: [nettool, command_preauth]
+        harness: [nettool, pak, command_preauth, rotation, command, savegame]
     steps:
     - name: Checkout
       uses: actions/checkout@v6
     - name: Install dependencies
       run: |
         sudo apt-get -y update
-        sudo apt-get -ym install libbz2-dev zlib1g-dev libpng-dev libcurl4-openssl-dev clang-18 libclang-rt-18-dev cmake
-    - name: Build fuzz harness
-      run: |
-        cmake -S . -B build-fuzz \
-          -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
-          -DSIMUTRANS_BUILD_FUZZERS=ON \
-          -DSIMUTRANS_SANITIZE_ADDRESS=ON -DSIMUTRANS_SANITIZE_UNDEFINED=ON \
-          -DSIMUTRANS_BACKEND=none -DCMAKE_BUILD_TYPE=Debug
-        cmake --build build-fuzz --target svnheader
-        cmake --build build-fuzz --target fuzz_${{ matrix.harness }} -j$(nproc)
+        sudo apt-get -ym install libbz2-dev zlib1g-dev libpng-dev libcurl4-openssl-dev afl++ libclang-rt-17-dev cmake
     - name: Restore corpus
-      # The newest of any run rather than the previous run's,
+      # The newest of any run on main rather than the previous night's,
       # so a night that never uploaded does not send the next back to the seeds.
+      # A run on another branch starts from it too, but does not feed it.
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
         id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=fuzz-corpus-${{ matrix.harness }}&per_page=100" \
-          --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id // empty')
+          --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .id // empty')
         if [ -n "$id" ]; then
           gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > corpus.zip
           mkdir -p fuzz-corpus
@@ -54,16 +47,10 @@ jobs:
         fi
     - name: Fuzz
       shell: bash
-      run: tools/fuzz_campaign.sh ${{ matrix.harness }} 1200 2>&1 | tee fuzz.log
+      run: tools/fuzz.sh campaign ${{ matrix.harness }} 1200 2>&1 | tee fuzz.log
     - name: Summary
       if: always()
-      run: |
-        {
-          echo '### ${{ matrix.harness }}'
-          echo '```'
-          grep -E '^#[0-9]+: cov' fuzz.log | sed -n '1p;$p'
-          echo '```'
-        } >> "$GITHUB_STEP_SUMMARY"
+      run: grep '^fuzz.sh:' fuzz.log >> "$GITHUB_STEP_SUMMARY"
     - name: Save corpus
       if: always()
       # actions/upload-artifact v7.0.1

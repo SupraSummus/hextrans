@@ -2,8 +2,9 @@
 # Session-start hook for Claude Code on the web.
 # Installs what building and testing need:
 # the libraries the CMake options look for, clang and compiler-rt for the
-# libFuzzer harnesses, ccache, and moreutils for the `ts` that
-# tools/run-automated-tests.sh pipes through. Then configures build/.
+# sanitizer builds, AFL++ for the fuzz harnesses (tools/fuzz.sh), ccache,
+# and moreutils for the `ts` that tools/run-automated-tests.sh pipes
+# through. Then configures build/.
 #
 # Run only inside the Claude Code remote container. On a developer's local
 # machine this is a no-op so we don't surprise anyone with apt installs.
@@ -41,7 +42,9 @@ apt-get install -y --no-install-recommends \
     libcurl4-openssl-dev \
     moreutils \
     clang-18 \
-    libclang-rt-18-dev
+    libclang-rt-18-dev \
+    afl++ \
+    libclang-rt-17-dev
 
 echo "session-start.sh: configuring CMake build dir (build/)..."
 # Headless and with clang, as CI builds the engine,

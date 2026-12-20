@@ -4,7 +4,7 @@
  */
 
 /*
- * libFuzzer harness for network command *handling* — the surface past
+ * Fuzz harness for network command *handling* — the surface past
  * the wire parser fuzz_nettool.cc covers.
  *
  * A multiplayer client can send a well-formed packet whose handling
@@ -17,26 +17,26 @@
  *
  * The input decodes into such a sequence (fuzz_actions.h),
  * and a client plays it (play).
+ * The scenes of -rotationcheck, which fuzz_rotation writes as its seeds,
+ * decode the same way here, so they seed this harness too.
  *
  * Like fuzz_pak.cc it links the full simutrans source set (tools self-
- * register; world standup needs the engine) and routes dbg->fatal
- * through a longjmp so input-driven fatals read as rejection.  A
- * command-reachable dbg->fatal is itself a candidate server-crash bug;
- * FUZZ_COMMAND_FATAL_ABORTS=1 turns those into hard findings instead.
+ * register; world standup needs the engine).  Needs a real pakset and
+ * base files on disk (it renders nothing, but the tools read
+ * descriptors); see fuzz_engine.h.
  *
- * Needs a real pakset + base files on disk (it renders nothing, but the
- * tools read descriptors); see fuzz_engine.h.  Run with ASAN_OPTIONS=detect_leaks=0 — per-world teardown is
- * incomplete and the longjmp path drops the in-flight command, so leak
- * counts are noise here; ASAN/UBSAN are the real signal.  Why a real
- * campaign wants a fork-after-init engine rather than in-process
- * per-input world reset: see TODO.md.
+ * Building a world takes tens of times as long as playing an input on it,
+ * and a world torn down keeps its pools, so the world is built once,
+ * before the input, and an input is played on it alone:
+ * one input per process, as tools/fuzz.sh runs every harness.
+ * A dbg->fatal ends the process as a rejected input;
+ * a fatal a command reaches is itself a candidate server crash,
+ * and FUZZ_COMMAND_FATAL_ABORTS=1 makes those findings instead.
  */
 
-#include <setjmp.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <string>
-#include <vector>
+#include <unistd.h>
 
 #include "fuzz_actions.h"
 #include "fuzz_engine.h"
@@ -59,36 +59,23 @@
 
 
 // Set to 1 to treat any command-driven dbg->fatal as a hard finding
-// (re-raise so libFuzzer/ASAN records a crash) instead of recovering and
-// continuing.  Off by default so hex-port tripwires and not-yet-ported
-// paths don't drown the run; flip it for a focused fatal-reachability
-// sweep.
+// (the default fatal path aborts, so the input is recorded as a crash)
+// instead of a rejected input.  Off by default so hex-port tripwires and
+// not-yet-ported paths don't drown the run; flip it for a focused
+// fatal-reachability sweep.
 #ifndef FUZZ_COMMAND_FATAL_ABORTS
 #define FUZZ_COMMAND_FATAL_ABORTS 0
 #endif
 
-// Small map keeps the per-input world reset cheap.
 static const sint32 FUZZ_MAP_SIZE = 32;
 
 
-static jmp_buf       fuzz_recovery;
-static volatile bool fuzz_in_iteration = false;
+static karte_t *welt;
 
 
 static void fuzz_fatal_hook(const char * /*buffer*/)
 {
-#if FUZZ_COMMAND_FATAL_ABORTS
-	// Re-raise: let the default fatal path abort so the input is
-	// recorded as a crashing case.
-	log_t::set_fatal_hook(NULL);
-	dbg->fatal("fuzz_command", "command-reachable fatal (see prior message)");
-#else
-	if (fuzz_in_iteration) {
-		longjmp(fuzz_recovery, 1);
-	}
-	// Fatal during one-time standup (misconfigured pak/base dirs):
-	// nothing to recover to — fall through to the default abort.
-#endif
+	_exit(0);
 }
 
 
@@ -144,22 +131,6 @@ void play(karte_t *welt, const tool_action_t &a)
 	delete t;
 }
 
-
-void play_actions(karte_t *welt, const uint8_t *data, size_t size)
-{
-	for (const tool_action_t &a : decode_actions(data, size, FUZZ_MAP_SIZE / 2)) {
-		fuzz_in_iteration = true;
-		if (setjmp(fuzz_recovery) == 0) {
-			play(welt, a);
-		}
-		else {
-			// Recovered from a command-reachable fatal; the tool and the
-			// in-flight command leak (detect_leaks=0).  Keep going.
-		}
-		fuzz_in_iteration = false;
-	}
-}
-
 } // namespace
 
 
@@ -168,41 +139,41 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 	fuzz_standup_engine();
 	collect_vocabulary();
 
-	// Install the recovery hook only after standup, so standup errors
-	// abort normally rather than longjmp to an unset target.
-	log_t::set_fatal_hook(fuzz_fatal_hook);
-	return 0;
-}
-
-
-extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
-{
-	// Fresh world per input.  Generation passes that don't affect the
-	// handler surface (cities, factories, tourist attractions) are off
-	// to keep the reset cheap.
+	// Generation passes that don't affect the handler surface
+	// (cities, factories, tourist attractions) are off.
 	settings_t sets = env_t::default_settings;
 	sets.set_size(FUZZ_MAP_SIZE, FUZZ_MAP_SIZE);
 	sets.set_size_d(1);
 	sets.set_city_count(0);
 	sets.set_factory_count(0);
 	sets.set_tourist_attractions(0);
-
-	karte_t *welt = new karte_t();   // sets the global karte_t::world
+	// Half the default mountains leave four tiles in five dry,
+	// a few of them sloped, so land tools find land
+	// and the rest of the map is water for the harbour tools.
+	sets.set_max_mountain_height(80.0);
+	welt = new karte_t();   // sets the global karte_t::world
 	welt->init(&sets, NULL);
 
 	// do_command is the *server* applying a network command, so model a
 	// server: networkmode gates the tool init/work paths (ownership checks
 	// enable, and the GUI-window branches a real server never runs — e.g.
 	// dialog_enlarge_map_t::init's `if(!networkmode)` map re-gen — are
-	// skipped, which is where the headless harness would otherwise dangle a
-	// settings window across worlds).  Set after init(): karte_t::init() calls
+	// skipped).  Set after init(): karte_t::init() calls
 	// network_core_shutdown() when networkmode is already set, clearing it.
 	env_t::networkmode = true;
 
-	play_actions(welt, data, size);
+#if !FUZZ_COMMAND_FATAL_ABORTS
+	// only after standup, so a misconfigured pak or base dir still aborts
+	log_t::set_fatal_hook(fuzz_fatal_hook);
+#endif
+	return 0;
+}
 
-	// ~karte_t() runs destroy() and clears the global karte_t::world.
-	delete welt;
 
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+{
+	for (const tool_action_t &a : decode_actions(data, size, FUZZ_MAP_SIZE / 2)) {
+		play(welt, a);
+	}
 	return 0;
 }

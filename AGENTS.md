@@ -456,7 +456,7 @@ In `documentation/`:
     and where hextrans spends its time.
   - `agent-sessions.md` — how a session runs parallel agents.
   - `a11y.md` — playing through the GUI as text (`-a11y`, `tools/a11y.py`).
-  - `fuzz-corpora.md` — what goes in `src/fuzz/corpus/` and what stays out.
+  - `fuzz-corpora.md` — what each fuzz corpus holds, and how a finding becomes a commit.
   - `claude-code-web-dev.md`, `codex-local-dev.md` — agent dev setups, incl. the ASAN build.
 
 ## Working notes
@@ -491,8 +491,8 @@ CI runs these:
   - `tools/save_roundtrip_test.py` — terrain unchanged across a save and load.
   - `tools/rotation_check.py` — tool actions in all six rotations of a scene.
   - `tools/ai_soak.py` — the computer players unattended (`-ai_soak`).
-  - `src/fuzz/` — libFuzzer / AFL++ harnesses, replaying `src/fuzz/corpus/`;
-    `tools/fuzz_campaign.sh` mutates one, as the nightly campaign does.
+  - `src/fuzz/` — AFL++ harnesses, through `tools/fuzz.sh`:
+    `replay` runs `src/fuzz/corpus/`, `campaign` mutates as the night does.
 
 These run by hand:
 

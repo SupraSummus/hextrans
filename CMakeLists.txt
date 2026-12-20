@@ -518,13 +518,12 @@ if (NOT ANDROID)
 endif ()
 
 #
-# Fuzz harnesses (libFuzzer; opt-in, clang only).
-# Configure with -DSIMUTRANS_BUILD_FUZZERS=ON on a clang build.
+# Fuzz harnesses (opt-in, clang only); tools/fuzz.sh configures them.
 #
-option(SIMUTRANS_BUILD_FUZZERS "Build the libFuzzer wire-parser harnesses" OFF)
+option(SIMUTRANS_BUILD_FUZZERS "Build the fuzz harnesses" OFF)
 if (SIMUTRANS_BUILD_FUZZERS)
 	if (NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-		message(FATAL_ERROR "SIMUTRANS_BUILD_FUZZERS requires clang (libFuzzer support).")
+		message(FATAL_ERROR "SIMUTRANS_BUILD_FUZZERS requires clang (-fsanitize=fuzzer).")
 	endif ()
 	add_subdirectory(src/fuzz EXCLUDE_FROM_ALL)
 endif ()

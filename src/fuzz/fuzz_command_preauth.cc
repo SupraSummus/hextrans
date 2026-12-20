@@ -4,7 +4,7 @@
  */
 
 /*
- * libFuzzer harness for the pre-auth network-command surface.
+ * Fuzz harness for the pre-auth network-command surface.
  *
  * Drives fuzz bytes through `packet_t::recv()` → `read_from_packet`
  * like fuzz_nettool, but links the full simutrans source set so the

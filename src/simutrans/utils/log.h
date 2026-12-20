@@ -103,9 +103,8 @@ public:
 	 * Optional process-wide hook invoked at the start of
 	 * `custom_fatal`.  If set and the hook returns, control falls
 	 * through to the normal log + abort/exit path.  Intended for
-	 * libFuzzer harnesses, where a longjmp out of the hook turns a
-	 * defensive `dbg->fatal` into an input-rejection rather than an
-	 * iteration-killing crash.
+	 * the fuzz harnesses, where the hook turns a defensive
+	 * `dbg->fatal` into a rejected input rather than a crash.
 	 */
 	typedef void (*fatal_hook_t)(const char *buffer);
 	static void set_fatal_hook(fatal_hook_t hook);
