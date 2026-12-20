@@ -10,7 +10,7 @@ If an entry becomes outdated, delete it.
 ## Test leftovers
 
 **`ASSERT_THROWS` helper for scenario tests.**
-43 sites across `tests/tests/*.nut` hand-roll the same
+45 sites across `tests/tests/*.nut` hand-roll the same
 `local caught = false; try { ... } catch (e) { ASSERT_EQUAL(e, "<msg>"); caught = true } ASSERT_TRUE(caught)`
 block to assert a tool call throws an expected message.
 Add `ASSERT_THROWS(expected_msg, callable)` to `test_helpers.nut`
@@ -22,7 +22,7 @@ Sessions test a Debug build without sanitizers,
 CI an autoconf build under ASAN and UBSAN,
 so a sanitizer bug shows only in CI.
 Next move: configure `build/` in `.claude/hooks/session-start.sh`
-with clang-18, `SIMUTRANS_SANITIZE_ADDRESS` and `SIMUTRANS_SANITIZE_UNDEFINED`
+with `SIMUTRANS_SANITIZE_ADDRESS` and `SIMUTRANS_SANITIZE_UNDEFINED`
 and CI's `-fno-sanitize-recover=all -fno-sanitize=shift,function`,
 and time `tools/test.py` against today's;
 if it stays tolerable, drop the pointer to CI's steps
@@ -54,7 +54,7 @@ once Start2 / Ramp2 art is shipped.
 
 Epic: #378.
 
-`bridge_builder_t::build_bridge` (`brueckenbauer.cc:911`) walks
+`bridge_builder_t::build_bridge` (`brueckenbauer.cc`) walks
 each endpoint after the bridge is built and, when the bridgehead's
 way ribi is single, runs a 2-tile `way_builder_t::calc_route` to
 lay a connecting road stub on the kartenboden behind the ramp.
@@ -154,15 +154,6 @@ square-axis read), so it's still computing the same horizontal slope
 regardless of wind direction.  Both quirks land together in a
 hex-aware rewrite of the climate generator.
 
-**Wind direction in the settings window.**
-`settings_climates_stats_t` (`gui/settings_stats.cc`, inherited from upstream)
-edits `wind_direction` as a number 0..3,
-so the window can only set none, SE, S or SE|S;
-anything but a single edge leaves planes with no takeoff end.
-The new-map dialog in `climates.cc` already has a 6-entry combobox.
-Next move: reuse that combobox there, or drop the field,
-and clamp the value as `settings_t::rdwr` does.
-
 ## W×H×D hexagon world
 
 Epic: #378.
@@ -179,7 +170,8 @@ so this is the upstream behaviour, and not visible as a cliff between tiles yet.
 Next move: make the kept slots fixed.
 Force each kept slot on the seam to its tile's corner height
 with a `raise_vertex_to` / `lower_vertex_to` that stops at kept slots
-(the anchor in `enlarge_map` does it for the south-phantom row only),
+(the clamp of the old far-side corners in `enlarge_map`
+raises and lowers through them today),
 and smooth the new slots alone;
 then count the corners with the probe,
 or a `debug` hook that reads a vertex slot, in a test.
@@ -250,8 +242,7 @@ is preserved under `hextrans-pak128/landscape/grounds/back_wall/src/`
 for future texture supervision.
 Climate transitions read `surface_t::get_corner_climates`
 in both `recalc_transitions` and `display_boden`;
-the six-bit mask lives on `planquadrat_t`
-(save 124.5: extra byte in `grund_t` for bits 4–5).
+the six-bit mask lives on `planquadrat_t`.
 Shore alpha and slope alpha (snowline / climate-corner mixing)
 draw a corner mask as its corner atoms
 (`ground_desc_t::for_each_corner_atom`),
@@ -313,17 +304,14 @@ so the pak's lightmap can shade a slope
 but cannot tell height 1 from height 6;
 the climate bands are the only cue.
 Next move: draw the ground through a colour table per height band,
-lighter and a little hazier higher up,
-mapping each stored pixel as `simgraph16_draw_color_img`
-maps player colours through `rgbmap_current`:
-one 64 KiB table per band, rebuilt with the day/night table.
+lighter and a little hazier higher up.
+`imagemanager_t::get_image` keeps a recoded copy of an image
+for each player whose colours it carries;
+a ground image can keep one per band the same way,
+recoded with the day/night table,
+so the draw costs memory and no work per pixel.
 An overlay blend is no substitute,
 as image blends come only at 25, 50 and 75 % (`TRANSPARENT*_FLAG`).
-The player-colour path is not called from the multithreaded tile loop
-because it switches a global table;
-the band table has to be passed down instead.
-It costs a table lookup per ground pixel
-where the normal draw copies pixels recoded in advance.
 
 Terrain casts no shadows,
 in an orthographic view the strongest cue to height.
@@ -489,11 +477,6 @@ a consumer and a coast with `tool_build_factory`,
 run `ai_goods_t::suche_platz1_platz2` and the build steps
 through a probe in `api_ai_test.cc`,
 and assert the ship line and the rail station on each shore direction.
-The passenger AI's two dock picks in `create_water_transport_vehicle`
-draw the same unrestricted random dock
-and fail on NE-SW shores the same way;
-pass the `max_length` that `create_ship_transport_vehicle` passes,
-together with the harbour reuse fix below.
 
 `sqai_rail` refuses to load on the hex grid
 (a `throw` at the top of its `ai.nut`):
@@ -579,7 +562,7 @@ builds Kohle from (27,39) to (16,24) in 1930.06,
 and its trucks earn nothing until they are retired after six empty months.
 `policy_tried` keeps the policy from building it again,
 which hides the cause.
-Until road vehicles on SE-S bends had a direction (`calc_chord_direction`),
+Until road vehicles on SE-S bends had a direction,
 trucks meeting head on there stood for good;
 that may have been it.
 Next move: load that map at the build month,
@@ -735,6 +718,8 @@ and decide which of them the left and right images mean.
 
 ## Flat dock sides read as layouts
 
+Epic: #297.
+
 A flat dock's tool parameter names the side the water lies on
 (`tool_station_flat_dock_aux`),
 but two places read it as a raw layout.
@@ -757,9 +742,12 @@ makes the fuzzer's recovery seam surface each offending reader by
 name.  But the per-reader "I expect at least N children" contract
 still lives only inside each reader's `register_obj` / desc
 accessor code — there's no declarative way to read off how many
-children a `bridge` / `vehicle` / `building` node needs.  A
-fuzz_pak corpus that exercises one node per reader type would pin
-each contract as a regression seed; opportunistic and low priority
+children a `bridge` / `vehicle` / `building` node needs.
+`fuzz_pak` has no seed source and starts from its reproducers alone
+(`documentation/fuzz-corpora.md`).
+Next move: a seed source that `tools/fuzz.sh` writes,
+one node per reader type, which pins each contract;
+opportunistic and low priority
 until the next pak-loader bug or a CI gate motivates it.
 
 ## fuzz_pak CMake source-list inheritance fragility
@@ -788,7 +776,8 @@ Requires extracting the per-backend `main()`
 into its own file so it can be added to the executable target only —
 the `SIMUTRANS_NO_MAIN` guard in `simsys_posix.cc` is an interim shim
 that survives only as long as the fuzzers are linux-only.
-Two copies of the engine objects (`fuzz_pak`, `fuzz_simutrans`) now exist,
+Three targets copy the engine's sources this way
+(`fuzz_pak`, `fuzz_simutrans`, and `bench_pak` in `src/bench/CMakeLists.txt`),
 so the dedup is no longer hypothetical;
 do it when a propagation gap actually bites
 or when touching this CMake file for another reason.
@@ -861,8 +850,7 @@ reject the non-positional tools that legitimately carry `koord3d::invalid`):
 
 *Off-map `pos` → NULL ground deref.*  `welt->lookup_kartenboden(pos)` /
 `welt->lookup(pos)` derefed without an `if(gr)` guard in tool `work()`s;
-~13 of 64 lookup sites in `simtool.cc` already guard, the rest are
-candidates; the night finds `tool_change_water_height_t::work`.
+the night finds `tool_change_water_height_t::work`.
 Next move: continue the campaign, add `if(!gr) return "";`
 per offending site (the pattern the guarded sites already use).
 
@@ -915,22 +903,15 @@ before it reads the node's tenth byte,
 so a 9-byte node wraps the unsigned subtraction into a ~4 GiB request.
 Next move: reject `node.size < 10` before that alloc.
 No other reader allocates from a decoded count today.
-Trigger: fuzz_pak active mutation surfaces the next one on top of
-the seeded corpus.
 
-## fuzz_pak UBSAN-class reader findings (post-OOB-read batch)
+## fuzz_pak UBSAN-class reader findings
 
 Epic: #380.
 
-An active fuzz_pak campaign (dictionary of the obj_type tags from
-`objversion.h`, ~5M execs) on top of the seeded corpus cleared the two
-spatial OOB *reads* — the xref name fed unterminated into
-`xref_to_resolve`'s strcmp, and `vehicle_reader` indexing the 8-entry
-legacy `convert_from_old` table with an unchecked uint8 (both fixed,
-seeds `xref_unterminated_name` / `vehicle_legacy_waytype_oob`).  ~700
-inputs remain that trip UBSAN but not ASAN; none corrupt memory, but
-each aborts under `abort_on_error`, so the night's `pak` campaign
-fails on them as it reaches them.
+The `pak` campaign finds inputs that trip UBSAN but not ASAN;
+none corrupt memory,
+but each aborts under `abort_on_error`,
+so the night fails on them as it reaches them.
 
 A name child of the wrong type is still read as a name:
 `obj_named_desc_t::get_name` downcasts `get_child<text_desc_t>(0)` unconditionally.
@@ -944,8 +925,11 @@ loads in `crossing_reader` (value is sound, only used in a
 invalid `building_desc_t::flag_t` / `btype` / `old_btyp::typ` loads
 in `building_reader` (validate on decode); and a signed-int overflow
 in `building_reader`'s `2 + size.x*size.y*layouts` child-count test
-(widen the operands before multiplying).  Work them smallest-risk
-first, a minimized seed per fix as above.
+(widen the operands before multiplying;
+the night builds without the signed overflow check, `tools/fuzz.sh`,
+so its reproducer has to come from a project UBSAN build).
+Work them smallest-risk first,
+a minimized reproducer per fix (`documentation/fuzz-corpora.md`).
 The crash artifacts are not committed — rerun the campaign to
 resurface them.
 
