@@ -28,6 +28,7 @@ HEADER_SIZE = 6
 
 # Mirrors network_command_id in src/simutrans/network/network_cmd.h.
 NWC_GAMEINFO     = 1
+NWC_CHAT         = 3
 NWC_JOIN         = 4
 NWC_SYNC         = 5
 NWC_GAME         = 6
@@ -41,6 +42,7 @@ NWC_STEP         = 16
 
 _PACKET_NAMES = {
     NWC_GAMEINFO: "NWC_GAMEINFO",
+    NWC_CHAT: "NWC_CHAT",
     NWC_JOIN: "NWC_JOIN",
     NWC_SYNC: "NWC_SYNC",
     NWC_GAME: "NWC_GAME",
@@ -295,6 +297,32 @@ def assert_heartbeat(srv: "Server", *pkts: bytes,
         )
 
 
+def join(sock: socket.socket, nickname: bytes = b"test") -> int:
+    """Join as a client does and return the client id.  The client is
+    playing once the server sends NWC_AUTH_PLAYER, after the savegame."""
+    body = struct.pack("<I", 0)                              # network_command_t
+    body += struct.pack("<H", len(nickname)) + nickname      # nwc_nick_t
+    body += struct.pack("<IB", 0, 0)                         # nwc_join_t
+    sock.sendall(pack_header(NWC_JOIN, body))
+    client_id = None
+    while True:
+        head = recv_exact(sock, HEADER_SIZE, timeout=10.0)
+        if len(head) < HEADER_SIZE:
+            raise AssertionError(f"join ended early (client_id={client_id})")
+        size, _, pkt_id = unpack_header(head)
+        body = recv_exact(sock, size - HEADER_SIZE, timeout=10.0)
+        if pkt_id == NWC_JOIN:
+            nick_len = struct.unpack_from("<H", body, 4)[0]
+            client_id, answer = struct.unpack_from("<IB", body, 6 + nick_len)
+            if not answer:
+                raise AssertionError("server refused the join")
+        elif pkt_id == NWC_GAME:
+            # nwc_game_t: our_client_id, len; the savegame follows raw
+            recv_exact(sock, struct.unpack_from("<I", body, 4)[0], timeout=10.0)
+        elif pkt_id == NWC_AUTH_PLAYER:
+            return client_id
+
+
 def map_counter(srv: "Server") -> int:
     """The world's map_counter, read off the NWC_STEP every connection
     gets.  The server runs a world command only if it carries this
@@ -338,13 +366,16 @@ def assert_survives_run(srv: "Server", *pkts: bytes,
     )
 
 
-def send_and_wait(srv: "Server", *pkts: bytes, until, timeout: float = 10.0):
-    """Send `pkts` in order on one connection and keep it open until
-    `until()` returns something true, which is returned; None if it
-    does not within `timeout`."""
+def send_and_wait(srv: "Server", *pkts: bytes, until, timeout: float = 10.0,
+                  joined: bool = False):
+    """Send `pkts` in order on one connection, `joined` first if asked,
+    and keep it open until `until()` returns something true, which is
+    returned; None if it does not within `timeout`."""
     deadline = time.monotonic() + timeout
     with socket.create_connection(("127.0.0.1", srv.port),
                                   timeout=2.0) as s:
+        if joined:
+            join(s)
         s.sendall(b"".join(pkts))
         s.setblocking(False)
         while not (result := until()):
@@ -359,11 +390,11 @@ def send_and_wait(srv: "Server", *pkts: bytes, until, timeout: float = 10.0):
 
 
 def _says(srv: "Server", pkts: tuple[bytes, ...], said: str,
-          timeout: float) -> bool:
+          timeout: float, joined: bool = False) -> bool:
     """Send `pkts` in order on one connection; True once the server
     writes a line matching the regex `said` to its log."""
     since = len(srv.log())
-    return send_and_wait(srv, *pkts, timeout=timeout,
+    return send_and_wait(srv, *pkts, timeout=timeout, joined=joined,
                          until=lambda: re.search(said, srv.log()[since:])) is not None
 
 
@@ -388,9 +419,9 @@ def assert_refuses(srv: "Server", *pkts: bytes, said: str,
 
 
 def assert_crashes(srv: "Server", *pkts: bytes, report: str,
-                   timeout: float = 10.0) -> None:
+                   timeout: float = 10.0, joined: bool = False) -> None:
     """A sanitizer must report `report`: a bug that is still open."""
-    if not _says(srv, pkts, report, timeout):
+    if not _says(srv, pkts, report, timeout, joined):
         raise AssertionError(
             "no sanitizer report: either the bug is fixed, and the test "
             "should now state what the server does instead, or this "
