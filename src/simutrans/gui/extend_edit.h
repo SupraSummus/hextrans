@@ -32,7 +32,7 @@ class gui_rotation_item_t : public gui_scrolled_list_t::const_text_scrollitem_t
 {
 private:
 	const char *text;
-	uint8 rotation; ///< 0-3, 255 = random
+	uint8 rotation; ///< a layout, 0-5 (building_desc_t::get_facing_layouts), or a special_rotations_t
 
 public:
 	enum special_rotations_t {

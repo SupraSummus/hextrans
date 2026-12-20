@@ -305,6 +305,15 @@ uint8 building_desc_t::adjust_layout(uint8 layout) const
 }
 
 
+uint8 building_desc_t::get_facing_layouts() const
+{
+	if(  !layout_is_side()  ) {
+		return min(layouts, 4);
+	}
+	return size == koord(1, 1) ? 6 : min(layouts, 6);
+}
+
+
 uint8 building_desc_t::get_turned_layout(uint8 layout, uint8 steps) const
 {
 	ribi_t::ribi facing = get_facing(layout);

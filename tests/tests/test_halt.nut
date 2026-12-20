@@ -1203,7 +1203,7 @@ function test_halt_build_near_factory()
 	local remover = command_x(tool_remover)
 
 	// build coal mine + coal power plant, then link them
-	ASSERT_EQUAL(build_factory(pl, coord3d(0, 0, 0), 1, 1, 1024, "Kohlegrube"), null)
+	ASSERT_EQUAL(build_factory(pl, coord3d(0, 0, 0), 1, 0, 1024, "Kohlegrube"), null)
 
 	{
 		// also depends on station catchment area size
@@ -1247,8 +1247,8 @@ function test_halt_build_near_factories()
 	local remover = command_x(tool_remover)
 
 	// build coal mine + coal power plant, then link them
-	ASSERT_EQUAL(build_factory(pl, coord3d(0, 0, 0), 1, 1, 1024, "Kohlegrube"), null)
-	ASSERT_EQUAL(build_factory(pl, coord3d(6, 6, 0), 1, 1, 1024, "Kohlekraftwerk"), null)
+	ASSERT_EQUAL(build_factory(pl, coord3d(0, 0, 0), 1, 0, 1024, "Kohlegrube"), null)
+	ASSERT_EQUAL(build_factory(pl, coord3d(6, 6, 0), 1, 0, 1024, "Kohlekraftwerk"), null)
 	ASSERT_EQUAL(command_x(tool_link_factory).work(pl, coord3d(0, 0, 0), coord3d(6, 6, 0), ""), null)
 
 	{
@@ -1567,6 +1567,31 @@ function test_halt_build_station_extension()
 }
 
 
+// A layout given to the station tool names a side, of six, also for
+// pak64's one-tile MHzSmallStation, which has images for four.
+function test_halt_station_extension_four_layouts_six_sides()
+{
+	local pl = player_x(0)
+	local road_desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local station_desc = building_desc_x.get_available_stations(building_desc_x.station, wt_road, {})[0]
+	local stationbuilder = command_x(tool_build_station)
+	local ext = coord3d(5, 3, 0)
+
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(4, 2, 0), coord3d(4, 4, 0), road_desc, true), null)
+	ASSERT_EQUAL(stationbuilder.work(pl, coord3d(4, 3, 0), station_desc.get_name()), null)
+
+	foreach (l in [0, 1, 2, 3, 4, 5, 6]) {
+		ASSERT_EQUAL(stationbuilder.work(pl, ext, "MHzSmallStation," + l), null)
+		ASSERT_EQUAL(tile_x(ext.x, ext.y, ext.z).find_object(mo_building).get_layout(), l % 6)
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, ext), null)
+	}
+
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 3, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(4, 2, 0), coord3d(4, 4, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // The 3x3 axial square around a stop holds two tiles that are not hex
 // neighbours: (1,1) and (-1,-1) are two steps away.  (1,-1) and (-1,1) are.
 function test_halt_stop_join_hex_neighbours_only()
@@ -1876,7 +1901,7 @@ function test_halt_name_from_factory()
 	local mine = coord3d(10, 10, 0)
 
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, townhall, "0"), null)
-	ASSERT_EQUAL(build_factory(public_pl, mine, 1, 1, 1024, "Kohlegrube"), null)
+	ASSERT_EQUAL(build_factory(public_pl, mine, 1, 0, 1024, "Kohlegrube"), null)
 	local city_name = city_x(townhall.x, townhall.y).get_name()
 
 	// the mine's corner with the smallest q and r, wherever the build tool

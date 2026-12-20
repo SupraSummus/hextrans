@@ -4448,11 +4448,7 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 		}
 	}
 	else {
-		// rotation was pre-selected; just search for stop now
-		if (rotation < desc->get_all_layouts()) {
-			dbg->warning("tool_station_building_aux()", "%s rotation larger than %d", this->default_param, desc->get_all_layouts());
-			rotation %= desc->get_all_layouts();
-		}
+		// rotation was pre-selected (get_desc); just search for stop now
 		const footprint_t fp = desc->get_footprint(rotation);
 		const koord origin = footprint_origin(k, desc, rotation);
 		offsets = k - origin;
@@ -4856,7 +4852,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 		return "Flugzeughalt muss auf\nRunway liegen!\n";
 	}
 
-	if(  layout <= -1  ||  layout > desc->get_all_layouts()  ) {
+	if(  layout < 0  ) {
 
 		// find out orientation ...
 		ribi_t::ribi ribi = ribi_t::none;
@@ -5085,7 +5081,7 @@ const building_desc_t *tool_build_station_t::get_desc( sint8 &rotation ) const
 	}
 
 	if(  tdsc  &&  rotation >= 0  ) {
-		rotation = world_layout(tdsc->get_desc(), rotation % tdsc->get_desc()->get_all_layouts());
+		rotation = world_layout(tdsc->get_desc(), rotation);
 	}
 	return tdsc ? tdsc->get_desc() : NULL;
 }
@@ -5103,7 +5099,7 @@ bool tool_build_station_t::init( player_t * )
 		// do not change cursor
 		return true;
 	}
-	if(  (bdsc->get_type()==building_desc_t::generic_extension  ||  bdsc->get_type()==building_desc_t::flat_dock)  &&  bdsc->get_all_layouts()>1  ) {
+	if(  (bdsc->get_type()==building_desc_t::generic_extension  ||  bdsc->get_type()==building_desc_t::flat_dock)  &&  bdsc->get_facing_layouts()>1  ) {
 		if(  is_ctrl_pressed()  &&  rotation==-1  ) {
 			// call station dialog instead
 			destroy_win( magic_station_building_select );
@@ -6128,7 +6124,7 @@ bool tool_build_house_t::init( player_t * )
 		const char *c = default_param+2;
 		const building_tile_desc_t *tile = hausbauer_t::find_tile(c,0);
 		if(tile!=NULL) {
-			const int rotation = (default_param[1]-'0') % 6;
+			const int rotation = world_layout(tile->get_desc(), default_param[1]-'0');
 			cursor_area = tile->get_desc()->get_footprint(rotation);
 		}
 	}
@@ -6180,7 +6176,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 		}
 	}
 	else {
-		rotation = world_layout(desc, (default_param[1]-'0') % 6);
+		rotation = world_layout(desc, default_param[1]-'0');
 	}
 
 	if (stadt_t* city = welt->find_nearest_city(k)) {
@@ -6230,7 +6226,7 @@ bool tool_build_land_chain_t::init( player_t * )
 			// wrong tool!
 			return false;
 		}
-		int rotation = (default_param[1]-'0') % fab->get_building()->get_all_layouts();
+		int rotation = world_layout(fab->get_building(), default_param[1]-'0');
 		cursor_area = fab->get_building()->get_footprint(rotation);
 	}
 	return true;
@@ -6240,7 +6236,7 @@ bool tool_build_land_chain_t::init( player_t * )
  * the parameter string is a follow:
  * 1#34,oelfeld
  * first letter: ignore climates
- * second letter: rotation (0,1,2,3,#=random)
+ * second letter: rotation, the side it faces (0..5, #=random)
  * next number is production value
  * finally industry name
  */
@@ -6266,7 +6262,7 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 		ignore_climates = default_param[0] == '1';
 		// find out rotation (# for random)
 		if (default_param[1] != '#') {
-			rotation = world_layout(fab->get_building(), (default_param[1] - '0') % fab->get_building()->get_all_layouts());
+			rotation = world_layout(fab->get_building(), default_param[1] - '0');
 		}
 		// prodution value
 		if (default_param[2] != ',') {
@@ -6340,7 +6336,7 @@ bool tool_city_chain_t::init( player_t * )
 			// wrong tool!
 			return false;
 		}
-		int rotation = (default_param[1]-'0') % fab->get_building()->get_all_layouts();
+		int rotation = world_layout(fab->get_building(), default_param[1]-'0');
 		cursor_area = fab->get_building()->get_footprint(rotation);
 	}
 	return true;
@@ -6421,7 +6417,7 @@ bool tool_build_factory_t::init( player_t * )
 			// wrong tool!
 			return false;
 		}
-		int rotation = (default_param[1]-'0') % fab->get_building()->get_all_layouts();
+		int rotation = world_layout(fab->get_building(), default_param[1]-'0');
 		cursor_area = fab->get_building()->get_footprint(rotation);
 		return true;
 	}
@@ -6475,7 +6471,7 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 		return "";
 	}
 
-	int rotation = (!strempty(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), (default_param[1]-'0') % fab->get_building()->get_all_layouts()) : hausbauer_t::random_layout(fab->get_building());
+	int rotation = (!strempty(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), default_param[1]-'0') : hausbauer_t::random_layout(fab->get_building());
 
 	// process ignore climates switch
 	climate_bits cl = (!strempty(default_param)  &&  default_param[0]=='1') ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();

@@ -293,10 +293,12 @@ public:
 	bool no_check()           const { return flags & WFL_NO_CHK; }
 	bool can_use_gui()        const { return is_local_execution()  &&  !is_scripted(); }
 
-	/// A script names a building by its layout and footprint corner, and a
-	/// slope, as it sees the map (script_api::coordinate_transform_t);
+	/// The layout of @p desc a tool's parameter @p param names: any of the
+	/// six sides where a layout names a side (building_desc_t::layout_is_side),
+	/// else one of its own.  A script names a layout, a footprint corner
+	/// and a slope as it sees the map (script_api::coordinate_transform_t);
 	/// these give the world's.
-	uint8 world_layout(const building_desc_t *desc, uint8 layout) const;
+	uint8 world_layout(const building_desc_t *desc, int param) const;
 	int world_slope(int slope) const;
 	/// 60° steps the map has turned since rotation 0, in which a script
 	/// sees it; 0 for a player, who names tiles as the screen shows them

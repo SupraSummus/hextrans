@@ -719,26 +719,6 @@ Most were found by a read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/
 `world/`, `dataobj/`, `script/`, `gui/` and `descriptor/`.
 Each paragraph is one PR-sized fix group.
 
-GUI views.
-The facing lists are four-way.
-The station building selector offers `min(layouts, 4)` buttons
-(S, SE, N, NW),
-and the editors' rotation combobox lists `get_all_layouts()` entries,
-with `gui_rotation_item_t` naming 0..3 after the hex edges
-and 4..7 as the square corner layouts of 8-layout stations and city buildings.
-Those corner layouts clash with layouts 4 and 5 meaning NE and SW
-in `ribi_t::layout_to_ribi`.
-Next move: for a 1x1 extension building that is not a dock,
-add NE and SW buttons to the selector
-and entries 4 and 5 to the editors,
-only for descriptions with at most four layouts,
-where `building_desc_t::adjust_layout` folds them onto S and SE
-as the townhall seed does,
-labelled with the `nordost` and `suedwest` keys;
-multi-tile extensions and docks also need descriptions with six layouts
-(`building_desc_t::get_footprint`),
-and so does the meaning of layouts 4..7 on 8-layout descriptions.
-
 **`ribi_t::rotate_perpendicular` sweep.**
 Square-era "90° off this direction" sites, stubbed to `rotate60`.
 They are build geometry:
@@ -752,6 +732,20 @@ pak128 ships no broad portals.
 Next move:
 pair a double ramp with the tiles a level up and down beside it
 and decide which of them the left and right images mean.
+
+## Flat dock sides read as layouts
+
+A flat dock's tool parameter names the side the water lies on
+(`tool_station_flat_dock_aux`),
+but two places read it as a raw layout.
+`station_building_select_t` draws layout i,
+and of a dock with 16 layouts layout 0 faces NW (`building_desc_t::get_facing`).
+`tool_build_station_t::init` shifts the cursor for `rotation >= 2`,
+which takes SW for an upper side.
+Next move: `tool_t::world_layout` wraps a dock's parameter by six,
+`get_facing_layouts` offers a dock the sides it has images for,
+the selector draws `get_dock_layout(ribi_t::layout_to_ribi[i], 6)`,
+and the cursor shifts when that side is in `ribi_t::upper_half`.
 
 ## Pak reader child-count expectations are implicit
 

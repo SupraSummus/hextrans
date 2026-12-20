@@ -292,10 +292,10 @@ void citybuilding_edit_frame_t::change_item_info(sint32 entry)
 			cb_rotation.clear_elements();
 			cb_rotation.new_component<gui_rotation_item_t>(gui_rotation_item_t::random);
 			cb_rotation.new_component<gui_rotation_item_t>(gui_rotation_item_t::automatic);
-			for(uint8 i = 0; i<desc->get_all_layouts(); i++) {
+			for(uint8 i = 0; i<desc->get_facing_layouts(); i++) {
 				cb_rotation.new_component<gui_rotation_item_t>(i);
 			}
-			if(desc->get_all_layouts()>1) {
+			if(desc->get_facing_layouts()>1) {
 				cb_rotation.set_selection(1);
 			}
 			else {

@@ -1053,8 +1053,9 @@ const char *tool_t::move(player_t *, uint16_t, koord3d)
 }
 
 
-uint8 tool_t::world_layout(const building_desc_t *desc, uint8 layout) const
+uint8 tool_t::world_layout(const building_desc_t *desc, int param) const
 {
+	const uint8 layout = param % (desc->layout_is_side() ? 6 : desc->get_all_layouts());
 	return is_scripted() ? script_api::coordinate_transform_t::layout_sq2w(desc, layout) : layout;
 }
 

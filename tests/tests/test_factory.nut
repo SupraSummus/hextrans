@@ -25,7 +25,7 @@ function test_factory_build_pp()
 		// local production = 1024 * 1000 * 1000
 		local production = 1024 // 1/s
 
-		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), 0, 1, production, "Aufwindkraftwerk"), null)
+		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), 0, 0, production, "Aufwindkraftwerk"), null)
 		local factory = factory_x(3, 4)
 		ASSERT_TRUE(factory_x(5, 6) != null)
 		ASSERT_EQUAL(factory_list_x().get_count(), 1)
@@ -70,7 +70,7 @@ function test_factory_build_pp()
 		ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(7, 8, 0)), null)
 		local city = city_x(7,8)
 		ASSERT_TRUE(city != null)
-		ASSERT_EQUAL(build_factory(public_pl, coord3d(3, 4, 0), 0, 1, 1024, "Aufwindkraftwerk"), null)
+		ASSERT_EQUAL(build_factory(public_pl, coord3d(3, 4, 0), 0, 0, 1024, "Aufwindkraftwerk"), null)
 		local factory = factory_x(3, 4)
 		ASSERT_EQUAL(factory.get_target_cities().len(), 1)
 		ASSERT_TRUE(factory.get_target_cities()[0].get_name()==city.get_name())
@@ -99,7 +99,7 @@ function test_factory_build_climate()
 		foreach (cl in all_climates) {
 			ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl), null)
 
-			local err = build_factory(pl, coord3d(3, 4, 0), false /*don't ignore climates*/, 1, 1024, "Kohlegrube")
+			local err = build_factory(pl, coord3d(3, 4, 0), false /*don't ignore climates*/, 0, 1024, "Kohlegrube")
 
 			if (allowed_climates.find(cl) != null) {
 				ASSERT_EQUAL(err, null)
@@ -122,7 +122,7 @@ function test_factory_build_climate()
 		foreach (cl in all_climates) {
 			ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl), null)
 
-			local err = build_factory(pl, coord3d(3, 4, 0), 1 /*ignore climates*/, 1, 1024, "Kohlegrube")
+			local err = build_factory(pl, coord3d(3, 4, 0), 1 /*ignore climates*/, 0, 1024, "Kohlegrube")
 
 			if (cl != cl_water) {
 				ASSERT_EQUAL(err, null)
@@ -149,8 +149,8 @@ function test_factory_build_climate()
 		ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(3, 7, 0), "" + cl_temperate), null)
 		ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
 
-		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), false /*don't ignore climates*/, 1, 1024, "Kohlegrube"), "No suitable ground!")
-		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), true  /*ignore climates*/,       1, 1024, "Kohlegrube"), null)
+		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), false /*don't ignore climates*/, 0, 1024, "Kohlegrube"), "No suitable ground!")
+		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), true  /*ignore climates*/,       0, 1024, "Kohlegrube"), null)
 
 		ASSERT_EQUAL(factory_list_x().get_count(), 1)
 
@@ -174,14 +174,14 @@ function test_factory_build_on_water_occupied()
 	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(0,0,0), coord3d(8,8,0), "" + cl_water), null);
 
 	// make factory
-	ASSERT_EQUAL(build_factory(player_x(1), coord3d(4,4,0), 1, 1, 1000, "Oelbohrinsel"), null)
+	ASSERT_EQUAL(build_factory(player_x(1), coord3d(4,4,0), 1, 0, 1000, "Oelbohrinsel"), null)
 
 	{
 		// check all 4 corners
-		ASSERT_EQUAL(build_factory(player_x(1), coord3d(3,3,0), 1, 1, 1000, "Oelbohrinsel"), "No suitable ground!")
-		ASSERT_EQUAL(build_factory(player_x(1), coord3d(5,3,0), 1, 1, 1000, "Oelbohrinsel"), "No suitable ground!")
-		ASSERT_EQUAL(build_factory(player_x(1), coord3d(5,5,0), 1, 1, 1000, "Oelbohrinsel"), "No suitable ground!")
-		ASSERT_EQUAL(build_factory(player_x(1), coord3d(3,5,0), 1, 1, 1000, "Oelbohrinsel"), "No suitable ground!")
+		ASSERT_EQUAL(build_factory(player_x(1), coord3d(3,3,0), 1, 0, 1000, "Oelbohrinsel"), "No suitable ground!")
+		ASSERT_EQUAL(build_factory(player_x(1), coord3d(5,3,0), 1, 0, 1000, "Oelbohrinsel"), "No suitable ground!")
+		ASSERT_EQUAL(build_factory(player_x(1), coord3d(5,5,0), 1, 0, 1000, "Oelbohrinsel"), "No suitable ground!")
+		ASSERT_EQUAL(build_factory(player_x(1), coord3d(3,5,0), 1, 0, 1000, "Oelbohrinsel"), "No suitable ground!")
 	}
 
 	// clean up
@@ -245,19 +245,19 @@ function test_factory_build_with_fields()
 
 	// build normal
 	{
-		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), 0, 1, 1024, "PVkraftwerk"), null)
+		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), 0, 0, 1024, "PVkraftwerk"), null)
 		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(3, 4, 0)), null)
 	}
 
 	// build in non-suitable climate
 	{
 		ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_arctic), null)
-		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), 0, 1, 1024, "PVkraftwerk"), "No suitable ground!")
+		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), 0, 0, 1024, "PVkraftwerk"), "No suitable ground!")
 	}
 
 	// Force building in non-suitable climate, factory should have no fields
 	{
-		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), 1, 1, 1024, "PVkraftwerk"), null)
+		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), 1, 0, 1024, "PVkraftwerk"), null)
 
 		for (local y = 0; y < 8; ++y) {
 			for (local x = 0; x < 8; ++x) {
@@ -285,8 +285,8 @@ function test_factory_link()
 	local production = 1024 // 1/s
 
 	// build coal mine + coal power plant
-	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 1, production, "Kohlegrube"), null)
-	ASSERT_EQUAL(build_factory(public_pl, coord3d(6, 6, 0), 1, 1, production, "Kohlekraftwerk"), null)
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 0, production, "Kohlegrube"), null)
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(6, 6, 0), 1, 0, production, "Kohlekraftwerk"), null)
 
 	local mine = factory_x(0, 0)
 	local pp = factory_x(6, 6)
@@ -500,7 +500,7 @@ function test_factory_fields_fill_hex_shells()
 	// the field positions are random, and so is whether a corner comes up
 	// before the six real neighbours are used
 	for (local n = 0; n < 6; n++) {
-		ASSERT_EQUAL(command_x(tool_build_factory).work(pl, coord3d(7, 7, 0), "011024,PVkraftwerk"), null)
+		ASSERT_EQUAL(command_x(tool_build_factory).work(pl, coord3d(7, 7, 0), "001024,PVkraftwerk"), null)
 
 		local fab = factory_x(7, 7)
 		local fields = fab.get_fields_list()
