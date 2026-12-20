@@ -14,6 +14,7 @@
 #include "../simintr.h"
 #include "../player/simplay.h"
 #include "../world/simplan.h"
+#include "../world/terraformer.h"
 #include "../obj/depot.h"
 #include "../obj/roadsign.h"
 
@@ -3417,6 +3418,29 @@ class fluss_test_driver_t : public test_driver_t
 };
 
 
+// Raise the corners off the edges a river crosses to its bank (slope_way_bank_h).
+// They are no corners of the river's other tiles, so those stay as they are.
+static void raise_beside_river(karte_t *welt, const grund_t *gr, ribi_t::ribi ribi)
+{
+	const sint8 bank = gr->get_hoehe() + slope_way_bank_h( gr->get_grund_hang(), ribi );
+	const uint8 crossed = ribi_corners( ribi );
+	// raise targets are lower bounds: the crossed corners stay where they are
+	sint8 h[hex_corner_t::count];
+	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+		h[c] = crossed & (1 << c) ? gr->get_hoehe() : bank;
+	}
+	const koord k = gr->get_pos().get_2d();
+	terraformer_t raise( terraformer_t::raise, welt );
+	raise.add_node( k.x, k.y,
+		h[hex_corner_t::E], h[hex_corner_t::SE], h[hex_corner_t::SW],
+		h[hex_corner_t::W], h[hex_corner_t::NW], h[hex_corner_t::NE] );
+	raise.generate_affected_tile_list();
+	if(  raise.can_raise_all( NULL ) == NULL  ) {
+		raise.apply();
+	}
+}
+
+
 // make a river
 void way_builder_t::build_river()
 {
@@ -3517,6 +3541,11 @@ void way_builder_t::build_river()
 				DBG_MESSAGE( "wrong river slope", route[i].get_str() );
 			}
 		}
+	}
+
+	// and raise the banks, after the curves, which raise the tiles next to them too
+	for(  uint32 i = start_n+1;  i+1 < end_n;  i++  ) {
+		raise_beside_river( welt, welt->lookup_kartenboden(route[i].get_2d()), route.get_short_ribi(i) );
 	}
 
 	// now build the river

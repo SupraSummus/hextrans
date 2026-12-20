@@ -570,7 +570,7 @@ const char *terraformer_t::can_raise_tile_to(const node_t &node, const player_t 
 		return "";
 	}
 
-	if(  !corners_may_move(node, h0, hn)  ) {
+	if(  !welt->are_corners_movable(koord(node.x, node.y), hn)  ) {
 		return "";
 	}
 
@@ -594,7 +594,7 @@ const char* terraformer_t::can_lower_tile_to(const node_t &node, const player_t 
 		return "Maximum tile height difference reached.";
 	}
 
-	if(  !corners_may_move(node, h0, hn)  ) {
+	if(  !welt->are_corners_movable(koord(node.x, node.y), hn)  ) {
 		return "";
 	}
 
@@ -620,7 +620,10 @@ void terraformer_t::settle_tile(const move_t &m)
 		water = (op == terraformer_t::raise) ? welt->get_groundwater() - 4 : lowered_water_table(m, water);
 	}
 
-	gr->obj_loesche_alle(NULL);
+	// a river stays: are_corners_movable let only its banks move
+	if(  !gr->hat_wege()  ) {
+		gr->obj_loesche_alle(NULL);
+	}
 	show_tile(k, water);
 }
 
@@ -698,17 +701,6 @@ sint8 terraformer_t::lowered_water_table(const move_t &m, sint8 water_hgt) const
 	// only allow water table to be lowered (except for case of sea level)
 	// this prevents severe (errors!
 	return min( water_table, water_hgt );
-}
-
-
-bool terraformer_t::corners_may_move(const node_t &node, const sint8 h0[HEX_N], const sint8 hn[HEX_N]) const
-{
-	for(  uint8 c = 0;  c < HEX_N;  c++  ) {
-		if(  hn[c] != h0[c]  &&  !welt->is_corner_movable(koord(node.x, node.y), (hex_corner_t::type)c, hn[c])  ) {
-			return false;
-		}
-	}
-	return true;
 }
 
 
