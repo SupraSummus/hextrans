@@ -7,7 +7,7 @@
 #
 # Builds one fuzz harness with AFL++ and runs it:
 #
-#   tools/fuzz.sh replay HARNESS             each committed input once
+#   tools/fuzz.sh replay HARNESS             each seed and committed input once
 #   tools/fuzz.sh campaign HARNESS SECONDS   mutation, growing fuzz-corpus/HARNESS
 #   tools/fuzz.sh minimize HARNESS IN OUT    the fewest bytes of IN that still crash
 #
@@ -35,22 +35,31 @@ harness=$2
 shift 2
 corpus=src/fuzz/corpus
 
-# What a harness says here is where its seeds are
+# What a harness says here is where its committed inputs are,
+# what writes its seeds
 # and whether it stands up the engine on pak64 (fuzz_engine.h).
 case $harness in
-	nettool|command_preauth|pak)
+	nettool|command_preauth)
 		engine=no
-		seeds=$corpus/$harness ;;
+		inputs=$corpus/$harness
+		seeder=gen_smoke_seeds ;;
+	pak)
+		engine=no
+		inputs=$corpus/pak
+		seeder=none ;;
 	rotation)
 		engine=yes
-		seeds=$corpus/rotation ;;
+		inputs=$corpus/rotation
+		seeder=harness ;;
 	command)
-		# the scenes of -rotationcheck decode the same way here
+		# the reproducers of fuzz_rotation decode the same way here
 		engine=yes
-		seeds="$corpus/command $corpus/rotation" ;;
+		inputs="$corpus/command $corpus/rotation"
+		seeder=harness ;;
 	savegame)
 		engine=yes
-		seeds="$corpus/savegame tests/*.sve" ;;
+		inputs="$corpus/savegame tests/*.sve"
+		seeder=none ;;
 	*)
 		usage ;;
 esac
@@ -58,6 +67,8 @@ esac
 # absolute, as a harness that stands up the engine changes directory
 root=$PWD
 bin=$root/build-fuzz/src/fuzz/fuzz_$harness
+# written afresh from their source in each run, never committed
+seeds=build-fuzz/seeds/$harness
 
 export AFL_FUZZER_LOOPCOUNT=1
 export UBSAN_OPTIONS=print_stacktrace=1:abort_on_error=1
@@ -96,9 +107,20 @@ afl_tool() {
 	AFL_MAP_SIZE=8388608 "$tool" "$@" -m none -t 2000 -- "$bin" @@
 }
 
-# the committed inputs, one path a line
+write_seeds() {
+	rm -rf "$seeds"
+	mkdir -p "$seeds"
+	case $seeder in
+		gen_smoke_seeds)
+			python3 src/fuzz/gen_smoke_seeds.py "$harness" "$seeds" ;;
+		harness)
+			SIMUTRANS_FUZZ_SEEDS="$root/$seeds" "$bin" > /dev/null ;;
+	esac
+}
+
+# the seeds and the committed inputs, one path a line
 seed_files() {
-	for s in $seeds; do
+	for s in "$seeds" $inputs; do
 		if [ -d "$s" ]; then
 			find "$s" -type f | sort
 		elif [ -f "$s" ]; then
@@ -111,6 +133,7 @@ seed_files() {
 replay() {
 	[ $# -eq 0 ] || usage
 	build
+	write_seeds
 	seed_files | while read -r f; do
 		echo "replay $f"
 		"$bin" "$root/$f"
@@ -135,6 +158,7 @@ campaign() {
 	crashes_before=$(find "$crashes" -type f | wc -l)
 	trap summary EXIT
 	build
+	write_seeds
 
 	work=$(mktemp -d)
 	mkdir "$work/in" "$work/new"

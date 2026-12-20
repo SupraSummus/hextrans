@@ -14,6 +14,9 @@
 #include "../simutrans/tool/tool_action.h"
 
 
+class karte_t;
+
+
 /*
  * Every byte string decodes into a sequence of actions,
  * so a harness needs no grammar library:
@@ -32,6 +35,12 @@ std::vector<tool_action_t> decode_actions(const uint8_t *data, size_t size, int 
 /// The bytes decode_actions reads back as @p actions;
 /// fatal for actions it cannot spell.
 std::vector<uint8_t> encode_actions(const std::vector<tool_action_t> &actions, int reach);
+
+/// With SIMUTRANS_FUZZ_SEEDS set to an absolute directory,
+/// writes the scenes of -rotationcheck there as @p reach spells them, and exits:
+/// tools/fuzz.sh seeds the harness with them.
+/// After collect_vocabulary, on a world of the pakset the scenes name.
+void write_scene_seeds(const karte_t *welt, int reach);
 
 
 #endif

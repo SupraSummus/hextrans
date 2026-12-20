@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-# Regenerate the well-formed smoke seeds under nettool/ and
-# command_preauth/.  These exist so CI exercises the fuzzer wiring
-# (build + harness init + dispatch) on every push, even when no real
-# crash repro lives in the corpus yet.  They also act as starting
-# points for active mutation campaigns — a campaign that begins from
-# well-formed nwc_* packets reaches the deeper handler surface much
-# faster than one starting from /dev/urandom.  Crash reproducers come
-# from `tools/fuzz.sh minimize` on actual fuzzer findings, not from this
-# script.  Full corpus-commit policy: documentation/fuzz-corpora.md.
+# Write the well-formed smoke seeds of a harness that stands up no engine:
+#
+#   gen_smoke_seeds.py nettool|command_preauth DIR
+#
+# tools/fuzz.sh runs it before a replay or a campaign.
+# The seeds prove the fuzzer wiring (build + harness init + dispatch)
+# on every push, and a campaign that begins from well-formed nwc_*
+# packets reaches the deeper handler surface much faster than one
+# starting from /dev/urandom.  What the corpora hold:
+# documentation/fuzz-corpora.md.
 
 import struct
+import sys
 from pathlib import Path
 
 NETWORK_VERSION = 1
@@ -231,60 +233,66 @@ def nwc_scenario_rules_body() -> bytes:
     return body
 
 
-def main() -> None:
-    out_dir = Path(__file__).resolve().parent / "nettool"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "smoke_auth_player").write_bytes(
-        packet(NWC_AUTH_PLAYER, nwc_auth_player_body())
-    )
-    (out_dir / "smoke_service_login").write_bytes(
-        packet(NWC_SERVICE, nwc_service_login_body())
-    )
+def nettool_seeds() -> list:
+    return [
+        ("auth_player",   packet(NWC_AUTH_PLAYER, nwc_auth_player_body())),
+        ("service_login", packet(NWC_SERVICE, nwc_service_login_body())),
+    ]
 
+
+def command_preauth_seeds() -> list:
     # Every rdwr_custom_data override, the empty base included, is
     # reached by at least one seed.  Starting the fuzzer from well-formed
     # NWC_TOOL packets covering every tool family it can construct
     # short-circuits the wire-format discovery phase and gets the
     # mutator into the per-tool branch logic.
-    preauth_tool_seeds = [
-        ("smoke_tool_remover",        TOOL_REMOVER,        CUSTOM_BASE),
-        ("smoke_tool_raise_land",     TOOL_RAISE_LAND,     CUSTOM_RAISE_LOWER),
-        ("smoke_tool_build_way",      TOOL_BUILD_WAY,      CUSTOM_BUILD_WAY),
-        ("smoke_tool_build_bridge",   TOOL_BUILD_BRIDGE,   CUSTOM_BRIDGE),
-        ("smoke_tool_build_roadsign", TOOL_BUILD_ROADSIGN, CUSTOM_ROADSIGN),
+    tool_seeds = [
+        ("tool_remover",        TOOL_REMOVER,        CUSTOM_BASE),
+        ("tool_raise_land",     TOOL_RAISE_LAND,     CUSTOM_RAISE_LOWER),
+        ("tool_build_way",      TOOL_BUILD_WAY,      CUSTOM_BUILD_WAY),
+        ("tool_build_bridge",   TOOL_BUILD_BRIDGE,   CUSTOM_BRIDGE),
+        ("tool_build_roadsign", TOOL_BUILD_ROADSIGN, CUSTOM_ROADSIGN),
     ]
-
-    preauth_dir = Path(__file__).resolve().parent / "command_preauth"
-    preauth_dir.mkdir(parents=True, exist_ok=True)
-    for name, tool_id, custom in preauth_tool_seeds:
-        (preauth_dir / name).write_bytes(
-            packet(NWC_TOOL, nwc_tool_body(GENERAL_TOOL | tool_id, custom))
-        )
     # One seed per remaining read_from_packet dispatch arm.  Some of
     # these (sync, game, check, ...) are guarded with a `failed()` on
     # the server side, but the rdwr still runs before that flag is
     # checked so the fuzz coverage is real.
-    preauth_other_seeds = [
-        ("smoke_gameinfo",       NWC_GAMEINFO,       nwc_gameinfo_body()),
-        ("smoke_nick",           NWC_NICK,           nwc_nick_body()),
-        ("smoke_chat",           NWC_CHAT,           nwc_chat_body()),
-        ("smoke_join",           NWC_JOIN,           nwc_join_body()),
-        ("smoke_sync",           NWC_SYNC,           nwc_sync_body()),
-        ("smoke_game",           NWC_GAME,           nwc_game_body()),
-        ("smoke_ready",          NWC_READY,          nwc_ready_body()),
-        ("smoke_pakset_info",    NWC_PAKSETINFO,     nwc_pakset_info_body()),
-        ("smoke_check",          NWC_CHECK,          nwc_check_body()),
+    other_seeds = [
+        ("gameinfo",       NWC_GAMEINFO,       nwc_gameinfo_body()),
+        ("nick",           NWC_NICK,           nwc_nick_body()),
+        ("chat",           NWC_CHAT,           nwc_chat_body()),
+        ("join",           NWC_JOIN,           nwc_join_body()),
+        ("sync",           NWC_SYNC,           nwc_sync_body()),
+        ("game",           NWC_GAME,           nwc_game_body()),
+        ("ready",          NWC_READY,          nwc_ready_body()),
+        ("pakset_info",    NWC_PAKSETINFO,     nwc_pakset_info_body()),
+        ("check",          NWC_CHECK,          nwc_check_body()),
         # nwc_service_t::rdwr only parses past the early return when
         # env_t::server is true (the harness sets it).  Otherwise the
         # service body is unreachable from this dispatch.
-        ("smoke_service_login",  NWC_SERVICE,        nwc_service_login_body()),
-        ("smoke_chg_player",     NWC_CHG_PLAYER,     nwc_chg_player_body()),
-        ("smoke_scenario",       NWC_SCENARIO,       nwc_scenario_body()),
-        ("smoke_scenario_rules", NWC_SCENARIO_RULES, nwc_scenario_rules_body()),
-        ("smoke_step",           NWC_STEP,           nwc_step_body()),
+        ("service_login",  NWC_SERVICE,        nwc_service_login_body()),
+        ("chg_player",     NWC_CHG_PLAYER,     nwc_chg_player_body()),
+        ("scenario",       NWC_SCENARIO,       nwc_scenario_body()),
+        ("scenario_rules", NWC_SCENARIO_RULES, nwc_scenario_rules_body()),
+        ("step",           NWC_STEP,           nwc_step_body()),
     ]
-    for name, pkt_id, body in preauth_other_seeds:
-        (preauth_dir / name).write_bytes(packet(pkt_id, body))
+    return [(name, packet(NWC_TOOL, nwc_tool_body(GENERAL_TOOL | tool_id, custom)))
+            for name, tool_id, custom in tool_seeds] \
+        + [(name, packet(pkt_id, body)) for name, pkt_id, body in other_seeds]
+
+
+SEEDS = {
+    "nettool": nettool_seeds,
+    "command_preauth": command_preauth_seeds,
+}
+
+
+def main() -> None:
+    if len(sys.argv) != 3 or sys.argv[1] not in SEEDS:
+        sys.exit(f"usage: {sys.argv[0]} {'|'.join(SEEDS)} DIR")
+    out_dir = Path(sys.argv[2])
+    for name, data in SEEDS[sys.argv[1]]():
+        (out_dir / name).write_bytes(data)
 
 
 if __name__ == "__main__":

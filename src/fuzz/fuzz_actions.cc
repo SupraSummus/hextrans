@@ -6,6 +6,8 @@
 #include "fuzz_actions.h"
 
 #include <algorithm>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string>
 
 #include "../simutrans/dataobj/koord.h"
@@ -13,6 +15,7 @@
 #include "../simutrans/simdebug.h"
 #include "../simutrans/tool/simmenu.h"
 #include "../simutrans/tpl/vector_tpl.h"
+#include "../simutrans/world/rotation_check.h"
 
 
 // Cap actions per input so one pathological sequence can't stall the
@@ -202,4 +205,24 @@ std::vector<uint8_t> encode_actions(const std::vector<tool_action_t> &actions, i
 		dbg->fatal("encode_actions()", "the bytes decode to other actions");
 	}
 	return bytes;
+}
+
+
+void write_scene_seeds(const karte_t *welt, int reach)
+{
+	const char *dir = getenv("SIMUTRANS_FUZZ_SEEDS");
+	if (dir == NULL) {
+		return;
+	}
+	for (const rotation_scene_t &scene : rotation_check_scenes(welt)) {
+		std::string name = scene.name;
+		std::replace(name.begin(), name.end(), ' ', '_');
+		const std::string path = std::string(dir) + "/" + name;
+		const std::vector<uint8_t> bytes = encode_actions(scene.actions, reach);
+		FILE *f = fopen(path.c_str(), "wb");
+		if (f == NULL || fwrite(bytes.data(), 1, bytes.size(), f) != bytes.size() || fclose(f) != 0) {
+			dbg->fatal("write_scene_seeds()", "cannot write %s", path.c_str());
+		}
+	}
+	exit(0);
 }
