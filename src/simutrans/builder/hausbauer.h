@@ -143,10 +143,9 @@ public:
 	 */
 	static void remove(player_t *player, gebaeude_t *gb);
 
-	/// A layout of @p desc facing one of the six sides at random,
-	/// drawn as at rotation 0 so that the side turns with the map.
-	/// Any of the six, whatever layouts @p desc ships:
-	/// building_desc_t::adjust_layout folds the images of a missing side.
+	/// A layout of @p desc facing at random one of the sides a player is
+	/// offered (building_desc_t::get_facing_layouts), drawn as at rotation 0
+	/// so that the side turns with the map.
 	static uint8 random_layout(const building_desc_t* desc);
 
 	/**

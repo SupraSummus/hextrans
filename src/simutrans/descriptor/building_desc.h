@@ -255,6 +255,9 @@ private:
 	/// layout after a 60° step of the map (turn_tile).
 	bool cells_take_steps() const;
 
+	/// Whether get_facing_layouts counts @p layout.
+	bool offers_layout(uint8 layout) const;
+
 public:
 	~building_desc_t() { delete [] cells; }
 
@@ -293,23 +296,26 @@ public:
 	/// fails on a set the engine cannot place (hausbauer_t::register_desc).
 	void init_cells();
 
-	/// Layout 0 turned by 0, 1 and 2 steps (get_turned_layout), one per
-	/// axis, into @p first; returns how many different footprints they
-	/// have, at most three.  Only for a building whose layout names its
-	/// side (layout_is_side): those of a through building name two axes.
+	/// The first of the layouts get_facing_layouts counts on each footprint
+	/// into @p first; returns how many footprints, at most three.  Only for
+	/// a building whose layout names its side (layout_is_side): those of a
+	/// through building name two axes.
 	uint8 get_footprint_layouts(uint8 first[3]) const;
 
 	uint8 get_all_layouts() const { return layouts; }
 
 	/**
-	 * How many layouts, from 0, a player is offered
-	 * (station_building_select_t, gui_rotation_item_t): the sides that show
-	 * whole.  On one tile that is all six, as a folded image (adjust_layout)
-	 * still fits the tile; on more tiles only sides with their own images.
-	 * A through building's layout names an axis: the first four, the rest
-	 * of 8 and 16 are platform ends.
+	 * How many layouts a player is offered and the world picks from
+	 * (hausbauer_t::random_layout, get_footprint_layouts): those whose tiles
+	 * show the images of the layout they fold onto (adjust_layout) where
+	 * those were drawn.  On one tile that is all six; on more, a side and
+	 * its half turn.  A through building's layout names an axis: the first
+	 * four, the rest of 8 and 16 are platform ends.
 	 */
 	uint8 get_facing_layouts() const;
+
+	/// The @p i th of the layouts get_facing_layouts counts.
+	uint8 get_facing_layout(uint8 i) const;
 
 	uint32 get_extra() const { return extra_data; }
 

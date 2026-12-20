@@ -921,6 +921,20 @@ and time `tools/test.py` against today's;
 if it stays tolerable, drop the pointer to CI's steps
 from `documentation/claude-code-web-dev.md`.
 
+### City houses facing sides their images do not fit
+
+`stadt_t::orient_city_building` weighs all six sides,
+so a multi-tile city building with fewer than six layouts
+can face a side whose tiles get images cut for another footprint,
+as the town hall did before `hausbauer_t::random_layout`
+kept to `building_desc_t::get_facing_layouts`.
+pak128's city houses are all one tile, so its towns do not show it;
+`test_city_place_2x2_on_all_axes` builds the one-layout `TEST_RES_2x2`
+on all three footprints.
+Next move: skip the sides `get_facing_layouts` leaves out,
+and give `TEST_RES_2x2` six layouts in `tests/test-pak/`
+so that the test keeps its three footprints.
+
 ### Town housing and jobs
 
 A town's housing and jobs (`won`, `arb`) drop when the town replaces

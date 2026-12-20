@@ -47,12 +47,13 @@ station_building_select_t::station_building_select_t(const building_desc_t *desc
 	add_table(2,0);
 	{
 		for( sint16 i=0;  i<desc->get_facing_layouts();  i++ ) {
+			const uint8 layout = desc->get_facing_layout(i);
 			add_table(1,0)->set_alignment(ALIGN_CENTER_H);
 			{
-				gui_building_t *g = new_component<gui_building_t>(desc, i);
+				gui_building_t *g = new_component<gui_building_t>(desc, layout);
 				g->add_listener(this);
 
-				actionbutton[i].init( button_t::roundbox | button_t::flexible, translator::translate(label_text[i]) );
+				actionbutton[i].init( button_t::roundbox | button_t::flexible, translator::translate(label_text[layout]) );
 				actionbutton[i].add_listener(this);
 				add_component(&actionbutton[i]);
 			}
@@ -72,10 +73,11 @@ station_building_select_t::station_building_select_t(const building_desc_t *desc
 bool station_building_select_t::action_triggered( gui_action_creator_t *comp, value_t v)
 {
 	for(int i=0; i<desc->get_facing_layouts(); i++) {
-		if(comp == &actionbutton[i]  ||  v.i == i) {
+		const uint8 layout = desc->get_facing_layout(i);
+		if(comp == &actionbutton[i]  ||  v.i == layout) {
 			static cbuffer_t default_str;
 			default_str.clear();
-			default_str.printf("%s,%i", desc->get_name(), i );
+			default_str.printf("%s,%i", desc->get_name(), layout );
 			tool.set_default_param(default_str);
 			welt->set_tool( &tool, welt->get_active_player() );
 			destroy_win(this);
