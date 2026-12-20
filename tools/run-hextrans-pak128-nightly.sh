@@ -16,6 +16,12 @@ if [ "$old_sha" != "$new_sha" ] || [ ! -d simutrans/pak128 ]; then
 	bsdtar -xf simupak128-nightly.zip
 fi
 
+# A build dir somebody already configured keeps its settings.
+# The backend is named so a machine without SDL fails here
+# instead of building an engine that opens no window.
+if [ ! -f build/CMakeCache.txt ]; then
+	cmake -S . -B build -DSIMUTRANS_BACKEND=sdl2
+fi
 cmake --build build -j "$(nproc)"
 
 exec build/simutrans/simutrans \
