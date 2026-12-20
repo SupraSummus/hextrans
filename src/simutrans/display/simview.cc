@@ -585,8 +585,7 @@ void main_view_t::display(bool force_dirty)
 		bool dirty = zeiger->get_flag(obj_t::dirty);
 
 		scr_coord background_pos = viewport->get_screen_coord(zeiger->get_pos());
-		const koord pointer_offset = koord(zeiger->get_xoff(), zeiger->get_yoff()) + zeiger->get_image_offset();
-		scr_coord pointer_pos = viewport->get_screen_coord(zeiger->get_pos(), pointer_offset);
+		scr_coord pointer_pos = zeiger->get_screen_pos();
 
 		// mark the cursor position for all tools (except lower/raise)
 		if(zeiger->get_yoff()==Z_PLAN) {

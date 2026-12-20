@@ -25,6 +25,7 @@ private:
 	/// if >= 0, additionally mark the hex disc of this radius around the
 	/// cursor (station coverage preview)
 	sint16 hex_radius;
+	/// shifts the images within the tile, in object offset units
 	koord image_offset;
 	/// images
 	image_id image, foreground_image;
@@ -33,13 +34,19 @@ private:
 	/// and, if set, the coverage hex disc
 	void mark_at( koord3d pos, bool marking ) const;
 
+	/// marks @p img dirty where it is drawn:
+	/// obj_t::mark_image_dirty leaves out image_offset
+	void mark_dirty( image_id img ) const;
+
 public:
 	zeiger_t(loadsave_t *file);
 	zeiger_t(koord3d pos, player_t *player);
 
-	void change_pos(koord3d k);
-	void set_image_offset(koord new_image_offset);
-	koord get_image_offset() const { return image_offset; }
+	/// moves the cursor to @p k, its images shifted by @p image_offset
+	void change_pos(koord3d k, koord image_offset = koord(0,0));
+
+	/// where main_view_t::display hands the images to display()
+	scr_coord get_screen_pos() const;
 
 	const char *get_name() const OVERRIDE {return "Zeiger";}
 	typ get_typ() const OVERRIDE { return zeiger; }

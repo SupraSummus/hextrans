@@ -11,6 +11,8 @@
 
 
 class karte_ptr_t;
+class koord3d;
+class scr_coord;
 class viewport_t;
 struct event_t;
 
@@ -57,6 +59,12 @@ private:
 	 * @see zeiger_t
 	 */
 	void move_cursor(const event_t &ev);
+
+	/**
+	 * Moves the cursor, and the active tool's corner, to the ground under @p mouse_pos.
+	 * @return the new cursor position, koord3d::invalid off the map
+	 */
+	koord3d point_cursor(scr_coord mouse_pos);
 
 	/**
 	 * Processes a user event on the map, like a keyclick, or a mouse event.

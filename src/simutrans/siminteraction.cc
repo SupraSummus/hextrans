@@ -24,6 +24,7 @@
 #include "obj/zeiger.h"
 #include "display/simgraph.h"
 #include "display/viewport.h"
+#include "display/hex_proj.h"
 
 
 karte_ptr_t interaction_t::world;
@@ -49,6 +50,18 @@ void interaction_t::move_view( const event_t &ev )
 }
 
 
+koord3d interaction_t::point_cursor( scr_coord mouse_pos )
+{
+	tool_t *tool = world->get_tool(world->get_active_player_nr());
+	const bool grid = tool->is_grid_tool();
+	hex_corner_t::type corner = hex_corner_t::NW;
+	const koord3d pos = viewport->get_new_cursor_position(mouse_pos, grid, &corner);
+	tool->set_cursor_corner(corner);
+	world->get_zeiger()->change_pos(pos, grid ? hex_terraform_cursor_draw_offset(corner) : koord(0,0));
+	return pos;
+}
+
+
 void interaction_t::move_cursor( const event_t &ev )
 {
 	zeiger_t *zeiger = world->get_zeiger();
@@ -62,22 +75,15 @@ void interaction_t::move_cursor( const event_t &ev )
 
 	tool_t *tool = world->get_tool(world->get_active_player_nr());
 
-	hex_corner_t::type cursor_corner = hex_corner_t::NW;
-	const koord3d pos = viewport->get_new_cursor_position(scr_coord(ev.mouse_pos.x,ev.mouse_pos.y), tool->is_grid_tool(), &cursor_corner);
-	tool->set_cursor_corner(cursor_corner);
-
+	const koord3d prev_pos = zeiger->get_pos();
+	const koord3d pos = point_cursor(scr_coord(ev.mouse_pos.x,ev.mouse_pos.y));
 	if( pos == koord3d::invalid ) {
-		zeiger->change_pos(pos);
 		return;
 	}
 
-	// move cursor
-	const koord3d prev_pos = zeiger->get_pos();
 	if(  (prev_pos != pos ||  ev.mouse_button_state != mb_alt)  ) {
 
 		mb_alt = ev.mouse_button_state;
-
-		zeiger->change_pos(pos);
 
 		if (!tool->move_has_effects()) {
 			is_dragging = false;
@@ -229,10 +235,7 @@ void interaction_t::interactive_event( const event_t &ev )
 				// Check if we need to update pointer(zeiger) position.
 				if( err == NULL  &&  tool->update_pos_after_use() ) {
 					// Cursor might need movement (screen has changed, we get a new one under the mouse pointer)
-					hex_corner_t::type cursor_corner_new = hex_corner_t::NW;
-					const koord3d pos_new = viewport->get_new_cursor_position(scr_coord(ev.mouse_pos.x,ev.mouse_pos.y), tool->is_grid_tool(), &cursor_corner_new);
-					tool->set_cursor_corner(cursor_corner_new);
-					world->get_zeiger()->set_pos(pos_new);
+					point_cursor(scr_coord(ev.mouse_pos.x,ev.mouse_pos.y));
 				}
 			}
 			tool->flags = 0;

@@ -12,6 +12,8 @@
 #include "../simhalt.h"
 #include "../ground/grund.h"
 #include "../dataobj/environment.h"
+#include "../display/simgraph.h"
+#include "../display/viewport.h"
 #include "zeiger.h"
 
 zeiger_t::zeiger_t(loadsave_t *file) : obj_no_info_t(), area(koord(0,0))
@@ -47,14 +49,31 @@ void zeiger_t::mark_at( koord3d pos, bool marking ) const
 }
 
 
+scr_coord zeiger_t::get_screen_pos() const
+{
+	return welt->get_viewport()->get_screen_coord( get_pos(), koord( get_xoff(), get_yoff() ) + image_offset );
+}
+
+
+void zeiger_t::mark_dirty( image_id img ) const
+{
+	if(  img != IMG_EMPTY  ) {
+		// obj_t::display adds the object offsets to get_screen_pos() once more
+		const int rw = gfx->get_current_tile_raster_width();
+		const scr_coord p = get_screen_pos();
+		gfx->mark_img_dirty( img, p.x + tile_raster_scale_x( get_xoff(), rw ), p.y + tile_raster_scale_y( get_yoff(), rw ) );
+	}
+}
+
+
 /**
  * We want to be able to highlight the current tile.
  * Unmarks area around old and marks area around new position.
  * Use this routine to change position.
  */
-void zeiger_t::change_pos(koord3d k )
+void zeiger_t::change_pos(koord3d k, koord new_image_offset)
 {
-	if(  k != get_pos()  ) {
+	if(  k != get_pos()  ||  new_image_offset != image_offset  ) {
 		// remove from old position
 		// and clear mark
 		grund_t *gr = welt->lookup( get_pos() );
@@ -72,11 +91,12 @@ void zeiger_t::change_pos(koord3d k )
 			welt->set_background_dirty();
 			// this removes crap form large cursors overlapping into the nirvana
 		}
-		mark_image_dirty( get_image(), 0 );
-		mark_image_dirty( get_front_image(), 0 );
+		mark_dirty( image );
+		mark_dirty( foreground_image );
 		set_flag( obj_t::dirty );
 
 		obj_t::set_pos( k );
+		image_offset = new_image_offset;
 		if(  get_yoff() == Z_PLAN  ) {
 			gr = welt->lookup( k );
 			if(  gr == NULL  ) {
@@ -96,8 +116,8 @@ void zeiger_t::change_pos(koord3d k )
 void zeiger_t::set_image( image_id b )
 {
 	// mark dirty
-	mark_image_dirty( image, 0 );
-	mark_image_dirty( b, 0 );
+	mark_dirty( image );
+	mark_dirty( b );
 	image = b;
 }
 
@@ -105,25 +125,9 @@ void zeiger_t::set_image( image_id b )
 void zeiger_t::set_foreground_image( image_id b )
 {
 	// mark dirty
-	mark_image_dirty( foreground_image, 0 );
-	mark_image_dirty( b, 0 );
+	mark_dirty( foreground_image );
+	mark_dirty( b );
 	foreground_image = b;
-}
-
-
-void zeiger_t::set_image_offset(koord new_image_offset)
-{
-	if(new_image_offset == image_offset) {
-		return;
-	}
-
-	mark_image_dirty(image, 0);
-	mark_image_dirty(foreground_image, 0);
-	image_offset = new_image_offset;
-	mark_image_dirty(image, 0);
-	mark_image_dirty(foreground_image, 0);
-	welt->set_background_dirty();
-	set_flag(obj_t::dirty);
 }
 
 
