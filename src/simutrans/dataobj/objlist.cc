@@ -1225,14 +1225,14 @@ uint8 objlist_t::display_obj_bg( const sint16 xpos, const sint16 ypos, const uin
 
 /**
  * Routine to draw vehicles
- * .. vehicles are draws if driving in direction ribi (with special treatment of flying aircrafts)
- * .. clips vehicle only along relevant edges (depends on ribi and vehicle direction)
+ * .. vehicles are drawn if they cross the edge ribi (with special treatment of flying aircrafts)
+ * .. clips vehicle only along the edges it crosses
  *
  * @param draw_obj
  * @param xpos
  * @param ypos
- * @param ribi
- * @ param ontile if true then vehicles are on the tile that defines the clipping
+ * @param ribi the ways of the drawn tile if ontile, else its edge towards the tile of the vehicles
+ * @param ontile if true then vehicles are on the tile that defines the clipping
  * @param CLIP_NUM_DEF
  * @return the index of the first non-moving thing
  *
@@ -1244,11 +1244,14 @@ inline bool local_display_obj_vh(const obj_t *draw_obj, const sint16 xpos, const
 	vehicle_base_t const* const v = obj_cast<vehicle_base_t>(draw_obj);
 	air_vehicle_t      const*       a;
 	if(  v  &&  (ontile  ||  !(a = obj_cast<air_vehicle_t>(v))  ||  a->is_on_ground())  ) {
-		const ribi_t::ribi veh_ribi = v->get_direction();
-		if(  ontile  ||  (veh_ribi & ribi) == ribi  ||  (ribi_t::backward(veh_ribi) & ribi )== ribi  ||  draw_obj->get_typ() == obj_t::air_vehicle  ) {
-			// activate clipping only for our direction masked by the ribi argument
-			// use non-convex clipping (16) only if we are on the currently drawn tile or its n/w neighbours
-			gfx->activate_ribi_clip( ((veh_ribi|ribi_t::backward(veh_ribi))&ribi) | (ontile  ||  ribi == ribi_t::north  ||  ribi == ribi_t::northwest ? 16 : 0)  CLIP_NUM_PAR);
+		ribi_t::ribi in, out;
+		v->get_crossed_edges( in, out );
+		// the edges of the drawn tile the vehicle crosses;
+		// a vehicle on a neighbour crosses ours from the other side
+		const ribi_t::ribi crossed = ribi & (ontile ? in|out : ribi_t::backward(in|out));
+		if(  ontile  ||  crossed  ||  draw_obj->get_typ() == obj_t::air_vehicle  ) {
+			// non-convex only for a vehicle on the drawn tile or behind it
+			gfx->activate_ribi_clip( crossed | (ontile  ||  (ribi & ribi_t::upper_half) ? 64 : 0)  CLIP_NUM_PAR);
 			draw_obj->display( xpos, ypos  CLIP_NUM_PAR);
 		}
 		return true;

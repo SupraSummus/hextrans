@@ -150,10 +150,13 @@ public:
 	 */
 	void calc_height(grund_t *gr = NULL);
 
-	/// Heights of the way on @p gr above the tile base where this object
-	/// enters and leaves it, read as route search reads them
+	/// The edges of its tile this object enters by and leaves by.
+	/// At either end of a journey it goes straight through.
+	void get_crossed_edges(ribi_t::ribi &in, ribi_t::ribi &out) const;
+
+	/// Heights of the way on @p gr above the tile base at the edges
+	/// this object crosses, read as route search reads them
 	/// (`slope_way_h_at_edge`): a ramp climbs, a chord across a slope stays level.
-	/// At either end of a journey the object goes straight through.
 	void calc_way_edge_heights(const grund_t *gr, sint8 &h_in, sint8 &h_out) const;
 
 	void rotate_one_step() OVERRIDE;
