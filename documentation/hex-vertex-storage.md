@@ -128,5 +128,6 @@ a pak names those per tile, `free_corners[l][y][x]=E,SE` in the `.dat`.
 
 A river's banks belong no lower than the water beside it
 (`slope_way_bank_h`).
-Map generation raises them there (`raise_beside_river` in `builder/wegbauer.cc`),
-and `surface_t::are_corners_movable` lets a player move them only above it.
+Map generation raises them there (`raise_beside_river` in `builder/wegbauer.cc`).
+A player may move them wherever the water stays as it is,
+below the bank too (`surface_t::are_corners_movable`).
