@@ -395,6 +395,20 @@ with the odd layouts' transposed tile order mapped onto layout 0's,
 and let the rotate tool move the origin
 where it turns a building onto the other side of its axis.
 
+### A building that changes its free corners in place
+
+A foundation draws the ground at the corners its building leaves free
+(`fundament_t::get_shown_slope`),
+but `gebaeude_t::set_tile` does not redraw the ground
+when a renovated house or an upgraded station brings other free corners,
+so the old ground shows until something else redraws the tile.
+Next move: in the callers that swap a tile in place
+(`stadt_t::build_city_house`, the station tools),
+call `calc_image` on the ground and `grund_t::recalc_back_wall_dependants`
+when the free corners differ;
+not in `set_tile` itself, which a map rotation calls
+before every image is recalculated anyway.
+
 ## City frontage: house rows along axis and chord streets (#415)
 
 ### City street grid

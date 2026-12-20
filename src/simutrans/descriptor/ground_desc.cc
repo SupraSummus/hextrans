@@ -807,7 +807,7 @@ static void require_normalized_ground_slope(slope_t::type slope, const char *cal
 
 image_id ground_desc_t::get_ground_tile(grund_t *gr)
 {
-	slope_t::type slope = gr->get_grund_hang();
+	slope_t::type slope = gr->get_shown_slope();
 	require_normalized_ground_slope(slope, "ground_desc_t::get_ground_tile");
 	sint16 height = gr->get_hoehe();
 	koord k = gr->get_pos().get_2d();

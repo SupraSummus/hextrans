@@ -317,7 +317,7 @@ public:
 			calc_image();
 		}
 		else {
-			calc_back_image( get_disp_height(), get_disp_slope() );
+			calc_back_image( get_disp_shown_height(), get_disp_slope() );
 		}
 	}
 
@@ -459,6 +459,12 @@ public:
 	// like `grund_t::display_boden` used to before the grid-border fix.  Audit
 	// when those code paths are next touched for hex correctness.
 	slope_t::type get_grund_hang() const { return slope; }
+
+	/// The ground as drawn: the height of its lowest corner and its slope from there.
+	/// The ground itself, but for the one a foundation shows (fundament_t).
+	virtual sint8 get_shown_height() const { return pos.z; }
+	virtual slope_t::type get_shown_slope() const { return slope; }
+
 	// Canonicalise terrain state: any common corner height belongs in
 	// pos.z, so the stored slope always has at least one zero-height corner.
 	void set_grund_hang(slope_t::type sl) {
@@ -532,13 +538,21 @@ public:
 			: pos.z ;
 	}
 
+	/// get_shown_height, cut as get_disp_height cuts the height of the tile
+	inline sint8 get_disp_shown_height() const {
+		return (  (underground_mode & ugm_level)  &&  pos.z > underground_level  ) ? underground_level : get_shown_height();
+	}
+
+	/// How far down the screen the ground is drawn from where the tile is (get_disp_height).
+	sint16 get_shown_yoff(sint16 raster_tile_width) const;
+
 	// returns slope
 	// if tile is not visible, 'flat' is returned
 	// special care has to be taken of tunnel mouths
 	inline slope_t::type get_disp_slope() const {
 		return (  (underground_mode & ugm_level)  &&  (pos.z > underground_level  ||  (get_typ()==tunnelboden  &&  ist_karten_boden()  &&  pos.z == underground_level))
 							? (slope_t::type)slope_t::flat
-							: get_grund_hang() );
+							: get_shown_slope() );
 
 		/*switch(underground_mode) {// long version of the return statement above
 			case ugm_none: return(get_grund_hang());

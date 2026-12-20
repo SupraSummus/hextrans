@@ -16,7 +16,6 @@
 class fundament_t : public grund_t
 {
 protected:
-	/// The foundation always has the same image.
 	void calc_image_internal(const bool calc_only_snowline_change) OVERRIDE;
 
 public:
@@ -29,6 +28,11 @@ public:
 
 	/// @copydoc grund_t::get_typ
 	typ get_typ() const OVERRIDE { return fundament; }
+
+	/// The floor where the building covers it, the ground where it leaves it free
+	/// (documentation/hex-vertex-storage.md, "Under a foundation").
+	sint8 get_shown_height() const OVERRIDE;
+	slope_t::type get_shown_slope() const OVERRIDE;
 };
 
 #endif
