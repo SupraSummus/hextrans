@@ -66,6 +66,7 @@
 
 #include "back_wall_geometry.h"
 #include "fundament.h"
+#include "ground_surface.h"
 #include "grund.h"
 #include "tunnelboden.h"
 #include "wasser.h"
@@ -720,52 +721,32 @@ void grund_t::recalc_back_wall_dependants(koord k)
 }
 
 
-// Per-edge clip lines for the 3 hex back walls (NW, N, NE).  Two
-// call sites: `display_boden`'s way-clip block (slope = way slope,
-// `non_convex` reflects whether all 3 back ribis are active on the
-// way) and `display_obj_all`'s tile-clip block (slope = tile slope,
-// `non_convex` additionally gated on `back_imageid`).  The endpoint
-// formulas are shared; only the slope source and the non_convex
-// argument differ.
-static void add_hex_back_wall_clips(sint16 xpos, sint16 ypos, sint16 raster_tile_width,
-                                    slope_t::type slope, ribi_t::ribi ribi,
-                                    uint8 non_convex CLIP_NUM_DEF)
+// Clip lines along the tile edges in @p ribi, each between its two corners
+// at the heights @p slope gives them.  Edge i runs from corner i+1 to corner i,
+// so the tile lies on the side simgraph keeps.  No tile draws the pixels on
+// a line; the left edges (NW, SW) lie one pixel left, as upstream's did,
+// so the tile right of a shared edge draws them.
+// The front edges are always non-convex.
+static void add_hex_edge_clips(sint16 xpos, sint16 ypos, sint16 raster_tile_width,
+                               slope_t::type slope, ribi_t::ribi ribi,
+                               uint8 back_non_convex CLIP_NUM_DEF)
 {
 	const int hgt_step = tile_raster_scale_y(TILE_HEIGHT_STEP, raster_tile_width);
-	if(  ribi & ribi_t::northwest  ) {
-		const int dh = corner_nw(slope) * hgt_step;
-		gfx->add_poly_clip( xpos + raster_tile_width / 4 - 1, ypos + raster_tile_width / 2 - dh, xpos - 1, ypos + 3 * raster_tile_width / 4 - dh, ribi_t::northwest | non_convex CLIP_NUM_PAR );
-	}
-	if(  ribi & ribi_t::north  ) {
-		const int dh = corner_nw(slope) * hgt_step;
-		gfx->add_poly_clip( xpos + 3 * raster_tile_width / 4, ypos + raster_tile_width / 2 - dh, xpos + raster_tile_width / 4, ypos + raster_tile_width / 2 - dh, ribi_t::north | non_convex CLIP_NUM_PAR );
-	}
-	if(  ribi & ribi_t::northeast  ) {
-		const int dh = corner_ne(slope) * hgt_step;
-		gfx->add_poly_clip( xpos + raster_tile_width, ypos + 3 * raster_tile_width / 4 - dh, xpos + 3 * raster_tile_width / 4, ypos + raster_tile_width / 2 - dh, ribi_t::northeast | non_convex CLIP_NUM_PAR );
-	}
-}
-
-
-// Per-edge clip lines for the 3 hex front walls (SE, S, SW).  Only
-// `display_obj_all` uses these; front walls always carry the
-// non_convex flag (64).
-static void add_hex_front_wall_clips(sint16 xpos, sint16 ypos, sint16 raster_tile_width,
-                                     slope_t::type slope, ribi_t::ribi ribi
-                                     CLIP_NUM_DEF)
-{
-	const int hgt_step = tile_raster_scale_y(TILE_HEIGHT_STEP, raster_tile_width);
-	if(  ribi & ribi_t::southeast  ) {
-		const int dh = corner_se(slope) * hgt_step;
-		gfx->add_poly_clip( xpos + 3 * raster_tile_width / 4, ypos + raster_tile_width - dh, xpos + raster_tile_width, ypos + 3 * raster_tile_width / 4 - dh, ribi_t::southeast | 64 CLIP_NUM_PAR );
-	}
-	if(  ribi & ribi_t::south  ) {
-		const int dh = corner_se(slope) * hgt_step;
-		gfx->add_poly_clip( xpos + raster_tile_width / 4 - 1, ypos + raster_tile_width - dh, xpos + 3 * raster_tile_width / 4 - 1, ypos + raster_tile_width - dh, ribi_t::south | 64 CLIP_NUM_PAR );
-	}
-	if(  ribi & ribi_t::southwest  ) {
-		const int dh = corner_sw(slope) * hgt_step;
-		gfx->add_poly_clip( xpos - 1, ypos + 3 * raster_tile_width / 4 - dh, xpos + raster_tile_width / 4 - 1, ypos + raster_tile_width - dh, ribi_t::southwest | 64 CLIP_NUM_PAR );
+	const auto corner_x = [&]( uint8 c ) {
+		return xpos + raster_tile_width / 2 + tile_raster_scale_x( ground_surface::corner_x[c], raster_tile_width );
+	};
+	const auto corner_y = [&]( uint8 c ) {
+		return ypos + hex_visible_centre_y( raster_tile_width ) + tile_raster_scale_y( ground_surface::corner_y[c], raster_tile_width )
+			- corner_height( slope, (hex_corner_t::type)c ) * hgt_step;
+	};
+	for(  uint8 i = 0;  i < hex_corner_t::count;  i++  ) {
+		const ribi_t::ribi edge = (ribi_t::ribi)(1 << i);
+		if(  ribi & edge  ) {
+			const uint8 from = (i + 1) % hex_corner_t::count;
+			const int left = edge & (ribi_t::northwest | ribi_t::southwest) ? 1 : 0;
+			const uint8 non_convex = edge & ribi_t::upper_half ? back_non_convex : 64;
+			gfx->add_poly_clip( corner_x(from) - left, corner_y(from), corner_x(i) - left, corner_y(i), edge | non_convex CLIP_NUM_PAR );
+		}
 	}
 }
 
@@ -1270,13 +1251,12 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 			obj_t* d = obj_bei(i);
 			// clip
 			// .. nonconvex back walls if not all 3 hex back ribis
-			// (NW|N|NE) are active.  Non-convex flag moved 16→64 to
-			// avoid colliding with `ribi_t::north` (=16).
+			// (NW|N|NE) are active.
 			if(  clip  ) {
 				const ribi_t::ribi way_ribi = (static_cast<const weg_t*>(d))->get_ribi_unmasked();
 				const uint8 non_convex = (way_ribi & ribi_t::upper_half) == ribi_t::upper_half ? 0 : 64;
 				gfx->clear_all_poly_clip( CLIP_NUM_VAR );
-				add_hex_back_wall_clips(xpos, ypos, raster_tile_width, get_disp_way_slope(), way_ribi, non_convex CLIP_NUM_PAR);
+				add_hex_edge_clips(xpos, ypos, raster_tile_width, get_disp_way_slope(), way_ribi, non_convex CLIP_NUM_PAR);
 				gfx->activate_ribi_clip( (way_ribi & ribi_t::upper_half) | non_convex  CLIP_NUM_PAR );
 			}
 			d->display( xpos, ypos CLIP_NUM_PAR );
@@ -1455,14 +1435,15 @@ Premise:
 Idea:
 -- clip everything along tile borders that are crossed by ways
 -- vehicles of neighboring tiles may overlap our graphic, hence we have to call display-routines of neighboring tiles too
+-- every tile that touches ours shares an edge with it, so these are the six neighbours
 
 Algorithm:
 0) detect way ribis on the tile and prepare the clipping (see simgraph: add_poly_clip, display_img_pc)
 1) display our background (for example station graphics background)
-2) display vehicles of w/nw/n neighbors (these are behind this tile) (if we have ways in this direction; clipped along the n and/or w tile border)
-3) display background of s/e neighbors (clipped - only pixels that are on our tile are painted)
+2) display vehicles of nw/n/ne neighbors (these are behind this tile) (if we have ways in this direction; clipped along the tile border to them)
+3) display background of se/s/sw neighbors (clipped - only pixels that are on our tile are painted)
 4) display vehicles on this tile (clipped)
-5) display vehicles of ne/e/se/s/sw neighbors
+5) display vehicles of se/s/sw neighbors
 6) display our foreground (foreground image of station/overheadwire piles etc) no clipping
 */
 void grund_t::display_obj_all(const sint16 xpos, const sint16 ypos, const sint16 raster_tile_width, const bool is_global CLIP_NUM_DEF ) const
@@ -1503,7 +1484,7 @@ void grund_t::display_obj_all(const sint16 xpos, const sint16 ypos, const sint16
 	}
 
 	// ships might be large and could be clipped by vertical walls on our tile
-	const bool ontile_se = back_imageid  &&  is_water();
+	const bool ontile_front = back_imageid  &&  is_water();
 	// get slope of way as displayed
 	const slope_t::type slope = get_disp_way_slope();
 	// tunnel portals need special clipping
@@ -1515,10 +1496,9 @@ void grund_t::display_obj_all(const sint16 xpos, const sint16 ypos, const sint16
 	// .. nonconvex back walls if not all 3 hex back ribis (NW|N|NE)
 	// are active AND we have a back image; otherwise our back wall
 	// would clip into the back-image area drawn by the back-wall
-	// neighbour.  Front walls always non-convex.
+	// neighbour.
 	const uint8 non_convex = ((ribi & ribi_t::upper_half) == ribi_t::upper_half)  &&  back_imageid ? 0 : 64;
-	add_hex_back_wall_clips(xpos, ypos, raster_tile_width, slope, ribi, non_convex CLIP_NUM_PAR);
-	add_hex_front_wall_clips(xpos, ypos, raster_tile_width, slope, ribi CLIP_NUM_PAR);
+	add_hex_edge_clips(xpos, ypos, raster_tile_width, slope, ribi, non_convex CLIP_NUM_PAR);
 
 	// display background
 	if (!tunnel_portal  ||  slope == slope_t::flat) {
@@ -1535,100 +1515,39 @@ void grund_t::display_obj_all(const sint16 xpos, const sint16 ypos, const sint16
 		gfx->clear_all_poly_clip( CLIP_NUM_VAR );
 		return;
 	}
-	// display vehicles of w/nw/n neighbors
-	grund_t *gr_nw = NULL, *gr_ne = NULL, *gr_se = NULL, *gr_sw = NULL;
-	if(  ribi & ribi_t::northwest  ) {
+	// display vehicles of the neighbours behind; in each set of three
+	// the one further back on screen goes first
+	static const ribi_t::ribi back[]  = { ribi_t::north, ribi_t::northwest, ribi_t::northeast };
+	static const ribi_t::ribi front[] = { ribi_t::southeast, ribi_t::southwest, ribi_t::south };
+	const auto neighbour_x = [&]( ribi_t::ribi d ) {
+		return (sint16)(xpos + hex_screen_dx( koord(d).x, raster_tile_width ));
+	};
+	const auto neighbour_y = [&]( ribi_t::ribi d, const grund_t *gr ) {
+		const koord k(d);
+		return (sint16)(ypos + hex_screen_dy( k.x, k.y, raster_tile_width ) - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ));
+	};
+	for(  ribi_t::ribi d : back  ) {
 		grund_t *gr;
-		if(  get_neighbour( gr, invalid_wt, ribi_t::northwest )  ) {
-			if (!tunnel_portal  ||  gr->is_visible()) {
-				gr->display_obj_vh( xpos - 3 * raster_tile_width / 4, ypos - raster_tile_width / 4 - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), 0, ribi_t::northwest, false CLIP_NUM_PAR );
-			}
-			if(  ribi & ribi_t::south  ) {
-				gr->get_neighbour( gr_nw, invalid_wt, ribi_t::north );
-			}
-			if(  ribi & ribi_t::north  ) {
-				gr->get_neighbour( gr_sw, invalid_wt, ribi_t::south );
-			}
+		if(  (ribi & d)  &&  get_neighbour( gr, invalid_wt, d )  &&  (!tunnel_portal  ||  gr->is_visible())  ) {
+			gr->display_obj_vh( neighbour_x(d), neighbour_y(d, gr), 0, d, false CLIP_NUM_PAR );
 		}
 	}
-	if(  ribi & ribi_t::north  ) {
+	// display background of the neighbours in front, clipped to our tile
+	for(  ribi_t::ribi d : front  ) {
 		grund_t *gr;
-		if(  get_neighbour( gr, invalid_wt, ribi_t::north )  ) {
-			if (!tunnel_portal  ||  gr->is_visible()) {
-				gr->display_obj_vh( xpos, ypos - raster_tile_width / 2 - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), 0, ribi_t::north, false CLIP_NUM_PAR );
-			}
-			if(  (ribi & ribi_t::southeast)  &&  (gr_nw == NULL)  ) {
-				gr->get_neighbour( gr_nw, invalid_wt, ribi_t::northwest );
-			}
-			if(  (ribi & ribi_t::northwest)  ) {
-				gr->get_neighbour( gr_ne, invalid_wt, ribi_t::southeast );
-			}
-		}
-	}
-	if(  (ribi & ribi_t::northwest)  &&  gr_nw  ) {
-		gr_nw->display_obj_vh( xpos - 3 * raster_tile_width / 4, ypos - 3 * raster_tile_width / 4 - tile_raster_scale_y( (gr_nw->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), 0, ribi_t::northwest, false CLIP_NUM_PAR );
-	}
-	// display background s/e
-	if(  ribi & ribi_t::southeast  ) {
-		grund_t *gr;
-		if(  get_neighbour( gr, invalid_wt, ribi_t::southeast )  ) {
+		if(  (ribi & d)  &&  get_neighbour( gr, invalid_wt, d )  ) {
 			const bool draw_other_ways = (flags&draw_as_obj)  ||  (gr->flags&draw_as_obj)  ||  !gr->ist_karten_boden();
-			gfx->activate_ribi_clip( ribi_t::southeast|64 CLIP_NUM_PAR );
-			gr->display_obj_bg( xpos + 3 * raster_tile_width / 4, ypos + raster_tile_width / 4 - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), is_global, draw_other_ways, true CLIP_NUM_PAR );
-		}
-	}
-	if(  ribi & ribi_t::south  ) {
-		grund_t *gr;
-		if(  get_neighbour( gr, invalid_wt, ribi_t::south )  ) {
-			const bool draw_other_ways = (flags&draw_as_obj)  ||  (gr->flags&draw_as_obj)  ||  !gr->ist_karten_boden();
-			gfx->activate_ribi_clip( ribi_t::south|64 CLIP_NUM_PAR );
-			gr->display_obj_bg( xpos, ypos + raster_tile_width / 2 - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), is_global, draw_other_ways, true CLIP_NUM_PAR );
-		}
-	}
-	if(  ribi & ribi_t::southwest  ) {
-		grund_t *gr;
-		if(  get_neighbour( gr, invalid_wt, ribi_t::southwest )  ) {
-			const bool draw_other_ways = (flags&draw_as_obj)  ||  (gr->flags&draw_as_obj)  ||  !gr->ist_karten_boden();
-			gfx->activate_ribi_clip( ribi_t::southwest|64 CLIP_NUM_PAR );
-			gr->display_obj_bg( xpos - 3 * raster_tile_width / 4, ypos + raster_tile_width / 4 - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), is_global, draw_other_ways, true CLIP_NUM_PAR );
+			gfx->activate_ribi_clip( d|64 CLIP_NUM_PAR );
+			gr->display_obj_bg( neighbour_x(d), neighbour_y(d, gr), is_global, draw_other_ways, true CLIP_NUM_PAR );
 		}
 	}
 	// display our vehicles
 	const uint8 offset_fg = display_obj_vh( xpos, ypos, offset_vh, ribi, true CLIP_NUM_PAR );
-
-	// display vehicles of ne/e/se/s/sw neighbors
-	if(  ribi & ribi_t::southeast  ) {
+	for(  ribi_t::ribi d : front  ) {
 		grund_t *gr;
-		if(  get_neighbour( gr, invalid_wt, ribi_t::southeast )  ) {
-			gr->display_obj_vh( xpos + 3 * raster_tile_width / 4, ypos + raster_tile_width / 4 - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), 0, ribi_t::southeast, ontile_se CLIP_NUM_PAR );
-			if(  (ribi & ribi_t::south)  &&  (gr_ne == NULL)  ) {
-				gr->get_neighbour( gr_ne, invalid_wt, ribi_t::north );
-			}
-			if(  (ribi & ribi_t::north)  &&  (gr_se == NULL)  ) {
-				gr->get_neighbour( gr_se, invalid_wt, ribi_t::south );
-			}
+		if(  (ribi & d)  &&  get_neighbour( gr, invalid_wt, d )  ) {
+			gr->display_obj_vh( neighbour_x(d), neighbour_y(d, gr), 0, d, ontile_front CLIP_NUM_PAR );
 		}
-	}
-	if(  ribi & ribi_t::south  ) {
-		grund_t *gr;
-		if(  get_neighbour( gr, invalid_wt, ribi_t::south )  ) {
-			gr->display_obj_vh( xpos, ypos + raster_tile_width / 2 - tile_raster_scale_y( (gr->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), 0, ribi_t::south, ontile_se CLIP_NUM_PAR );
-			if(  (ribi & ribi_t::southeast)  &&  (gr_sw == NULL)) {
-				gr->get_neighbour( gr_sw, invalid_wt, ribi_t::northwest );
-			}
-			if(  (ribi & ribi_t::northwest)  &&  (gr_se == NULL)) {
-				gr->get_neighbour( gr_se, invalid_wt, ribi_t::southeast );
-			}
-		}
-	}
-	if(  (ribi & ribi_t::northeast)  &&  gr_ne  ) {
-		gr_ne->display_obj_vh( xpos + 3 * raster_tile_width / 4, ypos - raster_tile_width / 4 - tile_raster_scale_y( (gr_ne->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), 0, ribi_t::northeast, ontile_se CLIP_NUM_PAR );
-	}
-	if(  (ribi & ribi_t::southwest)  &&  gr_sw  ) {
-		gr_sw->display_obj_vh( xpos - 3 * raster_tile_width / 4, ypos + raster_tile_width / 4 - tile_raster_scale_y( (gr_sw->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), 0, ribi_t::southwest, ontile_se CLIP_NUM_PAR );
-	}
-	if(  (ribi & ribi_t::southeast)  &&  gr_se  ) {
-		gr_se->display_obj_vh( xpos + 3 * raster_tile_width / 4, ypos + 3 * raster_tile_width / 4 - tile_raster_scale_y( (gr_se->get_hoehe() - pos.z) * TILE_HEIGHT_STEP, raster_tile_width ), 0, ribi_t::southeast, ontile_se CLIP_NUM_PAR );
 	}
 
 	// foreground

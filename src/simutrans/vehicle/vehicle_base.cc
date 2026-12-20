@@ -451,16 +451,23 @@ void vehicle_base_t::calc_height(grund_t *gr)
 }
 
 
-void vehicle_base_t::calc_way_edge_heights(const grund_t *gr, sint8 &h_in, sint8 &h_out) const
+void vehicle_base_t::get_crossed_edges(ribi_t::ribi &in, ribi_t::ribi &out) const
 {
-	ribi_t::ribi in  = entry_edge;
-	ribi_t::ribi out = ribi_type(get_pos(), pos_next);
+	in  = entry_edge;
+	out = ribi_type(get_pos(), pos_next);
 	if(  in == ribi_t::none  ) {
 		in = ribi_t::backward(out);
 	}
 	if(  out == ribi_t::none  ) {
 		out = ribi_t::backward(in);
 	}
+}
+
+
+void vehicle_base_t::calc_way_edge_heights(const grund_t *gr, sint8 &h_in, sint8 &h_out) const
+{
+	ribi_t::ribi in, out;
+	get_crossed_edges(in, out);
 	const slope_t::type hang = gr->get_weg_hang();
 	h_in  = slope_way_h_at_edge(hang, in);
 	h_out = slope_way_h_at_edge(hang, out);

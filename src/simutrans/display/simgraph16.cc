@@ -104,7 +104,9 @@ public:
 		dx = x1 - x0;
 		y0 = y0_;
 		dy = y1 - y0;
-		non_convex = non_convex_;
+		// a level line has no upper end to turn up at; turning up at x0
+		// would put the turn at opposite ends for the two tiles sharing it
+		non_convex = non_convex_  &&  dy != 0;
 		int steps = (abs(dx) > abs(dy) ? abs(dx) : abs(dy));
 		if(  steps == 0  ) {
 			return;
