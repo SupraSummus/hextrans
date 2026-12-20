@@ -3277,7 +3277,10 @@ bool tool_build_bridge_t::init( player_t *player )
 	if(  desc  &&  !desc->is_available(welt->get_timeline_year_month())  &&  player!=NULL  &&  player!=welt->get_public_player()  ) {
 		return false;
 	}
-	return desc!=NULL;
+	// The public player may build a bridge out of its time,
+	// but the ways at its ends are of the time,
+	// and there may be none of its waytype yet.
+	return desc!=NULL  &&  way_builder_t::weg_search(desc->get_waytype(), desc->get_topspeed(), welt->get_timeline_year_month(), type_flat)!=NULL;
 }
 
 
