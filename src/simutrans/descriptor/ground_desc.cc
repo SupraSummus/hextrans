@@ -130,32 +130,19 @@ static image_t* create_texture_from_tile(const image_t* image, const image_t* re
 			for(uint16 i=0; i<runlen; i++) {
 				STORED_PIXVAL p = *sp++;
 
-				// macro to copy pixels into rle-encoded image, with range check
-#				define copypixel(xx, yy) \
-				if (ref->y <= (yy)  &&  (yy) < ref->h  &&  0 <= (xx)  &&  (xx) < ref_w) { \
-					size_t const index = (ref_w + 3) * (yy - ref->y) + xx + 2; \
-					assert(index < image_dest->len); \
-					sp2[index] = p; \
-				}
-				/* Put multiple copies into dest image
-				 *
-				 * image is assumed to be tile shaped,
-				 * and is copied four times to cover tiles of neighboring tiles.
-				 *
-				 * copy +   copy
-				 * | /     \  |
-				 * +  image   +
-				 * | \     /  |
-				 * copy +   copy
-				 *
-				 * ref image is assumed to be rectangular,
-				 * it is used to fill holes due to missing pixels in image.
-				 */
-				copypixel(x, y + image->y);
-				copypixel(x + ref_w/2, y + image->y + ref_w/4);
-				copypixel(x - ref_w/2, y + image->y + ref_w/4);
-				copypixel(x + ref_w/2, y + image->y - ref_w/4);
-				copypixel(x - ref_w/2, y + image->y - ref_w/4);
+				// The flat sea as the map draws it: image on every hex whose
+				// centre is closer than W (4 units) to its own, back to front,
+				// so a sloped tile cut from it meets the flat tiles around it.
+				// ref fills where image leaves holes.
+				hex_for_each_in_rows( -3, 3, -3, 3, [&]( koord d ) {
+					const sint32 xx = x + hex_screen_dx(d.x, ref_w);
+					const sint32 yy = y + image->y + hex_screen_dy(d.x, d.y, ref_w);
+					if(  0 <= xx  &&  xx < ref_w  &&  ref->y <= yy  &&  yy < ref_w  ) {
+						size_t const index = (ref_w + 3) * (yy - ref->y) + xx + 2;
+						assert(index < image_dest->len);
+						sp2[index] = p;
+					}
+				} );
 
 				x++;
 			}
@@ -166,7 +153,6 @@ static image_t* create_texture_from_tile(const image_t* image, const image_t* re
 #else
 	(void)ref;
 #endif
-#undef copypixel
 }
 
 /****************************************************************************************************
