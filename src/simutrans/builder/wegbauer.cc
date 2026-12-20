@@ -38,7 +38,6 @@
 #include "../ground/monorailboden.h"
 #include "../ground/tunnelboden.h"
 #include "../ground/grund.h"
-#include "../ground/wasser.h"
 
 #include "../dataobj/environment.h"
 #include "../dataobj/route.h"
@@ -3321,7 +3320,6 @@ void way_builder_t::build_track()
 						grund_t *sea = NULL;
 						if (gr->get_neighbour(sea, invalid_wt, ribi_t::nesw[j])  &&  sea->is_water()  ) {
 							gr->weg_erweitern( water_wt, ribi_t::nesw[j] );
-							sea->calc_image();
 						}
 					}
 				}
@@ -3523,12 +3521,8 @@ void way_builder_t::build_river()
 
 	// now build the river
 	uint32 last_common_water_tile = start_n;
-	grund_t *gr_first = NULL;
 	for(  uint32 i=start_n;  i<end_n;  i++  ) {
 		grund_t* gr = welt->lookup_kartenboden(route[i].get_2d());
-		if(  gr_first == NULL) {
-			gr_first = gr;
-		}
 		if(  gr->get_typ()!=grund_t::wasser  ) {
 			// get direction
 			ribi_t::ribi ribi = i<end_n-1 ? route.get_short_ribi(i) : ribi_type(route[i-1]-route[i]);
@@ -3543,11 +3537,9 @@ void way_builder_t::build_river()
 			}
 		}
 		else {
-			dynamic_cast<wasser_t *>(gr)->recalc_water_neighbours();
 			last_common_water_tile = i;
 		}
 	}
-	gr_first->calc_image(); // to calculate ribi of water tiles
 
 	// we will make rivers gradually larger by stepping up their width
 	// Since we cannot quickly find out if a lake has another influx, we just assume all rivers after a lake are navigable

@@ -175,3 +175,43 @@ function test_route_heuristics_water_route_is_connected()
 	ASSERT_EQUAL(climate.work(pl, coord3d(1, 1, 0), coord3d(14, 14, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+//
+// A water tile caches which of its neighbours are canals,
+// and the ship route search always turns into those.
+// Building, extending and removing a canal keeps the cache current.
+//
+function test_route_heuristics_canal_branch()
+{
+	local pl = player_x(0)
+	local climate = command_x(tool_set_climate)
+	local canal = way_desc_x.get_available_ways(wt_water, st_flat)[0]
+	local nw = coord3d(5, 7, 0)
+	local c = coord3d(6, 7, 0)
+	local ne = coord3d(7, 6, 0)
+	local w = coord3d(6, 8, 0)
+
+	// a canal on land, then water south of it
+	ASSERT_EQUAL(command_x.build_way(pl, nw, c, canal, true), null)
+	ASSERT_EQUAL(climate.work(pl, w, coord3d(9, 12, 0), "" + cl_water), null)
+	local water = tile_x(w.x, w.y, w.z)
+	ASSERT_EQUAL(water.get_way_dirs(wt_water) & dir.north, 0)
+
+	// extending the canal into the water connects them
+	ASSERT_EQUAL(command_x.build_way(pl, c, w, canal, true), null)
+	ASSERT_EQUAL(water.get_way_dirs(wt_water) & dir.north, dir.north)
+
+	// the water turns into the canal whichever way the canal leads on
+	ASSERT_EQUAL(command_x.build_way(pl, c, ne, canal, true), null)
+	ASSERT_EQUAL(water.get_canal_ribi(), dir.north)
+
+	// removing the canal disconnects them
+	local remove = command_x(tool_remove_way)
+	ASSERT_EQUAL(remove.work(pl, nw, ne, "" + wt_water), null)
+	ASSERT_EQUAL(remove.work(pl, c, c, "" + wt_water), null)
+	ASSERT_EQUAL(water.get_way_dirs(wt_water) & dir.north, 0)
+
+	ASSERT_EQUAL(climate.work(pl, w, coord3d(9, 12, 0), "" + cl_mediterran), null)
+	RESET_ALL_PLAYER_FUNDS()
+}

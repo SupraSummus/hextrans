@@ -2036,6 +2036,9 @@ bool grund_t::weg_erweitern(waytype_t wegtyp, ribi_t::ribi ribi)
 
 		calc_image();
 		set_flag(dirty);
+		if(  wegtyp == water_wt  ) {
+			recalc_water_beside();
+		}
 		return true;
 	}
 
@@ -2130,8 +2133,22 @@ sint64 grund_t::neuen_weg_bauen(weg_t *weg, ribi_t::ribi ribi, player_t *player)
 
 		// may result in a crossing, but the wegebauer will recalc all images anyway
 		calc_image();
+		if(  weg->get_waytype() == water_wt  ) {
+			recalc_water_beside();
+		}
 	}
 	return cost;
+}
+
+
+void grund_t::recalc_water_beside()
+{
+	for(  uint8 i = 0;  i < 6;  i++  ) {
+		grund_t *gr;
+		if(  get_neighbour(gr, invalid_wt, ribi_t::nesw[i])  &&  gr->is_water()  ) {
+			gr->calc_image();
+		}
+	}
 }
 
 
@@ -2182,6 +2199,9 @@ sint32 grund_t::weg_entfernen(waytype_t wegtyp, bool ribi_rem)
 
 		calc_image();
 		minimap_t::get_instance()->calc_map_pixel(get_pos().get_2d());
+		if(  wegtyp == water_wt  ) {
+			recalc_water_beside();
+		}
 
 		return costs;
 	}

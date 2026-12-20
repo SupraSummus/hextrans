@@ -271,6 +271,10 @@ private:
 	grund_t(grund_t const&);
 	grund_t& operator=(grund_t const&);
 
+	/// A water tile caches its ribis from the water ways beside it
+	/// (wasser_t::recalc_ribis).
+	void recalc_water_beside();
+
 public:
 	virtual ~grund_t();
 

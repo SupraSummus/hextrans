@@ -805,9 +805,8 @@ const char *tunnel_builder_t::remove(player_t *player, koord3d start, waytype_t 
 
 			if( broad_type ) {
 				slope_t::type hang = gr->get_grund_hang();
-				// HEX-PORT: "perpendicular to slope direction" → two
-				// (via rotate_perpendicular).  Broad tunnels on hex have
-				// a 3rd perpendicular axis this doesn't serve.
+				// HEX-PORT: never finds a broad partner on hexes
+				// (TODO.md, "`ribi_t::rotate_perpendicular` sweep")
 				ribi_t::ribi dir = ribi_t::rotate_perpendicular(ribi_type( hang ));
 				if( broad_type & 1 ) {
 					const grund_t *gr_l = welt->lookup(pos + dir);

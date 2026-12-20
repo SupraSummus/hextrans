@@ -109,16 +109,8 @@ void wasser_t::recalc_ribis()
 			// set water ribi bit
 			ribi |= test;
 
-			// test whether we can turn on neighbour canal tile
 			if (!gr_neighbour->is_water()) {
-				// HEX-PORT: see rotate_perpendicular helper.  "orthogonal canal axis" under
-				// hex is approximate; real canal geometry port is
-				// deferred.
-				ribi_t::ribi ribi_orth = ribi_t::doubles( ribi_t::rotate_perpendicular(test ));
-				if ((ribi_neigh_base & ribi_orth) != ribi_orth) {
-					// turning not possible, mark it as canal ribi
-					canal_ribi |= test;
-				}
+				canal_ribi |= test;
 				display_ribi |= test;
 			}
 			else {
