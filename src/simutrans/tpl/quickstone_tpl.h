@@ -150,7 +150,9 @@ public:
 	{
 		uint16 i;
 
-		enlarge(65535);
+		if (size < 65535) {
+			enlarge(65535);
+		}
 		// Do not take next, take largest handle to avoid a request of that handle coming later
 		for(  i=size-1;  i>0;  i--  ) {
 			if(  data[i] == 0  ) {
