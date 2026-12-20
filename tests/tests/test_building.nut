@@ -101,6 +101,27 @@ function test_building_build_house_random()
 }
 
 
+// TEST_RES_2x2 ships layout 0 only.  Its images fit their tiles facing S
+// and, on the same footprint half turned, N; a random layout is one of these.
+function test_building_build_house_random_layout()
+{
+	local public_pl = player_x(1)
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
+
+	local seen = [false, false, false, false, false, false]
+	for (local i = 0; i < 16; i++) {
+		ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(2, 2, 0), "1#TEST_RES_2x2"), null)
+		seen[building_x(2, 2, 0).get_layout()] = true
+		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(2, 2, 0)), null)
+	}
+	ASSERT_EQUAL(seen.map(@(s) s ? "x" : "-").reduce(@(a, b) a + b), "x-x---")
+
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 8, 0)), null)
+	clear_seed_roads(public_pl, 8, 8)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_building_build_house_valid_desc()
 {
 	local public_pl = player_x(1)

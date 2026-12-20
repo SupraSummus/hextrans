@@ -188,8 +188,8 @@ bool building_desc_t::cells_take_steps() const
 uint8 building_desc_t::get_footprint_layouts(uint8 first[3]) const
 {
 	uint8 n = 0;
-	for(  uint8 steps = 0;  steps < 3;  steps++  ) {
-		const uint8 layout = get_turned_layout(0, steps);
+	for(  uint8 j = 0;  j < get_facing_layouts();  j++  ) {
+		const uint8 layout = get_facing_layout(j);
 		uint8 i = 0;
 		while(  i < n  &&  get_footprint(first[i]) != get_footprint(layout)  ) {
 			i++;
@@ -305,12 +305,39 @@ uint8 building_desc_t::adjust_layout(uint8 layout) const
 }
 
 
-uint8 building_desc_t::get_facing_layouts() const
+bool building_desc_t::offers_layout(uint8 layout) const
 {
 	if(  !layout_is_side()  ) {
-		return min(layouts, 4);
+		return layout < min(layouts, 4);
 	}
-	return size == koord(1, 1) ? 6 : min(layouts, 6);
+	const footprint_t fp = get_footprint(layout);
+	const footprint_t drawn = get_footprint(adjust_layout(layout));
+	for(  uint32 i = 0;  i < fp.area();  i++  ) {
+		if(  fp.at(i) != drawn.at(i)  ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+
+uint8 building_desc_t::get_facing_layouts() const
+{
+	uint8 n = 0;
+	for(  uint8 layout = 0;  layout < 6;  layout++  ) {
+		n += offers_layout(layout);
+	}
+	return n;
+}
+
+
+uint8 building_desc_t::get_facing_layout(uint8 i) const
+{
+	uint8 layout = 0;
+	while(  !offers_layout(layout)  ||  i-- > 0  ) {
+		layout++;
+	}
+	return layout;
 }
 
 
