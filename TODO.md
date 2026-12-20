@@ -257,8 +257,6 @@ draw a corner mask as its corner atoms
 (`ground_desc_t::for_each_corner_atom`),
 read from pakset `ShoreTrans` and `SlopeTrans` cells
 that share `LightTexture`'s silhouette.
-Deep water still pairs with the pakset `Water` animation block as
-below; on-slope water and snow now use LightTexture-derived shapes.
 
 Way-ground on bend / junction ribis returns early in
 `display_way_ground` (any ribi where `straight_axis` is `none`),
@@ -362,19 +360,6 @@ so the NE-SW rule has a real bake to check against.
 Re-evaluate the south-is-Front rule and the +x tie-break for N-S
 against those NE-SW / NW-SE cells;
 the rule was sketched against pak128's NS bridge convention only.
-
-## Shore-water tile composition still square
-
-Epic: #371.
-
-`descriptor/ground_desc.cc::create_texture_from_tile`, reached via
-`get_water_tile(slope, stage)`, splats `water_ani[0][stage]` with
-hardcoded `±ref_w/2, ±ref_w/4` replication offsets to build a tileable
-texture multiplied with the climate water texture.  Those offsets
-tile a square silhouette; under hex the replication grid is wrong and
-every shore tile drawn through this path produces wrong pixels.  Port
-the replication geometry to hex alongside the rest of the wasser
-display path.
 
 ## Buildings on cells
 
