@@ -1,36 +1,11 @@
 # TODO
 
-Live registry of work still to do — port work, gameplay bugs,
-upstream-inherited rough edges, anything else with a concrete
-next move and a concrete trigger.  This is NOT documentation and
-NOT a changelog — describing finished work, current status, or
-recent progress belongs in git history or the code itself, not here.
-If an entry becomes outdated, delete it.
+Work still to do,
+by the rules in `AGENTS.md` → "TODO file rules".
 
-## Test leftovers
+## Pakset descriptor keys for all six directions (#379)
 
-**`ASSERT_THROWS` helper for scenario tests.**
-45 sites across `tests/tests/*.nut` hand-roll the same
-`local caught = false; try { ... } catch (e) { ASSERT_EQUAL(e, "<msg>"); caught = true } ASSERT_TRUE(caught)`
-block to assert a tool call throws an expected message.
-Add `ASSERT_THROWS(expected_msg, callable)` to `test_helpers.nut`
-and collapse the sites to one line each.
-Soft trigger:
-fold in next time a test file in this set is being rewritten anyway.
-
-Sessions test a Debug build without sanitizers,
-CI an autoconf build under ASAN and UBSAN,
-so a sanitizer bug shows only in CI.
-Next move: configure `build/` in `.claude/hooks/session-start.sh`
-with `SIMUTRANS_SANITIZE_ADDRESS` and `SIMUTRANS_SANITIZE_UNDEFINED`
-and CI's `-fno-sanitize-recover=all -fno-sanitize=shift,function`,
-and time `tools/test.py` against today's;
-if it stays tolerable, drop the pointer to CI's steps
-from `documentation/claude-code-web-dev.md`.
-
-## Bridge double-height policy: art-permissive
-
-Epic: #379.
+### Bridge double-height policy: art-permissive
 
 `bridge_desc_t::has_double_start()` and `has_double_ramp()` are
 satisfied by `max_height == 0 || max_height >= 2` —
@@ -50,27 +25,7 @@ Restore art-presence probes
 (or replace them with explicit per-slot pakset declarations)
 once Start2 / Ramp2 art is shipped.
 
-## build_bridge auto-extension misses delta-2 ramps
-
-Epic: #378.
-
-`bridge_builder_t::build_bridge` (`brueckenbauer.cc`) walks
-each endpoint after the bridge is built and, when the bridgehead's
-way ribi is single, runs a 2-tile `way_builder_t::calc_route` to
-lay a connecting road stub on the kartenboden behind the ramp.
-Under hex, delta-1 narrow ramps still get the stub but delta-2
-planar-double ramps don't — `test_way_bridge_build_stacked`'s
-asymmetric cleanup is the worked example.  Probable cause is that
-`way_builder_t::calc_route` doesn't admit a brueckenboden ramp
-tile with `weg_hang = *_double` as a valid start.  Next move is
-to either teach the planner to start on planar-double ramps, or
-short-circuit the auto-extension for those — a `way_builder` is
-overkill when one flat neighbour is the target, a direct
-`neuen_weg_bauen` would do.
-
-## Way .dat migration to hex ribi keys
-
-Epic: #379.
+### Way .dat migration to hex ribi keys
 
 `way_writer.cc`'s flat-image table is now 64 slots indexed by full
 6-bit hex ribi (keys `Image[se]`, `Image[se_nw]`, …; `_` separator
@@ -125,9 +80,7 @@ A way-object node older than version 3,
 such as the catenary of the CI pak64,
 still loads and draws its square images in the hex slots.
 
-## Signals on the left stand on the track
-
-Epic: #379.
+### Signals on the left stand on the track
 
 With signals on the left, `roadsign_t::calc_dir_images` moves each image
 by `offset_left` steps laid out for the square grid.
@@ -141,9 +94,37 @@ as traffic lights read `lightimage_left`,
 and draw it without the offsets;
 the pak bakes the post at the left corner into it.
 
-## Climate generator wind direction
+### Compass images
 
-Epic: #378.
+The rotate tool takes single 60° steps, offline,
+and the compass skins hold an image per step (`simskin.h`).
+pak64 and the `themes.src/pak64german` theme still carry four square images,
+so their compass points wrong at every rotation but 0;
+hextrans-pak128 has none.
+Next move: give the theme six images each in `compass-iso.png` and `compass-map.png`
+(twelve for the map, flat and isometric),
+the needle on the edge that was N at rotation 0,
+listed in `sim-symbols.dat` and `files_large`.
+
+## Terrain, water and ramps on the hex vertex grid (#378)
+
+### build_bridge auto-extension misses delta-2 ramps
+
+`bridge_builder_t::build_bridge` (`brueckenbauer.cc`) walks
+each endpoint after the bridge is built and, when the bridgehead's
+way ribi is single, runs a 2-tile `way_builder_t::calc_route` to
+lay a connecting road stub on the kartenboden behind the ramp.
+Under hex, delta-1 narrow ramps still get the stub but delta-2
+planar-double ramps don't — `test_way_bridge_build_stacked`'s
+asymmetric cleanup is the worked example.  Probable cause is that
+`way_builder_t::calc_route` doesn't admit a brueckenboden ramp
+tile with `weg_hang = *_double` as a valid start.  Next move is
+to either teach the planner to start on planar-double ramps, or
+short-circuit the auto-extension for those — a `way_builder` is
+overkill when one flat neighbour is the target, a direct
+`neuen_weg_bauen` would do.
+
+### Climate generator wind direction
 
 `karte_t::calc_humidity_map_region` branches on `ribi_t::northwest`
 / `southeast` / `north` for wind direction, leaving NE, SW and
@@ -154,9 +135,7 @@ square-axis read), so it's still computing the same horizontal slope
 regardless of wind direction.  Both quirks land together in a
 hex-aware rewrite of the climate generator.
 
-## W×H×D hexagon world
-
-Epic: #378.
+### W×H×D hexagon world
 
 **Enlarging moves the old grid.**
 `cleanup_karte` smooths an enlargement by raising each new slot and the old
@@ -176,9 +155,7 @@ and smooth the new slots alone;
 then count the corners with the probe,
 or a `debug` hook that reads a vertex slot, in a test.
 
-## `set_slope` leaves its neighbours behind
-
-Epic: #378.
+### `set_slope` leaves its neighbours behind
 
 `tool_setslope_t` writes the corners of its tile into the shared vertex grid
 but sets the slope of that tile alone.
@@ -192,9 +169,7 @@ the slope the grid now holds, as the grid raise and lower tools do,
 and refuse the change where a neighbour cannot take it;
 check it with `aitest_terrain_faults` in a `set_slope` test.
 
-## Vertex slots off the map after a rotation
-
-Epic: #378.
+### Vertex slots off the map after a rotation
 
 A step sets the height slots of vertices that no on-map tile has
 to groundwater, where generation left heights of its own,
@@ -204,50 +179,9 @@ Next move: fill them with groundwater after generation,
 and check in `tools/save_roundtrip_test.py`
 that six steps give the same save.
 
-## Compass images
+## Renderer port: per-tile detail and moving objects on the hex lattice (#371)
 
-Epic: #379.
-
-The rotate tool takes single 60° steps, offline,
-and the compass skins hold an image per step (`simskin.h`).
-pak64 and the `themes.src/pak64german` theme still carry four square images,
-so their compass points wrong at every rotation but 0;
-hextrans-pak128 has none.
-Next move: give the theme six images each in `compass-iso.png` and `compass-map.png`
-(twelve for the map, flat and isometric),
-the needle on the edge that was N at rotation 0,
-listed in `sim-symbols.dat` and `files_large`.
-
-## Renderer port
-
-Epic: #371.
-
-The square renderer assumed a 2:1 iso "diamond" lattice everywhere
-(forward + inverse projection, render-loop iteration, visible-tile
-bbox, slope corners, ribi edges, sprite tables, minimap).  Phase A
-(geometry — viewport projection, render-loop, bbox) has landed in
-`display/hex_proj.h`, `display/viewport.cc`, `display/simview.cc`
-with `tools/hex_proj_test/` as its standalone invariant suite.  The
-remaining renderer work splits into:
-
-**Phase B — per-tile detail.**
-Base ground sprites, grid borders, markers and cliff back walls
-read directly from pakset-provided descriptors
-(`LightTexture`, `Borders`, `Marker`, `Slopes` / `Basement`)
-indexed by raw `slope_t` or `(wall, index)`;
-the old engine-side `synth_overlay` family is gone,
-the legacy 1D 22-cell `Slopes` / `Basement` packing is gone,
-and the upstream Fabio Gonella rock-photo art for cliff faces
-is preserved under `hextrans-pak128/landscape/grounds/back_wall/src/`
-for future texture supervision.
-Climate transitions read `surface_t::get_corner_climates`
-in both `recalc_transitions` and `display_boden`;
-the six-bit mask lives on `planquadrat_t`.
-Shore alpha and slope alpha (snowline / climate-corner mixing)
-draw a corner mask as its corner atoms
-(`ground_desc_t::for_each_corner_atom`),
-read from pakset `ShoreTrans` and `SlopeTrans` cells
-that share `LightTexture`'s silhouette.
+### Way ground on bends and junctions
 
 Way-ground on bend / junction ribis returns early in
 `display_way_ground` (any ribi where `straight_axis` is `none`),
@@ -267,6 +201,8 @@ canonical edge ramp (plateau-chord rule in
 A load-time validator remains the
 proper cleanup move when save migration gets a dedicated pass.
 
+### Fences beside walls
+
 A fence is coded only on a tile without walls (`calc_back_image`),
 so a hillside tile with a wall on one back edge
 and a drop behind another shows no fence there.
@@ -278,8 +214,8 @@ in place of the mask above `BIID_ENCODE_FENCE_OFFSET`.
 and `has_back_wall`, `get_back_image` and `test_back_wall.nut`
 skip the fence digit.
 
-**Phase C — flow-on.**  Label / halt screen-anchor positions ride
-along on `get_screen_coord`.
+### Road lanes and sidewalks on hex road art
+
 Moving objects cross a tile on the chord between the middles of its
 entry and exit edges (`vehicle/screen_chord.h`).
 The road lane offsets (`driveleft_base_offsets`, `overtaking_base_offsets`)
@@ -293,9 +229,27 @@ the far one `VEHICLE_STEPS_PER_TILE - 2*ped_offset` to its left.
 Next move: with hex pedestrian art on such a road,
 draw the far sidewalk `STEPS_PER_TILE_EDGE - 2*ped_offset` to the left.
 
-## Relief legibility
+### Depth-clip plane spec sits partially used
 
-Epic: #449.
+`hex_way_axis_t` + the "Depth-clip plane spec" docstring in
+`display/hex_proj.h` define the per-axis vertical plane that splits
+multi-layer way assets into Back / Front layers under hex projection;
+pak-side mirror is in `hextrans-pak128/tools/threed/hex_synth.py`
+(`HEX_DEPTH_CLIP_NORMAL`, `front_back_split`).
+The bridge .dat contract
+(`bridge_writer.cc::write_bridge_images`, `bridge_desc_t::img_t`)
+keys segments and pillars by the 3 axes (`s_n`, `sw_ne`, `se_nw`)
+and starts / ramps by the 6 hex edges, so the consumer side exists.
+`rail_060_bridge_hex` now ships all 3 axes plus ramp / start cells
+(pakset `93640ce`, `b01675d`),
+so the NE-SW rule has a real bake to check against.
+Re-evaluate the south-is-Front rule and the +x tie-break for N-S
+against those NE-SW / NW-SE cells;
+the rule was sketched against pak128's NS bridge convention only.
+
+## Playability: what a player meets on the hex map, outside the geometry port (#449)
+
+### Relief legibility
 
 Plateaus at different heights look alike.
 A ground image depends only on slope and climate
@@ -323,218 +277,7 @@ and on load, without a save field,
 and draw flagged tiles through a darker table
 with the per-band draw above.
 
-## Depth-clip plane spec sits partially used
-
-Epic: #371.
-
-`hex_way_axis_t` + the "Depth-clip plane spec" docstring in
-`display/hex_proj.h` define the per-axis vertical plane that splits
-multi-layer way assets into Back / Front layers under hex projection;
-pak-side mirror is in `hextrans-pak128/tools/threed/hex_synth.py`
-(`HEX_DEPTH_CLIP_NORMAL`, `front_back_split`).
-The bridge .dat contract
-(`bridge_writer.cc::write_bridge_images`, `bridge_desc_t::img_t`)
-keys segments and pillars by the 3 axes (`s_n`, `sw_ne`, `se_nw`)
-and starts / ramps by the 6 hex edges, so the consumer side exists.
-`rail_060_bridge_hex` now ships all 3 axes plus ramp / start cells
-(pakset `93640ce`, `b01675d`),
-so the NE-SW rule has a real bake to check against.
-Re-evaluate the south-is-Front rule and the +x tie-break for N-S
-against those NE-SW / NW-SE cells;
-the rule was sketched against pak128's NS bridge convention only.
-
-## Buildings on cells
-
-Epic: #404.
-
-Buildings other than factories on cells.
-A factory may leave tiles of its dims out (`cell[l][y][x]=0` in the `.dat`,
-`building_desc_t::init_cells`);
-any other building that does fails at load,
-because its code still lays out the whole parallelogram:
-`stadt_t::build_city_house` walks every tile of it,
-the townhall shrinks, pads and lays its roads per side of the box,
-the monument pads the box for its road ring,
-station buildings try the box's corners,
-and the rotate tool refuses a building with holes.
-City growth already places a building by its cells (`city_site_t::fits`).
-Which tiles a building takes is up to the pak;
-the hex pak128 townhalls and coal mines would drop the yard tile of their rhombus.
-Next move, for the first pak that wants it:
-`build_city_house` walks the footprint's tiles,
-the townhall and the monument lay their roads round `footprint_ring`,
-and `init_cells` lets that type through.
-
-A footprint is laid out per axis, so the two sides of an axis share its tiles
-and a 60° step lands the origin on another corner:
-`building_desc_t::turn_tile` finds that corner,
-and `get_origin`, `get_turned_offset` and `fabrik_t::rotate_one_step` move the origin to it.
-Laying the footprint of each side out as the 60° turns of layout 0's
-about the origin tile would keep the origin and the tile index through a step,
-and those four would go.
-Next move: do that in `get_footprint`,
-with the odd layouts' transposed tile order mapped onto layout 0's,
-and let the rotate tool move the origin
-where it turns a building onto the other side of its axis.
-
-## Town housing and jobs
-
-A town's housing and jobs (`won`, `arb`) drop when the town replaces
-or tears down a house, but not when a player removes one,
-so they drift up with every house a player clears.
-The tally by building type is written out
-wherever `simcity.cc` builds, replaces or tears down a house.
-Next move: keep it where the town's building list changes
-(`add_gebaeude_to_stadt`, `update_gebaeude_from_stadt`, `remove_gebaeude_from_stadt`)
-and drop the copies, then offer the fix upstream.
-
-## City frontage
-
-Epic: #415.
-
-`documentation/hex-city-frontage.md` is the design.
-
-City street grid.
-Towns grow by the hex-disc rules of `simutrans/config/cityrules.tab`,
-which stand in for pak64's square rules and for pak128, which has none.
-The first set keeps two rows of houses between streets
-and side streets four tiles apart,
-but its towns have many dead ends and few straight streets.
-The aim is straight streets every third column
-crossed square by streets along chords every fifth row
-(`documentation/hex-city-frontage.md`).
-A town keeps no orientation:
-each street goes on from the one it branches off.
-In trials a rule that saw two or three tiles of a chord street
-took them for a street of another orientation;
-with longer windows at branches
-towns grew in districts of one orientation each.
-A rule may build over a house or a dead end of the town
-(the centre symbol), so a stub that stopped can go.
-A chord street's first tile joins one of two street tiles
-before the tile after it shows which way the street turns,
-so such rules need build_road to move that join afterwards.
-Next move: write such rules into `cityrules.tab`,
-tuned with `tools/city_streets.py`
-until districts span several blocks.
-
-City houses facing a run of road edges.
-A facade on the chord across the road edges of a house
-faces one of 18 ways, set when the house is built,
-and city-building layouts give six.
-Next move: extend the `tools/city_anisotropy.py` dump
-with the road edges around each city building,
-count the run shapes in grown towns,
-and if single runs dominate,
-widen city-building layouts to the 18 facings,
-with `orient_city_building` taking the longest run
-and a dummy description in `tests/test-pak/`.
-
-House annex on a chord street.
-A house meeting a chord street with one edge
-stands 1.3 from the carriageway centre, against 1.0 on an axis street.
-Next move, after the 18 facings:
-let such a house put a second object on the road tile in front,
-drawn as a stop on a way is, with back and front images
-from the house's own description,
-removed with the house or the road.
-
-## AI players — site selection still square
-
-Epic: #283.
-
-The C++ AIs (`player/ai*.cc`) run on hex engine pieces
-(`koord_distance`, the way builder, hex-disc coverage),
-and their station search walks the hex dilation of the factory
-and measures runs of stations along all three axes
-(`player/ai_site.h`, `tools/hex_ai_site_test`, `tests/tests/test_ai_site.nut`),
-but part of their hand-written site selection is still square.
-
-`ai_t::suche_platz` tries the two axes towards the destination,
-`(sgn dx, 0)` and `(0, sgn dy)`,
-so a rail station beside a factory only runs along N-S or SE-NW,
-and a destination to the NE or SW gets a run 60° off its direction.
-Next move: take the two of `koord::neighbours`
-with the largest `physical_dot_x2` against `target - start`
-(as `ai_shore_second_dir` does for harbours)
-and add a NE and a SW target to `test_ai_site_station_reaches_factory`.
-`ai_goods_t::baue_bahnhof` decides where to start building
-by looking at the four axial diagonals `(±1,±1)` of each station tile,
-two of which are two steps away,
-and none of which is the tile beside it along the run.
-Next move: build an own station beside the run in `test_ai_site.nut`
-to pin what it is for, then loop over `koord::neighbours`.
-
-The harbour path past `ai_t::find_harbour` has no automated check:
-`-ai_soak` never builds a harbour in its first three game years
-(none in 32 seeds on 128×128),
-so `create_ship_transport_vehicle`,
-`create_simple_rail_transport` on a NE-SW run
-and the vehicle start tile in `create_rail_transport_vehikel`
-are only covered by reading.
-Next move: let `test_ai_site.nut` build a water factory,
-a consumer and a coast with `tool_build_factory`,
-run `ai_goods_t::suche_platz1_platz2` and the build steps
-through a probe in `api_ai_test.cc`,
-and assert the ship line and the rail station on each shore direction.
-
-`sqai_rail` refuses to load on the hex grid
-(a `throw` at the top of its `ai.nut`):
-its double track and station extensions are built on square offsets
-and the old straight ribis 5 / 10,
-and its `check_station` reads the removed `dir.east` / `dir.west`.
-Whether to port it, keep it refusing or remove it is decision #420.
-A port rebuilds those parts on the three hex axes
-and drives its `rail_connector_t` through `ai_eval` in `test_ai_scripted.nut`.
-
-`sqai`'s harbour code
-(`ship_connector_t.build_harbour`, `finder.check_harbour_place`)
-is ported by reading only:
-`tools/ai_soak.py --script sqai` never picks a ship link it can place.
-Next move: a test in `test_ai_scripted.nut`
-that builds a coast in each of the six directions,
-runs `ship_connector_t.find_anchorage` and `build_harbour` through `ai_eval`
-and asserts the dock and its water tiles.
-
-The passenger AI's hub test and hub search
-(`ai_passenger_t::get_our_hub` and `find_area_for_hub`)
-share the axial rectangle `get_linksoben()`/`get_rechtsunten()` of `stadt_t`,
-a sheared box round the town's hexagon,
-and `find_airport_pos` / `find_harbour_pos` measure "out of town"
-against it too.
-The hub test has to use whatever the search uses,
-or the AI stops finding the hubs it builds.
-Next move: measure all four with `stadt_t::get_area()`,
-the hexagon that `find_nearest_city` and stop names already use.
-
-Reusing a harbour or airport the AI already built reads the wrong tile.
-`create_water_transport_vehicle` takes `get_basis_pos()` of a halt
-that has a dock as the dock tile,
-but that is the tile nearest the halt's centre
-(`haltestelle_t::recalc_basis_pos`),
-which can be its bus stop,
-so the route test for the ship would start on land
-and no second ferry from the town gets built.
-The end-city branch of `create_water_transport_vehicle`
-and `create_air_transport_vehicle` also assigns `start_hub = h`
-where it means `end_hub`, as upstream does.
-Next move: take the dock tile from the halt's tiles by station type,
-assign `end_hub`,
-and soak a map where one town gets a second route.
-
-When the second airport of a new air link cannot be built,
-`create_air_transport_vehicle` removes the first one
-by clearing air ways in the axial 3×3 box
-around the halt's `get_basis_pos()`,
-a tile of the halt, not the airport's centre,
-so the box misses part of the taxiways and the runway,
-and the leftovers cost the AI upkeep.
-Next move: remove the air ways connected to the halt's air stops,
-walking the taxiways from them as a flood fill over `air_wt`.
-
-## Scripted network builder
-
-Epic: #449.
+### Scripted network builder
 
 `simutrans/ai/network_builder` grows a railway between towns
 for tests and screenshots
@@ -549,83 +292,7 @@ Next move: have the route search treat a factory field
 the factory cannot spare as an obstacle,
 so it plans around it instead of failing at build time.
 
-## AI policy learning
-
-Epic: #346.
-
-`-ai_policy`, `-ai_policy_passenger` and `tools/ai_learn.py`
-fit the AIs' link choices to what links earned in soaks.
-
-Some links the goods AI builds never carry anything.
-`-ai_soak 128 5 -ai_policy tools/ai_policies/pak64-goods.policy`
-builds Kohle from (27,39) to (16,24) in 1930.06,
-and its trucks earn nothing until they are retired after six empty months.
-`policy_tried` keeps the policy from building it again,
-which hides the cause.
-Until road vehicles on SE-S bends had a direction,
-trucks meeting head on there stood for good;
-that may have been it.
-Next move: load that map at the build month,
-check whether both stops cover their factory
-and whether the trucks find a route,
-against the square site selection in "AI players — site selection still square".
-
-A link's value depends on the rest of the network.
-A link into a factory whose output nobody moves fills the factory's input store,
-and its trucks stand:
-in the fitted data, 9% of links into intermediate factories paid back,
-against 27% into end consumers,
-and the `downstream` feature (the consumer's output moved last month)
-did not separate them.
-Next move: a candidate that builds a chain the AI can sell at the end,
-supplier → factory together with factory → consumer,
-scored and logged as one decision with both links' convoys.
-
-Some tries still fail, mostly with `no_place`
-(`suche_platz1_platz2` found no stop place): 8 of 108 in a learning round.
-Each costs a month's decision.
-Next move: have `pick_by_policy` look for the stop places of its best candidate
-and fall back to the next one when there are none.
-
-The labels `ai_learn.py` fits charge a link the maintenance it added when built,
-so a road a later link shares is charged to the first one only.
-Next move: log with each link's closing, and at the end of the soak,
-the upkeep of what `remove_dead_end_road` would remove from its stops,
-and charge that instead.
-
-The passenger AI's links do not pay in pak64 from 1930.
-It goes bankrupt in every soak within two years,
-scoring -0.85 on 128x128 seeds 9-24
-(`tools/ai_learn.py --ai passenger --eval none`).
-Its stops cost most of its upkeep:
-in `-ai_soak 128 3` at 1932,
-19 stop buildings are 70% of its monthly maintenance
-and 313 road tiles 15%, one stop costing as much as about 76 road tiles.
-With `-ai_policy_passenger` exploring,
-4 of 59 town pairs paid back over ten years, the best by 31 000;
-without the in-town lines (`city_stops = 0`) 3 of 25,
-all on stops it already had, by under 3 000.
-So the fitted policy never builds, and keeps the starting money.
-Next move: find what a bus earns per passenger and trip
-against what pak64's square-grid games show,
-to tell the pakset's economy from a smaller hex catchment
-(19 tiles against 25 at radius 2) or a passenger routing fault.
-
-A closed intercity bus line leaves its road and its upkeep:
-both ends join town streets, so `remove_dead_end_road` keeps it.
-Next move: hand such a road to the public player,
-as `player_t::ai_bankrupt` does with a bankrupt player's roads.
-
-Only part of the AI has a policy.
-The goods AI in slot 2 never builds rail (`rail_transport = nr > 2`);
-one `-ai_policy` file drives the one goods AI.
-Next move: `-ai_policy SLOT=FILE` per player,
-so that soaks with several goods AIs on one map
-fit policies that compete for the same suppliers.
-
-## Found playing through the interface
-
-Epic: #449.
+### Found playing through the interface
 
 Gaps a player meets, found while playing through `-a11y`
 (`documentation/a11y.md`).
@@ -681,28 +348,269 @@ Next move: a CI job that starts pak64 under `xvfb-run` with `-a11y`,
 opens each main-menu tool and each window those open through `tools/a11y.py`,
 and fails on a `?` node or a crash.
 
-## Found profiling
+## Buildings on tiles other than a parallelogram (#404)
 
-Deleting a private car walks the whole map.
-`~private_car_t` takes the car off its tile with `leave_tile`,
-so `obj_t::~obj_t` does not find it there,
-logs "Could not remove" and searches every tile.
-Upstream does the same.
-Setting `not_on_map` after `leave_tile` saves about 7% of CPU
-in a pak128 `-ai_soak 384 1` to 1945 (`documentation/perf-testing.md`).
-Next move: the maintainer offers that line on the upstream forum,
-and the fork takes it with upstream ("Refactors without a hex reason").
+### Buildings on cells
 
-## Square-grid residue
+Buildings other than factories on cells.
+A factory may leave tiles of its dims out (`cell[l][y][x]=0` in the `.dat`,
+`building_desc_t::init_cells`);
+any other building that does fails at load,
+because its code still lays out the whole parallelogram:
+`stadt_t::build_city_house` walks every tile of it,
+the townhall shrinks, pads and lays its roads per side of the box,
+the monument pads the box for its road ring,
+station buildings try the box's corners,
+and the rotate tool refuses a building with holes.
+City growth already places a building by its cells (`city_site_t::fits`).
+Which tiles a building takes is up to the pak;
+the hex pak128 townhalls and coal mines would drop the yard tile of their rhombus.
+Next move, for the first pak that wants it:
+`build_city_house` walks the footprint's tiles,
+the townhall and the monument lay their roads round `footprint_ring`,
+and `init_cells` lets that type through.
 
-Epic: #297.
+A footprint is laid out per axis, so the two sides of an axis share its tiles
+and a 60° step lands the origin on another corner:
+`building_desc_t::turn_tile` finds that corner,
+and `get_origin`, `get_turned_offset` and `fabrik_t::rotate_one_step` move the origin to it.
+Laying the footprint of each side out as the 60° turns of layout 0's
+about the origin tile would keep the origin and the tile index through a step,
+and those four would go.
+Next move: do that in `get_footprint`,
+with the odd layouts' transposed tile order mapped onto layout 0's,
+and let the rotate tool move the origin
+where it turns a building onto the other side of its axis.
 
-The sites below still reason in four directions or axial squares.
-Most were found by a read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/`, `obj/`,
-`world/`, `dataobj/`, `script/`, `gui/` and `descriptor/`.
-Each paragraph is one PR-sized fix group.
+## City frontage: house rows along axis and chord streets (#415)
 
-**`ribi_t::rotate_perpendicular` sweep.**
+### City street grid
+
+Towns grow by the hex-disc rules of `simutrans/config/cityrules.tab`,
+which stand in for pak64's square rules and for pak128, which has none.
+The first set keeps two rows of houses between streets
+and side streets four tiles apart,
+but its towns have many dead ends and few straight streets.
+The aim is straight streets every third column
+crossed square by streets along chords every fifth row
+(`documentation/hex-city-frontage.md`).
+A town keeps no orientation:
+each street goes on from the one it branches off.
+In trials a rule that saw two or three tiles of a chord street
+took them for a street of another orientation;
+with longer windows at branches
+towns grew in districts of one orientation each.
+A rule may build over a house or a dead end of the town
+(the centre symbol), so a stub that stopped can go.
+A chord street's first tile joins one of two street tiles
+before the tile after it shows which way the street turns,
+so such rules need build_road to move that join afterwards.
+Next move: write such rules into `cityrules.tab`,
+tuned with `tools/city_streets.py`
+until districts span several blocks.
+
+### City houses facing a run of road edges
+
+A facade on the chord across the road edges of a house
+faces one of 18 ways, set when the house is built,
+and city-building layouts give six.
+Next move: extend the `tools/city_anisotropy.py` dump
+with the road edges around each city building,
+count the run shapes in grown towns,
+and if single runs dominate,
+widen city-building layouts to the 18 facings,
+with `orient_city_building` taking the longest run
+and a dummy description in `tests/test-pak/`.
+
+### House annex on a chord street
+
+A house meeting a chord street with one edge
+stands 1.3 from the carriageway centre, against 1.0 on an axis street.
+Next move, after the 18 facings:
+let such a house put a second object on the road tile in front,
+drawn as a stop on a way is, with back and front images
+from the house's own description,
+removed with the house or the road.
+
+## AI players on the hex grid (#283)
+
+### C++ AI station sites still square
+
+The C++ AIs (`player/ai*.cc`) run on hex engine pieces
+(`koord_distance`, the way builder, hex-disc coverage),
+and their station search walks the hex dilation of the factory
+and measures runs of stations along all three axes
+(`player/ai_site.h`, `tools/hex_ai_site_test`, `tests/tests/test_ai_site.nut`),
+but part of their hand-written site selection is still square.
+
+`ai_t::suche_platz` tries the two axes towards the destination,
+`(sgn dx, 0)` and `(0, sgn dy)`,
+so a rail station beside a factory only runs along N-S or SE-NW,
+and a destination to the NE or SW gets a run 60° off its direction.
+Next move: take the two of `koord::neighbours`
+with the largest `physical_dot_x2` against `target - start`
+(as `ai_shore_second_dir` does for harbours)
+and add a NE and a SW target to `test_ai_site_station_reaches_factory`.
+`ai_goods_t::baue_bahnhof` decides where to start building
+by looking at the four axial diagonals `(±1,±1)` of each station tile,
+two of which are two steps away,
+and none of which is the tile beside it along the run.
+Next move: build an own station beside the run in `test_ai_site.nut`
+to pin what it is for, then loop over `koord::neighbours`.
+
+### Harbours no test reaches
+
+The harbour path past `ai_t::find_harbour` has no automated check:
+`-ai_soak` never builds a harbour in its first three game years
+(none in 32 seeds on 128×128),
+so `create_ship_transport_vehicle`,
+`create_simple_rail_transport` on a NE-SW run
+and the vehicle start tile in `create_rail_transport_vehikel`
+are only covered by reading.
+Next move: let `test_ai_site.nut` build a water factory,
+a consumer and a coast with `tool_build_factory`,
+run `ai_goods_t::suche_platz1_platz2` and the build steps
+through a probe in `api_ai_test.cc`,
+and assert the ship line and the rail station on each shore direction.
+
+`sqai`'s harbour code
+(`ship_connector_t.build_harbour`, `finder.check_harbour_place`)
+is ported by reading only:
+`tools/ai_soak.py --script sqai` never picks a ship link it can place.
+Next move: a test in `test_ai_scripted.nut`
+that builds a coast in each of the six directions,
+runs `ship_connector_t.find_anchorage` and `build_harbour` through `ai_eval`
+and asserts the dock and its water tiles.
+
+### `sqai_rail` refuses to load
+
+`sqai_rail` refuses to load on the hex grid
+(a `throw` at the top of its `ai.nut`):
+its double track and station extensions are built on square offsets
+and the old straight ribis 5 / 10,
+and its `check_station` reads the removed `dir.east` / `dir.west`.
+Whether to port it, keep it refusing or remove it is decision #420.
+A port rebuilds those parts on the three hex axes
+and drives its `rail_connector_t` through `ai_eval` in `test_ai_scripted.nut`.
+
+### Passenger AI measures a town by its box
+
+The passenger AI's hub test and hub search
+(`ai_passenger_t::get_our_hub` and `find_area_for_hub`)
+share the axial rectangle `get_linksoben()`/`get_rechtsunten()` of `stadt_t`,
+a sheared box round the town's hexagon,
+and `find_airport_pos` / `find_harbour_pos` measure "out of town"
+against it too.
+The hub test has to use whatever the search uses,
+or the AI stops finding the hubs it builds.
+Next move: measure all four with `stadt_t::get_area()`,
+the hexagon that `find_nearest_city` and stop names already use.
+
+### Passenger AI reuses and removes the wrong tiles
+
+Reusing a harbour or airport the AI already built reads the wrong tile.
+`create_water_transport_vehicle` takes `get_basis_pos()` of a halt
+that has a dock as the dock tile,
+but that is the tile nearest the halt's centre
+(`haltestelle_t::recalc_basis_pos`),
+which can be its bus stop,
+so the route test for the ship would start on land
+and no second ferry from the town gets built.
+The end-city branch of `create_water_transport_vehicle`
+and `create_air_transport_vehicle` also assigns `start_hub = h`
+where it means `end_hub`, as upstream does.
+Next move: take the dock tile from the halt's tiles by station type,
+assign `end_hub`,
+and soak a map where one town gets a second route.
+
+When the second airport of a new air link cannot be built,
+`create_air_transport_vehicle` removes the first one
+by clearing air ways in the axial 3×3 box
+around the halt's `get_basis_pos()`,
+a tile of the halt, not the airport's centre,
+so the box misses part of the taxiways and the runway,
+and the leftovers cost the AI upkeep.
+Next move: remove the air ways connected to the halt's air stops,
+walking the taxiways from them as a flood fill over `air_wt`.
+
+## Learned AI: goods AI link choice fitted from long soaks (#346)
+
+### AI policy learning
+
+`-ai_policy`, `-ai_policy_passenger` and `tools/ai_learn.py`
+fit the AIs' link choices to what links earned in soaks.
+
+Some links the goods AI builds never carry anything.
+`-ai_soak 128 5 -ai_policy tools/ai_policies/pak64-goods.policy`
+builds Kohle from (27,39) to (16,24) in 1930.06,
+and its trucks earn nothing until they are retired after six empty months.
+`policy_tried` keeps the policy from building it again,
+which hides the cause.
+Until road vehicles on SE-S bends had a direction,
+trucks meeting head on there stood for good;
+that may have been it.
+Next move: load that map at the build month,
+check whether both stops cover their factory
+and whether the trucks find a route,
+against the square site selection in "C++ AI station sites still square".
+
+A link's value depends on the rest of the network.
+A link into a factory whose output nobody moves fills the factory's input store,
+and its trucks stand:
+in the fitted data, 9% of links into intermediate factories paid back,
+against 27% into end consumers,
+and the `downstream` feature (the consumer's output moved last month)
+did not separate them.
+Next move: a candidate that builds a chain the AI can sell at the end,
+supplier → factory together with factory → consumer,
+scored and logged as one decision with both links' convoys.
+
+Some tries still fail, mostly with `no_place`
+(`suche_platz1_platz2` found no stop place): 8 of 108 in a learning round.
+Each costs a month's decision.
+Next move: have `pick_by_policy` look for the stop places of its best candidate
+and fall back to the next one when there are none.
+
+The labels `ai_learn.py` fits charge a link the maintenance it added when built,
+so a road a later link shares is charged to the first one only.
+Next move: log with each link's closing, and at the end of the soak,
+the upkeep of what `remove_dead_end_road` would remove from its stops,
+and charge that instead.
+
+The passenger AI's links do not pay in pak64 from 1930.
+It goes bankrupt in every soak within two years,
+scoring -0.85 on 128x128 seeds 9-24
+(`tools/ai_learn.py --ai passenger --eval none`).
+Its stops cost most of its upkeep:
+in `-ai_soak 128 3` at 1932,
+19 stop buildings are 70% of its monthly maintenance
+and 313 road tiles 15%, one stop costing as much as about 76 road tiles.
+With `-ai_policy_passenger` exploring,
+4 of 59 town pairs paid back over ten years, the best by 31 000;
+without the in-town lines (`city_stops = 0`) 3 of 25,
+all on stops it already had, by under 3 000.
+So the fitted policy never builds, and keeps the starting money.
+Next move: find what a bus earns per passenger and trip
+against what pak64's square-grid games show,
+to tell the pakset's economy from a smaller hex catchment
+(19 tiles against 25 at radius 2) or a passenger routing fault.
+
+A closed intercity bus line leaves its road and its upkeep:
+both ends join town streets, so `remove_dead_end_road` keeps it.
+Next move: hand such a road to the public player,
+as `player_t::ai_bankrupt` does with a bankrupt player's roads.
+
+Only part of the AI has a policy.
+The goods AI in slot 2 never builds rail (`rail_transport = nr > 2`);
+one `-ai_policy` file drives the one goods AI.
+Next move: `-ai_policy SLOT=FILE` per player,
+so that soaks with several goods AIs on one map
+fit policies that compete for the same suppliers.
+
+## Square-grid residue: code that still reasons in 4 of 6 directions (#297)
+
+### `ribi_t::rotate_perpendicular` sweep
+
 Square-era "90° off this direction" sites, stubbed to `rotate60`.
 They are build geometry:
 broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`).
@@ -716,9 +624,7 @@ Next move:
 pair a double ramp with the tiles a level up and down beside it
 and decide which of them the left and right images mean.
 
-## Flat dock sides read as layouts
-
-Epic: #297.
+### Flat dock sides read as layouts
 
 A flat dock's tool parameter names the side the water lies on
 (`tool_station_flat_dock_aux`),
@@ -732,9 +638,9 @@ Next move: `tool_t::world_layout` wraps a dock's parameter by six,
 the selector draws `get_dock_layout(ribi_t::layout_to_ribi[i], 6)`,
 and the cursor shifts when that side is in `ribi_t::upper_half`.
 
-## Pak reader child-count expectations are implicit
+## Robustness: fuzzing, sanitizers and network hardening (outside the port) (#380)
 
-Epic: #380.
+### Pak reader child-count expectations are implicit
 
 `obj_desc_t::get_child` now `dbg->fatal`s on out-of-bounds child
 access, which catches the malformed-pak class in one place and
@@ -750,9 +656,7 @@ one node per reader type, which pins each contract;
 opportunistic and low priority
 until the next pak-loader bug or a CI gate motivates it.
 
-## fuzz_pak CMake source-list inheritance fragility
-
-Epic: #380.
+### fuzz_pak CMake source-list inheritance fragility
 
 `src/fuzz/CMakeLists.txt` builds `fuzz_pak`
 (and the `fuzz_simutrans` object library behind the other world harnesses,
@@ -782,9 +686,7 @@ so the dedup is no longer hypothetical;
 do it when a propagation gap actually bites
 or when touching this CMake file for another reason.
 
-## Freelists hide use-after-free from ASAN
-
-Epic: #380.
+### Freelists hide use-after-free from ASAN
 
 `freelist_t` and `freelist_tpl` keep freed nodes for reuse,
 so ASAN never sees the free,
@@ -798,9 +700,7 @@ in builds with ASAN (`__SANITIZE_ADDRESS__`, or `__has_feature` on clang),
 then run the scenario suite and the AI soaks under it
 and fix the use-after-free they turn up.
 
-## A tunnel portal on a slope its way cannot climb
-
-Epic: #380.
+### A tunnel portal on a slope its way cannot climb
 
 `tool_build_tunnel_t` reaches the assertion of `grund_t::neuen_weg_bauen`
 that a way's slope is one a way can climb,
@@ -809,9 +709,7 @@ from `tunnel_builder_t::build_tunnel_portal`;
 Next move: a scenario test with the portal a night's input builds,
 then the slope check of the portal before it builds.
 
-## Savegame loader findings of the nightly campaign
-
-Epic: #380.
+### Savegame loader findings of the nightly campaign
 
 A save is read from a server by every client that joins,
 and `fuzz_savegame` finds two faults in the loader within minutes.
@@ -827,9 +725,7 @@ and its assertion fires.
 Next move: reject a bridge ground whose way has no direction
 in the same way, with its reproducer.
 
-## Network tool handlers: attacker default_param / pos hardening
-
-Epic: #380.
+### Network tool handlers: attacker default_param / pos hardening
 
 With `fuzz_command` now reaching real handlers
 (it picks among the tools a player can pick, or sends a hostile parameter),
@@ -868,9 +764,7 @@ for a number `waytype_t` cannot hold;
 `get_desc` and `tool_build_wayobj_t::init` already refuse `ignore_wt`,
 and `tool_wayremover_t::is_valid_pos` needs the same check.
 
-## Slope tool on water uses a replaced ground
-
-Epic: #380.
+### Slope tool on water uses a replaced ground
 
 The south-slope tool of the pak64 menu (`36 #southslope`), with Shift,
 on a water tile
@@ -886,9 +780,7 @@ and `baum_t::recalc_off` finds no ground at their position.
 Fix: look `gr1` up again after `flatten_tile`,
 with a scenario test that sets the slope on water.
 
-## Descriptor-driven allocation OOM in pak readers
-
-Epic: #380.
+### Descriptor-driven allocation OOM in pak readers
 
 Several readers turn a decoded count/length field into an
 allocation (`desc->alloc(decode_*(p))`, `new[count]`) without first
@@ -904,9 +796,7 @@ so a 9-byte node wraps the unsigned subtraction into a ~4 GiB request.
 Next move: reject `node.size < 10` before that alloc.
 No other reader allocates from a decoded count today.
 
-## fuzz_pak UBSAN-class reader findings
-
-Epic: #380.
+### fuzz_pak UBSAN-class reader findings
 
 The `pak` campaign finds inputs that trip UBSAN but not ASAN;
 none corrupt memory,
@@ -933,9 +823,7 @@ a minimized reproducer per fix (`documentation/fuzz-corpora.md`).
 The crash artifacts are not committed — rerun the campaign to
 resurface them.
 
-## TRACK_DESCRIPTORS engine teardown: verify and extend to reload
-
-Epic: #380.
+### TRACK_DESCRIPTORS engine teardown: verify and extend to reload
 
 `free_all_descriptors()` is wired into `simu_main`'s shutdown under
 `TRACK_DESCRIPTORS` (after `gfx->exit()`) and is compile-verified, but
@@ -967,9 +855,7 @@ diagnostic.  Once the shutdown path is confirmed clean, call
 no-live-world precondition (descriptors must not be referenced by an
 existing `karte_t` when freed).
 
-## libcurl rollback gate retirement
-
-Epic: #380.
+### libcurl rollback gate retirement
 
 Legacy in-house HTTP socket code in `network_file_transfer.cc`
 (the `network_http_get` / `_post` / `_get_file` bodies)
@@ -989,9 +875,7 @@ in `documentation/libcurl-port.md`
 remain present in the legacy branch —
 fixing them there is wasted work ahead of retirement.
 
-## Pakset download hardening leftovers
-
-Epic: #380.
+### Pakset download hardening leftovers
 
 The `#if 0` block at the bottom of `pakset_downloader.cc` (the
 "curl code broken for now" libcurl+libzip variant) carries its own
@@ -1013,3 +897,37 @@ where the mirror supports it closes the swap itself. Deferred:
 needs a per-mirror TLS check (sourceforge / github / codeberg do;
 some of the smaller hosts may not) so it can't be a blind
 find-replace.
+
+## Outside any epic
+
+### Test leftovers
+
+**`ASSERT_THROWS` helper for scenario tests.**
+45 sites across `tests/tests/*.nut` hand-roll the same
+`local caught = false; try { ... } catch (e) { ASSERT_EQUAL(e, "<msg>"); caught = true } ASSERT_TRUE(caught)`
+block to assert a tool call throws an expected message.
+Add `ASSERT_THROWS(expected_msg, callable)` to `test_helpers.nut`
+and collapse the sites to one line each.
+Soft trigger:
+fold in next time a test file in this set is being rewritten anyway.
+
+Sessions test a Debug build without sanitizers,
+CI an autoconf build under ASAN and UBSAN,
+so a sanitizer bug shows only in CI.
+Next move: configure `build/` in `.claude/hooks/session-start.sh`
+with `SIMUTRANS_SANITIZE_ADDRESS` and `SIMUTRANS_SANITIZE_UNDEFINED`
+and CI's `-fno-sanitize-recover=all -fno-sanitize=shift,function`,
+and time `tools/test.py` against today's;
+if it stays tolerable, drop the pointer to CI's steps
+from `documentation/claude-code-web-dev.md`.
+
+### Town housing and jobs
+
+A town's housing and jobs (`won`, `arb`) drop when the town replaces
+or tears down a house, but not when a player removes one,
+so they drift up with every house a player clears.
+The tally by building type is written out
+wherever `simcity.cc` builds, replaces or tears down a house.
+Next move: keep it where the town's building list changes
+(`add_gebaeude_to_stadt`, `update_gebaeude_from_stadt`, `remove_gebaeude_from_stadt`)
+and drop the copies, then offer the fix upstream.

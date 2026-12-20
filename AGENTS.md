@@ -328,20 +328,26 @@ still needs doing". A growing TODO file is fine; a stale one is not.
 
 Work that spans several PRs, or waits on a decision,
 also gets a GitHub issue labelled `epic` or `decision`.
-A section of `TODO.md` belongs to at most one epic,
-named on the line under its heading (`Epic: #N.`);
-an entry that waits on a decision names the decision issue in its text.
+`TODO.md` is grouped by epic:
+each `##` heading is an epic's issue title and number,
+and its sections are the `###` headings under it.
+Work a single PR finishes goes under the last heading,
+`## Outside any epic`.
+An entry that waits on a decision names the decision issue in its text.
 The issue holds the goal
 and what a file can't hold:
-discussion, decisions and progress across PRs.
-It does not copy the next moves,
-which live once, in the sections that name it.
-An epic is done when no section names it;
-the PR that deletes the last such section closes it with `Closes #N`.
+discussion and decisions.
+The next moves live once, in the epic's sections.
+The progress is the PRs that name the issue in their body,
+which its timeline lists.
+An epic is done when its heading has no section left;
+the PR that deletes the last one deletes the heading
+and closes the issue with `Closes #N`.
 
-To surface stale entries, blame `TODO.md` and sort paragraphs
-(blank-line separated) by their max `author-time`: the lowest
-non-header values are the entries no edit has touched longest.
+To surface stale entries, run `git blame -M TODO.md`,
+so a paragraph moved within the file keeps its age,
+and sort paragraphs (blank-line separated) by their max `author-time`:
+the lowest non-header values are the entries no edit has touched longest.
 
 ## Commit message rules
 

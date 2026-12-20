@@ -112,3 +112,13 @@ Unlike a game, the soak steps the world by a fixed 100 ms
 so each run of a binary ends at the same RNG state.
 Two builds whose last status lines match did the same work,
 and `time` on each gives the cost of a change to within a few percent.
+
+In a pak128 `-ai_soak 384 1` to 1945,
+about 7% of the CPU goes to deleting private cars.
+`~private_car_t` takes the car off its tile with `leave_tile`,
+so `obj_t::~obj_t` does not find it there,
+logs "Could not remove" and searches every tile.
+Upstream does the same.
+Setting `not_on_map` after `leave_tile` saves that time;
+as a speed-up without a hex reason,
+it waits for upstream (`AGENTS.md` → "Refactors without a hex reason").
