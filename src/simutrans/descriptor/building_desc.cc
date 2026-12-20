@@ -140,34 +140,35 @@ void building_desc_t::init_cells()
 {
 	const uint32 n = layouts * get_area();
 	uint32 left_out = 0;
+	bool free_corners = false;
 	for(  uint32 i = 0;  i < n;  i++  ) {
 		left_out += !get_tile((uint16)i)->is_in_footprint();
+		free_corners |= get_tile((uint16)i)->get_free_corners() != 0;
 	}
-	if(  left_out == 0  ) {
-		return;
-	}
-	// the rest still lay out the whole parallelogram (TODO.md, "Buildings
-	// other than factories on cells")
-	if(  !is_factory()  ) {
-		dbg->fatal("building_desc_t::init_cells()", "%s: only a factory may leave out tiles of its dims", get_name());
-	}
-	cells = new uint8[n];
-	for(  uint32 i = 0;  i < n;  i++  ) {
-		cells[i] = get_tile((uint16)i)->is_in_footprint();
-	}
-	for(  uint8 l = 0;  l < layouts;  l++  ) {
-		const footprint_t fp = get_footprint(l);
-		if(  fp.count() == 0  ||  !fp.is_convex()  ) {
-			dbg->fatal("building_desc_t::init_cells()", "%s: the tiles of layout %d are not a convex set", get_name(), l);
+	if(  left_out > 0  ) {
+		// the rest still lay out the whole parallelogram (TODO.md, "Buildings
+		// other than factories on cells")
+		if(  !is_factory()  ) {
+			dbg->fatal("building_desc_t::init_cells()", "%s: only a factory may leave out tiles of its dims", get_name());
+		}
+		cells = new uint8[n];
+		for(  uint32 i = 0;  i < n;  i++  ) {
+			cells[i] = get_tile((uint16)i)->is_in_footprint();
+		}
+		for(  uint8 l = 0;  l < layouts;  l++  ) {
+			const footprint_t fp = get_footprint(l);
+			if(  fp.count() == 0  ||  !fp.is_convex()  ) {
+				dbg->fatal("building_desc_t::init_cells()", "%s: the tiles of layout %d are not a convex set", get_name(), l);
+			}
 		}
 	}
-	if(  !cells_take_steps()  ) {
-		dbg->fatal("building_desc_t::init_cells()", "%s: a 60 degree step of a layout is not the tiles of its turned layout", get_name());
+	if(  (left_out > 0  ||  free_corners)  &&  !tiles_take_steps()  ) {
+		dbg->fatal("building_desc_t::init_cells()", "%s: a 60 degree step of a layout is not the tiles and free corners of its turned layout", get_name());
 	}
 }
 
 
-bool building_desc_t::cells_take_steps() const
+bool building_desc_t::tiles_take_steps() const
 {
 	for(  uint8 l = 0;  l < 6;  l++  ) {
 		const footprint_t fp = get_footprint(l);
@@ -177,6 +178,13 @@ bool building_desc_t::cells_take_steps() const
 			koord t((sint16)(i % fp.size.x), (sint16)(i / fp.size.x));
 			t = turn_tile(layout, facing, t);
 			if(  fp.has(i) != get_footprint(layout, facing).has(t.x, t.y)  ) {
+				return false;
+			}
+			if(  !fp.has(i)  ) {
+				continue;
+			}
+			const uint8 corners = get_tile((uint16)(adjust_layout(l) * get_area() + i))->get_free_corners();
+			if(  hex_corner_t::rotate60(corners) != get_tile(layout, t.x, t.y)->get_free_corners()  ) {
 				return false;
 			}
 		}

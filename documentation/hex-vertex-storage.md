@@ -113,3 +113,13 @@ and changing the water changes only the tile.
 `surface_t::set_water_over_ground_nocheck` shows a tile that way,
 for `tool_change_water_height_t` and for the terraformer,
 which reads and writes the ground in the grid alone.
+
+## Under a foundation
+
+A foundation shows its floor, not the ground under it,
+and walls fill the step to the ground beside it (`grund_t::calc_back_image`).
+So the ground under it may move towards the floor, from above or below,
+without changing what the building stands on.
+It may move anywhere at a corner the building's images leave uncovered:
+a pak names those per tile, `free_corners[l][y][x]=E,SE` in the `.dat`.
+`surface_t::is_corner_movable` holds the rule.

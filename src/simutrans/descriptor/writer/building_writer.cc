@@ -21,10 +21,11 @@ using std::string;
 void tile_writer_t::write_obj(FILE* fp, obj_node_t& parent, int index, int seasons,
 	slist_tpl<slist_tpl<slist_tpl<string> > >& backkeys,
 	slist_tpl<slist_tpl<slist_tpl<string> > >& frontkeys,
-	bool in_footprint
+	bool in_footprint,
+	uint8 free_corners
 )
 {
-	obj_node_t node(this, 8, &parent);
+	obj_node_t node(this, 9, &parent);
 
 	uint8 phases = 0;
 	for (int i = 0; i < seasons; i++) {
@@ -46,14 +47,46 @@ void tile_writer_t::write_obj(FILE* fp, obj_node_t& parent, int index, int seaso
 	}
 
 	// write version data
-	node.write_version(fp, 3);
+	node.write_version(fp, 4);
 
 	node.write_uint16(fp, (uint16)phases);
 	node.write_uint16(fp, (uint16)index);
 	node.write_uint8 (fp, (uint8)seasons);
 	node.write_uint8 (fp, in_footprint);
+	node.write_uint8 (fp, free_corners);
 
 	node.check_and_write_header(fp);
+}
+
+
+// The corners named in @p names, such as "E,SE", one bit per hex_corner_t
+static uint8 get_corners(const char *key, const char *names)
+{
+	static const char *const corner_names[] = { "E", "SE", "SW", "W", "NW", "NE" };
+	uint8 corners = 0;
+	const char *p = names;
+	while(  *p  ) {
+		while(  *p == ' '  ||  *p == ','  ) {
+			p++;
+		}
+		const char *end = p;
+		while(  *end  &&  *end != ' '  &&  *end != ','  ) {
+			end++;
+		}
+		if(  end == p  ) {
+			break;
+		}
+		uint8 c = 0;
+		while(  c < 6  &&  !(strlen(corner_names[c]) == (size_t)(end - p)  &&  STRNICMP(p, corner_names[c], end - p) == 0)  ) {
+			c++;
+		}
+		if(  c == 6  ) {
+			dbg->fatal("building_writer_t::write_obj()", "%s=%s: no corner %.*s; corners are E, SE, SW, W, NW, NE", key, names, (int)(end - p), p);
+		}
+		corners |= (uint8)(1 << c);
+		p = end;
+	}
+	return corners;
 }
 
 
@@ -347,7 +380,11 @@ void building_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 				// cell[l][y][x]=0: the building leaves this tile of its dims out
 				char cell[64];
 				sprintf(cell, "cell[%d][%d][%d]", l, y, x);
-				tile_writer_t::instance()->write_obj(fp, node, tile_index++, seasons, backkeys, frontkeys, obj.get_int(cell, 1) != 0);
+				// free_corners[l][y][x]=E,SE: the ground may move at these
+				// corners of the tile, which its images leave uncovered
+				char free_corners[64];
+				sprintf(free_corners, "free_corners[%d][%d][%d]", l, y, x);
+				tile_writer_t::instance()->write_obj(fp, node, tile_index++, seasons, backkeys, frontkeys, obj.get_int(cell, 1) != 0, get_corners(free_corners, obj.get(free_corners)));
 			}
 		}
 	}

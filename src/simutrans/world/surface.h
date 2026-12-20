@@ -479,6 +479,16 @@ public:
 	bool is_plan_height_changeable(sint16 x, sint16 y) const;
 
 	/**
+	 * Whether the ground at corner @p c of tile @p k may move to height @p h:
+	 * anywhere where is_plan_height_changeable;
+	 * under a foundation towards its floor,
+	 * and anywhere at a corner its building leaves free
+	 * (building_tile_desc_t::get_free_corners);
+	 * nowhere else.
+	 */
+	bool is_corner_movable(koord k, hex_corner_t::type c, sint8 h) const;
+
+	/**
 	 * Raises one of the 6 hex corners of the grid coordinate by one
 	 * step.  The picked corner rises; the other 5 corners and all
 	 * neighbouring tiles flow from the terraformer's 6-edge propagation.
