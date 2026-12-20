@@ -169,6 +169,19 @@ the slope the grid now holds, as the grid raise and lower tools do,
 and refuse the change where a neighbour cannot take it;
 check it with `aitest_terrain_faults` in a `set_slope` test.
 
+### The ground under a foundation moves one way only
+
+`foundation_corner_movable` in `world/surface.cc`
+lets a covered corner move only towards the floor,
+so a corner lowered from 3 to a floor at 2 cannot be raised back.
+Next move: a rule that gives the same answer for a move and its reverse,
+such as both heights on the same side of the floor, the floor included.
+That one also lets the ground around a building rise
+until the building sits in a pit,
+so the maintainer picks the rule.
+Test: lower the high corner of a house on a slope from a neighbour,
+then raise it back, in `tests/tests/test_terraform.nut`.
+
 ### Vertex slots off the map after a rotation
 
 A step sets the height slots of vertices that no on-map tile has
