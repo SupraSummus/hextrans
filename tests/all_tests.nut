@@ -473,6 +473,7 @@ all_tests <- [
 	test_schedule_route_electric_without_catenary,
 	test_schedule_route_electric_survives_schedule_change,
 	test_schedule_route_diagonal_staircase,
+	test_schedule_route_zigzags_meet,
 	test_schedule_route_height_flat,
 	test_schedule_route_height_slope,
 	test_schedule_route_height_bridge_head_flat,

@@ -298,6 +298,23 @@ static SQInteger sroute_edge_is_corner(HSQUIRRELVM vm) // index -> bool
 }
 
 
+/**
+ * Whether the overlay crosses this tile from edge midpoint to edge midpoint instead of
+ * through its centre. Same production function the display uses to decide it.
+ *
+ * @param index tile of the route
+ */
+static SQInteger sroute_centre_is_skipped(HSQUIRRELVM vm) // index -> bool
+{
+	const uint32 index = param<uint32>::get(vm, 2);
+	const vector_tpl<koord3d> &route = welt->get_schedule_route();
+	if(  index >= route.get_count()  ||  route[index] == koord3d::invalid  ) {
+		return sq_raise_error(vm, "sroute_centre_is_skipped: no such tile on the route");
+	}
+	return param<bool>::push( vm, schedule_route_centre_is_skipped( route, index ) );
+}
+
+
 void export_schedule_route_test(HSQUIRRELVM vm)
 {
 	register_function(vm, sroute_open,        "sroute_open",        4, ".ixi");
@@ -321,4 +338,5 @@ void export_schedule_route_test(HSQUIRRELVM vm)
 	register_function(vm, sroute_convoy_fingerprint, "sroute_convoy_fingerprint", 2, ".x");
 	register_function(vm, sroute_way_height2, "sroute_way_height2", 3, ".ib");
 	register_function(vm, sroute_edge_is_corner, "sroute_edge_is_corner", 2, ".i");
+	register_function(vm, sroute_centre_is_skipped, "sroute_centre_is_skipped", 2, ".i");
 }

@@ -53,6 +53,24 @@ bool schedule_route_edge_is_corner(const karte_t *welt, const vector_tpl<koord3d
 
 
 /**
+ * Whether the route a schedule editor shows crosses the tile route[step] from edge
+ * midpoint to edge midpoint instead of through its centre.
+ *
+ * A way that runs between the axes of the grid is a zigzag of two step directions taken
+ * in turn. The centres of its tiles swing to either side of the way graphics, while the
+ * midpoints of the edges it crosses lie on one straight line. A tile belongs to a zigzag
+ * where its bend is repeated, turned the other way, by the tile before or after it. A
+ * single bend, a straight way and both ends of a stretch keep their centres.
+ *
+ * The rule reads both sides of the tile alike, so the two directions of a leg are drawn
+ * on top of each other, also where two zigzags that share a direction meet.
+ *
+ * Outside the drawing code for the same reason as schedule_route_way_height2().
+ */
+bool schedule_route_centre_is_skipped(const vector_tpl<koord3d> &route, uint32 step);
+
+
+/**
  * World view class, it contains the routines that handle world display to the pixel buffer.
  * @brief View for the simulated world.
  */

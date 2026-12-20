@@ -137,6 +137,35 @@ bool schedule_route_edge_is_corner(const karte_t *welt, const vector_tpl<koord3d
 }
 
 
+/// step from route[k] to route[k+1], or none where @p k does not lead to a next tile
+static koord route_step(const vector_tpl<koord3d> &route, uint32 k)
+{
+	if(  k+1 >= route.get_count()  ||  route[k] == koord3d::invalid  ||  route[k+1] == koord3d::invalid  ) {
+		return koord( 0, 0 );
+	}
+	return (route[k+1] - route[k]).get_2d();
+}
+
+
+/**
+ * @copydoc schedule_route_centre_is_skipped
+ */
+bool schedule_route_centre_is_skipped(const vector_tpl<koord3d> &route, uint32 step)
+{
+	if(  step == 0  ) {
+		return false;
+	}
+	const koord in  = route_step( route, step-1 );
+	const koord out = route_step( route, step );
+	if(  in == koord( 0, 0 )  ||  out == koord( 0, 0 )  ||  in == out  ||  in == -out  ) {
+		// either end of a stretch, carrying straight on, or turning back
+		return false;
+	}
+	// the bend repeats the one before it, or the one after it, with the turn reversed
+	return (step >= 2  &&  route_step( route, step-2 ) == out)  ||  route_step( route, step+1 ) == in;
+}
+
+
 #if COLOUR_DEPTH != 0
 /**
  * The area the tile loop of main_view_t::display() covers, in the coarse W/4 screen
@@ -258,63 +287,15 @@ static void display_route_segment(const karte_t *welt, const viewport_t *viewpor
 
 
 /**
- * Last step of the alternating pattern that starts at step @p a, or @p a itself when
- * the steps there do not alternate. Step k leads from route[k] to route[k+1], and
- * @p last is the final tile of the stretch under consideration.
- */
-static uint32 diagonal_run_end(const vector_tpl<koord3d> &route, uint32 last, uint32 a)
-{
-	// below three steps a staircase cannot be told from a single bend
-	if(  a+3 > last  ) {
-		return a;
-	}
-	const koord d0 = (route[a+1] - route[a]).get_2d();
-	const koord d1 = (route[a+2] - route[a+1]).get_2d();
-	if(  d0 == d1  ||  d0 == -d1  ) {
-		// carrying straight on, or turning back: neither one makes a diagonal
-		return a;
-	}
-	uint32 b = a+1;
-	while(  b+2 <= last  &&  (route[b+2] - route[b+1]).get_2d() == (((b+1-a) & 1) ? d1 : d0)  ) {
-		b++;
-	}
-	return b;
-}
-
-
-/**
- * Longest diagonal run drawn as a single line.
- *
- * A run advances one tile per step along one of the two screen axes, so a long one ends
- * hundreds of tiles from the view, where get_screen_coord() wraps; and it cannot simply
- * be dropped, because it may well cross the view. All the edge midpoints of a run are
- * on the same straight line, so cutting it on them adds points without moving any, and
- * every piece is then short enough to be projected: a piece display_route_segment()
- * keeps has one end within the drawn area, hence both ends at most this many tiles
- * beyond it, that is 64*(IMG_SIZE/2) past its border at the very most. That leaves half
- * of the sint16 range to spare on the largest tiles and screens in use.
- */
-static const uint32 ROUTE_DIAGONAL_MAX_STEPS = 64;
-
-
-/**
  * Draws the tiles [first,last] of the route shown by a schedule editor, which are
  * known to be a stretch without a gap in it.
  *
- * A diagonal way is a staircase of orthogonal steps, so a line from tile centre to
- * tile centre zigzags exactly where the way graphics show a straight line. The centres
- * of such a staircase swing half a tile to either side of the line through the midpoints
- * of the shared tile edges, and those midpoints are collinear. A run of at least three
- * alternating steps is therefore entered and left on the midpoint of its first and of its
- * last step: both sit on that straight line, and both sit on the way of the straight part
- * before and after it, because a run can only begin where the step before it either
- * pointed the same way or turned a real corner. Straight runs and single bends keep the
- * tile centres they always had, and so do both ends of the stretch.
+ * Tiles whose centre schedule_route_centre_is_skipped() leaves out are crossed from
+ * edge midpoint to edge midpoint; every other tile keeps its centre. Edge midpoints
+ * are added between two kept centres only where the way changes its grade.
  *
- * On the hex grid the same holds for any two alternating step directions: the
- * midpoints of the crossed edges advance by the same half-sum vector each step, so
- * they are collinear whichever pair of axes the run alternates between.
- *
+ * Every segment spans at most one step, so a segment display_route_segment() keeps
+ * has its ends next to the drawn area, where get_screen_coord() does not wrap yet.
  * A segment is left undrawn only when both of its ends lie beyond the same border of
  * @p area, so anything that enters, leaves or crosses the view is still drawn whole.
  * The midpoint of two tiles is beyond a border whenever both of them are, hence the
@@ -323,39 +304,20 @@ static const uint32 ROUTE_DIAGONAL_MAX_STEPS = 64;
 static void display_route_stretch(const karte_t *welt, const viewport_t *viewport, const vector_tpl<koord3d> &route, uint32 first, uint32 last, const koord &centre, PIXVAL col, PIXVAL dark, sint16 core, sint16 edge, const route_area_t &area)
 {
 	route_point_t previous = { first, false, area.outcode( route[first] ) };
-	uint32 t = first;
-	while(  t < last  ) {
-		const uint32 b = diagonal_run_end( route, last, t );
-		if(  b >= t+2  ) {
-			// a diagonal: cross it in one straight line, from edge midpoint to edge
-			// midpoint, in pieces of at most ROUTE_DIAGONAL_MAX_STEPS steps each
-			uint32 s = t;
-			while(  true  ) {
-				const route_point_t here = { s, true, (uint8)(area.outcode( route[s] ) & area.outcode( route[s+1] )) };
-				display_route_segment( welt, viewport, route, previous, here, centre, col, dark, core, edge );
-				previous = here;
-				if(  s == b  ) {
-					break;
-				}
-				s = ( b-s > ROUTE_DIAGONAL_MAX_STEPS ? s+ROUTE_DIAGONAL_MAX_STEPS : b );
-			}
-			// the tile the run ends on keeps its centre, so that the next corner is drawn there
-			t = b+1;
+	for(  uint32 t = first+1;  t <= last;  t++  ) {
+		const bool skipped = schedule_route_centre_is_skipped( route, t );
+		// the edge midpoint is needed beside a skipped centre, and between two kept ones
+		// where the grade changes; that test is spared where both centres are out of sight
+		const route_point_t crossing = { t-1, true, (uint8)(area.outcode( route[t-1] ) & area.outcode( route[t] )) };
+		if(  previous.is_edge  ||  skipped  ||  (crossing.code == 0  &&  schedule_route_edge_is_corner( welt, route, t-1 ))  ) {
+			display_route_segment( welt, viewport, route, previous, crossing, centre, col, dark, core, edge );
+			previous = crossing;
 		}
-		else {
-			// a way changes its grade on the edge between two tiles, so the line bends
-			// there too. The corner is left out where the grade does not change, which
-			// is every tile of level ground: those keep the corners they always had.
-			const route_point_t corner = { t, true, (uint8)(area.outcode( route[t] ) & area.outcode( route[t+1] )) };
-			if(  corner.code == 0  &&  schedule_route_edge_is_corner( welt, route, t )  ) {
-				display_route_segment( welt, viewport, route, previous, corner, centre, col, dark, core, edge );
-				previous = corner;
-			}
-			t++;
+		if(  !skipped  ) {
+			const route_point_t here = { t, false, area.outcode( route[t] ) };
+			display_route_segment( welt, viewport, route, previous, here, centre, col, dark, core, edge );
+			previous = here;
 		}
-		const route_point_t here = { t, false, area.outcode( route[t] ) };
-		display_route_segment( welt, viewport, route, previous, here, centre, col, dark, core, edge );
-		previous = here;
 	}
 }
 #endif
