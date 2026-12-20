@@ -24,10 +24,8 @@ gui_rotation_item_t::gui_rotation_item_t(uint8 r) : gui_scrolled_list_t::const_t
 		case 1:         text = translator::translate("[1] southeast-facing");   break;
 		case 2:         text = translator::translate("[2] north-facing");       break;
 		case 3:         text = translator::translate("[3] northwest-facing");   break;
-		case 4:         text = translator::translate("[4] southeast corner");   break;
-		case 5:         text = translator::translate("[5] northeast corner");   break;
-		case 6:         text = translator::translate("[6] northwest corner");   break;
-		case 7:         text = translator::translate("[7] southwest corner");   break;
+		case 4:         text = translator::translate("[4] northeast-facing");   break;
+		case 5:         text = translator::translate("[5] southwest-facing");   break;
 		case automatic: text = translator::translate("auto");               break;
 		case random:    text = translator::translate("random");             break;
 		default:        text = "";

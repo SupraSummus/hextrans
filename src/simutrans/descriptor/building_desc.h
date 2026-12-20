@@ -301,6 +301,16 @@ public:
 
 	uint8 get_all_layouts() const { return layouts; }
 
+	/**
+	 * How many layouts, from 0, a player is offered
+	 * (station_building_select_t, gui_rotation_item_t): the sides that show
+	 * whole.  On one tile that is all six, as a folded image (adjust_layout)
+	 * still fits the tile; on more tiles only sides with their own images.
+	 * A through building's layout names an axis: the first four, the rest
+	 * of 8 and 16 are platform ends.
+	 */
+	uint8 get_facing_layouts() const;
+
 	uint32 get_extra() const { return extra_data; }
 
 	/** Returns waytype used for finance stats (distinguishes between tram track and train track) */

@@ -240,8 +240,8 @@ function test_powerline_build_transformer()
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
 
 	// build coal mine + coal power plant, then link them
-	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 1, 1024, "Kohlegrube"), null)
-	ASSERT_EQUAL(build_factory(public_pl, coord3d(6, 6, 0), 1, 1, 1024, "Kohlekraftwerk"), null)
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 0, 1024, "Kohlegrube"), null)
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(6, 6, 0), 1, 0, 1024, "Kohlekraftwerk"), null)
 	command_x(tool_link_factory).work(public_pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "")
 
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
@@ -343,8 +343,8 @@ function test_powerline_build_underground_transformer_on_powerline()
 	ASSERT_TRUE(power_tunnel != null)
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
 
-	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 1, 1024, "Kohlegrube"), null)
-	ASSERT_EQUAL(build_factory(public_pl, coord3d(6, 6, 0), 1, 1, 1024, "Kohlekraftwerk"), null)
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 0, 1024, "Kohlegrube"), null)
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(6, 6, 0), 1, 0, 1024, "Kohlekraftwerk"), null)
 
 	ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(4, 2, 0)), null)              // (3,2).E
 	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(3, 2, 0), 1), null) // (3,2).SE
@@ -382,7 +382,7 @@ function test_powerline_build_over_transformer()
 	local production = 1024 // 1/s
 	local powerline = way_desc_x.get_available_ways(wt_power, st_flat)[0]
 
-	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 1, production, "Kohlegrube"), null)
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 0, production, "Kohlegrube"), null)
 
 	{
 		ASSERT_EQUAL(build_trafo.work(pl, coord3d(3, 1, 0)), null)
@@ -409,8 +409,8 @@ function test_powerline_build_transformer_multiple()
 	local powerline = way_desc_x.get_available_ways(wt_power, st_flat)[0]
 
 	// build coal mine + coal power plant
-	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 1, production, "Kohlegrube"), null)
-	ASSERT_EQUAL(build_factory(public_pl, coord3d(3, 0, 0), 1, 1, production, "Kohlekraftwerk"), null)
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(0, 0, 0), 1, 0, production, "Kohlegrube"), null)
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(3, 0, 0), 1, 0, production, "Kohlekraftwerk"), null)
 
 	// single transformer adjacent to multiple factories
 	{

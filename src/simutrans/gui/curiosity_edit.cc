@@ -291,11 +291,11 @@ void curiosity_edit_frame_t::change_item_info(sint32 entry)
 			// reset combobox
 			cb_rotation.clear_elements();
 			cb_rotation.new_component<gui_rotation_item_t>(gui_rotation_item_t::random);
-			for(uint8 i = 0; i<desc->get_all_layouts(); i++) {
+			for(uint8 i = 0; i<desc->get_facing_layouts(); i++) {
 				cb_rotation.new_component<gui_rotation_item_t>(i);
 			}
 			// orientation (255=random)
-			if(desc->get_all_layouts()>1) {
+			if(desc->get_facing_layouts()>1) {
 				cb_rotation.set_selection(0);
 			}
 			else {

@@ -217,7 +217,7 @@ function test_world_rotate_roundtrip()
 	raise_hex_tile(pl, 11, 6, 0)
 	// a 3x3 factory in a turned layout (on any climate: the hexagon
 	// fixture's are mixed), a city and a label
-	ASSERT_EQUAL(build_factory(pl, coord3d(8, 0, 0), 1, 1, 1024, "Aufwindkraftwerk"), null)
+	ASSERT_EQUAL(build_factory(pl, coord3d(8, 0, 0), 1, 0, 1024, "Aufwindkraftwerk"), null)
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
 	label_x.create(coord(5, 0), pl, "rotate")
 

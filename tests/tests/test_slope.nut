@@ -196,7 +196,7 @@ function test_slope_max_height_diff_on_field()
 	// factory spawns is random, so build again until there is one to spare.
 	local fab = null
 	for (local i = 0; i < 8; i++) {
-		ASSERT_EQUAL(command_x(tool_build_factory).work(pl, coord3d(3, 4, 0), "011024,PVkraftwerk"), null)
+		ASSERT_EQUAL(command_x(tool_build_factory).work(pl, coord3d(3, 4, 0), "001024,PVkraftwerk"), null)
 		fab = factory_x(3, 4)
 		ASSERT_TRUE(fab != null)
 		if (fab.get_field_count() > fab.get_min_field_count()) {
