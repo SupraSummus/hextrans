@@ -776,14 +776,6 @@ Most were found by a read-only audit (2026-10) of `tool/`, `builder/`, `vehicle/
 `world/`, `dataobj/`, `script/`, `gui/` and `descriptor/`.
 Each paragraph is one PR-sized fix group.
 
-Town density in the paks.
-`recalc_city_size` counts buildings per tile of the town's hexagon,
-where the square grid's 25 per tile of the axial box is 33.
-hextrans-pak128 sets `minimum_building_desity = 33`, a value for the box,
-so its towns grow larger, as pak64's do
-(`tools/city_anisotropy.py --run` at pop 7000: 130 tiles at 33, 93 at 44).
-Next move: set 44 in `pak128.prototype/config/cityrules.tab`.
-
 GUI views.
 The facing lists are four-way.
 The station building selector offers `min(layouts, 4)` buttons
