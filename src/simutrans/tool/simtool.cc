@@ -2905,6 +2905,39 @@ uint8 tool_build_way_t::is_valid_pos( player_t *player, const koord3d &pos, cons
 	return 2;
 }
 
+// Whether a way built from or to pos may be meant to run beside an existing one.
+// A tile without a way qualifies with a way within two steps,
+// as far apart as the tips of rows that each grow one tile beside the last.
+// The dead end of a way qualifies with another way on any of its four sides.
+// Only the scan is lifted to the level of an elevated build, as upstream does.
+static bool may_run_beside_way(karte_t *welt, koord3d pos, koord3d level, waytype_t wt)
+{
+	auto has_way = [&](koord3d p) {
+		const grund_t *gr = welt->lookup(p);
+		return gr && gr->get_weg(wt);
+	};
+	const grund_t *gr = welt->lookup(pos);
+	const weg_t *w = gr ? gr->get_weg(wt) : NULL;
+	if (!w) {
+		for (koord d : hex_disc(2)) {
+			if (has_way(pos + level + d)) {
+				return true;
+			}
+		}
+		return false;
+	}
+	const ribi_t::ribi own = w->get_ribi_unmasked();
+	if (!ribi_t::is_single(own)) {
+		return false;
+	}
+	for (uint8 i = 0; i < lengthof(koord::neighbours); i++) {
+		if (ribi_t::is_bend(own | ribi_t::nesw[i])  &&  has_way(pos + koord::neighbours[i])) {
+			return true;
+		}
+	}
+	return false;
+}
+
 const char *tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d &start, const koord3d &end )
 {
 	// recalc type of construction
@@ -2961,53 +2994,10 @@ const char *tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d 
 	}
 
 	// Find out if this might be intended to become a parallel way
-	bool assume_parallel = false;
-	if (grund_t *gr=welt->lookup(start)) {
-		if (weg_t *w=gr->get_weg(desc->get_wtyp())) {
-			// we start on a way; but if it is an end, maybe continue building a parallel way
-			if (ribi_t::is_single(w->get_ribi_unmasked())) {
-				koord zv = (koord)(ribi_t::rotate_perpendicular(w->get_ribi_unmasked()));
-				if (grund_t* gr = welt->lookup(start + zv)) {
-					// is there a parallel way?
-					assume_parallel = gr->get_weg(desc->get_wtyp());
-				}
-				if (grund_t* gr = welt->lookup(start - zv)) {
-					// is there a parallel way?
-					assume_parallel |= gr->get_weg(desc->get_wtyp())!=0;
-				}
-			}
-		}
-		else {
-			// find out if there is a way close by
-			koord3d delta_z(0, 0, (bautyp & way_builder_t::elevated_flag) != 0);
-			for (size_t i = 0; i < lengthof(koord::neighbours); i++) {
-				if (grund_t* gr = welt->lookup(start + koord::neighbours[i] + delta_z)) {
-					if (gr->get_weg(desc->get_wtyp())) {
-						assume_parallel = true;
-						break;
-					}
-				}
-			}
-		}
-	}
-	if (assume_parallel) {
-		bool assume_parallel2 = false;
-		if (grund_t* gr = welt->lookup(my_end)) {
-			if (!gr->get_weg(desc->get_wtyp())) {
-				koord3d delta_z(0, 0, (bautyp & way_builder_t::elevated_flag) != 0);
-				for (size_t i = 0; i < lengthof(koord::neighbours); i++) {
-					if (grund_t* gr = welt->lookup(my_end + koord::neighbours[i] + delta_z)) {
-						if (gr->get_weg(desc->get_wtyp())) {
-							assume_parallel2 = true;
-							break;
-						}
-					}
-				}
-			}
-		}
-		// both start and end are one tile from a way
-		assume_parallel &= assume_parallel2;
-	}
+	const koord3d delta_z(0, 0, (bautyp & way_builder_t::elevated_flag) != 0);
+	const bool assume_parallel =
+		may_run_beside_way(welt, start, delta_z, desc->get_wtyp())  &&
+		may_run_beside_way(welt, my_end, delta_z, desc->get_wtyp());
 	bauigel.set_prefer_parallel(assume_parallel);
 
 	// and continue as normal ...
