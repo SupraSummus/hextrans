@@ -403,23 +403,30 @@ function test_way_road_build_parallel()
 }
 
 
-// Incremental NW chords (15,i)->(15-i,i) without ctrl.  NW chord
-// and S offset are a 120°-pair so successive tips fall on a hex
-// axis, prefer_parallel fires, and each chord builds straight.
-// The 60°-pair sibling (e.g. SE+S, tips at (1,1) = two edge-steps)
-// is a coverage gap; see TODO.md "Growing-chord overhang in
-// 60°-pair parallel builds".
-function test_way_road_build_parallel_routefinder()
+// Builds the chords from(i)->to(i), i = 1..15, one at a time without ctrl,
+// checks that each became a row of its own, and removes them.
+function build_parallel_chords(from, to, pattern)
 {
 	local pl   = player_x(0)
 	local desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
 	local remover = command_x(tool_remove_way)
 
 	for (local i = 1; i < 16; ++i) {
-		ASSERT_EQUAL(command_x.build_way(pl, coord3d(15, i, 0), coord3d(15-i, i, 0), desc, false), null)
+		ASSERT_EQUAL(command_x.build_way(pl, from(i), to(i), desc, false), null)
+	}
+	ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 0), pattern)
+	for (local i = 1; i < 16; ++i) {
+		ASSERT_EQUAL(remover.work(pl, from(i), to(i), "" + wt_road), null)
 	}
 
-	ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 0),
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// NW chords offset S, 120 degrees apart: the tips of the rows lie one step apart.
+function test_way_road_build_parallel_routefinder()
+{
+	build_parallel_chords(@(i) coord3d(15, i, 0), @(i) coord3d(15-i, i, 0),
 		[
 			[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
 			[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 8],
@@ -438,12 +445,31 @@ function test_way_road_build_parallel_routefinder()
 			[0, 1, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8],
 			[1, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8],
 		])
+}
 
-	for (local i = 1; i < 16; ++i) {
-		ASSERT_EQUAL(remover.work(pl, coord3d(15, i, 0), coord3d(15-i, i, 0), "" + wt_road), null)
-	}
 
-	RESET_ALL_PLAYER_FUNDS()
+// SE chords offset S, 60 degrees apart: the tips of the rows lie two steps apart.
+function test_way_road_build_parallel_routefinder_60()
+{
+	build_parallel_chords(@(i) coord3d(0, i, 0), @(i) coord3d(i, i, 0),
+		[
+			[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+			[1, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+			[1, 9, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+			[1, 9, 9, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+			[1, 9, 9, 9, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+			[1, 9, 9, 9, 9, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+			[1, 9, 9, 9, 9, 9, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+			[1, 9, 9, 9, 9, 9, 9, 8, 0, 0, 0, 0, 0, 0, 0, 0],
+			[1, 9, 9, 9, 9, 9, 9, 9, 8, 0, 0, 0, 0, 0, 0, 0],
+			[1, 9, 9, 9, 9, 9, 9, 9, 9, 8, 0, 0, 0, 0, 0, 0],
+			[1, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8, 0, 0, 0, 0, 0],
+			[1, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8, 0, 0, 0, 0],
+			[1, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8, 0, 0, 0],
+			[1, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8, 0, 0],
+			[1, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8, 0],
+			[1, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8],
+		])
 }
 
 

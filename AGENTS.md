@@ -240,8 +240,8 @@ above.
 `koord(q, r)` is axial, not Cartesian.  `(1, 1)` is NOT a neighbour —
 it's two edge-steps (SE+S).  Square-grid intuition treats it as
 "diagonally adjacent" and that occasionally leaks into hex reasoning;
-PR #201 is the worked example, with `TODO.md` → "Growing-chord
-overhang in 60°-pair parallel builds" as the durable artifact.
+PR #201 is the worked example;
+`may_run_beside_way` in `tool/simtool.cc` holds the fix.
 
 Tentative framing from that case: pairs of non-opposite hex axes come
 in two flavours — **60° apart** (cyclically adjacent: SE↔S, S↔SW, …)

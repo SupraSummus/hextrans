@@ -394,6 +394,7 @@ all_tests <- [
 	test_way_rail_build_across_half_raised_edge,
 	test_way_road_build_parallel,
 	test_way_road_build_parallel_routefinder,
+	test_way_road_build_parallel_routefinder_60,
 	test_way_road_build_below_powerline,
 	test_way_road_build_crossing,
 	test_way_road_upgrade_crossing,

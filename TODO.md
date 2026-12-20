@@ -852,7 +852,7 @@ Square-era "90° off this direction" sites, stubbed to `rotate60`.
 They are build geometry:
 broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`),
 canal orthogonality (`wasser.cc`),
-and the parallel-way and shore-perpendicular heuristics in `simtool.cc`.
+and the shore-perpendicular heuristic in `simtool.cc`.
 The two dock tools pick that shore axis differently,
 and it does not turn with the map:
 a line of pak64 docks with 16 layouts keeps its platform ends through a 60° step,
@@ -861,33 +861,6 @@ Next move: per site, decide whether it wants
 the 60° or the 120° neighbour axis, or both,
 or a check redesigned for three axes;
 for docks, one shore axis per water side that turns with it.
-
-**Growing-chord overhang in 60°-pair parallel builds.**
-`tool_build_way_t::calc_route` flips `prefer_parallel` when both
-endpoints have a way among their 6 hex edge-neighbours, inverting
-the cost so detours through existing ways become expensive.
-Successive chord tips of an incrementally-longer parallel build
-land at displacement `A+B` where A is the chord axis and B the
-offset axis; under hex 6-fold symmetry the (A, B) pairs split
-into two closed families: 120°-pairs where A+B is itself a hex
-axis (1 edge-step, caught by the scan) and 60°-pairs where A+B
-is between axes (2 edge-steps, outside the scan).  The 60°-pair
-family silently disables detection and the router reuses earlier
-rows as a cheap highway.  `test_way_road_build_parallel_routefinder`
-covers the 120°-family; the 60°-family is a coverage gap, not an
-axis bias — both families are closed under rotation and
-reflection.  Visible cost: half of the (chord, offset) build
-patterns zig-zag when built incrementally without ctrl.  Candidate
-fixes: widen the proximity scan to also cover the 6 "wedge-tip"
-2-step neighbours symmetrically across all three axis pairs (with
-the caveat that wider detection may over-fire when the user wants
-to join into an existing network 2 steps away), or restructure
-the cost so prefer_parallel detection isn't load-bearing (e.g.
-always treat fresh-with-way-neighbour as cheap and let curve cost
-break ties).  Next move: a 60°-family case beside
-`test_way_road_build_parallel_routefinder` that builds a parallel road
-incrementally and asserts the rows stay apart,
-then the candidate fix that passes it without breaking the 120° case.
 
 ## Pak reader child-count expectations are implicit
 
