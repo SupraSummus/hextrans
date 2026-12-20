@@ -237,6 +237,61 @@ function test_halt_build_harbour_all_directions()
 }
 
 
+// Two FreightShipStops (16 layouts) on two shore tiles that meet beside
+// S water, a narrow and a wide slope, join their platforms along the shore,
+// whether it runs NE-SW or NW-SE, its mirror image.
+// A step of the map turns their ends as building them there would.
+function test_halt_build_harbour_line()
+{
+	local pl = player_x(0)
+	local layout = function(k) {
+		return square_x(k.x, k.y).get_ground_tile().find_object(mo_building).get_layout()
+	}
+
+	// b lies counterclockwise of the water from a
+	foreach (shore in [
+		[coord3d(8, 8, 0), slope.south_narrow, coord3d(9, 7, 0), slope.south_wide],
+		[coord3d(8, 8, 0), slope.south_wide,   coord3d(9, 8, 0), slope.south_narrow],
+	]) {
+		local a = shore[0]
+		local b = shore[2]
+		foreach (k in [a, b]) {
+			set_dock_water(pl, k, dir.south, 1, cl_water)
+		}
+		ASSERT_EQUAL(command_x.set_slope(pl, a, shore[1]), null)
+		ASSERT_EQUAL(command_x.set_slope(pl, b, shore[3]), null)
+
+		ASSERT_EQUAL(command_x(tool_build_station).work(pl, a, "FreightShipStop"), null)
+		ASSERT_EQUAL(command_x(tool_build_station).work(pl, b, "FreightShipStop"), null)
+		// 9 faces S, 4 is the end clockwise of the water, 2 the other
+		ASSERT_EQUAL(layout(a), 9 + 4)
+		ASSERT_EQUAL(layout(b), 9 + 2)
+
+		for (local i = 0; i < 6; i++) {
+			ASSERT_TRUE(debug.rotate_map(1))
+			local turned = [layout(a), layout(b)]
+			ASSERT_EQUAL(command_x(tool_remover).work(pl, b), null)
+			ASSERT_EQUAL(layout(a) & 6, 6)
+			ASSERT_EQUAL(command_x(tool_build_station).work(pl, b, "FreightShipStop"), null)
+			ASSERT_EQUAL(layout(a), turned[0])
+			ASSERT_EQUAL(layout(b), turned[1])
+		}
+
+		foreach (k in [a, b]) {
+			ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
+		}
+		ASSERT_EQUAL(count_buildings_around(a), 0)
+		foreach (k in [a, b]) {
+			ASSERT_EQUAL(command_x.set_slope(pl, k, slope.flat), null)
+		}
+		foreach (k in [a, b]) {
+			set_dock_water(pl, k, dir.south, 1, cl_mediterran)
+		}
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_halt_build_flat_dock_near_water()
 {
 	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)

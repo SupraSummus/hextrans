@@ -4579,59 +4579,11 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 	// remove everything from tile
 	gr->obj_loesche_alle(player);
 
-	int layout = ribi_t::ribi_to_layout(water_dir);
 	// the footprint starts at its northmost tile: the far end of a dock
 	// on water to the N, NE or NW
 	const koord bau_pos = (water_dir & ribi_t::upper_half) ? last_k : k;
-	// neighbouring dock tiles, along the shore
-	koord dx2 = koord::step(ribi_t::northwest);
-	switch(ribi_t::straight_axis(water_dir)) {
-		case ribi_t::northwest: dx2 = koord::step(ribi_t::north);     break;
-		case ribi_t::northeast: dx2 = koord::step(ribi_t::southeast); break;
-		default: break;
-	}
-
-	// handle 16 layouts
-	bool change_layout = false;
-	if(desc->get_all_layouts()==16) {
-		layout = desc->get_dock_layout(water_dir, 6);
-		change_layout = true;
-	}
-
-	// oriented buildings here - get neighbouring layouts
-	const grund_t* gr_neigh = welt->lookup_kartenboden(k+dx2);
-
-	// find out if middle end or start tile
-	if(gr_neigh  &&  gr_neigh->is_halt()  &&  gr_neigh->get_halt()->can_use_halt(player)) {
-		gebaeude_t *gb = gr_neigh->find<gebaeude_t>();
-		if(gb  &&  (gb->get_tile()->get_desc()->get_type()==building_desc_t::dock  ||  gb->get_tile()->get_desc()->get_type()==building_desc_t::flat_dock)  ) {
-			if(change_layout) {
-				layout -= 4;
-			}
-			if(gb->get_tile()->get_desc()->get_all_layouts()==16) {
-				sint8 ly = gb->get_tile()->get_layout();
-				if(ly&0x02) {
-					gb->set_tile( gb->get_tile()->get_desc()->get_tile(ly&0xFD,0,0), false );
-				}
-			}
-		}
-	}
-
-	gr_neigh = welt->lookup_kartenboden(k-dx2);
-	if(gr_neigh  &&  gr_neigh->is_halt()  &&  gr_neigh->get_halt()->can_use_halt(player)) {
-		gebaeude_t *gb = gr_neigh->find<gebaeude_t>();
-		if(gb  &&  (gb->get_tile()->get_desc()->get_type()==building_desc_t::dock  ||  gb->get_tile()->get_desc()->get_type()==building_desc_t::flat_dock)  ) {
-			if(change_layout) {
-				layout -= 2;
-			}
-			if(gb->get_tile()->get_desc()->get_all_layouts()==16) {
-				sint8 ly = gb->get_tile()->get_layout();
-				if(ly&0x04) {
-					gb->set_tile( gb->get_tile()->get_desc()->get_tile(ly&0xFB,0,0), false );
-				}
-			}
-		}
-	}
+	const uint8 ends = hausbauer_t::join_platform(gr->get_pos(), desc, water_dir, true);
+	const int layout = desc->has_dock_layouts() ? desc->get_dock_layout(water_dir, ends) : ribi_t::ribi_to_layout(water_dir);
 
 	if(!halt.is_bound()) {
 		halt = suche_nahe_haltestelle(player, welt, welt->lookup_kartenboden(k)->get_pos() );
@@ -4802,47 +4754,9 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 	// on water to the N, NE or NW
 	const koord bau_pos = (ribi_type(dx) & ribi_t::upper_half) ? last_k : k;
 
-	// handle 16 layouts
-	bool change_layout = false;
-	if(desc->get_all_layouts()==16) {
-		layout = desc->get_dock_layout(ribi_type(dx), 6);
-		change_layout = true;
-	}
-
-	// Shore direction, perpendicular to the water direction `dx`.
-	koord dx2 = koord::step(ribi_t::rotate_perpendicular(ribi_type(dx)));
-	gr = welt->lookup_kartenboden(k+dx2);
-
-	// find out if middle end or start tile
-	if(gr  &&  gr->is_halt()  &&  gr->get_halt()->can_use_halt(player)) {
-		gebaeude_t *gb = gr->find<gebaeude_t>();
-		if(gb  &&  (gb->get_tile()->get_desc()->get_type()==building_desc_t::dock  ||  gb->get_tile()->get_desc()->get_type()==building_desc_t::flat_dock)  ) {
-			if(change_layout) {
-				layout -= 4;
-			}
-			if(gb->get_tile()->get_desc()->get_all_layouts()==16) {
-				sint8 ly = gb->get_tile()->get_layout();
-				if(ly&0x02) {
-					gb->set_tile( gb->get_tile()->get_desc()->get_tile(ly&0xFD,0,0), false );
-				}
-			}
-		}
-	}
-
-	gr = welt->lookup_kartenboden(k-dx2);
-	if(gr  &&  gr->is_halt()  &&  gr->get_halt()->can_use_halt(player)) {
-		gebaeude_t *gb = gr->find<gebaeude_t>();
-		if(gb  &&  (gb->get_tile()->get_desc()->get_type()==building_desc_t::dock  ||  gb->get_tile()->get_desc()->get_type()==building_desc_t::flat_dock)  ) {
-			if(change_layout) {
-				layout -= 2;
-			}
-			if(gb->get_tile()->get_desc()->get_all_layouts()==16) {
-				sint8 ly = gb->get_tile()->get_layout();
-				if(ly&0x04) {
-					gb->set_tile( gb->get_tile()->get_desc()->get_tile(ly&0xFB,0,0), false );
-				}
-			}
-		}
+	const uint8 ends = hausbauer_t::join_platform(gr->get_pos(), desc, ribi_type(dx), true);
+	if(  desc->has_dock_layouts()  ) {
+		layout = desc->get_dock_layout(ribi_type(dx), ends);
 	}
 
 	DBG_MESSAGE("tool_station_flat_dock_aux()","building dock from square (%d,%d) to (%d,%d) layout=%i", k.x, k.y, last_k.x, last_k.y, layout );

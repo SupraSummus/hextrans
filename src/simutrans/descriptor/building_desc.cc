@@ -402,9 +402,19 @@ uint8 building_desc_t::get_dock_layout(ribi_t::ribi water, uint8 ends) const
 }
 
 
-ribi_t::ribi building_desc_t::get_platform_axis(uint8 layout, ribi_t::ribi facing) const
+uint8 building_desc_t::get_platform_end(ribi_t::ribi facing, ribi_t::ribi edge) const
 {
-	return has_dock_layouts() ? get_through_axis(layout) : ribi_t::doubles(facing);
+	if(  type == dock  ||  type == flat_dock  ) {
+		const ribi_t::ribi cw = ribi_t::rotate60(facing), ccw = ribi_t::rotate60l(facing);
+		if(  edge & (cw | ribi_t::rotate60(cw))  ) {
+			return 4;
+		}
+		return edge & (ccw | ribi_t::rotate60l(ccw)) ? 2 : 0;
+	}
+	if(  !(edge & ribi_t::doubles(facing))  ) {
+		return 0;
+	}
+	return edge & ribi_t::lower_half ? 2 : 4;
 }
 
 

@@ -156,6 +156,7 @@ all_tests <- [
 	test_halt_build_rail_single_tile,
 	test_halt_build_harbour,
 	test_halt_build_harbour_all_directions,
+	test_halt_build_harbour_line,
 	test_halt_build_flat_dock_near_water,
 	test_halt_build_flat_dock_near_water_multiple_rotations,
 	test_halt_build_flat_dock_near_water_fixed_rotation_valid,

@@ -50,10 +50,12 @@ std::vector<rotation_scene_t> rotation_check_scenes(const karte_t *welt)
 	const bridge_desc_t *bridge = bridge_builder_t::find_bridge( road_wt, 50, year_month );
 	const tunnel_desc_t *tunnel = tunnel_builder_t::get_tunnel_desc( road_wt, 50, year_month );
 	const building_desc_t *harbour = hausbauer_t::get_desc( "ShipStop" );
+	// a harbour with images for its platform ends
+	const building_desc_t *freight_harbour = hausbauer_t::get_desc( "FreightShipStop" );
 	// a 2x1 station building with two layouts
 	const building_desc_t *station = hausbauer_t::get_desc( "VictorianStation" );
-	if(  !road  ||  !stop  ||  !depot  ||  !bridge  ||  !tunnel  ||  !harbour  ||  !station  ) {
-		dbg->fatal( "rotation_check_scenes()", "needs a road, bridge, tunnel, BusStop, CarDepot, ShipStop and VictorianStation (pak64)" );
+	if(  !road  ||  !stop  ||  !depot  ||  !bridge  ||  !tunnel  ||  !harbour  ||  !freight_harbour  ||  !station  ) {
+		dbg->fatal( "rotation_check_scenes()", "needs a road, bridge, tunnel, BusStop, CarDepot, ShipStop, FreightShipStop and VictorianStation (pak64)" );
 	}
 	const std::string road_param = std::string( road->get_name() ) + ",";
 	auto way = [&]( koord from, koord to ) {
@@ -77,6 +79,8 @@ std::vector<rotation_scene_t> rotation_check_scenes(const karte_t *welt)
 	};
 	const koord centre( 0, 0 );
 	const koord se( 1, 0 );
+	const koord s( 0, 1 );
+	const koord ne( 1, -1 );
 	// a raised centre and a ramp up to it from the north-west
 	const tool_action_t raise = slope( centre, ALL_UP_SLOPE );
 	const tool_action_t ramp = slope( -se, slope_type( se ) );
@@ -98,6 +102,11 @@ std::vector<rotation_scene_t> rotation_check_scenes(const karte_t *welt)
 		{ "corners up and down",   { corner_up( centre, hex_corner_t::E ), corner_up( centre, hex_corner_t::E ),
 		                             corner_up( se, hex_corner_t::SW ), corner_down( centre, hex_corner_t::E ) } },
 		{ "harbour on a shore",    { water( se, se + se ), slope( centre, slope_type( -se ) ), { GENERAL_TOOL | TOOL_BUILD_STATION, harbour->get_name(), { centre } } } },
+		// a narrow and a wide slope are two shore tiles that meet beside S water
+		{ "harbours along a shore", { water( s, s ), water( se, se ),
+		                             slope( centre, slope_t::south_narrow ), slope( ne, slope_t::south_wide ),
+		                             { GENERAL_TOOL | TOOL_BUILD_STATION, freight_harbour->get_name(), { centre } },
+		                             { GENERAL_TOOL | TOOL_BUILD_STATION, freight_harbour->get_name(), { ne } } } },
 		{ "headquarters",          { { GENERAL_TOOL | TOOL_HEADQUARTER, "", { centre } } } },
 		{ "station building beside a stop", { way( koord(-2, 0), koord(2, 0) ), { GENERAL_TOOL | TOOL_BUILD_STATION, stop->get_name(), { centre } },
 		                             { GENERAL_TOOL | TOOL_BUILD_STATION, station->get_name(), { koord(0, 1) } } } },
@@ -190,9 +199,21 @@ std::vector<std::string> describe(const karte_t *welt)
 				}
 				else if(  const gebaeude_t *gb = dynamic_cast<const gebaeude_t *>( obj )  ) {
 					// not the tile, whose layout folds NE and SW in a pak with fewer than six
-					snprintf( buf, sizeof(buf), " building %s facing %d", gb->get_tile()->get_desc()->get_name(),
-						(int)seen( gb->get_facing() ) );
+					const building_desc_t *desc = gb->get_tile()->get_desc();
+					snprintf( buf, sizeof(buf), " building %s facing %d", desc->get_name(), (int)seen( gb->get_facing() ) );
 					line += buf;
+					if(  desc->has_platform_ends()  ) {
+						// as the edges they lie across: a through stop's bits 2 and 4 do not turn with the map
+						const uint8 ends = desc->get_platform_ends( gb->get_tile()->get_layout() );
+						ribi_t::ribi open = ribi_t::none;
+						for(  uint8 e = 0;  e < 6;  e++  ) {
+							if(  ends & desc->get_platform_end( gb->get_facing(), ribi_t::nesw[e] )  ) {
+								open |= ribi_t::nesw[e];
+							}
+						}
+						snprintf( buf, sizeof(buf), " open ends %d", (int)seen( open ) );
+						line += buf;
+					}
 				}
 				lines.push_back( line );
 			}
