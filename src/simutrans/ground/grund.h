@@ -137,11 +137,10 @@ public:
 	/**
 	 * @brief Number of fence images.
 	 *
-	 * Number of unique fence image graphics available. Unlike walls, fence
-	 * images are for an entire tile.  Hex has 3 back walls, so the fence
-	 * mask spans 7 non-zero combos × {natural, artificial}.
+	 * Number of fence images per ground (natural, artificial): one per back
+	 * edge, as for walls, since the back edges can be level at different heights.
 	 */
-	static uint16 const FENCE_IMAGE_COUNT = 7;
+	static uint16 const FENCE_IMAGE_COUNT = BACK_WALL_COUNT;
 
 	/**
 	 * @brief Back image ID offset for encoding fences.
