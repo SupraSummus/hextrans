@@ -15,6 +15,10 @@ Arrow-buttons adjust settings and buttons switch on/off options or open new cont
 </p>
 
 <p>
+The name of a setting that differs from the defaults, the settings the game and the pakset ship, is shown in a stronger colour. A setting can differ because your own simuconf.tab sets it, or because this window remembers it from the last game you created. <em>Restore defaults</em> sets the settings of this window back to the defaults; those of the <em>Setting</em> and <em>Climate Control</em> windows stay.
+</p>
+
+<p>
 <em>Map number</em> - Selects a terrain to use for the game.<br>
 Click on number-box and type the required map number or use the arrow-buttons to cycle through the terrains. The preview area shows the selected terrain as it would appear in the game (water is blue, lower land is darker than higher land).
 </p>

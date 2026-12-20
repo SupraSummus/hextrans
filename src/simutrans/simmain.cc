@@ -1164,6 +1164,11 @@ int simu_main(int argc, char** argv)
 			dbg->message("simu_main()", "Parsing %s%s", env_t::base_dir, path_to_simuconf);
 			env_t::default_settings.parse_simuconf( simuconf, disp_width, disp_height, fullscreen, true );
 			simuconf.close();
+			// once more for the shipped settings: it writes env_t as the parse above did
+			if(  simuconf.open(path_to_simuconf)  ) {
+				env_t::shipped_settings.parse_simuconf( simuconf );
+				simuconf.close();
+			}
 
 			if(  (old_soundfont_filename.length() > 0)  &&  (strcmp( old_soundfont_filename.c_str(), "Error" ) != 0)  ) {
 				// We had a valid soundfont saved by the user, let's restore it
@@ -1569,6 +1574,12 @@ int simu_main(int argc, char** argv)
 		dbg->message("simu_main()", "Parsing %s", obj_conf.c_str());
 		env_t::default_settings.parse_simuconf( simuconf );
 		env_t::default_settings.parse_colours( simuconf );
+		simuconf.close();
+		// once more for the shipped settings: it writes env_t as the parse above did
+		if(  simuconf.open(obj_conf.c_str())  ) {
+			env_t::shipped_settings.set_way_height_clearance( 0 );
+			env_t::shipped_settings.parse_simuconf( simuconf );
+		}
 
 		if (show_month != env_t::show_month) {
 			dbg->warning("Parsing simuconf.tab", "Pakset %s defines show_month will be ignored!", env_t::pak_name.c_str());
@@ -1581,6 +1592,9 @@ int simu_main(int argc, char** argv)
 		if(  env_t::default_settings.get_way_height_clearance() == 0  ) {
 			// ok, set default as conversion factor
 			env_t::default_settings.set_way_height_clearance( pak_height_conversion_factor );
+		}
+		if(  env_t::shipped_settings.get_way_height_clearance() == 0  ) {
+			env_t::shipped_settings.set_way_height_clearance( pak_height_conversion_factor );
 		}
 		simuconf.close();
 	}

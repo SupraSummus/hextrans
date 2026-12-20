@@ -16,6 +16,7 @@
 #include "components/gui_tab_panel.h"
 #include "components/gui_textinput.h"
 #include "components/action_listener.h"
+#include "settings_stats.h"
 
 class settings_t;
 
@@ -62,6 +63,14 @@ private:
 	gui_tab_panel_t
 		climate_generator;
 
+	/// the settings named in this dialog
+	shipped_fields_t fields;
+
+	button_t restore_shipped;
+
+	/// The tree choices and the climate heights the generator uses
+	void show_climate_generator();
+
 
 	gui_aligned_container_t height_climate;
 	gui_aligned_container_t humidity_climate;
@@ -79,6 +88,11 @@ public:
 	bool has_sticky() const OVERRIDE { return false; }
 
 	bool action_triggered(gui_action_creator_t*, value_t) OVERRIDE;
+
+	void draw(scr_coord pos, scr_size size) OVERRIDE;
+
+	/// Shows the settings again, and the map preview, after they changed elsewhere
+	void show_settings();
 
 	// called when river number changed due to increasing map size
 	void update_river_number( sint16 new_river_number );

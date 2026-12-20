@@ -123,11 +123,7 @@ welt_gui_t::welt_gui_t() :
 		simuconf.close();
 	}
 	sets->beginner_mode = env_t::default_settings.get_beginner_mode();
-
-	city_density       = ( sets->get_city_count()      ) ? map_side(sets) / sets->get_city_count()      : 0.0;
-	industry_density   = ( sets->get_factory_count()       ) ? map_side(sets) / sets->get_factory_count()       : 0.0;
-	attraction_density = ( sets->get_tourist_attractions() ) ? map_side(sets) / sets->get_tourist_attractions() : 0.0;
-	river_density      = ( sets->get_river_number()        ) ? map_side(sets) / sets->get_river_number()        : 0.0;
+	fields.set_settings( sets );
 
 	// playable era: roads bound the range, townhalls intersect it when present
 	uint16 game_start = (way_builder_t::get_earliest_way(road_wt)->get_intro_year_month()+11)/12;
@@ -175,6 +171,9 @@ welt_gui_t::welt_gui_t() :
 			size_label.update();
 			size_label.set_min_width(size_label.get_min_size().w); // Make sure to not make the component size too small when the window is opened with a small map size that is increased afterwards
 			add_component( &size_label );
+			fields.add( &size_label, sets->size_x );
+			fields.add( &size_label, sets->size_y );
+			fields.add( &size_label, sets->size_d );
 
 			add_table(5,0);
 			{
@@ -234,13 +233,13 @@ welt_gui_t::welt_gui_t() :
 	add_table(2,0);
 	{
 		// Number of towns
-		new_component<gui_label_t>("5WORLD_CHOOSE");
+		fields.add( new_component<gui_label_t>("5WORLD_CHOOSE"), sets->city_count );
 		inp_number_of_towns.add_listener(this);
 		inp_number_of_towns.init(abs(sets->get_city_count()), 0, 999);
 		add_component( &inp_number_of_towns );
 
 		// Town size
-		new_component<gui_label_t>("Median Citizen per town");
+		fields.add( new_component<gui_label_t>("Median Citizen per town"), sets->mean_citizen_count );
 		inp_town_size.add_listener(this);
 		inp_town_size.set_limits(0,999999);
 		inp_town_size.set_increment_mode(50);
@@ -256,14 +255,14 @@ welt_gui_t::welt_gui_t() :
 		add_component( &inp_intercity_road_len );
 
 		// Factories
-		new_component<gui_label_t>("No. of Factories");
+		fields.add( new_component<gui_label_t>("No. of Factories"), sets->factory_count );
 		inp_other_industries.add_listener(this);
 		inp_other_industries.set_limits(0,999);
 		inp_other_industries.set_value(abs(sets->get_factory_count()) );
 		add_component( &inp_other_industries );
 
 		// Tourist attr.
-		new_component<gui_label_t>("Tourist attractions");
+		fields.add( new_component<gui_label_t>("Tourist attractions"), sets->tourist_attractions );
 		inp_tourist_attractions.add_listener(this);
 		inp_tourist_attractions.set_limits(0,999);
 		inp_tourist_attractions.set_value(abs(sets->get_tourist_attractions()) );
@@ -274,6 +273,8 @@ welt_gui_t::welt_gui_t() :
 		use_intro_dates.pressed = sets->get_use_timeline()&1;
 		use_intro_dates.add_listener( this );
 		add_component( &use_intro_dates );
+		fields.add( &use_intro_dates, sets->use_timeline );
+		fields.add( &use_intro_dates, sets->starting_year );
 
 		// Timeline year edit
 		inp_intro_date.add_listener(this);
@@ -289,10 +290,11 @@ welt_gui_t::welt_gui_t() :
 		use_beginner_mode.pressed = sets->get_beginner_mode();
 		use_beginner_mode.add_listener( this );
 		add_component( &use_beginner_mode );
+		fields.add( &use_beginner_mode, sets->beginner_mode );
 
 		add_table(3, 0);
 		{
-			new_component<gui_label_t>(translator::translate("Transport fees: +"));
+			fields.add( new_component<gui_label_t>(translator::translate("Transport fees: +")), sets->beginner_price_factor );
 			beginner_price_factor.init((env_t::default_settings.beginner_price_factor - 1000) / 10, -100, 25000, /*step_size=*/10, /*wrap=*/false);
 			beginner_price_factor.enable(use_beginner_mode.pressed);
 			beginner_price_factor.add_listener(this);
@@ -302,6 +304,11 @@ welt_gui_t::welt_gui_t() :
 		end_table();
 	}
 	end_table();
+
+	restore_shipped.init(button_t::roundbox | button_t::flexible, "Restore defaults");
+	restore_shipped.set_tooltip("The settings of the game and the pakset, without your own");
+	restore_shipped.add_listener( this );
+	add_component( &restore_shipped );
 
 	new_component<gui_divider_t>();
 
@@ -337,8 +344,7 @@ welt_gui_t::welt_gui_t() :
 	}
 	end_table();
 
-	update_size_limits();
-	update_preview();
+	show_settings();
 	update_memory(&size_label, sets);
 
 	reset_min_windowsize();
@@ -503,6 +509,31 @@ void welt_gui_t::change_size(gui_numberinput_t *changed)
 }
 
 
+void welt_gui_t::show_settings()
+{
+	if(  !loaded_heightfield  ) {
+		equal_sides.pressed = sets->get_size_x()==sets->get_size_y()  &&  sets->get_size_y()==sets->get_size_d();
+	}
+	update_size_limits();
+	update_size_fields();
+
+	inp_number_of_towns.set_value( abs(sets->get_city_count()) );
+	inp_town_size.set_value( sets->get_mean_citizen_count() );
+	inp_other_industries.set_value( abs(sets->get_factory_count()) );
+	inp_tourist_attractions.set_value( abs(sets->get_tourist_attractions()) );
+	inp_intro_date.set_value( abs(sets->get_starting_year()) );
+	beginner_price_factor.set_value( (sets->beginner_price_factor - 1000) / 10 );
+	beginner_price_factor.enable( sets->get_beginner_mode() );
+
+	city_density       = ( sets->get_city_count()          ) ? map_side(sets) / sets->get_city_count()          : 0.0;
+	industry_density   = ( sets->get_factory_count()       ) ? map_side(sets) / sets->get_factory_count()       : 0.0;
+	attraction_density = ( sets->get_tourist_attractions() ) ? map_side(sets) / sets->get_tourist_attractions() : 0.0;
+	river_density      = ( sets->get_river_number()        ) ? map_side(sets) / sets->get_river_number()        : 0.0;
+
+	update_preview();
+}
+
+
 void welt_gui_t::update_memory(gui_label_buf_t *label, const settings_t* sets)
 {
 	// Calculate map memory: the planquadrat of each cell of the bounding rhombus,
@@ -660,6 +691,10 @@ bool welt_gui_t::action_triggered( gui_action_creator_t *comp,value_t v)
 	else if (comp == &beginner_price_factor) {
 		sets->beginner_price_factor = 1000 + 10 * beginner_price_factor.get_value();
 	}
+	else if (comp == &restore_shipped) {
+		fields.restore();
+		show_settings();
+	}
 	else if (comp == &open_setting_gui) {
 		gui_frame_t* sg = win_get_magic(magic_settings_frame_t);
 		if (sg) {
@@ -761,6 +796,9 @@ void welt_gui_t::draw(scr_coord pos, scr_size size)
 	use_beginner_mode.pressed = sets->get_beginner_mode();
 
 	update_memory(&size_label, sets);
+
+	fields.mark();
+
 	// draw child controls
 	gui_frame_t::draw(pos, size);
 }

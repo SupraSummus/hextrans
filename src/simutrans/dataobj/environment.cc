@@ -131,6 +131,7 @@ bool env_t::quit_simutrans = false;
 
 // default settings for new games
 settings_t env_t::default_settings;
+settings_t env_t::shipped_settings;
 
 // what finances are shown? (default bank balance)
 bool env_t::player_finance_display_account = true;

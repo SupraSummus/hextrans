@@ -40,7 +40,18 @@ private:
 	settings_climates_stats_t climates;
 	gui_scrollpane_t          scrolly_climates;
 
-	button_t revert_to_simuconf, revert_to_default_sve, revert_to_last_save;
+	button_t revert_to_shipped, revert_to_simuconf, revert_to_default_sve, revert_to_last_save;
+
+	/// Calls @p f with each list of settings
+	template<class F> void each_list(F f)
+	{
+		f( general );
+		f( display );
+		f( economy );
+		f( routing );
+		f( costs );
+		f( climates );
+	}
 
 public:
 	settings_frame_t(settings_t*);
@@ -57,6 +68,8 @@ public:
 	bool has_sticky() const OVERRIDE { return false; }
 
 	bool infowin_event(event_t const*) OVERRIDE;
+
+	void draw(scr_coord pos, scr_size size) OVERRIDE;
 };
 
 #endif
