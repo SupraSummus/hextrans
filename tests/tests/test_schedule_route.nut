@@ -867,6 +867,57 @@ function test_schedule_route_diagonal_staircase()
 
 
 //
+// 22b: two zigzags that share a direction, SE/S and then S/SW, and a single bend after
+//      them. Whichever way the route runs, the overlay leaves out the same tile
+//      centres, so the two directions of a leg are drawn on top of each other. Every
+//      centre of a zigzag is left out, the tile where the two meet included; the bend
+//      and both stops keep theirs.
+//
+function test_schedule_route_zigzags_meet()
+{
+	local pl = player_x(0)
+	local SE = coord(1, 0)
+	local S = coord(0, 1)
+	local SW = coord(-1, 1)
+	local steps = [SE, S, SE, S, SW, S, SW, SW, SW, S, S]
+	local tiles = [coord3d(3, 2, 0)]
+	foreach (d in steps) {
+		local p = tiles.top()
+		tiles.append(coord3d(p.x + d.x, p.y + d.y, 0))
+	}
+	for (local i = 1; i < tiles.len(); ++i) {
+		sroute_make_road(pl, tiles[i - 1], tiles[i])
+	}
+
+	local sched = sroute_schedule(wt_road, [tiles[0], tiles.top()])
+	sroute_open(0, sched, 0)
+	sroute_mark(0, true)
+	sroute_step()
+
+	// out and back, sharing the far stop
+	local n = steps.len()
+	ASSERT_EQUAL(sroute_len(), 2 * n + 1)
+	for (local i = 0; i <= n; ++i) {
+		local t = sroute_tile(i)
+		ASSERT_TRUE(t.x == tiles[i].x && t.y == tiles[i].y)
+		ASSERT_EQUAL(sroute_centre_is_skipped(i), sroute_centre_is_skipped(2 * n - i))
+	}
+	for (local i = 1; i <= 6; ++i) {
+		ASSERT_TRUE(sroute_centre_is_skipped(i))
+	}
+	ASSERT_FALSE(sroute_centre_is_skipped(0))
+	ASSERT_FALSE(sroute_centre_is_skipped(9))
+	ASSERT_FALSE(sroute_centre_is_skipped(n))
+
+	sroute_close(0)
+	for (local i = 1; i < tiles.len(); ++i) {
+		sroute_remove_way(pl, tiles[i - 1], tiles[i])
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+//
 // 23-26: the overlay is drawn on the surface of the way, not on the base height of the
 //        ground the route stores. sroute_way_height2() reports the height the display
 //        lifts one corner of the route to, in half height levels; a tile whose way is
