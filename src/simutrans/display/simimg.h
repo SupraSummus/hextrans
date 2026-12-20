@@ -17,4 +17,7 @@ typedef uint32 image_id;
 
 #define IMG_EMPTY ((image_id)0xFFFFFFFFu)
 
+/// Flags a run of image data (`image_t::data`) whose pixels are partly transparent.
+#define TRANSPARENT_RUN (0x8000u)
+
 #endif

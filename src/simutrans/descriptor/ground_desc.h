@@ -18,6 +18,36 @@ class karte_t;
 
 
 /**
+ * The draws that make the ground of a tile, in order:
+ * each image drawn whole, or through an alpha cell where it has one.
+ * `ground_desc_t::get_composite` is all of them drawn as one image.
+ */
+struct ground_layers_t
+{
+	struct layer_t {
+		image_id src;       ///< IMG_EMPTY: `animated`
+		image_id alpha;     ///< unused where alpha_flags is 0
+		uint8 alpha_flags;  ///< ALPHA_RED etc., 0 to draw src whole
+	};
+
+	/// The base and the shore,
+	/// and no more corner atoms than corners for each of
+	/// the climate overlays, the water and the snow.
+	static const uint8 MAX_LAYERS = 2 + 3*hex_corner_t::count;
+
+	layer_t layer[MAX_LAYERS];
+	uint8 count = 0;
+
+	/// The one src that changes with wasser_t::stage, the water,
+	/// kept out of the layers so that they stay the same through the stages.
+	image_id animated = IMG_EMPTY;
+
+	/// Leaves out a draw that draws nothing.
+	void add(image_id src, image_id alpha = IMG_EMPTY, uint8 alpha_flags = 0, bool is_animated = false);
+};
+
+
+/**
  * Images of all possible surface tiles: slopes, climates, transitions, etc.
  *
  * Child nodes:
@@ -88,7 +118,7 @@ public:
 	 * ShoreTrans and SlopeTrans hold a cell per atom
 	 * (`hex_synth.corner_atoms` in the pakset),
 	 * 12 a slope where a cell per mask would take 63.
-	 * Their alpha is all or nothing, so where atoms overlap,
+	 * Their alpha is all or nothing (`check_alpha_cell`), so where atoms overlap,
 	 * drawing a pixel twice changes nothing.
 	 */
 	template<class F> static void for_each_corner_atom(uint8 corners, F draw)
@@ -106,6 +136,26 @@ public:
 			}
 		}
 	}
+
+	/**
+	 * @p layers drawn into one image, or IMG_EMPTY until there is one:
+	 * an image missing here is made by the next `make_composites`,
+	 * so the caller draws the layers themselves in the meantime.
+	 * Display threads may call this at once.
+	 *
+	 * The animated image is not in it, or the water would take an image per stage:
+	 * the composite is transparent where it shows,
+	 * and the caller draws it whole beneath.
+	 *
+	 * A hex tile draws a transition per corner atom, each through the whole tile,
+	 * where a square tile drew one alpha cell per overlay;
+	 * drawing the composite is one plain draw instead of all of them.
+	 */
+	static image_id get_composite(const ground_layers_t &layers);
+
+	/// Makes the composites asked for since the last call.
+	/// Not while anything is drawn: registering an image moves the others.
+	static void make_composites();
 
 	static bool register_desc(const ground_desc_t *desc);
 

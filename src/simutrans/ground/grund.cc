@@ -1130,16 +1130,12 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 		if(get_typ()!=wasser) {
 			// show image if tile is visible
 			if (visible)  {
-				gfx->draw_normal( get_image(), xpos, ypos, 0, true, dirty CLIP_NUM_PAR );
-#ifdef SHOW_FORE_GRUND
-				if (get_flag(grund_t::draw_as_obj)) {
-					gfx->draw_blend( get_image(), xpos, ypos, 0, gfx->palette_lookup(COL_RED) | OUTLINE_FLAG |TRANSPARENT50_FLAG, true, dirty CLIP_NUM_PAR );
-				}
-#endif
+				ground_layers_t layers;
+				layers.add( get_image() );
 				// `src` over the tile's `corners`, cut by the `alpha` cell of each corner atom
-				const auto draw_corners = [&]( image_id src, image_id (*alpha)(slope_t::type, uint8), uint8 corners, unsigned alpha_flags, bool dirty_src ) {
+				const auto add_corners = [&]( image_id src, image_id (*alpha)(slope_t::type, uint8), uint8 corners, uint8 alpha_flags, bool animated ) {
 					ground_desc_t::for_each_corner_atom( corners, [&]( uint8 atom ) {
-						gfx->draw_alpha( src, alpha( slope, atom ), alpha_flags, xpos, ypos, 0, 0, true, dirty_src CLIP_NUM_PAR );
+						layers.add( src, alpha( slope, atom ), alpha_flags, animated );
 					} );
 				};
 				//display climate transitions - only needed if below snowline (snow_transition>0)
@@ -1169,14 +1165,14 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 									overlay_corners |= (uint8)(1u << ci);
 								}
 							}
-							draw_corners( ground_desc_t::get_climate_tile( (climate)cl, slope ), ground_desc_t::get_alpha_tile, overlay_corners, ALPHA_GREEN | ALPHA_BLUE, dirty );
+							add_corners( ground_desc_t::get_climate_tile( (climate)cl, slope ), ground_desc_t::get_alpha_tile, overlay_corners, ALPHA_GREEN | ALPHA_BLUE, false );
 						}
 					}
 					// finally overlay any water transition
 					if(  water_corners  ) {
 						// a flat tile shows the animated sea
 						const image_id water = slope ? ground_desc_t::get_water_tile(slope, wasser_t::stage) : ground_desc_t::sea->get_image(0,wasser_t::stage);
-						draw_corners( water, ground_desc_t::get_beach_tile, water_corners, ALPHA_RED, dirty|wasser_t::change_stage );
+						add_corners( water, ground_desc_t::get_beach_tile, water_corners, ALPHA_RED, true );
 						if(  slope  ) {
 							if(  ground_desc_t::shore  ) {
 								// additional shore image
@@ -1184,7 +1180,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 								if(  shore==IMG_EMPTY  &&  snow_transition<=0  ) {
 									shore = ground_desc_t::shore->get_image(slope,0);
 								}
-								gfx->draw_normal( shore, xpos, ypos, 0, true, dirty CLIP_NUM_PAR );
+								layers.add( shore );
 							}
 						}
 					}
@@ -1196,17 +1192,41 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 					const uint8 snow_corners = ground_desc_t::get_snow_corners(slope);
 					switch(  snow_transition  ) {
 						case 1: {
-							draw_corners( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_GREEN | ALPHA_BLUE, dirty );
+							add_corners( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_GREEN | ALPHA_BLUE, false );
 							break;
 						}
 						case 2: {
 							if(  slope_t::max_diff(slope) > 1  ) {
-								draw_corners( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_BLUE, dirty );
+								add_corners( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_BLUE, false );
 							}
 							break;
 						}
 					}
 				}
+
+				const bool dirty_ground = dirty  ||  (layers.animated != IMG_EMPTY  &&  wasser_t::change_stage);
+				const image_id composite = ground_desc_t::get_composite( layers );
+				if(  composite != IMG_EMPTY  ) {
+					gfx->draw_normal( layers.animated, xpos, ypos, 0, true, dirty_ground CLIP_NUM_PAR );
+					gfx->draw_normal( composite, xpos, ypos, 0, true, dirty_ground CLIP_NUM_PAR );
+				}
+				else {
+					for(  uint8 i = 0;  i < layers.count;  i++  ) {
+						const ground_layers_t::layer_t &l = layers.layer[i];
+						const image_id src = l.src != IMG_EMPTY ? l.src : layers.animated;
+						if(  l.alpha_flags  ) {
+							gfx->draw_alpha( src, l.alpha, l.alpha_flags, xpos, ypos, 0, 0, true, dirty_ground CLIP_NUM_PAR );
+						}
+						else {
+							gfx->draw_normal( src, xpos, ypos, 0, true, dirty_ground CLIP_NUM_PAR );
+						}
+					}
+				}
+#ifdef SHOW_FORE_GRUND
+				if (get_flag(grund_t::draw_as_obj)) {
+					gfx->draw_blend( get_image(), xpos, ypos, 0, gfx->palette_lookup(COL_RED) | OUTLINE_FLAG |TRANSPARENT50_FLAG, true, dirty CLIP_NUM_PAR );
+				}
+#endif
 
 				// we show additionally a grid
 				// for undergroundmode = ugm_all the grid is plotted in display_obj
