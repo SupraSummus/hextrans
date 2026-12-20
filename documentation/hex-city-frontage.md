@@ -26,10 +26,9 @@ Two kinds of street are straight:
   the tiles zigzag, the carriageway does not,
   and the street runs in a corner direction (0°, 60° or 120°),
   which the axes do not give, east-west among them.
-  Vehicles already cross such a tile on the chord
+  Vehicles cross such a tile on the chord
   (`vehicle/screen_chord.h`),
-  but the pakset draws the bend as an arc,
-  so on screen the street waves.
+  and pak128 draws the carriageway along it.
 
 A chain of chords between neighbouring edges is straight too,
 but it runs parallel to an axis, half a row off.
