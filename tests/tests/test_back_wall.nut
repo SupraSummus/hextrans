@@ -41,6 +41,19 @@ function back_wall_digit(tile, wall)
 }
 
 
+// Whether tile `tile` has a fence against its NW (wall 0), N (1) or
+// NE (2) neighbour.  A fence is coded only on a tile without walls,
+// as 11^3 plus one bit per wall.
+function back_fence(tile, wall)
+{
+	local code = tile.get_back_walls()
+	if (code < 0) {
+		code = -code
+	}
+	return code >= 1331  &&  ((code - 1331) >> wall) & 1
+}
+
+
 // get_back_image_from_diff in grund.cc: the wall image for the heights
 // of the two corners of the tile behind above the corners of this one.
 function wall_digit_from_diff(h1, h2)
@@ -219,5 +232,43 @@ function test_back_wall_road_terraform()
 
 	ASSERT_EQUAL(remover.work(pl, coord3d(4, 3, 0), coord3d(4, 5, 0), "" + wt_road), null)
 	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(4, 4, 0), slope.all_down_slope), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// The sliced view cuts the ground above its level down to it,
+// with a wall where cut ground meets ground on the level.
+// A tunnel mouth on the level leaves the edge into its hill open,
+// with neither wall nor fence, whichever of the two tiles is in front.
+function test_back_wall_tunnel_mouth_sliced_view()
+{
+	TURN_TO_WORLD_FRAME()
+	local pl = player_x(0)
+	local digger = command_x(tool_build_tunnel)
+	local remover = command_x(tool_remover)
+	local tunnel = tunnel_desc_x.get_available_tunnels(wt_road)[0]
+
+	raise_hex_tile(pl, 6, 6, 0)
+	digger.set_flags(2) // a mouth alone, no tunnel through
+	foreach (f in back_wall_fronts) {
+		ASSERT_EQUAL(digger.work(pl, tile_x(6 + f.dq, 6 + f.dr, 0), tunnel.get_name()), null)
+		ASSERT_EQUAL(digger.work(pl, tile_x(6 - f.dq, 6 - f.dr, 0), tunnel.get_name()), null)
+	}
+	digger.set_flags(0)
+
+	ASSERT_TRUE(debug.set_sliced_view(true, 0))
+	foreach (f in back_wall_fronts) {
+		foreach (front in [square_x(6 + f.dq, 6 + f.dr).get_ground_tile(), square_x(6, 6).get_ground_tile()]) {
+			ASSERT_EQUAL(back_wall_digit(front, f.wall), 0)
+			ASSERT_FALSE(back_fence(front, f.wall))
+		}
+	}
+	ASSERT_TRUE(debug.set_sliced_view(false, 0))
+
+	foreach (f in back_wall_fronts) {
+		ASSERT_EQUAL(remover.work(pl, coord3d(6 + f.dq, 6 + f.dr, 0)), null)
+		ASSERT_EQUAL(remover.work(pl, coord3d(6 - f.dq, 6 - f.dr, 0)), null)
+	}
+	lower_hex_tile(pl, 6, 6, 0)
 	RESET_ALL_PLAYER_FUNDS()
 }

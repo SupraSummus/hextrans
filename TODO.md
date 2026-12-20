@@ -818,19 +818,6 @@ multi-tile extensions and docks also need descriptions with six layouts
 (`building_desc_t::get_footprint`),
 and so does the meaning of layouts 4..7 on 8-layout descriptions.
 
-Tunnel-mound walls in the underground level view.
-`calc_back_image` hides the back walls next to a tunnel mouth
-when the underground view shows one level (`ugm_level`)
-with the square-era test
-`corner_se` of the neighbour's slope, `corner_nw` of the tile's own,
-and `(i==0) ^ (corner_sw(...)==0)` to pick one of two walls,
-unchanged from upstream.
-Hex has three back walls and tunnel mouths on six edges,
-and those corners do not say which back edge a mouth opens on.
-Next move: take the mouth's edge from the tunnel slope
-(its low edge, as the tunnel builder reads it)
-and hide the back wall whose `back_wall_geometry` edge it is.
-
 **`ribi_t::rotate_perpendicular` sweep.**
 Square-era "90° off this direction" sites, stubbed to `rotate60`.
 They are build geometry:

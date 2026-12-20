@@ -14,6 +14,7 @@
 #include "../../tool/simtool.h"
 #include "../../tool/simtool-dialogs.h"
 #include "../../world/simworld.h"
+#include "../../ground/grund.h"
 #include "../../dataobj/environment.h"
 #include "../../dataobj/settings.h"
 #include "../../vehicle/vehicle_base.h"
@@ -57,6 +58,16 @@ namespace script_api {
 			return false;
 		}
 		welt->get_settings().set_way_height_clearance(clearance);
+		return true;
+	}
+
+	bool set_sliced_view(bool on, sint8 level)
+	{
+		if (env_t::networkmode) {
+			return false;
+		}
+		grund_t::set_underground_mode(on ? grund_t::ugm_level : grund_t::ugm_none, level);
+		welt->update_map();
 		return true;
 	}
 
@@ -233,6 +244,14 @@ void export_control(HSQUIRRELVM vm)
 	 * @returns true when the side was set.
 	 */
 	STATIC register_method(vm, &set_drive_on_left, "set_drive_on_left", false, true);
+
+	/**
+	 * Switches the sliced view, which shows the map cut at @p level,
+	 * on or off, and recomputes the images of all tiles for it.
+	 * Does not work in network games.
+	 * @returns true when the view was set.
+	 */
+	STATIC register_method(vm, &set_sliced_view, "set_sliced_view", false, true);
 
 	/**
 	 * Opens (@p open true) or closes the enlarge-map dialog, which shows the
