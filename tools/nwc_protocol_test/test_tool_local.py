@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-# NWC_TOOL with a tool that acts on the machine, not on the game.
-# The server still runs them for a peer (TODO.md, "World-lifecycle
-# tools over the wire"); each test states what the tool did.
+# NWC_TOOL with a tool that acts on the machine, not on the game:
+# quit, save or load a world, start a scenario.
+# The server turns each down from a peer
+# (`is_enforce_local_work`, read by `nwc_tool_t::clone`).
 
 import unittest
 
@@ -11,27 +12,22 @@ from .test_tool import command
 
 class ToolLocalTest(wire.ServerTestCase, unittest.TestCase):
 
+    def assert_local(self, tool: str, param: bytes):
+        wire.assert_refuses(
+            self.srv, *command(self.srv, tool, default_param=param),
+            said=f"tool_id={tool} runs only locally")
+
     def test_quit(self):
-        wire.send_and_wait(self.srv, *command(self.srv, "TOOL_QUIT"),
-                           until=lambda: self.srv.proc.poll() is not None)
-        self.assertEqual(self.srv.proc.returncode, 0, "server did not quit")
+        self.assert_local("TOOL_QUIT", b"")
 
     def test_save_world(self):
         path = self.srv.userdir / "from-peer.sve"
-        self.assertTrue(
-            wire.send_and_wait(self.srv, *command(
-                self.srv, "TOOL_WORK_WORLD", default_param=b"s" + bytes(path)),
-                until=path.exists),
-            "server did not save the game")
+        self.assert_local("TOOL_WORK_WORLD", b"s" + bytes(path))
+        self.assertFalse(path.exists(), "server saved the game")
 
     def test_load_world(self):
-        wire.assert_says(
-            self.srv, *command(self.srv, "TOOL_WORK_WORLD",
-                               default_param=b"l0save/empty.sve"),
-            said="loaded savegame")
+        self.assert_local("TOOL_WORK_WORLD", b"l0save/empty.sve")
 
     def test_load_scenario(self):
-        wire.assert_says(
-            self.srv, *command(self.srv, "TOOL_LOAD_SCENARIO",
-                               default_param=b"0,no-such-scenario"),
-            said="could not load script file no-such-scenario")
+        self.assert_local("TOOL_LOAD_SCENARIO", b"0,no-such-scenario")
+

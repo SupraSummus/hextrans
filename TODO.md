@@ -1080,21 +1080,6 @@ whose values stop below 128, so UBSAN reports `"155"` as a load out of range.
 Upstream has the same code.
 Next move: accept only the numbers `obj_t::typ` names.
 
-*World-lifecycle tools over the wire.*
-`tool_quit_t`, `tool_load_scenario_t` and `tool_work_world_t`
-set `WFL_LOCAL | WFL_NO_CHK`,
-and `simmenu.h` says such calls never go to the server.
-But `nwc_tool_t::clone` clears `WFL_NO_CHK` only for non-server senders
-and `do_command` then calls `init()`,
-so a client holding a company may make the server quit, load or save.
-`test_tool_local.py` pins this as it stands.
-#359 exports the fix for upstream
-(`tool_t::is_local_only()`, read by `set_tool_api()` and `clone()`).
-Upstream's r12436, merged, stops a peer's `work()`
-only for the schedule add and insert tools (`is_enforce_local_work`).
-Next move: cherry-pick #359,
-or take what upstream does with it at a later merge.
-
 ## Slope tool on water uses a replaced ground
 
 Epic: #380.
