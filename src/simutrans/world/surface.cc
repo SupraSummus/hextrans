@@ -407,8 +407,10 @@ static bool foundation_corner_movable(const grund_t *gr, sint8 h0, hex_corner_t:
 
 
 // The tile keeps its height, the river its height at every edge it crosses,
-// the slope still carries it, and no corner moves below its bank.
-static bool river_stays(const grund_t *gr, const sint8 h0[hex_corner_t::count], const sint8 hn[hex_corner_t::count])
+// and the slope still carries it.
+// A floor at the bank (slope_way_bank_h) is no condition here:
+// a corner raised from below its bank could not be lowered back.
+static bool river_stays(const grund_t *gr, const sint8 hn[hex_corner_t::count])
 {
 	if(  gr->get_typ() != grund_t::boden  ) {
 		return false;
@@ -440,12 +442,6 @@ static bool river_stays(const grund_t *gr, const sint8 h0[hex_corner_t::count], 
 			return false;
 		}
 	}
-	const sint8 bank = base + slope_way_bank_h(sn, ribi);
-	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-		if(  hn[c] != h0[c]  &&  hn[c] < bank  ) {
-			return false;
-		}
-	}
 	return true;
 }
 
@@ -471,7 +467,7 @@ bool surface_t::are_corners_movable(koord k, const sint8 hn[hex_corner_t::count]
 		}
 		return true;
 	}
-	return river_stays(gr, h0, hn);
+	return river_stays(gr, hn);
 }
 
 
