@@ -77,34 +77,8 @@ public:
 	static image_id get_climate_tile(climate cl, slope_t::type slope);
 	static image_id get_snow_tile(slope_t::type slope);
 	static image_id get_beach_tile(slope_t::type slope, uint8 corners);
+	static image_id get_alpha_tile(slope_t::type slope);
 	static image_id get_alpha_tile(slope_t::type slope, uint8 corners);
-	/// The corners the snow overlay covers: the slope's high ones.
-	static uint8 get_snow_corners(slope_t::type slope);
-
-	/**
-	 * Calls @p draw with each largest corner atom of @p corners:
-	 * every edge with both its corners in the mask,
-	 * and every corner with neither neighbour in it.
-	 * ShoreTrans and SlopeTrans hold a cell per atom
-	 * (`hex_synth.corner_atoms` in the pakset).
-	 * Their alpha is all or nothing, so where atoms overlap,
-	 * drawing a pixel twice changes nothing.
-	 */
-	template<class F> static void for_each_corner_atom(uint8 corners, F draw)
-	{
-		const uint8 n = hex_corner_t::count;
-		for(  uint8 ci = 0;  ci < n;  ci++  ) {
-			const uint8 here = (uint8)(1u << ci);
-			const uint8 next = (uint8)(1u << ((ci + 1) % n));
-			const uint8 prev = (uint8)(1u << ((ci + n - 1) % n));
-			if(  (corners & here)  &&  (corners & next)  ) {
-				draw( (uint8)(here | next) );
-			}
-			else if(  (corners & here)  &&  !(corners & prev)  ) {
-				draw( here );
-			}
-		}
-	}
 
 	static bool register_desc(const ground_desc_t *desc);
 

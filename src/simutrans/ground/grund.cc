@@ -1185,19 +1185,15 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 									overlay_corners |= (uint8)(1u << ci);
 								}
 							}
-							ground_desc_t::for_each_corner_atom( overlay_corners, [&]( uint8 atom ) {
-								gfx->draw_alpha( ground_desc_t::get_climate_tile( (climate)cl, slope ), ground_desc_t::get_alpha_tile( slope, atom ), ALPHA_GREEN | ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
-							} );
+							if(  overlay_corners  ) {
+								gfx->draw_alpha( ground_desc_t::get_climate_tile( (climate)cl, slope ), ground_desc_t::get_alpha_tile( slope, overlay_corners ), ALPHA_GREEN | ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
+							}
 						}
 					}
 					// finally overlay any water transition
 					if(  water_corners  ) {
-						// a flat tile shows the animated sea
-						const image_id water = slope ? ground_desc_t::get_water_tile(slope, wasser_t::stage) : ground_desc_t::sea->get_image(0,wasser_t::stage);
-						ground_desc_t::for_each_corner_atom( water_corners, [&]( uint8 atom ) {
-							gfx->draw_alpha( water, ground_desc_t::get_beach_tile( slope, atom ), ALPHA_RED, xpos, ypos, 0, 0, true, dirty|wasser_t::change_stage CLIP_NUM_PAR );
-						} );
 						if(  slope  ) {
+							gfx->draw_alpha( ground_desc_t::get_water_tile(slope, wasser_t::stage), ground_desc_t::get_beach_tile( slope, water_corners ), ALPHA_RED, xpos, ypos, 0, 0, true, dirty|wasser_t::change_stage CLIP_NUM_PAR );
 							if(  ground_desc_t::shore  ) {
 								// additional shore image
 								image_id shore = ground_desc_t::shore->get_image(slope,snow_transition<=0);
@@ -1207,25 +1203,24 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 								gfx->draw_normal( shore, xpos, ypos, 0, true, dirty CLIP_NUM_PAR );
 							}
 						}
+						else {
+							// animate
+							gfx->draw_alpha( ground_desc_t::sea->get_image(0,wasser_t::stage), ground_desc_t::get_beach_tile( slope, water_corners ), ALPHA_RED, xpos, ypos, 0, 0, true, dirty|wasser_t::change_stage CLIP_NUM_PAR );
+						}
 					}
 				}
 
 				//display snow transitions if required
 				if(  slope != 0  &&  (!weg  ||  !weg->hat_gehweg())  ) {
 					// the gehweg flag is used for rail switches, but a slope has no switches ...
-					const uint8 snow_corners = ground_desc_t::get_snow_corners(slope);
 					switch(  snow_transition  ) {
 						case 1: {
-							ground_desc_t::for_each_corner_atom( snow_corners, [&]( uint8 atom ) {
-								gfx->draw_alpha( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile(slope, atom), ALPHA_GREEN | ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
-							} );
+							gfx->draw_alpha( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile(slope), ALPHA_GREEN | ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
 							break;
 						}
 						case 2: {
 							if(  slope_t::max_diff(slope) > 1  ) {
-								ground_desc_t::for_each_corner_atom( snow_corners, [&]( uint8 atom ) {
-									gfx->draw_alpha( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile(slope, atom), ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
-								} );
+								gfx->draw_alpha( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile(slope), ALPHA_BLUE, xpos, ypos, 0, 0, true, dirty CLIP_NUM_PAR );
 							}
 							break;
 						}

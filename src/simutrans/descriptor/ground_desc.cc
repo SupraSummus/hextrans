@@ -267,6 +267,12 @@ static const int N_WAY_GROUND_AXES = 3; // 0=NS, 1=NE_SW, 2=NW_SE
 static const uint16 WAY_GROUND_NO_SLOPE = 0xFFFFu;
 static uint16 way_ground_slope_to_imgnr[N_WAY_GROUND_AXES][totalslopes];
 static image_id way_ground_image_base[N_WAY_GROUND_AXES][number_of_climates];
+// SlopeTrans alpha images now live in the pakset descriptor itself
+// — the bake under `landscape/grounds/texture_slope/` ships one
+// `Image[<slope_t>][<corner_mask>]` cell per `(slope, mask)` against
+// `LightTexture`'s silhouette, so `get_alpha_tile(slope, corners)` is
+// a direct `transition_slope_texture->get_image(...)` lookup with no
+// runtime cache.
 
 
 /*
@@ -323,28 +329,6 @@ char const* ground_desc_t::get_climate_name_from_bit(climate n)
 }
 
 
-#if COLOUR_DEPTH != 0
-static void check_alpha_cell(const ground_desc_t *alpha, const char *name, int dslope, uint8 corners, const image_t *lightmap)
-{
-	const image_t* const cell = alpha->get_image_ptr( (uint16)dslope, corners );
-	if(  cell == NULL  ) {
-		dbg->fatal( "ground_desc_t::init_ground_textures", "%s has no cell [%d][%d]", name, dslope, corners );
-	}
-	if(  cell->w != lightmap->w  ||  cell->h != lightmap->h
-	  ||  cell->x != lightmap->x  ||  cell->y != lightmap->y
-	  ||  cell->len != lightmap->len  ) {
-		dbg->fatal( "ground_desc_t::init_ground_textures",
-			"%s[%d][%d] shape (x=%d y=%d w=%d h=%d len=%lu) "
-			"differs from LightTexture[%d] (x=%d y=%d w=%d h=%d len=%lu)",
-			name, dslope, corners,
-			cell->x, cell->y, cell->w, cell->h, (unsigned long)cell->len,
-			dslope,
-			lightmap->x, lightmap->y, lightmap->w, lightmap->h, (unsigned long)lightmap->len );
-	}
-}
-#endif
-
-
 void ground_desc_t::init_ground_textures(karte_t *world)
 {
 	ground_desc_t::world = world;
@@ -365,8 +349,16 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 	assert(boden_texture->get_image_ptr(0)->get_pic()->w == ground_desc_t::outside->get_image_ptr(0)->get_pic()->w);
 	const ground_desc_t* const ground_light_map = hex_light_map;
 
-	// `doubleslope_to_imgnr`: the slope's index among the generated
-	// water, climate and snow tiles
+	// SlopeTrans now ships one alpha cell per (slope, corner_mask)
+	// against `LightTexture`'s silhouette — the per-slope rotation
+	// table + diamond-unwarp `create_alpha_tile` projection that lived
+	// here under the square pakset are gone; lookups in
+	// `get_alpha_tile` just call `transition_slope_texture->get_image`
+	// directly.  The init pass below only needs to populate
+	// `doubleslope_to_imgnr` (slope-canonicalisation index for the
+	// generated water / climate / snow tiles) — the SlopeTrans
+	// silhouette invariant is checked by the tripwire just below the
+	// shore-side one further down.
 	doubleslope_to_imgnr[0] = 0;
 	for(  int slope = 1, slopeimgnr=1;  slope < totalslopes;  slope++  ) {
 		doubleslope_to_imgnr[slope] = 255;
@@ -439,21 +431,57 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 		}
 	}
 
-	// Every slope needs every corner atom (`for_each_corner_atom`),
-	// shaped as its `LightTexture` cell: `draw_alpha` walks the alpha
-	// cell and the source tile in lockstep.
+	// Shore alpha (`get_beach_tile`) and slope alpha
+	// (`get_alpha_tile`) both read pakset descriptors directly:
+	// `texture_shore/render.py` and `texture_slope/render.py` share
+	// `LightTexture`'s silhouette via `hex_synth.silhouette_mask`, so
+	// each populated `(slope, mask)` cell already has an RLE
+	// footprint identical to the matching `LightTexture[slope]` cell
+	// and `draw_alpha` walks both streams in lockstep without a
+	// runtime normalisation cache.  Tripwire both invariants once at
+	// startup so future pakset drift fails loudly instead of
+	// reintroducing the alpha-renderer overread that motivated the
+	// retired cache.
 	for(  int dslope = 0;  dslope < totalslopes - 1;  dslope++  ) {
 		const image_t* const lightmap = ground_light_map->get_image_ptr( dslope );
 		if(  lightmap == NULL  ) {
 			continue;
 		}
-		for(  uint8 ci = 0;  ci < (uint8)hex_corner_t::count;  ci++  ) {
-			const uint8 here = (uint8)(1u << ci);
-			const uint8 edge = (uint8)(here | (1u << ((ci + 1) % hex_corner_t::count)));
-			check_alpha_cell( transition_water_texture, "ShoreTrans", dslope, here, lightmap );
-			check_alpha_cell( transition_water_texture, "ShoreTrans", dslope, edge, lightmap );
-			check_alpha_cell( transition_slope_texture, "SlopeTrans", dslope, here, lightmap );
-			check_alpha_cell( transition_slope_texture, "SlopeTrans", dslope, edge, lightmap );
+		for(  int corner_mask = 1;  corner_mask < (1 << hex_corner_t::count);  corner_mask++  ) {
+			const image_t* const shore_alpha = transition_water_texture->get_image_ptr((uint16)dslope, (uint16)corner_mask);
+			if(  shore_alpha != NULL  ) {
+				if(  shore_alpha->w != lightmap->w  ||  shore_alpha->h != lightmap->h
+				  ||  shore_alpha->x != lightmap->x  ||  shore_alpha->y != lightmap->y
+				  ||  shore_alpha->len != lightmap->len  ) {
+					dbg->fatal("ground_desc_t::init_ground_textures",
+						"ShoreTrans[%d][%d] shape (x=%d y=%d w=%d h=%d len=%lu) "
+						"differs from LightTexture[%d] (x=%d y=%d w=%d h=%d len=%lu); "
+						"pakset shore baker must share LightTexture's silhouette.",
+						dslope, corner_mask,
+						shore_alpha->x, shore_alpha->y, shore_alpha->w, shore_alpha->h,
+						(unsigned long)shore_alpha->len,
+						dslope,
+						lightmap->x, lightmap->y, lightmap->w, lightmap->h,
+						(unsigned long)lightmap->len);
+				}
+			}
+			const image_t* const slope_alpha = transition_slope_texture->get_image_ptr((uint16)dslope, (uint16)corner_mask);
+			if(  slope_alpha != NULL  ) {
+				if(  slope_alpha->w != lightmap->w  ||  slope_alpha->h != lightmap->h
+				  ||  slope_alpha->x != lightmap->x  ||  slope_alpha->y != lightmap->y
+				  ||  slope_alpha->len != lightmap->len  ) {
+					dbg->fatal("ground_desc_t::init_ground_textures",
+						"SlopeTrans[%d][%d] shape (x=%d y=%d w=%d h=%d len=%lu) "
+						"differs from LightTexture[%d] (x=%d y=%d w=%d h=%d len=%lu); "
+						"pakset slope baker must share LightTexture's silhouette.",
+						dslope, corner_mask,
+						slope_alpha->x, slope_alpha->y, slope_alpha->w, slope_alpha->h,
+						(unsigned long)slope_alpha->len,
+						dslope,
+						lightmap->x, lightmap->y, lightmap->w, lightmap->h,
+						(unsigned long)lightmap->len);
+				}
+			}
 		}
 	}
 
@@ -620,7 +648,14 @@ image_id ground_desc_t::get_snow_tile(slope_t::type slope)
 image_id ground_desc_t::get_beach_tile(slope_t::type slope, uint8 corners)
 {
 	require_normalized_ground_slope(slope, "ground_desc_t::get_beach_tile");
-	// `corners` is one corner atom (`for_each_corner_atom`)
+	// Pakset-owned via `landscape/grounds/texture_shore/`: one cell per
+	// realisable `(slope, water_mask)`, baked against the LightTexture
+	// silhouette so the alpha walk is in lockstep with the source water
+	// tile.  `corners` is the 6-bit `water_corners` mask (E=1, SE=2,
+	// SW=4, W=8, NW=16, NE=32); cells the bake doesn't ship resolve to
+	// `IMG_EMPTY` and `draw_alpha` skips the overlay.  Init-time
+	// tripwire in `init_ground_textures` guards the silhouette
+	// invariant against future pakset drift.
 	return transition_water_texture->get_image((uint16)slope, (uint16)corners);
 }
 
@@ -628,19 +663,32 @@ image_id ground_desc_t::get_beach_tile(slope_t::type slope, uint8 corners)
 image_id ground_desc_t::get_alpha_tile(slope_t::type slope, uint8 corners)
 {
 	require_normalized_ground_slope(slope, "ground_desc_t::get_alpha_tile");
-	// `corners` is one corner atom (`for_each_corner_atom`)
+	// Pakset-owned via `landscape/grounds/texture_slope/`: one cell
+	// per `(slope, corner_mask)`, baked against `LightTexture`'s
+	// silhouette so the alpha walk is in lockstep with the source
+	// climate / snow tile.  `corners` is the 6-bit hex corner mask
+	// (E=1, SE=2, SW=4, W=8, NW=16, NE=32) `grund.cc::display`
+	// builds from `climate_corners`; cells the bake doesn't ship
+	// resolve to `IMG_EMPTY` and `draw_alpha` skips the overlay.
+	// Init-time tripwire in `init_ground_textures` guards the
+	// silhouette invariant against future pakset drift.
 	return transition_slope_texture->get_image((uint16)slope, (uint16)corners);
 }
 
 
-uint8 ground_desc_t::get_snow_corners(slope_t::type slope)
+image_id ground_desc_t::get_alpha_tile(slope_t::type slope)
 {
-	// slopes are normalised to `min(ch) == 0`
-	return
+	require_normalized_ground_slope(slope, "ground_desc_t::get_alpha_tile");
+	// Snowline transition: the cell is keyed by the slope's high
+	// corners (`corner_height > 0`, since slopes are normalised to
+	// `min(ch) == 0`).  Routes through the (slope, mask) form so
+	// SlopeTrans serves both alpha-flag readers from one bake.
+	const uint8 mask =
 		  ((corner_e (slope) > 0) ? (1 << hex_corner_t::E ) : 0)
 		| ((corner_se(slope) > 0) ? (1 << hex_corner_t::SE) : 0)
 		| ((corner_sw(slope) > 0) ? (1 << hex_corner_t::SW) : 0)
 		| ((corner_w (slope) > 0) ? (1 << hex_corner_t::W ) : 0)
 		| ((corner_nw(slope) > 0) ? (1 << hex_corner_t::NW) : 0)
 		| ((corner_ne(slope) > 0) ? (1 << hex_corner_t::NE) : 0);
+	return transition_slope_texture->get_image((uint16)slope, (uint16)mask);
 }

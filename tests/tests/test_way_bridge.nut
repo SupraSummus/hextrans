@@ -1018,3 +1018,29 @@ function test_way_bridge_build_at_no_end()
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// Both previews lay the deck at the height the bridge is built at,
+// the clearance over a taxiway: at 2 the ramps climb two levels.
+function test_way_bridge_preview_height()
+{
+	local pl = player_x(0)
+	local bridge_desc = bridge_desc_x.get_available_bridges(wt_road)[0]
+	local road_desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local taxiway = way_desc_x.get_available_ways(wt_air, st_flat)[0]
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(8, 0, 0), coord3d(8, 15, 0), taxiway, true), null)
+
+	foreach (clearance in [1, 2]) {
+		ASSERT_TRUE(debug.set_way_height_clearance(clearance))
+		ASSERT_EQUAL(aitest_tool_preview(0, tool_build_way, road_desc.get_name() + ",,0," + bridge_desc.get_name(), coord3d(6, 8, 0), coord3d(10, 8, 0)),
+			" 6,8,0; 7,8,0; 8,8," + clearance + "; 9,8,0; 10,8,0;")
+		ASSERT_EQUAL(aitest_tool_preview(0, tool_build_bridge, bridge_desc.get_name(), coord3d(7, 8, 0), coord3d(9, 8, 0)),
+			" 7,8,0; 8,8," + clearance + "; 9,8,0;")
+	}
+	ASSERT_TRUE(debug.set_way_height_clearance(1))
+
+	command_x(tool_remove_way).work(pl, coord3d(8, 0, 0), coord3d(8, 15, 0), "" + wt_air)
+	ASSERT_FALSE(tile_x(8, 8, 0).has_way(wt_air))
+	ASSERT_EQUAL(square_x(8, 8).get_tile_at_height(2), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
