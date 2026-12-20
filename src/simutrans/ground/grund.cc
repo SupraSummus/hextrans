@@ -707,6 +707,12 @@ static ribi_t::ribi mouth_edge_at_level(const grund_t *gr)
 }
 
 
+sint16 grund_t::get_shown_yoff(sint16 raster_tile_width) const
+{
+	return hex_height_raster_scale_y( -TILE_HEIGHT_STEP * (get_disp_shown_height() - get_disp_height()), raster_tile_width );
+}
+
+
 void grund_t::recalc_back_wall_dependants(koord k)
 {
 	for(  const back_wall_geometry_t &g : back_wall_geometry  ) {
@@ -790,7 +796,7 @@ void grund_t::mark_image_dirty() const
 {
 	// see obj_t::mark_image_dirty
 	if (imageid != IMG_EMPTY) {
-		const scr_coord scr_pos = welt->get_viewport()->get_screen_coord(koord3d(pos.get_2d(), get_disp_height()));
+		const scr_coord scr_pos = welt->get_viewport()->get_screen_coord(koord3d(pos.get_2d(), get_disp_shown_height()));
 		gfx->mark_img_dirty(imageid, scr_pos.x, scr_pos.y);
 	}
 }
@@ -863,7 +869,7 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 			const uint8 this_b = corner_height(slope_this, g.this_b);
 			const uint8 back_height = min(this_a, this_b);
 
-			const sint16 left_hgt=gr->get_disp_height()-back_height;
+			const sint16 left_hgt=gr->get_disp_shown_height()-back_height;
 			const slope_t::type slope=gr->get_disp_slope();
 
 			const uint8 corner_a = this_a - back_height;
@@ -942,7 +948,7 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 		for(  size_t i=0;  i<grund_t::BACK_WALL_COUNT;  i++  ) {
 			const back_wall_geometry_t &g = back_wall_geometry[i];
 			if(  const grund_t *gr=welt->lookup_kartenboden(k + g.nbr + koord(0, -step))  ) {
-				const sint16 h = gr->get_disp_height()*scale_z_step + step*scale_y_step;
+				const sint16 h = gr->get_disp_shown_height()*scale_z_step + step*scale_y_step;
 				slope_t::type s = gr->get_disp_slope();
 				// tile should hide anything in tunnel portal behind (tile not in direction of tunnel)
 				if (step == 0  &&  s  &&  gr->ist_tunnel()  &&  ribi_t::reverse_single(ribi_type(s)) != g.nbr_ribi) {
@@ -1056,13 +1062,15 @@ static void display_wall(sint16 x, sint16 y, uint8 wall, uint16 index, sint8 ste
 
 
 #ifdef MULTI_THREAD
-void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 raster_tile_width, const sint8 clip_num, const bool force_show_grid ) const
+void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 raster_tile_width, const sint8 clip_num, const bool force_show_grid ) const
 #else
-void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 raster_tile_width) const
+void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 raster_tile_width) const
 #endif
 {
 	const bool dirty = get_flag(grund_t::dirty);
 	const koord k = get_pos().get_2d();
+	// the ground and its walls; ways stand on the tile
+	const sint16 ypos = ytile + get_shown_yoff( raster_tile_width );
 
 	// here: we are either ground(kartenboden) or visible
 	const bool visible = !ist_karten_boden()  ||  is_karten_boden_visible();
@@ -1083,7 +1091,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 			const uint8 this_b = corner_height(disp_slope, g.this_b);
 			const uint8 back_height = min(this_a, this_b);
 
-			if (back_height + get_disp_height() > underground_level) {
+			if (back_height + get_disp_shown_height() > underground_level) {
 				continue;
 			}
 
@@ -1109,7 +1117,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 					}
 
 					// the neighbour's ground above the foot of the wall
-					const sint8 nbr_hgt = gr->get_disp_height() - get_disp_height() - back_height
+					const sint8 nbr_hgt = gr->get_disp_shown_height() - get_disp_shown_height() - back_height
 						+ ((underground_mode == ugm_level  &&  gr->pos.z > underground_level) ? 1 : 0);
 					steps = wall_extension_steps(nbr_hgt + corner_a, nbr_hgt + corner_b);
 				}
@@ -1132,10 +1140,12 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 			if (visible)  {
 				ground_layers_t layers;
 				layers.add( get_image() );
+				// the overlays cut to the slope the image shows
+				const slope_t::type shown = get_shown_slope();
 				// `src` over the tile's `corners`, cut by the `alpha` cell of each corner atom
 				const auto add_corners = [&]( image_id src, image_id (*alpha)(slope_t::type, uint8), uint8 corners, uint8 alpha_flags, bool animated ) {
 					ground_desc_t::for_each_corner_atom( corners, [&]( uint8 atom ) {
-						layers.add( src, alpha( slope, atom ), alpha_flags, animated );
+						layers.add( src, alpha( shown, atom ), alpha_flags, animated );
 					} );
 				};
 				//display climate transitions - only needed if below snowline (snow_transition>0)
@@ -1165,20 +1175,20 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 									overlay_corners |= (uint8)(1u << ci);
 								}
 							}
-							add_corners( ground_desc_t::get_climate_tile( (climate)cl, slope ), ground_desc_t::get_alpha_tile, overlay_corners, ALPHA_GREEN | ALPHA_BLUE, false );
+							add_corners( ground_desc_t::get_climate_tile( (climate)cl, shown ), ground_desc_t::get_alpha_tile, overlay_corners, ALPHA_GREEN | ALPHA_BLUE, false );
 						}
 					}
 					// finally overlay any water transition
 					if(  water_corners  ) {
 						// a flat tile shows the animated sea
-						const image_id water = slope ? ground_desc_t::get_water_tile(slope, wasser_t::stage) : ground_desc_t::sea->get_image(0,wasser_t::stage);
+						const image_id water = shown ? ground_desc_t::get_water_tile(shown, wasser_t::stage) : ground_desc_t::sea->get_image(0,wasser_t::stage);
 						add_corners( water, ground_desc_t::get_beach_tile, water_corners, ALPHA_RED, true );
-						if(  slope  ) {
+						if(  shown  ) {
 							if(  ground_desc_t::shore  ) {
 								// additional shore image
-								image_id shore = ground_desc_t::shore->get_image(slope,snow_transition<=0);
+								image_id shore = ground_desc_t::shore->get_image(shown,snow_transition<=0);
 								if(  shore==IMG_EMPTY  &&  snow_transition<=0  ) {
-									shore = ground_desc_t::shore->get_image(slope,0);
+									shore = ground_desc_t::shore->get_image(shown,0);
 								}
 								layers.add( shore );
 							}
@@ -1187,17 +1197,17 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 				}
 
 				//display snow transitions if required
-				if(  slope != 0  &&  (!weg  ||  !weg->hat_gehweg())  ) {
+				if(  shown != 0  &&  (!weg  ||  !weg->hat_gehweg())  ) {
 					// the gehweg flag is used for rail switches, but a slope has no switches ...
-					const uint8 snow_corners = ground_desc_t::get_snow_corners(slope);
+					const uint8 snow_corners = ground_desc_t::get_snow_corners(shown);
 					switch(  snow_transition  ) {
 						case 1: {
-							add_corners( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_GREEN | ALPHA_BLUE, false );
+							add_corners( ground_desc_t::get_snow_tile(shown), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_GREEN | ALPHA_BLUE, false );
 							break;
 						}
 						case 2: {
-							if(  slope_t::max_diff(slope) > 1  ) {
-								add_corners( ground_desc_t::get_snow_tile(slope), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_BLUE, false );
+							if(  slope_t::max_diff(shown) > 1  ) {
+								add_corners( ground_desc_t::get_snow_tile(shown), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_BLUE, false );
 							}
 							break;
 						}
@@ -1237,7 +1247,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 #endif
 					// slope_t::type is sint16 (729 values); uint8 truncates >=256
 					// and mis-keys hex border slopes vs get_ground_tile.
-					const slope_t::type hang = get_grund_hang();
+					const slope_t::type hang = get_shown_slope();
 					gfx->draw_normal( ground_desc_t::get_border_image(hang), xpos, ypos, 0, true, dirty CLIP_NUM_PAR );
 				}
 			}
@@ -1258,9 +1268,9 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 	// tile, before the way sprite so the way sits on top.
 	if(  visible  ) {
 #ifdef MULTI_THREAD
-		display_way_ground( xpos, ypos, clip_num );
+		display_way_ground( xpos, ytile, clip_num );
 #else
-		display_way_ground( xpos, ypos );
+		display_way_ground( xpos, ytile );
 #endif
 	}
 
@@ -1276,10 +1286,10 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 				const ribi_t::ribi way_ribi = (static_cast<const weg_t*>(d))->get_ribi_unmasked();
 				const uint8 non_convex = (way_ribi & ribi_t::upper_half) == ribi_t::upper_half ? 0 : 64;
 				gfx->clear_all_poly_clip( CLIP_NUM_VAR );
-				add_hex_edge_clips(xpos, ypos, raster_tile_width, get_disp_way_slope(), way_ribi, non_convex CLIP_NUM_PAR);
+				add_hex_edge_clips(xpos, ytile, raster_tile_width, get_disp_way_slope(), way_ribi, non_convex CLIP_NUM_PAR);
 				gfx->activate_ribi_clip( (way_ribi & ribi_t::upper_half) | non_convex  CLIP_NUM_PAR );
 			}
-			d->display( xpos, ypos CLIP_NUM_PAR );
+			d->display( xpos, ytile CLIP_NUM_PAR );
 		}
 		// end of clipping
 		if(  clip  ) {
@@ -1299,7 +1309,8 @@ void grund_t::display_border( sint16 xpos, sint16 ypos, const sint16 raster_tile
 	// Each cliff is back wall i of the off-map tile k - back_wall_geometry[i].nbr,
 	// flat at min_height where simview draws the outside,
 	// drawn as display_boden draws a wall towards this tile.
-	const sint8 rise = get_disp_height() - welt->min_height;
+	const sint8 rise = get_disp_shown_height() - welt->min_height;
+	ypos += get_shown_yoff( raster_tile_width );
 	const slope_t::type slope = get_disp_slope();
 	const koord k = pos.get_2d();
 
@@ -1394,14 +1405,15 @@ void grund_t::display_obj_all_quick_and_dirty(const sint16 xpos, sint16 ypos, co
 
 	if(  visible  ) {
 		if(  is_global  &&  get_flag( grund_t::marked )  ) {
-			const slope_t::type hang = get_grund_hang();
-			gfx->draw_img_aux( ground_desc_t::get_marker_image( hang, true ), xpos, ypos, 0, true, dirty CLIP_NUM_PAR );
+			const slope_t::type hang = get_shown_slope();
+			const sint16 yground = ypos + get_shown_yoff( raster_tile_width );
+			gfx->draw_img_aux( ground_desc_t::get_marker_image( hang, true ), xpos, yground, 0, true, dirty CLIP_NUM_PAR );
 #ifdef MULTI_THREAD
 			objlist.display_obj_quick_and_dirty( xpos, ypos, start_offset CLIP_NUM_PAR );
 #else
 			objlist.display_obj_quick_and_dirty( xpos, ypos, start_offset, is_global );
 #endif
-			gfx->draw_img_aux( ground_desc_t::get_marker_image( hang, false ), xpos, ypos, 0, true, dirty CLIP_NUM_PAR );
+			gfx->draw_img_aux( ground_desc_t::get_marker_image( hang, false ), xpos, yground, 0, true, dirty CLIP_NUM_PAR );
 			if(  !ist_karten_boden()  ) {
 				const grund_t *gr = welt->lookup_kartenboden(pos.get_2d());
 				if(  pos.z > gr->get_hoehe()  ) {
@@ -1594,7 +1606,7 @@ uint8 grund_t::display_obj_bg(const sint16 xpos, const sint16 ypos, const bool i
 	if(  visible  ) {
 		// display back part of markers
 		if(  is_global  &&  get_flag( grund_t::marked )  ) {
-			gfx->draw_normal( ground_desc_t::get_marker_image( get_grund_hang(), true ), xpos, ypos, 0, true, dirty CLIP_NUM_PAR );
+			gfx->draw_normal( ground_desc_t::get_marker_image( get_shown_slope(), true ), xpos, ypos + get_shown_yoff( gfx->get_current_tile_raster_width() ), 0, true, dirty CLIP_NUM_PAR );
 			if(  !ist_karten_boden()  ) {
 				const grund_t *gr = welt->lookup_kartenboden(pos.get_2d());
 				const sint16 raster_tile_width = gfx->get_current_tile_raster_width();
@@ -1643,7 +1655,7 @@ void grund_t::display_obj_fg(const sint16 xpos, const sint16 ypos, const bool is
 #endif
 	// display front part of markers
 	if(  is_global  &&  get_flag( grund_t::marked )  ) {
-		gfx->draw_normal( ground_desc_t::get_marker_image( get_grund_hang(), false ), xpos, ypos, 0, true, dirty CLIP_NUM_PAR );
+		gfx->draw_normal( ground_desc_t::get_marker_image( get_shown_slope(), false ), xpos, ypos + get_shown_yoff( gfx->get_tile_raster_width() ), 0, true, dirty CLIP_NUM_PAR );
 		if(  !ist_karten_boden()  ) {
 			const grund_t *gr = welt->lookup_kartenboden(pos.get_2d());
 			const sint16 raster_tile_width = gfx->get_tile_raster_width();

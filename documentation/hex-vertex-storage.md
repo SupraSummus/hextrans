@@ -116,13 +116,23 @@ which reads and writes the ground in the grid alone.
 
 ## Under a foundation
 
-A foundation shows its floor, not the ground under it,
+A foundation shows its floor where its building covers the tile,
+not the ground under it,
 and walls fill the step to the ground beside it (`grund_t::calc_back_image`).
-So the ground under it may move towards the floor, from above or below,
+So the ground under a covered corner may move towards the floor,
+from above or below,
 without changing what the building stands on.
-It may move anywhere at a corner the building's images leave uncovered:
-a pak names those per tile, `free_corners[l][y][x]=E,SE` in the `.dat`.
-`surface_t::are_corners_movable` holds the rule.
+At a corner the building's images leave uncovered
+the foundation shows the ground,
+and the ground may move anywhere:
+a pak names those corners per tile, `free_corners[l][y][x]=E,SE` in the `.dat`.
+`surface_t::are_corners_movable` holds the rule for moving the ground,
+`fundament_t::calc_image_internal` the one for showing it.
+A free corner shows at most one level from the floor,
+the step between neighbouring corners anywhere on the grid;
+a wall fills the rest.
+A lowered free corner puts the lowest corner of the ground below the floor,
+so the ground is drawn lower than the tile stands (`grund_t::get_shown_yoff`).
 
 ## Under a river
 

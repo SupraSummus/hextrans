@@ -610,6 +610,9 @@ void terraformer_t::settle_tile(const move_t &m)
 
 	grund_t *gr = welt->lookup_kartenboden_nocheck(k);
 	if(  gr->get_typ() == grund_t::fundament  ) {
+		// the floor stays; the ground shows at the corners the building leaves free
+		gr->calc_image();
+		grund_t::recalc_back_wall_dependants(k);
 		return;
 	}
 

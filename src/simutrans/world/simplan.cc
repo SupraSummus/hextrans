@@ -613,7 +613,7 @@ void planquadrat_t::display_overlay(const sint16 xpos, const sint16 ypos) const
 						status = gfx->palette_lookup(COL_GREEN);
 					}
 				}
-				gfx->draw_img_blend( overlay_img(gr), xpos, ypos, status | OUTLINE_FLAG | TRANSPARENT50_FLAG, 0, true);
+				gfx->draw_img_blend( overlay_img(gr), xpos, ypos + gr->get_shown_yoff( gfx->get_tile_raster_width() ), status | OUTLINE_FLAG | TRANSPARENT50_FLAG, 0, true);
 			}
 		}
 	}
@@ -628,7 +628,7 @@ void planquadrat_t::display_overlay(const sint16 xpos, const sint16 ypos) const
 
 			for(int halt_count = 0; halt_count < halt_list_count; halt_count++) {
 				const FLAGGED_PIXVAL transparent = PLAYER_FLAG | OUTLINE_FLAG | gfx->palette_lookup(halt_list[halt_count]->get_player_color() + 4);
-				gfx->draw_img_blend( img, xpos, ypos, transparent | TRANSPARENT25_FLAG, 0, 0);
+				gfx->draw_img_blend( img, xpos, ypos + gr->get_shown_yoff( gfx->get_tile_raster_width() ), transparent | TRANSPARENT25_FLAG, 0, 0);
 			}
 /*
 // unfortunately, too expensive for display
