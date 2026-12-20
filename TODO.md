@@ -276,22 +276,16 @@ canonical edge ramp (plateau-chord rule in
 A load-time validator remains the
 proper cleanup move when save migration gets a dedicated pass.
 
-Fences draw one whole-tile cell per set of fenced back edges:
-`display_boden` reads `fences->get_image(mask - 1)`
-(`+ FENCE_IMAGE_COUNT` on artificial ground)
-and lifts it by the higher of the NW and NE corners.
-hextrans-pak128 bakes all 14 cells (`landscape/grounds/fence/`);
-pak64 still ships 6 legacy cells,
-so its building fences land in the natural slots 3..5.
-A fence stands only on a level edge (`calc_back_image`),
-but the three back edges can be level at different heights:
-with corners W = NW = 1 and NE = E = 0,
-fences on the NW and NE edges share one lift
-and the NE one floats a step above its edge.
-Next move: draw one single-edge cell per set bit of the mask,
-each lifted by its own edge's height;
-the cells for masks 1, 2 and 4 already exist,
-and the combined cells become an optimisation for edges at one height.
+A fence is coded only on a tile without walls (`calc_back_image`),
+so a hillside tile with a wall on one back edge
+and a drop behind another shows no fence there.
+Next move: code a fence as one more digit value of its edge,
+`WALL_IMAGE_COUNT`, in base `WALL_IMAGE_COUNT + 1`
+(12^3 still fits `back_imageid`),
+in place of the mask above `BIID_ENCODE_FENCE_OFFSET`.
+`display_boden` then reads one digit per edge,
+and `has_back_wall`, `get_back_image` and `test_back_wall.nut`
+skip the fence digit.
 
 **Phase C — flow-on.**  Label / halt screen-anchor positions ride
 along on `get_screen_coord`.

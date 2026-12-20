@@ -979,10 +979,7 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 
 	// needs a fence?
 	if(back_imageid==0) {
-		// 3-bit fence-presence mask, one bit per back-wall slot — 1..7
-		// for any non-empty combo.  Paksets that haven't shipped all 7
-		// natural + 7 artificial sprites get IMG_EMPTY for the missing
-		// slots at draw time.
+		// one bit per back edge; `display_boden` draws a fence image per bit
 		sint8 fence_offset = (sint8)(fence[0] + 2 * fence[1] + 4 * fence[2]);
 		if(fence_offset) {
 			back_imageid = (sint16)(grund_t::BIID_ENCODE_FENCE_OFFSET + fence_offset);
@@ -1064,77 +1061,64 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ypos, const sint16 r
 	// here: we are either ground(kartenboden) or visible
 	const bool visible = !ist_karten_boden()  ||  is_karten_boden_visible();
 
-	// walls, fences, foundations etc
+	// walls and fences, one image per back edge, each standing on the lower corner of its edge
 	if(back_imageid!=0) {
 		const sint16 abs_back_imageid = abs(back_imageid);
 		const bool artificial = back_imageid < 0;
-		if(abs_back_imageid > grund_t::BIID_ENCODE_FENCE_OFFSET) {
-			// fence before a drop.  Anchor at the higher of the two N-edge
-			// vertices (NW, NE) — flat-top hex has no due-N vertex, so the
-			// upstream single-`corner_nw` reference doesn't survive the
-			// rotated geometry.
-			const slope_t::type slope = get_grund_hang();
-			const uint8 back_top = max(corner_nw(slope), corner_ne(slope));
-			const sint16 offset = -tile_raster_scale_y( TILE_HEIGHT_STEP*back_top, raster_tile_width);
-			const uint16 typ = (uint16)(abs_back_imageid - grund_t::BIID_ENCODE_FENCE_OFFSET - 1 + (artificial ? grund_t::FENCE_IMAGE_COUNT : 0));
-			gfx->draw_normal( ground_desc_t::fences->get_image(typ), xpos, ypos + offset, 0, true, dirty CLIP_NUM_PAR );
-		}
-		else {
-			// artificial slope: per-wall index unpacked from base-WALL_IMAGE_COUNT digits.
-			uint16 back_image[grund_t::BACK_WALL_COUNT];
-			{
-				uint16 v = (uint16)abs_back_imageid;
-				for(  size_t i = 0;  i < grund_t::BACK_WALL_COUNT;  i++  ) {
-					back_image[i] = (uint16)(v % grund_t::WALL_IMAGE_COUNT);
-					v = (uint16)(v / grund_t::WALL_IMAGE_COUNT);
-				}
+		// either a fence mask, bit i on edge i, or one base-WALL_IMAGE_COUNT wall digit per edge
+		const bool fences = abs_back_imageid > grund_t::BIID_ENCODE_FENCE_OFFSET;
+		const uint8 fence_mask = fences ? (uint8)(abs_back_imageid - grund_t::BIID_ENCODE_FENCE_OFFSET) : 0;
+		uint16 wall_digits = fences ? 0 : (uint16)abs_back_imageid;
+
+		const slope_t::type disp_slope = get_disp_slope();
+		for(  size_t i=0;  i<grund_t::BACK_WALL_COUNT;  i++, wall_digits /= grund_t::WALL_IMAGE_COUNT  ) {
+			const back_wall_geometry_t &g = back_wall_geometry[i];
+			const uint8 this_a = corner_height(disp_slope, g.this_a);
+			const uint8 this_b = corner_height(disp_slope, g.this_b);
+			const uint8 back_height = min(this_a, this_b);
+
+			if (back_height + get_disp_height() > underground_level) {
+				continue;
 			}
 
-			const slope_t::type disp_slope = get_disp_slope();
-			for(  size_t i=0;  i<grund_t::BACK_WALL_COUNT;  i++  ) {
-				const back_wall_geometry_t &g = back_wall_geometry[i];
-				const uint8 this_a = corner_height(disp_slope, g.this_a);
-				const uint8 this_b = corner_height(disp_slope, g.this_b);
-				const uint8 back_height = min(this_a, this_b);
+			// HEX-PORT: cliff yoff in hex z-basis to match
+			// `simview.cc` tile world-z.
+			sint16 yoff = hex_height_raster_scale_y( -TILE_HEIGHT_STEP*back_height, raster_tile_width );
+			if(  fence_mask & (1u << i)  ) {
+				const uint16 typ = (uint16)(i + (artificial ? grund_t::FENCE_IMAGE_COUNT : 0));
+				gfx->draw_normal( ground_desc_t::fences->get_image(typ), xpos, ypos + yoff, 0, true, dirty CLIP_NUM_PAR );
+			}
+			const uint16 wall_image = wall_digits % grund_t::WALL_IMAGE_COUNT;
+			if(  wall_image  ) {
+				// Draw extra wall images for walls that cannot be represented by a image.
+				grund_t *gr = welt->lookup_kartenboden( k + g.nbr );
+				if(  gr  ) {
+					const slope_t::type gr_slope = gr->get_disp_slope();
+					uint8 corner_a = corner_height(gr_slope, g.nbr_a);
+					uint8 corner_b = corner_height(gr_slope, g.nbr_b);
 
-				if (back_height + get_disp_height() > underground_level) {
-					continue;
+					// at least one level of solid wall between invisible and visible tiles
+					if (!visible  &&  gr->is_visible()) {
+						corner_a = max(1, corner_a);
+						corner_b = max(1, corner_b);
+					}
+
+					sint16 hgt_diff = gr->get_disp_height() - get_disp_height() + min( corner_a, corner_b ) - back_height
+						+ ((underground_mode == ugm_level  &&  gr->pos.z > underground_level) ? 1 : 0);
+
+					while(  hgt_diff > 2  ||  (hgt_diff > 0  &&  corner_a != corner_b)  ) {
+						const bool two_step = (hgt_diff > 1);
+						const image_id ext_img = ground_desc_t::get_back_wall_extension_image((uint8)i, two_step, artificial);
+						if(  ext_img != IMG_EMPTY  ) {
+							gfx->draw_normal( ext_img, xpos, ypos + yoff, 0, true, dirty CLIP_NUM_PAR );
+						}
+						yoff     -= hex_height_raster_scale_y( TILE_HEIGHT_STEP * (two_step ? 2 : 1), raster_tile_width );
+						hgt_diff -= 2;
+					}
 				}
-
-				// HEX-PORT: cliff yoff in hex z-basis to match
-				// `simview.cc` tile world-z.
-				sint16 yoff = hex_height_raster_scale_y( -TILE_HEIGHT_STEP*back_height, raster_tile_width );
-				if(  back_image[i]  ) {
-					// Draw extra wall images for walls that cannot be represented by a image.
-					grund_t *gr = welt->lookup_kartenboden( k + g.nbr );
-					if(  gr  ) {
-						const slope_t::type gr_slope = gr->get_disp_slope();
-						uint8 corner_a = corner_height(gr_slope, g.nbr_a);
-						uint8 corner_b = corner_height(gr_slope, g.nbr_b);
-
-						// at least one level of solid wall between invisible and visible tiles
-						if (!visible  &&  gr->is_visible()) {
-							corner_a = max(1, corner_a);
-							corner_b = max(1, corner_b);
-						}
-
-						sint16 hgt_diff = gr->get_disp_height() - get_disp_height() + min( corner_a, corner_b ) - back_height
-							+ ((underground_mode == ugm_level  &&  gr->pos.z > underground_level) ? 1 : 0);
-
-						while(  hgt_diff > 2  ||  (hgt_diff > 0  &&  corner_a != corner_b)  ) {
-							const bool two_step = (hgt_diff > 1);
-							const image_id ext_img = ground_desc_t::get_back_wall_extension_image((uint8)i, two_step, artificial);
-							if(  ext_img != IMG_EMPTY  ) {
-								gfx->draw_normal( ext_img, xpos, ypos + yoff, 0, true, dirty CLIP_NUM_PAR );
-							}
-							yoff     -= hex_height_raster_scale_y( TILE_HEIGHT_STEP * (two_step ? 2 : 1), raster_tile_width );
-							hgt_diff -= 2;
-						}
-					}
-					const image_id wall_img = ground_desc_t::get_back_wall_image(back_image[i], artificial, (uint8)i);
-					if(  wall_img != IMG_EMPTY  ) {
-						gfx->draw_normal( wall_img, xpos, ypos + yoff, 0, true, dirty CLIP_NUM_PAR );
-					}
+				const image_id wall_img = ground_desc_t::get_back_wall_image(wall_image, artificial, (uint8)i);
+				if(  wall_img != IMG_EMPTY  ) {
+					gfx->draw_normal( wall_img, xpos, ypos + yoff, 0, true, dirty CLIP_NUM_PAR );
 				}
 			}
 		}

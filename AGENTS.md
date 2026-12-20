@@ -91,11 +91,9 @@ engine reads.  `test_road_double.dat` is the canonical example:
 opts a single road into `has_double_slopes=1` for the double-slope
 tunnel tests, because pak64 itself does not.
 
-Visible-side gaps in real paksets (missing fence combos, missing
-cliff atlases, missing way_ground images) are downstream catch-up
-work, not engine blockers.  `FENCE_IMAGE_COUNT = 7` is a recent
-case: the engine carves the full hex back-wall mask now, and the
-visual side waits on the pakset commit that fills indices 3..13.
+Visible-side gaps in real paksets (missing cliff atlases,
+missing way_ground images) are downstream catch-up work,
+not engine blockers.
 
 Leading sometimes means a bigger engine change than a slot count,
 and building footprint orientation is the worked example.
