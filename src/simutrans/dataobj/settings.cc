@@ -100,7 +100,9 @@ void settings_t::set_default_climates()
 {
 	climate_generator = HEIGHT_BASED;
 
-	static sint16 borders_min[MAX_CLIMATES] = { -3, -3, -3, -2, 0, 7,  8, 10 };
+	// no land climate starts below the default groundwater,
+	// the least that the dialogs' border inputs can show
+	static sint16 borders_min[MAX_CLIMATES] = { -3, -2, -2, -2, 0, 7,  8, 10 };
 	static sint16 borders_max[MAX_CLIMATES] = { -3,  0,  0,  1, 8, 9, 10, 13 };
 	for( int i = 0; i < MAX_CLIMATES; i++ ) {
 		climate_borders[i][0] = borders_min[i];
