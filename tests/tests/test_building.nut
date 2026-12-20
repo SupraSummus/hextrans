@@ -122,6 +122,41 @@ function test_building_build_house_random_layout()
 }
 
 
+// Layout 3 faces TEST_RES_2x2 NW, where its images do not fit its tiles;
+// save_check builds it again facing N, where they do, on three of its tiles.
+function test_building_save_check_turns_layout_without_images()
+{
+	local public_pl = player_x(1)
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(2, 2, 0), "13TEST_RES_2x2"), null)
+
+	// the layout of the building on each tile of rows 2 and 3
+	local layouts = function() {
+		local rows = ""
+		for (local y = 2; y <= 3; y++) {
+			rows += "|"
+			for (local x = 0; x <= 4; x++) {
+				local b = tile_x(x, y, 0).find_object(mo_building)
+				rows += b ? b.get_layout() : "."
+			}
+		}
+		return rows
+	}
+	ASSERT_EQUAL(layouts(), "|..33.|.33..")
+
+	ASSERT_EQUAL(debug.save_check(false), 1)
+	ASSERT_EQUAL(layouts(), "|..33.|.33..")
+	ASSERT_EQUAL(debug.save_check(true), 1)
+	ASSERT_EQUAL(layouts(), "|.22..|.22..")
+	ASSERT_EQUAL(debug.save_check(false), 0)
+
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(2, 2, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 8, 0)), null)
+	clear_seed_roads(public_pl, 8, 8)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_building_build_house_valid_desc()
 {
 	local public_pl = player_x(1)

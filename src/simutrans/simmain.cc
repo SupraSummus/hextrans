@@ -36,6 +36,7 @@
 #include "ground/boden.h"
 #include "ground/wasser.h"
 #include "world/rotation_check.h"
+#include "world/save_check.h"
 #include "world/simcity.h"
 #include "player/simplay.h"
 #include "player/ai_scripted.h"
@@ -410,6 +411,9 @@ void print_help()
 		" -lang CODE          starts with specified language\n"
 		" -load NAME          loads savegame with name 'NAME' from Simutrans 'save' directory\n"
 		" -log                enables logging to file 'simu.log'\n"
+		" -savecheck [NAME]   with -load, checks the savegame against the pakset, like fsck\n"
+		"                     a file system, and quits; with NAME, repairs it and saves\n"
+		"                     it as 'NAME'\n"
 #ifdef SYSLOG
 		" -syslog             enable logging to syslog\n"
 		"                     mutually exclusive with -log\n"
@@ -2254,6 +2258,17 @@ int simu_main(int argc, char** argv)
 			intr_set_view(view);
 			win_set_world(welt);
 			welt->type_of_generation = karte_t::RESTORED_WORLD;
+		}
+
+		if(  args.has_arg("-savecheck")  ) {
+			const char *name = args.gimme_arg("-savecheck", 1);
+			const bool repair = name  &&  *name != '-';
+			save_check( welt, repair );
+			if(  repair  ) {
+				dr_chdir( env_t::user_dir );
+				welt->save( (SAVE_PATH_X + searchfolder_t::complete(name, "sve")).c_str(), false, true );
+			}
+			env_t::quit_simutrans = true;  // skip the interactive loop below
 		}
 
 		tool_t::toolbar_tool[0]->init(welt->get_active_player());

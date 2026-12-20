@@ -110,6 +110,12 @@ The fold reaches only the images:
 Filling every description up to six layouts at pak load was rejected,
 because upstream code reads `get_all_layouts()` as the count a pak ships.
 
+Saves follow the same way.
+`-savecheck` (`world/save_check.cc`) checks a loaded save against the pakset,
+and with a file name to save to, the pakset wins:
+a building it does not draw so is built again as it draws it,
+or removed where it fits nowhere.
+
 ## Diff against the upstream `simutrans` branch
 
 The pre-port upstream is tracked on the local `simutrans` branch
