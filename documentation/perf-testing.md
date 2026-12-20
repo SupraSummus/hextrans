@@ -90,6 +90,15 @@ The check in `set_id()` is not on that path at all:
 
 ## Finding where hextrans spends its time
 
+A game at normal speed spends little on the simulation:
+a pak128 128×128 map steps a year in about 2 s of CPU.
+The rest is drawing,
+as many times a second as `frames_per_second` says.
+To profile it, `-load` a save on a virtual display
+(`Xvfb :77` and `DISPLAY=:77`)
+with an engine configured with `-DSIMUTRANS_BACKEND=sdl2`,
+and stop `perf record` with `timeout -s INT`.
+
 A game left running in fast-forward is a poor profile too:
 it spends half its samples in `clock_gettime`,
 waiting in `karte_t::interactive` for the pace it is held to.
