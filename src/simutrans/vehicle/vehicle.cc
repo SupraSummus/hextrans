@@ -337,8 +337,9 @@ void vehicle_t::initialise_journey(route_t::index_t start_route_index, bool reca
 		pos_next = r.at(route_index);
 		assert(get_pos() == r.at(start_route_index));
 		// the vehicle stays in its tile: refresh what hop() set,
-		// from the tile before this one to the next
-		const koord3d prev = r.at(start_route_index > 0 ? start_route_index - 1 : 0);
+		// from the tile before this one to the next; a route that starts
+		// here has no tile before, the vehicle came in by its entry edge
+		const koord3d prev = start_route_index > 0 ? r.at(start_route_index - 1) : get_pos() + koord(entry_edge);
 		steps_next = calc_chord_steps_next(prev, get_pos(), pos_next);
 		entry_edge = ribi_type(get_pos(), prev);
 	}
