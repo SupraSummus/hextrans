@@ -9,5 +9,8 @@
 If you modify an existing game, you may need to solve and reload to apply the settings. Some settings (like factory connections) will only affect newly created objects.</p>
 
 <p>
+The name of a setting that differs from the defaults is shown in a stronger colour. The defaults are the settings the game and the pakset ship: the program with <it>config/simuconf.tab</it> of the installation and of the pakset, but none of your own files. <em>Load settings from</em> takes all settings from <em>Defaults</em>, from the <it>simuconf.tab</it> files including your own, from the last created map (<it>default.sve</it>) or from the current game. The settings of the display, and the others the game keeps for you rather than for a map, are not compared and stay when loading the defaults.</p>
+
+<p>
 <em>Attention:</em><br>
 You can easily create an unplayable game or make you ruin game.</p>

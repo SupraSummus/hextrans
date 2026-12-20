@@ -14,6 +14,7 @@
 #include "components/gui_textinput.h"
 #include "components/gui_numberinput.h"
 #include "components/gui_map_preview.h"
+#include "settings_stats.h"
 
 #include "../tpl/array2d_tpl.h"
 
@@ -67,6 +68,7 @@ class welt_gui_t  :
 	button_t
 		use_intro_dates,
 		use_beginner_mode,
+		restore_shipped,
 		open_climate_gui,
 		open_setting_gui,
 		start_game,
@@ -94,6 +96,9 @@ class welt_gui_t  :
 	/// The size field @p changed was edited: set the sides of the settings from it
 	void change_size(gui_numberinput_t *changed);
 
+	/// the settings named in this dialog
+	shipped_fields_t fields;
+
 
 public:
 	welt_gui_t();
@@ -104,6 +109,9 @@ public:
 	 * public, because also the climate dialog need it
 	 */
 	void update_preview(bool load_heightfield = false);
+
+	/// Shows the settings again, and the preview, after they changed elsewhere
+	void show_settings();
 	void clear_loaded_heightfield() { loaded_heightfield =0; }
 	bool get_loaded_heightfield() const { return loaded_heightfield; }
 

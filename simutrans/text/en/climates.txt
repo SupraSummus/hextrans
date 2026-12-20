@@ -11,6 +11,10 @@ To adjust each setting, click the arrow-buttons on the side of each option, or i
 </p>
 
 <p>
+The name of a setting that differs from the defaults, the settings the game and the pakset ship, is shown in a stronger colour. <em>Restore defaults</em> sets the settings of this window back to the defaults.
+</p>
+
+<p>
 · <em>Sea level</em> - Sets how high the Sea level is on the map. The default setting is -2 values ranging from -40 to 20 are possible. The lower the level, the more land appears. Conversely, higher values result in an expansion of sea surface and less land. Construction is possible up to 3 levels below the sea level (e.g., for tunnels), but never deeper than -40. The larger the areas covered by seas, the less space remains available for cities. In such cases, transport via ships may be the only feasible option. Note: A high "Maximum Sea Height" (see the parameter below) can also result in large, sea-like lakes.
 </p>
 

@@ -13,6 +13,8 @@
 #include "../dataobj/loadsave.h"
 #include "../dataobj/tabfile.h"
 #include "settings_frame.h"
+#include "climates.h"
+#include "welt.h"
 
 #include "components/gui_label.h"
 
@@ -22,6 +24,17 @@
 #include "components/action_listener.h"
 
 using std::string;
+
+
+/// Makes @p stats once more for env_t::shipped_settings, to mark what differs from them
+template<class T> static void take_shipped(T &stats)
+{
+	settings_t shipped = env_t::shipped_settings;
+	T twin;
+	twin.init( &shipped );
+	stats.take_shipped( twin );
+}
+
 
 settings_frame_t::settings_frame_t(settings_t* const s) :
 	gui_frame_t( translator::translate("Setting") ),
@@ -37,6 +50,11 @@ settings_frame_t::settings_frame_t(settings_t* const s) :
 	add_table(0,1);
 	{
 		new_component<gui_label_t>("Load settings from");
+
+		revert_to_shipped.init( button_t::roundbox | button_t::flexible, "Defaults");
+		revert_to_shipped.set_tooltip("The settings of the game and the pakset, without your own");
+		revert_to_shipped.add_listener( this );
+		add_component( &revert_to_shipped );
 
 		revert_to_simuconf.init( button_t::roundbox | button_t::flexible, "Simuconf.tab");
 		revert_to_simuconf.add_listener( this );
@@ -60,6 +78,7 @@ settings_frame_t::settings_frame_t(settings_t* const s) :
 	routing.init( sets );
 	costs.init( sets );
 	climates.init( sets );
+	each_list( [](auto &stats) { take_shipped( stats ); } );
 
 	scrolly_general.set_scroll_amount_y(D_BUTTON_HEIGHT/2);
 	scrolly_economy.set_scroll_amount_y(D_BUTTON_HEIGHT/2);
@@ -97,7 +116,14 @@ bool settings_frame_t::action_triggered( gui_action_creator_t *comp, value_t )
 	memcpy(old_player_type, sets->player_type, sizeof(old_player_type));
 
 	// now we can change values
-	if(  comp==&revert_to_simuconf  ) {
+	if(  comp==&revert_to_shipped  ) {
+		each_list( [this](auto &stats) {
+			stats.restore_shipped();
+			stats.read( sets );
+		} );
+		set_windowsize(get_windowsize());
+	}
+	else if(  comp==&revert_to_simuconf  ) {
 		// reread from simucon.tab(s) the settings and apply them
 		tabfile_t simuconf;
 		env_t::init();
@@ -175,6 +201,14 @@ bool settings_frame_t::action_triggered( gui_action_creator_t *comp, value_t )
 	sets->set_filename(old_save.c_str());
 
 	memcpy(sets->player_type, old_player_type, sizeof(old_player_type));
+
+	// the dialogs of a new world show the same settings
+	if(  welt_gui_t *welt_gui = dynamic_cast<welt_gui_t *>(win_get_magic( magic_welt_gui_t ))  ) {
+		welt_gui->show_settings();
+	}
+	if(  climate_gui_t *climate_gui = dynamic_cast<climate_gui_t *>(win_get_magic( magic_climate ))  ) {
+		climate_gui->show_settings();
+	}
 	return true;
 }
 
@@ -194,4 +228,11 @@ bool settings_frame_t::infowin_event(const event_t *ev)
 		gfx->env_t_rgb_to_system_colors();
 	}
 	return gui_frame_t::infowin_event(ev);
+}
+
+
+void settings_frame_t::draw(scr_coord pos, scr_size size)
+{
+	each_list( [](auto &stats) { stats.mark_shipped(); } );
+	gui_frame_t::draw(pos, size);
 }

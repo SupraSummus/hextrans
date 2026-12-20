@@ -3,6 +3,8 @@
  * (see LICENSE.txt)
  */
 
+#include <string.h>
+
 #include "welt.h"
 #include "simwin.h"
 #include "../simversion.h"
@@ -21,6 +23,119 @@ INIT_NUM( "intercity_road_length", env_t::intercity_road_length);
 */
 
 
+void setting_name_t::mark(bool differs) const
+{
+	if(  label  ) {
+		label->set_color( differs ? SYSCOL_TEXT_STRONG : SYSCOL_TEXT );
+	}
+	else {
+		checkbox->text_color = differs ? SYSCOL_TEXT_STRONG : SYSCOL_CHECKBOX_TEXT;
+	}
+}
+
+
+void shipped_fields_t::add_bytes(setting_name_t name, const void *field, uint32 size)
+{
+	row_t row;
+	row.name = name;
+	row.offset = (const char *)field - (const char *)sets;
+	row.size = size;
+	assert( row.offset + size <= sizeof(settings_t) );
+	rows.append( row );
+}
+
+
+void shipped_fields_t::mark() const
+{
+	mark_rows( rows, [this](uint32 i) {
+		return memcmp( (const char *)sets + rows[i].offset, (const char *)&env_t::shipped_settings + rows[i].offset, rows[i].size ) != 0;
+	} );
+}
+
+
+void shipped_fields_t::restore() const
+{
+	for(  row_t const& row : rows  ) {
+		memcpy( (char *)sets + row.offset, (const char *)&env_t::shipped_settings + row.offset, row.size );
+	}
+}
+
+
+settings_stats_t::row_t::shown_t settings_stats_t::row_t::get_shown() const
+{
+	if(  num  ) {
+		return { num->get_value(), num->get_min_value(), num->get_max_value() };
+	}
+	return { checkbox ? checkbox->pressed : combo->get_selection(), 0, 0 };
+}
+
+
+void settings_stats_t::row_t::show(shown_t shown) const
+{
+	if(  num  ) {
+		// limits first, as set_value clamps to them
+		num->set_limits( shown.min, shown.max );
+		num->set_value( shown.value );
+	}
+	else if(  checkbox  ) {
+		checkbox->pressed = shown.value;
+	}
+	else {
+		combo->set_selection( shown.value );
+	}
+}
+
+
+void settings_stats_t::add_row(gui_numberinput_t *num, setting_name_t name)
+{
+	row_t row;
+	row.name = name;
+	row.num = num;
+	compared_rows.append( row );
+}
+
+
+void settings_stats_t::add_row(button_t *checkbox)
+{
+	row_t row;
+	row.name = checkbox;
+	row.checkbox = checkbox;
+	compared_rows.append( row );
+}
+
+
+void settings_stats_t::add_row(gui_combobox_t *combo, gui_label_t *label)
+{
+	row_t row;
+	row.name = label;
+	row.combo = combo;
+	compared_rows.append( row );
+}
+
+
+void settings_stats_t::take_shipped(const settings_stats_t &twin)
+{
+	shipped.clear();
+	for(  row_t const& row : twin.compared_rows  ) {
+		shipped.append( row.get_shown() );
+	}
+}
+
+
+void settings_stats_t::mark_shipped() const
+{
+	mark_rows( compared_rows, [this](uint32 i) { return compared_rows[i].get_shown().value != shipped[i].value; } );
+}
+
+
+void settings_stats_t::restore_shipped() const
+{
+	for(  uint32 i = 0;  i < compared_rows.get_count();  i++  ) {
+		compared_rows[i].show( shipped[i] );
+	}
+}
+
+
 /* Nearly automatic lists with controls:
  * BEWARE: The init exit pair MUST match in the same order or else!!!
  */
@@ -31,29 +146,29 @@ void settings_general_stats_t::init(settings_t const* const sets)
 	INIT_BOOL( "drive_left", sets->is_drive_left() );
 	INIT_BOOL( "signals_on_left", sets->is_signals_left() );
 	SEPERATOR
-	INIT_NUM( "autosave", env_t::autosave, 0, 12, gui_numberinput_t::AUTOLINEAR, false );
-	INIT_NUM( "fast_forward", env_t::max_acceleration, 1, 1000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM_ENV( "autosave", env_t::autosave, 0, 12, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM_ENV( "fast_forward", env_t::max_acceleration, 1, 1000, gui_numberinput_t::AUTOLINEAR, false );
 	SEPERATOR
 	INIT_BOOL( "numbered_stations", sets->get_numbered_stations() );
-	INIT_NUM( "show_names", env_t::show_names, 0, 3, gui_numberinput_t::AUTOLINEAR, true );
+	INIT_NUM_ENV( "show_names", env_t::show_names, 0, 3, gui_numberinput_t::AUTOLINEAR, true );
 	SEPERATOR
 	INIT_NUM( "bits_per_month", sets->get_bits_per_month(), 16, 24, gui_numberinput_t::AUTOLINEAR, false );
 	INIT_NUM( "use_timeline", sets->get_use_timeline(), 0, 3, gui_numberinput_t::AUTOLINEAR, false );
 	INIT_NUM_NEW( "starting_year", sets->get_starting_year(), 0, 2999, gui_numberinput_t::AUTOLINEAR, false );
 	INIT_NUM_NEW( "starting_month", sets->get_starting_month(), 0, 11, gui_numberinput_t::AUTOLINEAR, false );
-	INIT_NUM( "show_month", env_t::show_month, 0, 7, gui_numberinput_t::AUTOLINEAR, true );
+	INIT_NUM_ENV( "show_month", env_t::show_month, 0, 7, gui_numberinput_t::AUTOLINEAR, true );
 	SEPERATOR
-	INIT_NUM( "random_grounds_probability", env_t::ground_object_probability, 0, 0x7FFFFFFFul, gui_numberinput_t::POWER2, false );
-	INIT_NUM( "random_wildlife_probability", env_t::moving_object_probability, 0, 0x7FFFFFFFul, gui_numberinput_t::POWER2, false );
+	INIT_NUM_ENV( "random_grounds_probability", env_t::ground_object_probability, 0, 0x7FFFFFFFul, gui_numberinput_t::POWER2, false );
+	INIT_NUM_ENV( "random_wildlife_probability", env_t::moving_object_probability, 0, 0x7FFFFFFFul, gui_numberinput_t::POWER2, false );
 	SEPERATOR
-	INIT_BOOL( "pedes_and_car_info", env_t::road_user_info );
-	INIT_BOOL( "tree_info", env_t::tree_info );
-	INIT_BOOL( "ground_info", env_t::ground_info );
-	INIT_BOOL( "townhall_info", env_t::townhall_info );
-	INIT_BOOL( "only_single_info", env_t::single_info );
+	INIT_BOOL_ENV( "pedes_and_car_info", env_t::road_user_info );
+	INIT_BOOL_ENV( "tree_info", env_t::tree_info );
+	INIT_BOOL_ENV( "ground_info", env_t::ground_info );
+	INIT_BOOL_ENV( "townhall_info", env_t::townhall_info );
+	INIT_BOOL_ENV( "only_single_info", env_t::single_info );
 	SEPERATOR
-	INIT_NUM( "compass_map_position", env_t::compass_map_position, 0, 16, gui_numberinput_t::AUTOLINEAR, false );
-	INIT_NUM( "compass_screen_position", env_t::compass_screen_position, 0, 16, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM_ENV( "compass_map_position", env_t::compass_map_position, 0, 16, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM_ENV( "compass_screen_position", env_t::compass_screen_position, 0, 16, gui_numberinput_t::AUTOLINEAR, false );
 	SEPERATOR
 	INIT_NUM( "world_maximum_height", sets->get_maximumheight(), 16, 127, gui_numberinput_t::AUTOLINEAR, false );
 	INIT_NUM( "world_minimum_height", sets->get_minimumheight(), -127, -12, gui_numberinput_t::AUTOLINEAR, false );
@@ -101,30 +216,30 @@ void settings_general_stats_t::read(settings_t* const sets)
 void settings_display_stats_t::init(settings_t const* const)
 {
 	INIT_INIT
-	INIT_NUM( "frames_per_second",env_t::fps, env_t::min_fps, env_t::max_fps, gui_numberinput_t::AUTOLINEAR, false );
-	INIT_NUM( "fast_forward_frames_per_second", env_t::ff_fps, env_t::min_fps, env_t::max_fps, gui_numberinput_t::AUTOLINEAR, false);
-	INIT_NUM( "simple_drawing_tile_size",env_t::simple_drawing_default, 2, 256, gui_numberinput_t::POWER2, false );
-	INIT_BOOL( "simple_drawing_fast_forward",env_t::simple_drawing_fast_forward );
-	INIT_NUM( "water_animation_ms", env_t::water_animation, 0, 1000, 25, false );
-	INIT_NUM( "follow_convoi_underground", env_t::follow_convoi_underground, 0, 2, 1, true );
+	INIT_NUM_ENV( "frames_per_second",env_t::fps, env_t::min_fps, env_t::max_fps, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM_ENV( "fast_forward_frames_per_second", env_t::ff_fps, env_t::min_fps, env_t::max_fps, gui_numberinput_t::AUTOLINEAR, false);
+	INIT_NUM_ENV( "simple_drawing_tile_size",env_t::simple_drawing_default, 2, 256, gui_numberinput_t::POWER2, false );
+	INIT_BOOL_ENV( "simple_drawing_fast_forward",env_t::simple_drawing_fast_forward );
+	INIT_NUM_ENV( "water_animation_ms", env_t::water_animation, 0, 1000, 25, false );
+	INIT_NUM_ENV( "follow_convoi_underground", env_t::follow_convoi_underground, 0, 2, 1, true );
 	SEPERATOR
-	INIT_BOOL( "window_buttons_right", env_t::window_buttons_right );
-	INIT_BOOL( "window_frame_active", env_t::window_frame_active );
-	INIT_COLOR( "default_window_title_color", env_t::default_window_title_color_rgb, gui_numberinput_t::AUTOLINEAR );
-	INIT_COLOR( "front_window_text_color", env_t::front_window_text_color_rgb, gui_numberinput_t::AUTOLINEAR );
-	INIT_COLOR( "bottom_window_text_color", env_t::bottom_window_text_color_rgb, gui_numberinput_t::AUTOLINEAR );
-	INIT_NUM( "bottom_window_darkness", env_t::bottom_window_darkness, 0, 100, gui_numberinput_t::AUTOLINEAR, 0 );
+	INIT_BOOL_ENV( "window_buttons_right", env_t::window_buttons_right );
+	INIT_BOOL_ENV( "window_frame_active", env_t::window_frame_active );
+	INIT_COLOR_ENV( "default_window_title_color", env_t::default_window_title_color_rgb, gui_numberinput_t::AUTOLINEAR );
+	INIT_COLOR_ENV( "front_window_text_color", env_t::front_window_text_color_rgb, gui_numberinput_t::AUTOLINEAR );
+	INIT_COLOR_ENV( "bottom_window_text_color", env_t::bottom_window_text_color_rgb, gui_numberinput_t::AUTOLINEAR );
+	INIT_NUM_ENV( "bottom_window_darkness", env_t::bottom_window_darkness, 0, 100, gui_numberinput_t::AUTOLINEAR, 0 );
 	SEPERATOR
-	INIT_BOOL( "show_tooltips", env_t::show_tooltips );
-	INIT_COLOR( "tooltip_background_color", env_t::tooltip_color_rgb, 1 );
-	INIT_COLOR( "tooltip_text_color", env_t::tooltip_textcolor_rgb, 1 );
-	INIT_NUM( "tooltip_delay", env_t::tooltip_delay, 0, 10000, gui_numberinput_t::AUTOLINEAR, 0 );
-	INIT_NUM( "tooltip_duration", env_t::tooltip_duration, 0, 30000, gui_numberinput_t::AUTOLINEAR, 0 );
+	INIT_BOOL_ENV( "show_tooltips", env_t::show_tooltips );
+	INIT_COLOR_ENV( "tooltip_background_color", env_t::tooltip_color_rgb, 1 );
+	INIT_COLOR_ENV( "tooltip_text_color", env_t::tooltip_textcolor_rgb, 1 );
+	INIT_NUM_ENV( "tooltip_delay", env_t::tooltip_delay, 0, 10000, gui_numberinput_t::AUTOLINEAR, 0 );
+	INIT_NUM_ENV( "tooltip_duration", env_t::tooltip_duration, 0, 30000, gui_numberinput_t::AUTOLINEAR, 0 );
 	SEPERATOR
-	INIT_COLOR( "cursor_overlay_color", env_t::cursor_overlay_color_rgb, gui_numberinput_t::AUTOLINEAR );
-	INIT_BOOL( "left_to_right_graphs", env_t::left_to_right_graphs );
+	INIT_COLOR_ENV( "cursor_overlay_color", env_t::cursor_overlay_color_rgb, gui_numberinput_t::AUTOLINEAR );
+	INIT_BOOL_ENV( "left_to_right_graphs", env_t::left_to_right_graphs );
 	SEPERATOR
-	INIT_BOOL( "player_finance_display_account", env_t::player_finance_display_account );
+	INIT_BOOL_ENV( "player_finance_display_account", env_t::player_finance_display_account );
 
 	INIT_END
 }
@@ -296,8 +411,8 @@ void settings_economy_stats_t::init(settings_t const* const sets)
 	INIT_NUM( "growthfactor_cities", sets->get_growthfactor_medium(), 1, 10000, 10, false );
 	INIT_NUM( "growthfactor_capitals", sets->get_growthfactor_large(), 1, 10000, 10, false );
 	SEPERATOR
-	INIT_BOOL( "random_pedestrians", env_t::random_pedestrians);
-	INIT_BOOL( "stop_pedestrians", env_t::stop_pedestrians);
+	INIT_BOOL_ENV( "random_pedestrians", env_t::random_pedestrians);
+	INIT_BOOL_ENV( "stop_pedestrians", env_t::stop_pedestrians);
 	INIT_NUM( "citycar_level", sets->get_traffic_level(), 0, 16, 1, false );
 	INIT_NUM( "default_citycar_life", sets->get_stadtauto_duration(), 1, 1200, 12, false );
 
@@ -458,7 +573,7 @@ void settings_climates_stats_t::init(settings_t* const sets)
 
 	local_sets = sets;
 	INIT_INIT
-	INIT_NUM_NEW( "height_map_conversion_version", env_t::pak_height_conversion_factor, 1, 2, 0, false );
+	if(  new_world  ) INIT_NUM_ENV( "height_map_conversion_version", env_t::pak_height_conversion_factor, 1, 2, 0, false );
 	SEPERATOR
 	INIT_NUM_NEW( "Water level", sets->get_groundwater(), -20*(ground_desc_t::double_grounds?2:1), 20, gui_numberinput_t::AUTOLINEAR, false );
 	INIT_NUM_NEW( "Mountain height", mountain_height_start, 0, min(1000,100*(11-mountain_roughness_start)), 10, false );
@@ -476,7 +591,9 @@ void settings_climates_stats_t::init(settings_t* const sets)
 		}
 		wind_direction.set_focusable( false );
 		add_component( &wind_direction );
-		INIT_LB( "Wind direction" );
+		gui_label_t *lb = new_component<gui_label_t>();
+		lb->set_text_pointer( "Wind direction" );
+		add_row( &wind_direction, lb );
 	}
 	// combobox for climate generator
 	climate_generate.clear_elements();
@@ -486,7 +603,9 @@ void settings_climates_stats_t::init(settings_t* const sets)
 	climate_generate.set_selection( sets->get_climate_generator() );
 	climate_generate.set_focusable( false );
 	add_component( &climate_generate );
-	INIT_LB( "climate generator" );
+	gui_label_t *climate_generate_label = new_component<gui_label_t>();
+	climate_generate_label->set_text_pointer( "climate generator" );
+	add_row( &climate_generate, climate_generate_label );
 
 	add_table(3,0);
 	{
@@ -496,6 +615,8 @@ void settings_climates_stats_t::init(settings_t* const sets)
 			gui_numberinput_t *ni = new_component<gui_numberinput_t>();
 			ni->init( sets->get_climate_borders(i,1), sets->get_groundwater(), 127, gui_numberinput_t::AUTOLINEAR, false );
 			numinp.append( ni );
+			// the name of the row is that of its first input
+			add_row( ni, compared_rows.back().name );
 		}
 	}
 	end_table();
@@ -521,7 +642,10 @@ void settings_climates_stats_t::init(settings_t* const sets)
 	}
 	tree_generate.set_selection( sets->get_tree_distribution() );
 	tree_generate.set_focusable( false );
-	add_component( &tree_generate, 2);
+	add_component( &tree_generate );
+	gui_label_t *tree_generate_label = new_component<gui_label_t>();
+	tree_generate_label->set_text_pointer( "Trees" );
+	add_row( &tree_generate, tree_generate_label );
 	INIT_NUM_NEW( "forest_base_size", sets->get_forest_base_size(), 10, 255, 1, false );
 	INIT_NUM_NEW( "forest_map_size_divisor", sets->get_forest_map_size_divisor(), 2, 255, 1, false );
 	INIT_NUM_NEW( "forest_count_divisor", sets->get_forest_count_divisor(), 2, 255, 1, false );

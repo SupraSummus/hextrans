@@ -80,6 +80,8 @@ public:
 	 * digits: length of textbuffer
 	 */
 	void set_limits(sint32 _min, sint32 _max);
+	sint32 get_min_value() const { return min_value; }
+	sint32 get_max_value() const { return max_value; }
 
 	enum {
 		AUTOLINEAR = 0,

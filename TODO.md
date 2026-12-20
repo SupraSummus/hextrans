@@ -961,3 +961,15 @@ wherever `simcity.cc` builds, replaces or tears down a house.
 Next move: keep it where the town's building list changes
 (`add_gebaeude_to_stadt`, `update_gebaeude_from_stadt`, `remove_gebaeude_from_stadt`)
 and drop the copies, then offer the fix upstream.
+
+### New-world dialogs that show the same settings
+
+The new-world dialog, its climate dialog and the settings dialog
+all edit one `settings_t`,
+and the settings dialog writes every row it shows when it closes,
+so it undoes what the other two changed meanwhile
+(the sea level, the start year, the beginner mode).
+The other way round works:
+when the settings dialog loads settings,
+the other two show them again (`show_settings`).
+Next move: the settings dialog writes a row only when its input changed.

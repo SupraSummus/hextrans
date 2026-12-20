@@ -535,6 +535,13 @@ public:
 	/// @see simmain.cc
 	static settings_t default_settings;
 
+	/// The settings the game and the pakset ship:
+	/// the compiled ones with config/simuconf.tab of the installation and of the pakset,
+	/// but none of the user's files (simuconf.tab, settings.xml, default.sve).
+	/// The settings windows mark what differs from them and can restore them.
+	/// @see simmain.cc
+	static settings_t shipped_settings;
+
 	/// construct always straight ways
 	/// as if ctrl-key permanently pressed
 	/// cannot be used in network mode
