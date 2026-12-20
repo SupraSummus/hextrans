@@ -29,7 +29,6 @@
 #include "../utils/unicode.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
