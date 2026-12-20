@@ -1005,10 +1005,6 @@ per offending site (the pattern the guarded sites already use).
 so a parameter with exactly one comma (`"5,nonexistent"`) writes to address 0.
 Next move: move the stray `*p = 0;` into the `if` that assigns `p`
 and add an invalid-parameter test.
-`tool_remover_t::work` casts any number from -1 to 200 to `obj_t::typ`,
-whose values stop below 128, so UBSAN reports `"155"` as a load out of range.
-Upstream has the same code.
-Next move: accept only the numbers `obj_t::typ` names.
 
 ## Slope tool on water uses a replaced ground
 

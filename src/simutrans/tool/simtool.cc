@@ -940,7 +940,8 @@ const char *tool_remover_t::work( player_t *player, koord3d pos )
 
 	if (default_param) {
 		int t = atoi(default_param);
-		if (t != 0  &&  -1 <= t  &&  t <= 200) {
+		// tool_remover_intern takes the type as a sint8
+		if (t != 0  &&  -1 <= t  &&  t <= 127) {
 			type = (obj_t::typ)t;
 		}
 	}
