@@ -3543,9 +3543,13 @@ void way_builder_t::build_river()
 		}
 	}
 
-	// and raise the banks, after the curves, which raise the tiles next to them too
+	// and raise the banks, after the curves, which raise the tiles next to them too,
+	// where the river is laid: not on a lake it crosses, whose floor would rise out of the water
 	for(  uint32 i = start_n+1;  i+1 < end_n;  i++  ) {
-		raise_beside_river( welt, welt->lookup_kartenboden(route[i].get_2d()), route.get_short_ribi(i) );
+		const grund_t *gr = welt->lookup_kartenboden(route[i].get_2d());
+		if(  !gr->is_water()  ) {
+			raise_beside_river( welt, gr, route.get_short_ribi(i) );
+		}
 	}
 
 	// now build the river
