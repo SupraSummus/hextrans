@@ -19,7 +19,7 @@ class PACKED_ATTR wasser_t : public grund_t
 protected:
 	/// cache ribis to tiles connected by water
 	ribi_t::ribi ribi;
-	/// helper variable, ribis to canal tiles, where ships cannot turn left or right
+	/// helper variable, ribis to canal tiles
 	ribi_t::ribi canal_ribi;
 	/// helper variable ribis for displaying (tiles with harbour are not considered connected to water for displaying)
 	ribi_t::ribi display_ribi;

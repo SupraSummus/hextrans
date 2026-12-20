@@ -799,16 +799,21 @@ and so does the meaning of layouts 4..7 on 8-layout descriptions.
 **`ribi_t::rotate_perpendicular` sweep.**
 Square-era "90° off this direction" sites, stubbed to `rotate60`.
 They are build geometry:
-broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`),
-canal orthogonality (`wasser.cc`),
+broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`)
 and the shore-perpendicular heuristic in `simtool.cc`.
+The broad-portal check wants a portal beside this one
+with the same slope at the same height,
+and no hex tile has one:
+no neighbour of a narrow or wide ramp carries the same ramp,
+and the neighbours of a double ramp that carry it sit a level up or down.
+pak128 ships no broad portals.
 The two dock tools pick that shore axis differently,
 and it does not turn with the map:
 a line of pak64 docks with 16 layouts keeps its platform ends through a 60° step,
 though its tiles then lie along an axis the tools would not chain.
-Next move: per site, decide whether it wants
-the 60° or the 120° neighbour axis, or both,
-or a check redesigned for three axes;
+Next move: for broad portals,
+pair a double ramp with the tiles a level up and down beside it
+and decide which of them the left and right images mean;
 for docks, one shore axis per water side that turns with it.
 
 ## Pak reader child-count expectations are implicit
