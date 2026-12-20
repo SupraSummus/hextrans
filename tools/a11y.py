@@ -16,7 +16,8 @@ its log is build/a11y/engine.log.
 The pakset is the hex pak128 built in the sibling checkout
 (`make pakset` in ../hextrans-pak128, as its tools/ingame_check.py does),
 linked into simutrans/ as pak128.
-Further arguments go to the engine, e.g. `-load NAME` or `-objects pak/` for pak64.
+Further arguments go to the engine, e.g. `-load NAME`.
+pak64 stops while loading: it has no hex ground art.
 Any other command line is one request: it is written to the mailbox,
 and the game's answer is printed once the game has handled it.
 A screenshot (`shot`) answers the path of a PNG.
