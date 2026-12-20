@@ -769,6 +769,28 @@ static inline sint8 slope_way_h_at_edge(slope_t::type sl, ribi_t::ribi r)
 	return (r == ribi_t::straight_axis(r)) ? (sint8)a0 : (sint8)b0;
 }
 
+/// The corners on the edges of @p r, one bit per hex_corner_t:
+/// edge b runs from corner b to corner b+1.
+static inline uint8 ribi_corners(ribi_t::ribi r)
+{
+	return (uint8)(r | hex_corner_t::rotate60(r));
+}
+
+/// Height above the tile base of the banks of a way crossing the edges
+/// @p r: its mean height over them, rounded up, so a ramp's banks sit
+/// at its top and the way does not run along a ridge.
+static inline sint8 slope_way_bank_h(slope_t::type sl, ribi_t::ribi r)
+{
+	sint8 sum = 0;
+	for (uint8 b = 0; b < 6; b++) {
+		if (r & (1u << b)) {
+			sum += slope_way_h_at_edge(sl, (ribi_t::ribi)(1u << b));
+		}
+	}
+	const sint8 n = (sint8)ribi_t::get_numways(r);
+	return n ? (sint8)((sum + n - 1) / n) : 0;
+}
+
 /// Whether a tile with this slope can geometrically support a way with
 /// this ribi.  Single-axis ribi (all bits on one of the three hex
 /// axes) admits the chord-or-ramp body decided by

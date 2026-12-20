@@ -350,6 +350,49 @@ function test_terraform_raise_lower_land_below_way()
 }
 
 
+// The ground under a river or canal moves where the water does not:
+// beside it, and not below it.
+function test_terraform_banks_of_water_way()
+{
+	local pl = player_x(0)
+	local canal = way_desc_x.get_available_ways(wt_water, st_flat)[0]
+
+	// a step up between (6, 3) and (6, 4) makes (6, 3) a narrow ramp
+	raise_hex_tile_pair_S(pl, 6, 4, 0)
+	ASSERT_EQUAL(tile_x(6, 3, 0).get_slope(), slope.north_narrow)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(6, 1, 0), coord3d(6, 5, 1), canal, true), null)
+
+	// on the flat a bank rises and falls back, but not below the canal,
+	// and a corner on an edge the canal crosses stays
+	local flat = coord3d(6, 2, 0)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, flat, hex_corner.E), null)
+	ASSERT_EQUAL(tile_x(6, 2, 0).get_slope(), slope.raised_E)
+	ASSERT_EQUAL(tile_x(6, 2, 0).get_way_dirs(wt_water), dir.north | dir.south)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, flat, hex_corner.E), null)
+	ASSERT_EQUAL(tile_x(6, 2, 0).get_slope(), slope.flat)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, flat, hex_corner.E), "Tile not empty.")
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, flat, hex_corner.NE), "Tile not empty.")
+
+	// on the ramp the banks rise to its top and stay there
+	local ramp = coord3d(6, 3, 0)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, ramp, hex_corner.E), null)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, ramp, hex_corner.W), null)
+	ASSERT_EQUAL(tile_x(6, 3, 0).get_slope(), slope.north_wide)
+	ASSERT_EQUAL(tile_x(6, 3, 0).get_way_dirs(wt_water), dir.north | dir.south)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, ramp, hex_corner.E), "Tile not empty.")
+	ASSERT_EQUAL(aitest_terrain_faults(coord(4, 0), coord(8, 7)), "")
+
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(6, 1, 0), coord3d(6, 5, 1), "" + wt_water), null)
+	lower_hex_tile_pair_S(pl, 6, 4, 0)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, ramp, hex_corner.E), null)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, ramp, hex_corner.W), null)
+	foreach (y in [1, 2, 3, 4, 5]) {
+		ASSERT_EQUAL(tile_x(6, y, 0).get_slope(), slope.flat)
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // Assert that, within tiles [qa..qb]x[ra..rb], exactly the coords in
 // `water` (array of [q, r]) are flat water and every other tile is dry
 // mediterran (the map's base climate).  Catches under-flooding, the

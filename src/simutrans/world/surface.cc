@@ -12,6 +12,7 @@
 #include "../descriptor/ground_desc.h"
 #include "../ground/grund.h"
 #include "../obj/gebaeude.h"
+#include "../obj/way/weg.h"
 #include "../descriptor/building_desc.h"
 #include "../gui/minimap.h"
 #include "../player/simplay.h"
@@ -384,18 +385,9 @@ bool surface_t::is_plan_height_changeable(sint16 x, sint16 y) const
 }
 
 
-bool surface_t::is_corner_movable(koord k, hex_corner_t::type c, sint8 h) const
+// documentation/hex-vertex-storage.md, "Under a foundation"
+static bool foundation_corner_movable(const grund_t *gr, sint8 h0, hex_corner_t::type c, sint8 h)
 {
-	if(  is_plan_height_changeable(k.x, k.y)  ) {
-		return true;
-	}
-	const grund_t *gr = lookup_kartenboden(k);
-	if(  gr == NULL  ||  gr->get_typ() != grund_t::fundament  ) {
-		return false;
-	}
-
-	// documentation/hex-vertex-storage.md, "Under a foundation"
-	const sint8 h0 = lookup_hgt_nocheck(k, c);
 	const sint8 floor = gr->get_hoehe();
 	if(  (h0 <= h  &&  h <= floor)  ||  (floor <= h  &&  h <= h0)  ) {
 		return true;
@@ -411,6 +403,86 @@ bool surface_t::is_corner_movable(koord k, hex_corner_t::type c, sint8 h) const
 		}
 	}
 	return free;
+}
+
+
+// The tile keeps its height, the river its height at every edge it crosses,
+// the slope still carries it, and no corner moves below its bank.
+static bool river_stays(const grund_t *gr, const sint8 h0[hex_corner_t::count], const sint8 hn[hex_corner_t::count])
+{
+	if(  gr->get_typ() != grund_t::boden  ) {
+		return false;
+	}
+	const weg_t *river = NULL;
+	for(  uint8 i = 0;  i < gr->obj_count();  i++  ) {
+		const obj_t *obj = gr->obj_bei(i);
+		if(  obj->get_typ() == obj_t::way  &&  !river  &&  static_cast<const weg_t *>(obj)->get_waytype() == water_wt  ) {
+			river = static_cast<const weg_t *>(obj);
+		}
+		else if(  obj->get_typ() != obj_t::zeiger  &&  obj->get_typ() != obj_t::cloud  ) {
+			return false;
+		}
+	}
+	if(  !river  ) {
+		return false;
+	}
+
+	sint8 base;
+	const slope_t::type sn = slope_t::from_corners(hn, base);
+	const slope_t::type s0 = gr->get_grund_hang();
+	const ribi_t::ribi ribi = river->get_ribi_unmasked();
+	if(  base != gr->get_hoehe()  ||  !slope_allows_ribi(sn, ribi)  ) {
+		return false;
+	}
+	for(  uint8 b = 0;  b < 6;  b++  ) {
+		const ribi_t::ribi edge = (ribi_t::ribi)(1 << b);
+		if(  (ribi & edge)  &&  slope_way_h_at_edge(sn, edge) != slope_way_h_at_edge(s0, edge)  ) {
+			return false;
+		}
+	}
+	const sint8 bank = base + slope_way_bank_h(sn, ribi);
+	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+		if(  hn[c] != h0[c]  &&  hn[c] < bank  ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+
+bool surface_t::are_corners_movable(koord k, const sint8 hn[hex_corner_t::count]) const
+{
+	if(  is_plan_height_changeable(k.x, k.y)  ) {
+		return true;
+	}
+	const grund_t *gr = lookup_kartenboden(k);
+	if(  gr == NULL  ) {
+		return false;
+	}
+	sint8 h0[hex_corner_t::count];
+	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+		h0[c] = lookup_hgt_nocheck(k, (hex_corner_t::type)c);
+	}
+	if(  gr->get_typ() == grund_t::fundament  ) {
+		for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+			if(  hn[c] != h0[c]  &&  !foundation_corner_movable(gr, h0[c], (hex_corner_t::type)c, hn[c])  ) {
+				return false;
+			}
+		}
+		return true;
+	}
+	return river_stays(gr, h0, hn);
+}
+
+
+bool surface_t::is_corner_movable(koord k, hex_corner_t::type c, sint8 h) const
+{
+	sint8 hn[hex_corner_t::count];
+	for(  uint8 i = 0;  i < hex_corner_t::count;  i++  ) {
+		hn[i] = lookup_hgt_nocheck(k, (hex_corner_t::type)i);
+	}
+	hn[c] = h;
+	return are_corners_movable(k, hn);
 }
 
 

@@ -176,10 +176,6 @@ private:
 	/// The water of a lowered tile with no ground left under its water.
 	sint8 lowered_water_table(const move_t &m, sint8 water_hgt) const;
 
-	/// Whether every corner of @p node that moves from @p h0 to @p hn
-	/// may move there (surface_t::is_corner_movable).
-	bool corners_may_move(const node_t &node, const sint8 h0[], const sint8 hn[]) const;
-
 	/**
 	 * Checks if the planquadrat (tile) at coordinate (x,y)
 	 * can be lowered at the specified height.

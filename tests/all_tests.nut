@@ -307,6 +307,7 @@ all_tests <- [
 	test_terraform_raise_lower_land_at_water_edge,
 	test_terraform_flatten_beside_water,
 	test_terraform_raise_lower_land_below_way,
+	test_terraform_banks_of_water_way,
 	test_terraform_raise_lower_water_level,
 	test_terraform_raise_water_at_e_w_corner,
 	test_terraform_shore_keeps_floor,

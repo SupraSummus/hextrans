@@ -479,13 +479,18 @@ public:
 	bool is_plan_height_changeable(sint16 x, sint16 y) const;
 
 	/**
-	 * Whether the ground at corner @p c of tile @p k may move to height @p h:
+	 * Whether the corners of tile @p k may move to the heights @p hn,
+	 * in hex_corner_t order:
 	 * anywhere where is_plan_height_changeable;
 	 * under a foundation towards its floor,
 	 * and anywhere at a corner its building leaves free
 	 * (building_tile_desc_t::get_free_corners);
+	 * under a river or canal where the water stays as it is;
 	 * nowhere else.
 	 */
+	bool are_corners_movable(koord k, const sint8 hn[hex_corner_t::count]) const;
+
+	/// are_corners_movable for corner @p c of tile @p k moving to @p h alone.
 	bool is_corner_movable(koord k, hex_corner_t::type c, sint8 h) const;
 
 	/**
