@@ -692,6 +692,20 @@ image_id grund_t::get_back_image(uint8 wall) const
 static_assert(back_wall_count == grund_t::BACK_WALL_COUNT, "back_wall_geometry.h");
 
 
+/// The edge through which a tunnel mouth leads into its hill
+/// when the sliced view cuts the map at the mouth's level,
+/// uphill on its ramp (`tunnel_builder_t::build_tunnel` digs on along `koord(slope)`);
+/// none for any other tile or view.
+static ribi_t::ribi mouth_edge_at_level(const grund_t *gr)
+{
+	if(  grund_t::underground_mode == grund_t::ugm_level  &&  gr->get_typ() == grund_t::tunnelboden
+		&&  gr->ist_karten_boden()  &&  gr->get_pos().z == grund_t::underground_level  ) {
+		return ribi_type(gr->get_grund_hang());
+	}
+	return ribi_t::none;
+}
+
+
 void grund_t::recalc_back_wall_dependants(koord k)
 {
 	for(  const back_wall_geometry_t &g : back_wall_geometry  ) {
@@ -847,6 +861,11 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 		const back_wall_geometry_t &g = back_wall_geometry[i];
 		// now enter the left/back two height differences
 		if(  const grund_t *gr=welt->lookup_kartenboden(k + g.nbr)  ) {
+			// the edge a tunnel leads through into its hill stays open,
+			// whether the mouth is this tile or the one behind
+			if(  (mouth_edge_at_level(this) & g.nbr_ribi)  ||  (mouth_edge_at_level(gr) & ribi_t::backward(g.nbr_ribi))  ) {
+				continue;
+			}
 			const uint8 this_a = corner_height(slope_this, g.this_a);
 			const uint8 this_b = corner_height(slope_this, g.this_b);
 			const uint8 back_height = min(this_a, this_b);
@@ -873,20 +892,6 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 				else if ( !isvisible && gr_is_visible){
 					diff_from_ground_1 = max(diff_from_ground_1, 1);
 					diff_from_ground_2 = max(diff_from_ground_2, 1);
-				}
-				// avoid walls that cover the tunnel mounds
-				if ( gr_is_visible && (gr->get_typ()==grund_t::tunnelboden) && ist_karten_boden() && gr->get_pos().z==underground_level
-				     && corner_se( gr->get_grund_hang() ) > 0 /* se corner */) {
-					diff_from_ground_1 = 0;
-					diff_from_ground_2 = 0;
-				}
-				if ( isvisible && (get_typ()==grund_t::tunnelboden) && ist_karten_boden() && pos.z==underground_level
-					&& corner_nw( get_grund_hang() ) > 0 /* nw corner */) {
-
-					if ( (i==0)  ^  (corner_sw( get_grund_hang() )==0) ) {
-						diff_from_ground_1 = 0;
-						diff_from_ground_2 = 0;
-					}
 				}
 			}
 
