@@ -935,6 +935,22 @@ Next move: skip the sides `get_facing_layouts` leaves out,
 and give `TEST_RES_2x2` six layouts in `tests/test-pak/`
 so that the test keeps its three footprints.
 
+### Save check of factories, stops and depots
+
+`-savecheck` (`world/save_check.cc`) checks buildings
+but leaves out factories, stops and depots.
+A factory builds its tiles from `fabrik_t::rotate` when it loads,
+so a rotation the pakset offers no images for
+shows the same cut images a town hall did.
+Next move: a `check_factories` beside `check_buildings`,
+called from `save_check`, that tests `fabrik_t::rotate`
+as `is_offered` tests a building's layout,
+and turns the factory to the nearest offered rotation
+where its footprint, fields left out, is free.
+A stop or depot faces the way it stands on,
+so its check compares its layout with the one
+`hausbauer_t::get_facing_ribi` reads from its ways.
+
 ### Town housing and jobs
 
 A town's housing and jobs (`won`, `arb`) drop when the town replaces

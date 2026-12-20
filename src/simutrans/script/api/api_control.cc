@@ -14,6 +14,7 @@
 #include "../../tool/simtool.h"
 #include "../../tool/simtool-dialogs.h"
 #include "../../world/simworld.h"
+#include "../../world/save_check.h"
 #include "../../ground/grund.h"
 #include "../../dataobj/environment.h"
 #include "../../dataobj/settings.h"
@@ -94,6 +95,14 @@ namespace script_api {
 	sint32 get_map_rotation()
 	{
 		return script_api::coordinate_transform_t::get_rotation();
+	}
+
+	sint32 run_save_check(bool repair)
+	{
+		if (env_t::networkmode) {
+			return -1;
+		}
+		return (sint32)save_check(welt, repair);
 	}
 };
 
@@ -235,6 +244,14 @@ void export_control(HSQUIRRELVM vm)
 	 * @returns true when the clearance was set.
 	 */
 	STATIC register_method(vm, &set_way_height_clearance, "set_way_height_clearance", false, true);
+
+	/**
+	 * Checks the world against the pakset, as the command line option -savecheck
+	 * does a savegame, and with @p repair makes it agree with the pakset.
+	 * Does not work in network games.
+	 * @returns the number of faults found, -1 in a network game.
+	 */
+	STATIC register_method(vm, &run_save_check, "save_check", false, true);
 
 	/**
 	 * Switches drive-on-left on or off.

@@ -656,6 +656,7 @@ SOURCES += src/simutrans/vehicle/vehicle_base.cc
 SOURCES += src/simutrans/vehicle/water_vehicle.cc
 SOURCES += src/simutrans/world/placefinder.cc
 SOURCES += src/simutrans/world/rotation_check.cc
+SOURCES += src/simutrans/world/save_check.cc
 SOURCES += src/simutrans/world/simcity.cc
 SOURCES += src/simutrans/world/simplan.cc
 SOURCES += src/simutrans/world/simworld.cc
