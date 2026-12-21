@@ -13,6 +13,7 @@
 
 
 class building_desc_t;
+class gui_building_t;
 class tool_build_station_t;
 
 
@@ -24,6 +25,7 @@ class station_building_select_t : public gui_frame_t, action_listener_t
 	const building_desc_t *desc;
 
 	button_t actionbutton[6];
+	gui_building_t *image[6];
 
 	static tool_build_station_t tool;
 

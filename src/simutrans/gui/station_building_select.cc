@@ -50,8 +50,9 @@ station_building_select_t::station_building_select_t(const building_desc_t *desc
 			const uint8 layout = desc->get_facing_layout(i);
 			add_table(1,0)->set_alignment(ALIGN_CENTER_H);
 			{
-				gui_building_t *g = new_component<gui_building_t>(desc, layout);
-				g->add_listener(this);
+				const uint8 drawn = desc->faces_side() ? desc->get_side_layout(ribi_t::layout_to_ribi[layout]) : layout;
+				image[i] = new_component<gui_building_t>(desc, drawn);
+				image[i]->add_listener(this);
 
 				actionbutton[i].init( button_t::roundbox | button_t::flexible, translator::translate(label_text[layout]) );
 				actionbutton[i].add_listener(this);
@@ -70,11 +71,12 @@ station_building_select_t::station_building_select_t(const building_desc_t *desc
 /**
  * This method is called if an action is triggered
  */
-bool station_building_select_t::action_triggered( gui_action_creator_t *comp, value_t v)
+bool station_building_select_t::action_triggered( gui_action_creator_t *comp, value_t)
 {
 	for(int i=0; i<desc->get_facing_layouts(); i++) {
 		const uint8 layout = desc->get_facing_layout(i);
-		if(comp == &actionbutton[i]  ||  v.i == layout) {
+		// not by the layout an image sends: two sides may show the same
+		if(comp == &actionbutton[i]  ||  comp == image[i]) {
 			static cbuffer_t default_str;
 			default_str.clear();
 			default_str.printf("%s,%i", desc->get_name(), layout );

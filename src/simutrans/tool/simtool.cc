@@ -4579,7 +4579,7 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 	// on water to the N, NE or NW
 	const koord bau_pos = (water_dir & ribi_t::upper_half) ? last_k : k;
 	const uint8 ends = hausbauer_t::join_platform(gr->get_pos(), desc, water_dir, true);
-	const int layout = desc->has_dock_layouts() ? desc->get_dock_layout(water_dir, ends) : ribi_t::ribi_to_layout(water_dir);
+	const int layout = desc->get_side_layout(water_dir, ends);
 
 	if(!halt.is_bound()) {
 		halt = suche_nahe_haltestelle(player, welt, welt->lookup_kartenboden(k)->get_pos() );
@@ -4751,9 +4751,7 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 	const koord bau_pos = (ribi_type(dx) & ribi_t::upper_half) ? last_k : k;
 
 	const uint8 ends = hausbauer_t::join_platform(gr->get_pos(), desc, ribi_type(dx), true);
-	if(  desc->has_dock_layouts()  ) {
-		layout = desc->get_dock_layout(ribi_type(dx), ends);
-	}
+	layout = desc->get_side_layout(ribi_type(dx), ends);
 
 	DBG_MESSAGE("tool_station_flat_dock_aux()","building dock from square (%d,%d) to (%d,%d) layout=%i", k.x, k.y, last_k.x, last_k.y, layout );
 
@@ -5109,12 +5107,20 @@ bool tool_build_station_t::init( player_t * )
 		}
 		else if(  rotation>=0  ) {
 			// rotation is already fixed
-			cursor_area = bdsc->get_footprint(rotation);
 			cursor_centered = false;
 			cursor_offset = koord(0,0);
 			cursor_hex_radius = -1;
-			if (bdsc->get_type()==building_desc_t::flat_dock  &&  rotation >= 2 ) {
-				cursor_offset = cursor_area.size - koord(1,1);
+			if(  bdsc->faces_side()  ) {
+				const ribi_t::ribi side = ribi_t::layout_to_ribi[rotation];
+				cursor_area = bdsc->get_footprint(bdsc->get_side_layout(side), side);
+				// a flat dock starts at its far end on water to the N, NE or NW
+				// (tool_station_flat_dock_aux)
+				if(  bdsc->get_type() == building_desc_t::flat_dock  &&  (side & ribi_t::upper_half)  ) {
+					cursor_offset = cursor_area.size - koord(1,1);
+				}
+			}
+			else {
+				cursor_area = bdsc->get_footprint(rotation);
 			}
 		}
 		else {

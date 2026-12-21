@@ -319,6 +319,7 @@ public:
 	 * those were drawn.  On one tile that is all six; on more, a side and
 	 * its half turn.  A through building's layout names an axis: the first
 	 * four, the rest of 8 and 16 are platform ends.
+	 * Where faces_side(), these are sides, as a layout names them.
 	 */
 	uint8 get_facing_layouts() const;
 
@@ -357,10 +358,13 @@ public:
 	/// its exit: layouts 0..5 face S, SE, N, NW, NE, SW (ribi_t::layout_to_ribi),
 	/// with NE and SW folded onto N and S where there are only 4.
 	bool is_terminal() const { return layouts == 4  ||  layouts == 6; }
-	/// Whether a layout names the side the building faces, which any
-	/// building but a through stop or depot does: its layout names an
-	/// axis, platform ends and side.
-	bool layout_is_side() const { return !is_transport_building()  ||  is_terminal(); }
+	/// Whether the building faces a side, as any but a through stop or depot
+	/// does: those lie on an axis.  Tools name the side as a layout names it
+	/// (ribi_t::layout_to_ribi), and get_side_layout() draws it.
+	bool faces_side() const { return !is_transport_building()  ||  is_terminal()  ||  type == dock  ||  type == flat_dock; }
+	/// Whether the layout names that side:
+	/// not for a dock with has_dock_layouts(), whose layouts name images.
+	bool layout_is_side() const { return faces_side()  &&  !has_dock_layouts(); }
 	/// A through stop with 8 or 16 layouts has images for the ends of a
 	/// platform, picked by bits 1 and 2 of the layout.
 	bool has_platform_ends() const { return layouts >= 8; }
@@ -373,7 +377,7 @@ public:
 	/// the way, picked by get_platform_side().
 	bool has_platform_sides() const { return layouts == 16  ||  layouts == 24; }
 	/// A dock faces the water.  With 16 layouts its images are those of a
-	/// through stop drawn for S, SE, N and NW water (get_dock_layout), and
+	/// through stop drawn for S, SE, N and NW water (get_side_layout), and
 	/// its facing keeps the side they fold from.
 	bool has_dock_layouts() const { return (type == dock  ||  type == flat_dock)  &&  layouts == 16; }
 
@@ -484,10 +488,11 @@ public:
 	/// The axis of a through building's @p layout, both ends.
 	ribi_t::ribi get_through_axis(uint8 layout) const;
 
-	/// The layout of a dock with has_dock_layouts() facing @p water, with
-	/// platform @p ends: 15 - side for S and SE, 9 - side for N and NW,
+	/// The layout of a building facing @p side (faces_side), with the open
+	/// platform @p ends, by default a lone tile's: the side itself, but with
+	/// has_dock_layouts() 15 - side for S and SE, 9 - side for N and NW,
 	/// less the ends it lacks; NE and SW fold onto N and S.
-	uint8 get_dock_layout(ribi_t::ribi water, uint8 ends) const;
+	uint8 get_side_layout(ribi_t::ribi side, uint8 ends = 6) const;
 
 	/// The end, 2 or 4, of the platform of a stop facing @p facing
 	/// that lies across its @p edge, or 0 for none.
