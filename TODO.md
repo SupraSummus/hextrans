@@ -270,15 +270,7 @@ A ground image depends only on slope and climate
 so the pak's lightmap can shade a slope
 but cannot tell height 1 from height 6;
 the climate bands are the only cue.
-Next move: draw the ground through a colour table per height band,
-lighter and a little hazier higher up.
-`imagemanager_t::get_image` keeps a recoded copy of an image
-for each player whose colours it carries;
-a ground image can keep one per band the same way,
-recoded with the day/night table,
-so the draw costs memory and no work per pixel.
-An overlay blend is no substitute,
-as image blends come only at 25, 50 and 75 % (`TRANSPARENT*_FLAG`).
+Colouring the ground by height band was turned down.
 
 Terrain casts no shadows,
 in an orthographic view the strongest cue to height.
@@ -287,8 +279,14 @@ Next move: flag a tile when the ground towards the sun
 rises above the sun's ray through it,
 recomputed round a terrain change as `recalc_transitions` is
 and on load, without a save field,
-and draw flagged tiles through a darker table
-with the per-band draw above.
+and draw flagged tiles from a darker copy of their ground image.
+`imagemanager_t::get_image` keeps a recoded copy of an image
+for each player whose colours it carries;
+a ground image can keep its shadowed copy the same way,
+recoded with the day/night table,
+so the draw costs memory and no work per pixel.
+An overlay blend is no substitute,
+as image blends come only at 25, 50 and 75 % (`TRANSPARENT*_FLAG`).
 
 ### Scripted network builder
 
