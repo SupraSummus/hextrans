@@ -649,20 +649,6 @@ Next move:
 pair a double ramp with the tiles a level up and down beside it
 and decide which of them the left and right images mean.
 
-### Flat dock sides read as layouts
-
-A flat dock's tool parameter names the side the water lies on
-(`tool_station_flat_dock_aux`),
-but two places read it as a raw layout.
-`station_building_select_t` draws layout i,
-and of a dock with 16 layouts layout 0 faces NW (`building_desc_t::get_facing`).
-`tool_build_station_t::init` shifts the cursor for `rotation >= 2`,
-which takes SW for an upper side.
-Next move: `tool_t::world_layout` wraps a dock's parameter by six,
-`get_facing_layouts` offers a dock the sides it has images for,
-the selector draws `get_dock_layout(ribi_t::layout_to_ribi[i], 6)`,
-and the cursor shifts when that side is in `ribi_t::upper_half`.
-
 ## Robustness: fuzzing, sanitizers and network hardening (outside the port) (#380)
 
 ### Pak reader child-count expectations are implicit

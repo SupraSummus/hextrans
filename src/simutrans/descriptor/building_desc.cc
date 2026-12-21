@@ -315,10 +315,12 @@ uint8 building_desc_t::adjust_layout(uint8 layout) const
 
 bool building_desc_t::offers_layout(uint8 layout) const
 {
-	if(  !layout_is_side()  ) {
+	if(  !faces_side()  ) {
 		return layout < min(layouts, 4);
 	}
-	const footprint_t fp = get_footprint(layout);
+	const ribi_t::ribi side = ribi_t::layout_to_ribi[layout];
+	layout = get_side_layout(side);
+	const footprint_t fp = get_footprint(layout, side);
 	const footprint_t drawn = get_footprint(adjust_layout(layout));
 	for(  uint32 i = 0;  i < fp.area();  i++  ) {
 		if(  fp.at(i) != drawn.at(i)  ) {
@@ -360,11 +362,8 @@ uint8 building_desc_t::get_turned_layout(uint8 layout, uint8 steps) const
 uint8 building_desc_t::get_step_turned_layout(uint8 layout, ribi_t::ribi facing) const
 {
 	const ribi_t::ribi turned = ribi_t::rotate60(facing);
-	if(  has_dock_layouts()  ) {
-		return get_dock_layout(turned, get_platform_ends(layout));
-	}
-	if(  layout_is_side()  ) {
-		return ribi_t::ribi_to_layout(turned);
+	if(  faces_side()  ) {
+		return get_side_layout(turned, get_platform_ends(layout));
 	}
 	uint8 ends = get_platform_ends(layout);
 	uint8 side = get_platform_side(layout);
@@ -439,10 +438,14 @@ ribi_t::ribi building_desc_t::get_through_axis(uint8 layout) const
 }
 
 
-uint8 building_desc_t::get_dock_layout(ribi_t::ribi water, uint8 ends) const
+uint8 building_desc_t::get_side_layout(ribi_t::ribi side, uint8 ends) const
 {
-	const uint8 side = fold_ne_sw_layout(ribi_t::ribi_to_layout(water));
-	return with_platform_ends(side < 2 ? 15 - side : 9 - side, ends);
+	const uint8 layout = ribi_t::ribi_to_layout(side);
+	if(  !has_dock_layouts()  ) {
+		return layout;
+	}
+	const uint8 folded = fold_ne_sw_layout(layout);
+	return with_platform_ends(folded < 2 ? 15 - folded : 9 - folded, ends);
 }
 
 

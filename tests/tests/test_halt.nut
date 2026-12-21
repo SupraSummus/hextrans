@@ -145,18 +145,17 @@ function test_halt_build_harbour()
 
 
 // The six directions a dock can face, in layout order: [direction to the
-// water, shore slope with that edge low, layout of the images of a dock with
-// 4 layouts].  The 4-layout images know S, SE, N and NW;
-// building_desc_t::adjust_layout folds NE onto N and SW onto S.
+// water, shore slope with that edge low, layout of a lone dock with 16
+// layouts].  Its images know S, SE, N and NW; NE and SW fold onto N and S.
 function dock_faces()
 {
 	return [
-		[dir.south,     slope.south_narrow,     0],
-		[dir.southeast, slope.southeast_narrow, 1],
-		[dir.north,     slope.north_narrow,     2],
-		[dir.northwest, slope.northwest_narrow, 3],
-		[dir.northeast, slope.northeast_narrow, 2],
-		[dir.southwest, slope.southwest_narrow, 0],
+		[dir.south,     slope.south_narrow,     15],
+		[dir.southeast, slope.southeast_narrow, 14],
+		[dir.north,     slope.north_narrow,      7],
+		[dir.northwest, slope.northwest_narrow,  6],
+		[dir.northeast, slope.northeast_narrow,  7],
+		[dir.southwest, slope.southwest_narrow, 15],
 	]
 }
 
@@ -215,11 +214,7 @@ function test_halt_build_harbour_all_directions()
 
 		foreach (side, f in dock_faces()) {
 			local face = f[0]
-			local layout = side
-			if (name == "FreightShipStop") {
-				// 16 layouts: the same orientations with the "end" bits set
-				layout = f[2] < 2 ? 15 - f[2] : 9 - f[2]
-			}
+			local layout = name == "FreightShipStop" ? f[2] : side
 			set_dock_water(pl, k, face, max(len, 1), cl_water)
 			ASSERT_EQUAL(command_x.set_slope(pl, k, f[1]), null)
 
@@ -493,6 +488,28 @@ function test_halt_build_flat_dock_all_directions()
 			RESET_ALL_PLAYER_FUNDS()
 		}
 	}
+}
+
+
+// A flat dock's parameter names the side its water lies on,
+// also for TEST_FLAT_DOCK_16L (tests/test-pak), whose layouts name images.
+function test_halt_build_flat_dock_fixed_sides()
+{
+	local pl = player_x(0)
+	local k = coord3d(8, 8, 0)
+
+	foreach (f in dock_faces()) {
+		set_dock_water(pl, k, f[0], 1, cl_water)
+	}
+	foreach (side, f in dock_faces()) {
+		ASSERT_EQUAL(command_x(tool_build_station).work(pl, k, "TEST_FLAT_DOCK_16L," + side), null)
+		ASSERT_DOCK_LINE(k, f[0], 0, f[2])
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, k), null)
+	}
+	foreach (f in dock_faces()) {
+		set_dock_water(pl, k, f[0], 1, cl_mediterran)
+	}
+	RESET_ALL_PLAYER_FUNDS()
 }
 
 

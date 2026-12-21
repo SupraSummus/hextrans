@@ -293,9 +293,9 @@ public:
 	bool no_check()           const { return flags & WFL_NO_CHK; }
 	bool can_use_gui()        const { return is_local_execution()  &&  !is_scripted(); }
 
-	/// The layout of @p desc a tool's parameter @p param names: any of the
-	/// six sides where a layout names a side (building_desc_t::layout_is_side),
-	/// else one of its own.  A script names a layout, a footprint corner
+	/// What a tool's parameter @p param names of @p desc: any of the six
+	/// sides where it faces one (building_desc_t::faces_side),
+	/// else one of its layouts.  A script names a layout, a footprint corner
 	/// and a slope as it sees the map (script_api::coordinate_transform_t);
 	/// these give the world's.
 	uint8 world_layout(const building_desc_t *desc, int param) const;

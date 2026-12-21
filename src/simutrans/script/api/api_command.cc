@@ -405,7 +405,7 @@ typedef call_tool_work(*bsr_type)(player_t*, koord3d, const building_desc_t*, si
 
 call_tool_work build_station_rotation(player_t* pl, koord3d pos, const building_desc_t* building, sint16 layout)
 {
-	// rotation: SENW -> 0123, see station_building_select_t
+	// layout: a side where the building faces one (tool_t::world_layout)
 	if (building == NULL  ||  !building->is_transport_building()) {
 		return call_tool_work("No building provided");
 	}
