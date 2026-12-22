@@ -54,13 +54,15 @@ static const int MAP_SIDE = 7;
 
 // Tools that draw tiles at random in the frame of the world,
 // which a turned world draws for other tiles:
-// a town grows on them, a new industry stands on one.
+// a town grows on them, a new industry stands on one,
+// a fill with trees goes over them row by row.
 static bool is_random_tool(uint16_t tool_id)
 {
 	switch (tool_id) {
 		case GENERAL_TOOL | TOOL_ADD_CITY:
 		case GENERAL_TOOL | TOOL_CHANGE_CITY_SIZE:
 		case SIMPLE_TOOL | TOOL_INCREASE_INDUSTRY:
+		case SIMPLE_TOOL | TOOL_FILL_TREES:
 			return true;
 		default:
 			return false;

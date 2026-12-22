@@ -164,16 +164,6 @@ uint32 tree_builder_t::create_forest(koord new_center, const footprint_t &area, 
 			// below is the same along turned axes (tool_t::drag_area)
 			const koord tree_pos = new_center + area.at((sint16)(j-(wh.x>>1)), (sint16)(i-(wh.y>>1)));
 
-			if( xtop > tree_pos.x  ||  tree_pos.x >= xbottom ) {
-				continue;
-			}
-			if( ytop > tree_pos.y  ||  tree_pos.y >= ybottom ) {
-				continue;
-			}
-			if( skip  &&  skip->contains(tree_pos.x, tree_pos.y) ) {
-				continue;
-			}
-
 			// distance from the middle in the map plane, which is not x^2 + y^2 in axial
 			// coordinates but physical_distance_sq(); scaled so that wh is the ellipse's extent.
 			// The middle of an even side lies between two tiles, so the offsets are in half
@@ -195,6 +185,18 @@ uint32 tree_builder_t::create_forest(koord new_center, const footprint_t &area, 
 				if (rating < tree_probability ) {
 					number_to_plant++;
 				}
+			}
+
+			// Checked after the random numbers are drawn, so that they are the same
+			// on a turned map: the bounds are a rectangle, which does not turn with it.
+			if( xtop > tree_pos.x  ||  tree_pos.x >= xbottom ) {
+				continue;
+			}
+			if( ytop > tree_pos.y  ||  tree_pos.y >= ybottom ) {
+				continue;
+			}
+			if( skip  &&  skip->contains(tree_pos.x, tree_pos.y) ) {
+				continue;
 			}
 
 			const uint8 max_trees_per_square = welt->get_settings().get_max_no_of_trees_on_square();
