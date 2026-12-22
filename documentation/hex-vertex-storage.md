@@ -127,7 +127,7 @@ the foundation shows the ground,
 and the ground may move anywhere:
 a pak names those corners per tile, `free_corners[l][y][x]=E,SE` in the `.dat`.
 `surface_t::are_corners_movable` holds the rule for moving the ground,
-`fundament_t::calc_image_internal` the one for showing it.
+`fundament_t::get_shown_slope` the one for showing it.
 A free corner shows at most one level from the floor,
 the step between neighbouring corners anywhere on the grid;
 a wall fills the rest.

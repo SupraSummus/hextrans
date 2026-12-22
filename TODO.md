@@ -803,6 +803,17 @@ find-replace.
 
 ## Outside any epic
 
+### Climate corners are stored but only tested for zero
+
+`planquadrat_t` keeps six climate corner bits,
+two of them in a byte of their own in the save (`grund_t::rdwr`),
+and a transition flag that nothing reads.
+Drawing and the beach sound only ask whether any bit is set;
+drawing then works out each corner itself (`surface_t::get_corner_climates`).
+Next move: with the next change of the save format,
+keep the flag, set by `surface_t::recalc_transitions`,
+and drop the corner bits, their save byte and `surface_t::rotate_transitions`.
+
 ### Scenario suite on pak128
 
 The suite runs on pak64, which has no hex art,

@@ -427,6 +427,7 @@ public:
 	/// The ground itself, but for the one a foundation shows (fundament_t).
 	virtual sint8 get_shown_height() const { return pos.z; }
 	virtual slope_t::type get_shown_slope() const { return slope; }
+	sint8 get_shown_height(hex_corner_t::type corner) const { return get_shown_height() + corner_height(get_shown_slope(), corner); }
 
 	// Canonicalise terrain state: any common corner height belongs in
 	// pos.z, so the stored slope always has at least one zero-height corner.
