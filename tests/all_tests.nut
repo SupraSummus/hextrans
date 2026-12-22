@@ -345,6 +345,7 @@ all_tests <- [
 	test_way_bridge_build_above_runway,
 	test_way_bridge_build_at_planar_double_slope,
 	test_way_bridge_build_stacked,
+	test_way_bridge_cross_double_ramps,
 	test_way_bridge_build_flat_ground_nw_se,
 	test_way_bridge_planner,
 	test_way_bridge_planner_max_length,

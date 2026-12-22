@@ -277,12 +277,42 @@ function test_way_bridge_build_stacked()
 	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), bridge_desc), null)
 	ASSERT_TRUE(tile_x(3, 3, 2).find_object(mo_bridge) != null)
 
-	// Cleanup is asymmetric: the lower bridge's delta-1 ramps trigger
-	// the auto-extension in bridge_builder_t::build_bridge (road stubs
-	// at (3,1,0)/(3,6,0)), the crossing's delta-2 ramps don't (see
-	// TODO.md → "build_bridge auto-extension misses delta-2 ramps").
-	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(2, 3, 0)), null)
+	// both bridges get a road stub behind each ramp, one or two levels high
 	local remover = command_x(tool_remove_way)
+	ASSERT_EQUAL(remover.work(pl, coord3d(1, 3, 0), coord3d(5, 3, 0), "" + wt_road), null)
+	ASSERT_EQUAL(remover.work(pl, coord3d(3, 1, 0), coord3d(3, 6, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// Which ways without double slopes may cross a bridge with two-level ramps:
+// those the bridge draws itself, not a tram track or an elevated way.
+function test_way_bridge_cross_double_ramps()
+{
+	local pl = player_x(0)
+	local remover = command_x(tool_remove_way)
+	local road_bridge = bridge_desc_x.get_available_bridges(wt_road)[0]
+	local too_steep = "Slope is too steep"
+
+	// a one-level bridge pushes the crossing one up to z=2
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 5, 0), road_bridge), null)
+
+	foreach (c in [
+		{ bridge = wt_road,     way = wt_road,     st = st_flat,     err = null },
+		{ bridge = wt_power,    way = wt_power,    st = st_flat,     err = null },
+		{ bridge = wt_road,     way = wt_rail,     st = st_tram,     err = too_steep },
+		{ bridge = wt_monorail, way = wt_monorail, st = st_elevated, err = too_steep },
+	]) {
+		local bridge = bridge_desc_x.get_available_bridges(c.bridge)[0]
+		local way = way_desc_x.get_available_ways(c.way, c.st)[0]
+		ASSERT_FALSE(way.has_double_slopes())
+
+		ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), bridge), null)
+		ASSERT_TRUE(tile_x(3, 3, 2).find_object(mo_bridge) != null)
+		ASSERT_EQUAL(command_x.build_way(pl, coord3d(1, 3, 0), coord3d(5, 3, 0), way, true), c.err)
+		ASSERT_EQUAL(remover.work(pl, coord3d(1, 3, 0), coord3d(5, 3, 0), "" + c.bridge), null)
+	}
+
 	ASSERT_EQUAL(remover.work(pl, coord3d(3, 1, 0), coord3d(3, 6, 0), "" + wt_road), null)
 	RESET_ALL_PLAYER_FUNDS()
 }

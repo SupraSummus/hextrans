@@ -108,22 +108,6 @@ listed in `sim-symbols.dat` and `files_large`.
 
 ## Terrain, water and ramps on the hex vertex grid (#378)
 
-### build_bridge auto-extension misses delta-2 ramps
-
-`bridge_builder_t::build_bridge` (`brueckenbauer.cc`) walks
-each endpoint after the bridge is built and, when the bridgehead's
-way ribi is single, runs a 2-tile `way_builder_t::calc_route` to
-lay a connecting road stub on the kartenboden behind the ramp.
-Under hex, delta-1 narrow ramps still get the stub but delta-2
-planar-double ramps don't — `test_way_bridge_build_stacked`'s
-asymmetric cleanup is the worked example.  Probable cause is that
-`way_builder_t::calc_route` doesn't admit a brueckenboden ramp
-tile with `weg_hang = *_double` as a valid start.  Next move is
-to either teach the planner to start on planar-double ramps, or
-short-circuit the auto-extension for those — a `way_builder` is
-overkill when one flat neighbour is the target, a direct
-`neuen_weg_bauen` would do.
-
 ### W×H×D hexagon world
 
 **Enlarging moves the old grid.**
