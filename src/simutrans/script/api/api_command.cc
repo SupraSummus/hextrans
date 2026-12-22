@@ -291,6 +291,9 @@ SQInteger param<call_tool_work>::push(HSQUIRRELVM vm, call_tool_work v)
 		uint32 callback_id = suspended_scripts_t::get_unique_key(tool);
 		tool->callback_id = callback_id;
 		err = welt->call_work_api(tool, player, v.twoclick ? v.end : v.start, suspended);
+		// work() clears shift and ctrl, but over the network it runs on a copy of
+		// the tool; the script's own keeps what set_flags() gave it either way
+		tool->flags = flags;
 
 		if (suspended  &&  !v.no_block) {
 			// register for wakeup
