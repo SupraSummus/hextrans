@@ -15,7 +15,7 @@
 
 
 // moving or transient things whose state is not part of the snapshot
-local rotate_skip_types = [ mo_pointer, mo_cloud ]
+local rotate_skip_types = [ mo_pointer, mo_cloud, mo_car, mo_city_car, mo_pedestrian ]
 
 
 // coord's _tostring prints the world position (see coord_to_string); the
@@ -79,7 +79,7 @@ function rotate_squares()
 }
 
 
-// Everything a script can see of the map, one line per square.
+// What a script can see of the map, one line per square, without what moves.
 function rotate_snapshot()
 {
 	local out = []
@@ -116,6 +116,13 @@ function rotate_snapshot()
 		}
 		out.append(line)
 	}
+	return out
+}
+
+
+function rotate_convoys()
+{
+	local out = []
 	foreach (cnv in world.get_convoy_list()) {
 		local line = "convoy " + cnv.get_name() + " at " + rotate_str(cnv.get_pos()) + " depot " + rotate_str(cnv.get_home_depot())
 		foreach (e in cnv.get_schedule().entries) {
@@ -157,6 +164,20 @@ function ASSERT_SNAPSHOT_EQUAL(act, exp)
 	foreach (i, line in exp) {
 		ASSERT_EQUAL(act[i], line)
 	}
+}
+
+
+// Turns the map; scripts must see the same world as before.
+function rotate_unseen(steps)
+{
+	local before = rotate_snapshot()
+	// The world steps on while a script reads the whole map, and convoys move.
+	// The time slice after sleep() is long enough to read them twice.
+	sleep()
+	local convoys = rotate_convoys()
+	ASSERT_TRUE(debug.rotate_map(steps))
+	ASSERT_SNAPSHOT_EQUAL(rotate_convoys(), convoys)
+	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
 }
 
 
@@ -231,34 +252,23 @@ function test_world_rotate_roundtrip()
 		sleep()
 	}
 
-	// a half turn and back leave the snapshot as it is
-	local before = rotate_snapshot()
-	ASSERT_TRUE(debug.rotate_map(3))
-	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
-	ASSERT_TRUE(debug.rotate_map(3))
-	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
+	rotate_unseen(3)
+	rotate_unseen(3)
 
 	// the game keeps running in the turned world
 	ASSERT_TRUE(debug.rotate_map(3))
 	rotate_wait_bus(pl)
-	local turned = rotate_snapshot()
-	ASSERT_TRUE(debug.rotate_map(3))
-	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), turned)
+	rotate_unseen(3)
 
-	// everything takes single steps: six of them, each leaving the
-	// snapshot as it is
-	before = rotate_snapshot()
+	// single steps, all the way round
 	for (local i = 0; i < 6; i++) {
-		ASSERT_TRUE(debug.rotate_map(1))
-		ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
+		rotate_unseen(1)
 	}
 
-	// and one step round
+	// and the game running one step round
 	ASSERT_TRUE(debug.rotate_map(1))
 	rotate_wait_bus(pl)
-	turned = rotate_snapshot()
-	ASSERT_TRUE(debug.rotate_map(5))
-	ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), turned)
+	rotate_unseen(5)
 
 	// clean up
 	cnv.destroy(pl)
