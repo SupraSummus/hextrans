@@ -228,6 +228,9 @@ private:
 	 * @param forbid if true forbids, if false allows the record
 	 */
 	void call_forbid_tool(forbidden_t *test, uint player_nr, bool forbid);
+
+	/// Empties the lists here, without telling the clients; scripts call clear_rules().
+	void delete_rules();
 	/// @}
 
 		// internal function, returns the idx of the first matching rule of 0xFFFFFF

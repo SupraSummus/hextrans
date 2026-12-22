@@ -38,6 +38,7 @@ NWC_CHECK        = 9
 NWC_SERVICE      = 11
 NWC_AUTH_PLAYER  = 12
 NWC_CHG_PLAYER   = 13
+NWC_SCENARIO_RULES = 15
 NWC_STEP         = 16
 
 _PACKET_NAMES = {
@@ -52,6 +53,7 @@ _PACKET_NAMES = {
     NWC_SERVICE: "NWC_SERVICE",
     NWC_AUTH_PLAYER: "NWC_AUTH_PLAYER",
     NWC_CHG_PLAYER: "NWC_CHG_PLAYER",
+    NWC_SCENARIO_RULES: "NWC_SCENARIO_RULES",
     NWC_STEP: "NWC_STEP",
 }
 
@@ -91,9 +93,11 @@ def _free_port() -> int:
 class Server:
     """Context manager spawning a headless server on a free port.
     Each instance gets its own temp userdir so concurrent runs don't
-    collide with each other or with a developer's ~/simutrans tree."""
+    collide with each other or with a developer's ~/simutrans tree.
+    `scenario` is the text of a script to run on the empty map."""
 
-    def __init__(self, port: int | None = None):
+    def __init__(self, port: int | None = None, scenario: str | None = None):
+        self.scenario = scenario
         self.port = port if port is not None else _free_port()
         self.proc: subprocess.Popen | None = None
         self.userdir: Path | None = None
@@ -116,9 +120,17 @@ class Server:
             "-objects", "pak",
             "-nomidi", "-nosound", "-mute",
             "-server", str(self.port),
-            "-load", "empty",
             "-debug", "2",
         ]
+        if self.scenario is None:
+            args += ["-load", "empty"]
+        else:
+            scenario_dir = self.userdir / "addons" / "pak" / "scenario" / "test"
+            scenario_dir.mkdir(parents=True)
+            shutil.copyfile(EMPTY_SAVE, scenario_dir / "empty.sve")
+            (scenario_dir / "scenario.nut").write_text(
+                'map.file = "empty.sve"\n' + self.scenario)
+            args += ["-addons", "-scenario", "test"]
         self.proc = subprocess.Popen(
             args, env=env,
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
