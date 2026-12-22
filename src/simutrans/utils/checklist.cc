@@ -18,17 +18,8 @@ checklist_t::checklist_t() :
 {
 }
 
-checklist_t::checklist_t(const uint32 &hash) :
-	hash(hash),
-	random_seed(0),
-	halt_entry(0),
-	line_entry(0),
-	convoy_entry(0)
-{
-}
-
-checklist_t::checklist_t(uint32 _random_seed, uint16 _halt_entry, uint16 _line_entry, uint16 _convoy_entry) :
-	hash(0),
+checklist_t::checklist_t(uint32 _random_seed, uint16 _halt_entry, uint16 _line_entry, uint16 _convoy_entry, uint32 _hash) :
+	hash(_hash),
 	random_seed(_random_seed),
 	halt_entry(_halt_entry),
 	line_entry(_line_entry),
