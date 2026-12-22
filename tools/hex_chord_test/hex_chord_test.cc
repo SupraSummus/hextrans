@@ -301,6 +301,22 @@ static void test_left()
 }
 
 
+// Vehicle lengths are sixteenths of a tile edge, tiles are not whole
+// numbers of them.  The number of tiles and the length on them agree, so a
+// convoi loads completely on exactly the tiles it is said to need.
+static void test_carunits()
+{
+	CHECK(std::fabs(STEPS_PER_TILE_EDGE * std::sqrt(3.0) - VEHICLE_STEPS_PER_TILE) < 1.0, "tile edge of %d steps", STEPS_PER_TILE_EDGE);
+	CHECK(carunits_to_steps(CARUNITS_PER_TILE_EDGE) == STEPS_PER_TILE_EDGE, "sixteen carunits make no edge");
+	for (unsigned tiles = 1; tiles <= 24; tiles++) {
+		const unsigned fits = tiles_to_carunits(tiles);
+		CHECK(carunits_to_steps(fits) <= tiles * VEHICLE_STEPS_PER_TILE, "%u carunits stick out of %u tiles", fits, tiles);
+		CHECK(carunits_to_tiles(fits) == tiles, "%u carunits need %u tiles, not %u", fits, carunits_to_tiles(fits), tiles);
+		CHECK(carunits_to_tiles(fits + 1) == tiles + 1, "%u carunits need %u tiles, not %u", fits + 1, carunits_to_tiles(fits + 1), tiles + 1);
+	}
+}
+
+
 int main()
 {
 	test_chord_ends();
@@ -309,6 +325,7 @@ int main()
 	test_degenerate();
 	test_inverse_and_rotation();
 	test_left();
+	test_carunits();
 	if (failures) {
 		std::printf("hex_chord_test: %d failure(s)\n", failures);
 		return EXIT_FAILURE;

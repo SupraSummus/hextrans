@@ -23,10 +23,9 @@
  *      -- OBJECT_OFFSET_STEPS, located in simconst.h
  *      -- important to the internal rendering engine
  *      -- used for locating images such as trees within a tile
- *      -- same value as carunits, but conceptually different....
- * 3 -- "carunits" or vehicle length units -- same as old steps per tile
+ * 3 -- "carunits" or vehicle length units -- 16 per tile edge
  *      -- Length of trains & other vehicles (as specified in paks)
- *      -- is measured in this unit.  Currently this is very hard to alter.
+ *      -- is measured in this unit.
  * 4 -- vehicle steps
  *      -- trains can be on one of 2^8 = 256 locations along a tile horizontally (not
  *         diagonally).
@@ -89,16 +88,44 @@
 #define YARDS_PER_TILE_SHIFT (VEHICLE_STEPS_PER_TILE_SHIFT + YARDS_PER_VEHICLE_STEP_SHIFT)
 
 /**
- * Distance units: "carunits" per tile
- * Forced by history of pak files to 16
+ * Distance units: vehicle steps along a tile edge.
+ * A tile is sqrt(3) edges from the middle of one side to that of the
+ * opposite one: VEHICLE_STEPS_PER_TILE / sqrt(3).
  */
-#define CARUNITS_PER_TILE (16)
+#define STEPS_PER_TILE_EDGE (148)
 
 /**
- * Distance units: steps per carunit
- * Derived from the above two....
+ * Distance units: "carunits", in which vehicles give their length.
+ * Sixteen make a tile edge, the unit all art is drawn to, so a vehicle keeps
+ * its proportions; a tile is no whole number of them.
+ * Compare lengths and tiles through the functions below only.
  */
-#define VEHICLE_STEPS_PER_CARUNIT (VEHICLE_STEPS_PER_TILE/CARUNITS_PER_TILE)
+#define CARUNITS_PER_TILE_EDGE (16)
+
+/// Length of a vehicle which gives none.
+#define DEFAULT_CARUNITS (8)
+
+/// The front of a vehicle is drawn this far ahead of its position.
+#define VEHICLE_FRONT_CARUNITS (4)
+
+/// @returns @p carunits in vehicle steps, to the nearest.  Convert the length
+/// of a whole row of vehicles, not each of them, or the errors add up.
+constexpr unsigned int carunits_to_steps(unsigned int carunits)
+{
+	return (carunits*STEPS_PER_TILE_EDGE + CARUNITS_PER_TILE_EDGE/2) / CARUNITS_PER_TILE_EDGE;
+}
+
+/// @returns the length that fits on @p tiles tiles in a row
+constexpr unsigned int tiles_to_carunits(unsigned int tiles)
+{
+	return tiles*VEHICLE_STEPS_PER_TILE*CARUNITS_PER_TILE_EDGE / STEPS_PER_TILE_EDGE;
+}
+
+/// @returns the least number of tiles in a row on which @p carunits fit
+constexpr unsigned int carunits_to_tiles(unsigned int carunits)
+{
+	return (carunits*STEPS_PER_TILE_EDGE + VEHICLE_STEPS_PER_TILE*CARUNITS_PER_TILE_EDGE - 1) / (VEHICLE_STEPS_PER_TILE*CARUNITS_PER_TILE_EDGE);
+}
 
 /**
  * "Unlimited" speed depends on size of "speed" unit (sint32)

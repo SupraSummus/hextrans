@@ -875,7 +875,7 @@ bool private_car_t::can_overtake( overtaker_t *other_overtaker, sint32 other_spe
 
 		const ribi_t::ribi direction = get_direction() & str->get_ribi();
 		koord3d check_pos = get_pos()+koord((ribi_t::ribi)(str->get_ribi()&direction));
-		for(  int tiles=1+(steps_other-1)/(CARUNITS_PER_TILE*VEHICLE_STEPS_PER_CARUNIT);  tiles>=0;  tiles--  ) {
+		for(  int tiles=1+(steps_other-1)/VEHICLE_STEPS_PER_TILE;  tiles>=0;  tiles--  ) {
 			grund_t *gr = welt->lookup(check_pos);
 			if(  gr==NULL  ) {
 				return false;
@@ -909,7 +909,7 @@ bool private_car_t::can_overtake( overtaker_t *other_overtaker, sint32 other_spe
 			}
 			check_pos += koord(direction);
 		}
-		set_tiles_overtaking( 3+(steps_other-1)/(CARUNITS_PER_TILE*VEHICLE_STEPS_PER_CARUNIT) );
+		set_tiles_overtaking( 3+(steps_other-1)/VEHICLE_STEPS_PER_TILE );
 		return true;
 	}
 

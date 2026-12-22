@@ -71,7 +71,7 @@ private:
 
 	uint16 gear = 64;       // engine gear (power multiplier), 64=100
 
-	uint8  len = CARUNITS_PER_TILE/2;  // length (=8 is half a tile, the old default)
+	uint8  len = DEFAULT_CARUNITS;  // length in sixteenths of a tile edge
 	sint8  sound = -1;
 
 	uint8  leader_count  = 0; // all defined leading vehicles
@@ -245,10 +245,9 @@ public:
 	uint8 get_engine_type() const { return engine_type; }
 
 	/**
-	 * @return the vehicles length in 1/8 of the normal len
+	 * @return the length of the vehicle in sixteenths of a tile edge
 	*/
 	uint8 get_length() const { return len; }
-	uint32 get_length_in_steps() const { return get_length() * VEHICLE_STEPS_PER_CARUNIT; }
 
 	void calc_checksum(checksum_t *chk) const;
 };

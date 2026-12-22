@@ -599,8 +599,9 @@ void vehicle_t::hop(grund_t* gr)
 	}
 
 	if(  leading  ) {
-		if(  check_for_finish  &&  (direction==ribi_t::north  ||  direction==ribi_t::northwest)  ) {
-			steps_next = (steps_next/2)+1;
+		if(  check_for_finish  ) {
+			// stop with the front at the edge of the tile
+			steps_next -= carunits_to_steps(VEHICLE_FRONT_CARUNITS);
 		}
 		cnv->add_running_cost( weg );
 		cnv->must_recalc_data_front();

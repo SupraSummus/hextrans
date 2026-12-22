@@ -56,6 +56,7 @@ function vehicle_bent_road(i, turn)
 // Drive a bus from the depot at one end of the road to the stop at the other end and
 // return how many script steps it needed to cross each tile in between, as an array
 // indexed by tile on the road (0 is the depot, which has no entry of its own).
+// The last one is the tile of the stop, where the bus halts and turns back.
 // The first tile is left out: how long the bus needs to leave the depot varies.
 // A second stop next to the depot gives the bus a schedule of two entries; it drives
 // through it on the way to the first one.
@@ -102,8 +103,8 @@ function vehicle_cross_times(road)
 			last_x = pos.x
 			last_y = pos.y
 		}
-		if (pos.x == to.x  &&  pos.y == to.y) {
-			break
+		if (seen.len() == len + 2) {
+			break // and is on its way back
 		}
 	}
 
@@ -120,7 +121,7 @@ function vehicle_cross_times(road)
 	}
 	RESET_ALL_PLAYER_FUNDS()
 
-	if (seen.len() != len + 1) {
+	if (seen.len() != len + 2) {
 		throw road.name + " road: bus reached " + (seen.len() - 1) + " of " + len + " tiles"
 	}
 
@@ -144,7 +145,8 @@ function vehicle_times_str(times)
 
 // All 6 neighbours of a tile are the same distance away, so a bus needs as long to
 // cross a tile whichever of the 6 edges it leaves by: a road along the NE-SW axis
-// takes as long as one along N-S or NW-SE.  The times are compared tile by tile; at
+// takes as long as one along N-S or NW-SE.  It also halts at the same place of the
+// last tile and turns back there alike.  The times are compared tile by tile; at
 // the same speed they come out identical, the margin only covers a different
 // phase of the sync steps.
 function test_vehicle_tile_length_all_hex_directions()

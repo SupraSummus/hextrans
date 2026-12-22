@@ -233,7 +233,7 @@ void depot_frame_t::init(depot_t *dep)
 	cont_convoi.add_component(&convoi);
 	convoi.set_max_rows(1);
 
-	sb_convoi_length.set_base( depot->get_max_convoi_length() * CARUNITS_PER_TILE / 2 - 1);
+	sb_convoi_length.set_base( depot->get_max_convoi_length() * DEFAULT_CARUNITS - 1);
 	convoi_length_ok_sb = 0;
 	convoi_length_slower_sb = 0;
 	convoi_length_too_slow_sb = 0;
@@ -970,8 +970,8 @@ void depot_frame_t::update_data()
 				min_kmh =   speed_to_kmh(convoi_t::calc_max_speed(total_power, total_max_weight,   cnv->get_min_top_speed()));
 			}
 
-			const sint32 convoi_length = (cnv->get_vehicle_count()) * CARUNITS_PER_TILE / 2 - 1;
-			convoi_tile_length_sb = convoi_length + (cnv->get_tile_length() * CARUNITS_PER_TILE - cnv->get_length());
+			const sint32 convoi_length = cnv->get_vehicle_count() * DEFAULT_CARUNITS - 1;
+			convoi_tile_length_sb = convoi_length + (tiles_to_carunits(cnv->get_tile_length()) - cnv->get_length());
 
 			cbuffer_t& txt_convoi_count = labels[LB_CNV_COUNT]->buf();
 			if(  cnv->get_vehicle_count()>1  ) {

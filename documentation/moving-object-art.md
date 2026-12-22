@@ -37,10 +37,12 @@ in the projection of `display/hex_proj.h`.
   `LANE_OFFSET_STEPS` to the right or left as the map drives,
   and a pedestrian to a sidewalk,
   its `offset` in from the side of a road as wide as the tile's edge.
-- **Along the way** its front is a quarter of a tile
-  ahead of the middle of the tile, whatever its length.
-  `length` counts sixteenths of the distance between two tile centres,
-  so the default 8 is centred,
+- **Along the way** its front is a quarter of a tile edge
+  ahead of the middle of the tile, whatever its length
+  (`VEHICLE_FRONT_CARUNITS`).
+  `length` counts sixteenths of a tile edge,
+  the unit of everything drawn, so a vehicle keeps its proportions.
+  The default 8 is centred,
   and a convoy, whose vehicles follow each other
   by the length of the one in front, closes up without gaps.
 - **Height** 0 is the surface of the way, or the water.

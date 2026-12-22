@@ -288,19 +288,12 @@ void convoi_t::reserve_route()
 	}
 }
 
-/**
- * Sets route_index of all vehicles to startindex.
- * Puts all vehicles on tile at this position in the route.
- * Convoy stills needs to be pushed that the convoy is right on track.
- * @returns length of convoy minus last vehicle
- */
-uint32 convoi_t::move_to(route_t::index_t const start_index)
+bool convoi_t::line_up(route_t::index_t const start_index)
 {
 	steps_driven = -1;
 	koord3d k = route.at(start_index);
 	grund_t* gr = welt->lookup(k);
 
-	uint32 train_length = 0;
 	for (unsigned i = 0; i != vehicle_count; ++i) {
 		vehicle_t& v = *fahr[i];
 
@@ -318,12 +311,31 @@ uint32 convoi_t::move_to(route_t::index_t const start_index)
 		if (gr) {
 			v.enter_tile(gr);
 		}
-
-		if (i != vehicle_count - 1U) {
-			train_length += v.get_desc()->get_length();
-		}
 	}
-	return train_length;
+
+	// All stand at the edge the route enters the tile by.  Now pull them
+	// forward until the rear end of the last one is there.
+	const uint32 total = get_length();
+	uint32 to_front = 0; // from the front of the convoi to that of the vehicle
+	uint32 missing = 0;  // steps the convoi stays back, as its route ends before
+	fahr[0]->set_leading(fahr[0]->get_waytype()==air_wt); // switches off signal checks ...
+	for(  unsigned i=0;  i<vehicle_count;  i++  ) {
+		vehicle_t* v = fahr[i];
+		const uint32 ahead = to_front + VEHICLE_FRONT_CARUNITS;
+		// a last vehicle shorter than its front reaches ahead stays at the edge
+		const uint32 steps = total > ahead ? carunits_to_steps(total - ahead) : 0;
+		if(  steps > missing  ) {
+			v->set_smoke_enabled(false);
+			const uint32 driven = v->do_drive( (steps - missing) << YARDS_PER_VEHICLE_STEP_SHIFT ) >> YARDS_PER_VEHICLE_STEP_SHIFT;
+			v->set_smoke_enabled(true);
+			if(  i==0  ) {
+				missing = steps - driven;
+			}
+		}
+		to_front += v->get_desc()->get_length();
+	}
+	fahr[0]->set_leading(true);
+	return missing == 0;
 }
 
 
@@ -383,7 +395,9 @@ DBG_MESSAGE("convoi_t::finish_rd()","state=%s, next_stop_index=%d", state_names[
 		}
 		else {
 			// test also for realignment
-			sint16 step_pos = 0;
+			// where the front of the convoi is, and how far behind it a vehicle belongs
+			sint32 step_pos = 0;
+			uint32 to_front = 0;
 			koord3d drive_pos;
 			for( uint8 i=0;  i<vehicle_count;  i++ ) {
 				vehicle_t* v = fahr[i];
@@ -413,14 +427,14 @@ DBG_MESSAGE("convoi_t::finish_rd()","state=%s, next_stop_index=%d", state_names[
 							}
 							step_pos += v->get_steps_next() + 1;
 						}
-						dbg->message("convoi_t::finish_rd()", "v: pos(%s) steps(%d) len=%d ribi=%d prev (%s) step(%d)", v->get_pos().get_str(), v->get_steps(), v->get_desc()->get_length()*16, v->get_direction(),  drive_pos.get_2d().get_str(), step_pos);
-						if(  abs( v->get_steps() - step_pos )>15  ) {
+						dbg->message("convoi_t::finish_rd()", "v: pos(%s) steps(%d) len=%d ribi=%d prev (%s) step(%d)", v->get_pos().get_str(), v->get_steps(), v->get_desc()->get_length(), v->get_direction(),  drive_pos.get_2d().get_str(), step_pos - (sint32)carunits_to_steps(to_front));
+						if(  abs( v->get_steps() - (step_pos - (sint32)carunits_to_steps(to_front)) )>15  ) {
 							// not where it should be => realign
 							realign_position = true;
 							dbg->warning( "convoi_t::finish_rd()", "convoi (%s) is broken => realign", get_name() );
 						}
 					}
-					step_pos -= v->get_desc()->get_length_in_steps();
+					to_front += v->get_desc()->get_length();
 					drive_pos = v->get_pos();
 				}
 			}
@@ -482,27 +496,17 @@ DBG_MESSAGE("convoi_t::finish_rd()","next_stop_index=%d", next_stop_index );
 				start_index = 0;
 			}
 
-			uint32 train_length = move_to(start_index) + 1;
-			const koord3d last_start = fahr[0]->get_pos();
+			const koord3d last_start = route.at(start_index);
+			line_up(start_index);
 
-			// now advance all convoi until it is completely on the track
-			fahr[0]->set_leading(false); // switches off signal checks ...
+			// eventually reserve this again
 			for(unsigned i=0; i<vehicle_count; i++) {
-				vehicle_t* v = fahr[i];
-
-				v->set_smoke_enabled(false);
-				fahr[i]->do_drive( (VEHICLE_STEPS_PER_CARUNIT*train_length)<<YARDS_PER_VEHICLE_STEP_SHIFT );
-				train_length -= v->get_desc()->get_length();
-				v->set_smoke_enabled(true);
-
-				// eventually reserve this again
-				grund_t *gr=welt->lookup(v->get_pos());
+				grund_t *gr=welt->lookup(fahr[i]->get_pos());
 				// airplanes may have no ground ...
 				if (schiene_t* const sch0 = obj_cast<schiene_t>(gr->get_weg(fahr[i]->get_waytype()))) {
 					sch0->reserve(self, fahr[i]->get_route_index());
 				}
 			}
-			fahr[0]->set_leading(true);
 			if(  state != INITIAL  &&  state != EDIT_SCHEDULE  &&  fahr[0]->get_pos() != last_start  ) {
 				state = WAITING_FOR_CLEARANCE;
 			}
@@ -864,12 +868,12 @@ sint32 convoi_t::calc_max_speed(uint64 total_power, uint64 total_weight, sint32 
 }
 
 
-int convoi_t::get_vehicle_at_length(uint16 length)
+int convoi_t::get_vehicle_at_steps(uint16 steps)
 {
-	int current_length = 0;
+	uint32 current_length = 0;
 	for( int i=0;  i<vehicle_count;  i++  ) {
 		current_length += fahr[i]->get_desc()->get_length();
-		if(length<current_length) {
+		if(steps<carunits_to_steps(current_length)) {
 			return i;
 		}
 	}
@@ -919,7 +923,7 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 					if(  sp_hat>0  ) {
 						steps_driven++;
 					}
-					int v_nr = get_vehicle_at_length(steps_driven>>4);
+					int v_nr = get_vehicle_at_steps(steps_driven);
 					// stop when depot reached
 					if (state==INITIAL) {
 						return SYNC_REMOVE;
@@ -1939,8 +1943,8 @@ bool convoi_t::can_go_alte_richtung()
 	}
 
 	// now get the actual length and the tile length
-	uint16 convoi_length = 15;
-	uint16 tile_length = 24;
+	uint32 convoi_length = 0; // from the front vehicle to the last one
+	uint32 tile_steps = VEHICLE_STEPS_PER_TILE/2; // some tolerance
 	unsigned i; // for visual C++
 	const vehicle_t* pred = NULL;
 	for(i=0; i<vehicle_count; i++) {
@@ -1970,14 +1974,14 @@ bool convoi_t::can_go_alte_richtung()
 		}
 
 		if(  pred  &&  pred->get_pos()!=v->get_pos()  ) {
-			tile_length += (vehicle_base_t::get_tile_steps(welt->lookup(pred->get_pos())->get_weg_ribi_unmasked(pred->get_waytype())) / VEHICLE_STEPS_PER_CARUNIT)*koord_distance(pred->get_pos(),v->get_pos());
+			tile_steps += vehicle_base_t::get_tile_steps(welt->lookup(pred->get_pos())->get_weg_ribi_unmasked(pred->get_waytype()))*koord_distance(pred->get_pos(),v->get_pos());
 		}
 
 		pred = v;
 	}
 	// check if convoi is way too short (even for diagonal tracks)
-	tile_length += vehicle_base_t::get_tile_steps(welt->lookup(fahr[vehicle_count-1]->get_pos())->get_weg_ribi_unmasked(fahr[vehicle_count-1]->get_waytype())) / VEHICLE_STEPS_PER_CARUNIT;
-	if(  convoi_length>tile_length  ) {
+	tile_steps += vehicle_base_t::get_tile_steps(welt->lookup(fahr[vehicle_count-1]->get_pos())->get_weg_ribi_unmasked(fahr[vehicle_count-1]->get_waytype()));
+	if(  carunits_to_steps(convoi_length)>tile_steps  ) {
 		dbg->warning("convoi_t::go_alte_richtung()","convoy too short (id %i) => fixing!",self.get_id());
 		akt_speed = 8;
 		return false;
@@ -2113,49 +2117,7 @@ void convoi_t::vorfahren()
 		if(  steps_driven>0  ||  !can_go_alte_richtung()  ) {
 
 			// start route from the beginning at index 0, place everything on start
-			uint32 train_length = move_to(0);
-
-			// move one train length to the start position ...
-			// in north/west direction, we leave the vehicle away to start as much back as possible
-			ribi_t::ribi neue_richtung = fahr[0]->get_direction();
-			if(neue_richtung==ribi_t::south  ||  neue_richtung==ribi_t::southeast) {
-				// drive the convoi to the same position, but do not hop into next tile!
-				if(  train_length%16==0  ) {
-					// any space we need => just add
-					train_length += fahr[vehicle_count-1]->get_desc()->get_length();
-				}
-				else {
-					// limit train to front of tile
-					train_length += min( (train_length%CARUNITS_PER_TILE)-1, fahr[vehicle_count-1]->get_desc()->get_length() );
-				}
-			}
-			else {
-				train_length += 1;
-			}
-			train_length = max(1,train_length);
-
-			// now advance all convoi until it is completely on the track
-			fahr[0]->set_leading(fahr[0]->get_waytype()==air_wt); // switches off signal checks ...
-			uint32 dist = (VEHICLE_STEPS_PER_CARUNIT*train_length) << YARDS_PER_VEHICLE_STEP_SHIFT;
-			for(unsigned i=0; i<vehicle_count; i++) {
-				vehicle_t* v = fahr[i];
-
-				v->set_smoke_enabled(false);
-				uint32 const driven = fahr[i]->do_drive( dist );
-				if (i==0  &&  driven < dist) {
-					// we are already at our destination
-					at_dest = true;
-				}
-				// this gives the length in carunits, 1/CARUNITS_PER_TILE of a full tile => all cars closely coupled!
-				v->set_smoke_enabled(true);
-
-				uint32 const vlen = (VEHICLE_STEPS_PER_CARUNIT*v->get_desc()->get_length()) << YARDS_PER_VEHICLE_STEP_SHIFT;
-				if (vlen > dist) {
-					break;
-				}
-				dist = driven - vlen;
-			}
-			fahr[0]->set_leading(true);
+			at_dest = !line_up(0);
 		}
 		if (!at_dest) {
 			state = CAN_START;
@@ -2945,13 +2907,10 @@ void convoi_t::hat_gehalten(halthandle_t halt)
 		// harbour and river stop load any size
 		vehicles_loading = vehicle_count;
 	}
-	else if (vehicle_count == 1 && CARUNITS_PER_TILE >= fahr[0]->get_desc()->get_length()) {
-		vehicles_loading = 1;
-		// one vehicle, which fits into one tile
-	}
 	else {
-		// difference between actual station length and vehicle lenghts
-		sint16 station_length = -fahr[vehicles_loading]->get_desc()->get_length();
+		// length of the convoi up to the first vehicle that does not fit yet
+		uint32 length = fahr[0]->get_desc()->get_length();
+		uint32 station_tiles = 0;
 		// iterate through tiles in straight line and look for station
 		koord zv = koord(ribi_t::backward(fahr[0]->get_direction()));
 		koord3d pos = fahr[0]->get_pos();
@@ -2960,12 +2919,12 @@ void convoi_t::hat_gehalten(halthandle_t halt)
 		pos.z += gr->get_weg_yoff() / TILE_HEIGHT_STEP;
 		do {
 			// advance one station tile
-			station_length += CARUNITS_PER_TILE;
+			station_tiles++;
 
-			while (station_length >= 0) {
+			while (length <= tiles_to_carunits(station_tiles)) {
 				vehicles_loading++;
 				if (vehicles_loading < vehicle_count) {
-					station_length -= fahr[vehicles_loading]->get_desc()->get_length();
+					length += fahr[vehicles_loading]->get_desc()->get_length();
 				}
 				else {
 					// all vehicles fit into station
@@ -3696,20 +3655,7 @@ PIXVAL convoi_t::get_status_color() const
 // returns station tiles needed for this convoi
 uint16 convoi_t::get_tile_length() const
 {
-	uint16 carunits=0;
-	for(uint8 i=0;  i<vehicle_count-1;  i++) {
-		carunits += fahr[i]->get_desc()->get_length();
-	}
-	// the last vehicle counts differently in stations and for reserving track
-	// (1) add 8 = 127/256 tile to account for the driving in stations in north/west direction
-	//     see at the end of vehicle_t::hop()
-//	carunits += max(CARUNITS_PER_TILE/2, fahr[vehicle_count-1]->get_desc()->get_length());
-	// (2) for length of convoi for loading in stations the length of the last vehicle matters
-	//     see convoi_t::hat_gehalten
-	carunits += fahr[vehicle_count-1]->get_desc()->get_length();
-
-	uint16 tiles = (carunits + CARUNITS_PER_TILE - 1) / CARUNITS_PER_TILE;
-	return tiles;
+	return carunits_to_tiles(get_length());
 }
 
 
@@ -3767,7 +3713,7 @@ bool convoi_t::can_overtake(overtaker_t *other_overtaker, sint32 other_speed, si
 		}
 
 		route_t::index_t idx = fahr[0]->get_route_index();
-		const sint32 tiles = other_speed == 0 ? 2 : (steps_other-1)/(CARUNITS_PER_TILE*VEHICLE_STEPS_PER_CARUNIT) + get_tile_length() + 1;
+		const sint32 tiles = other_speed == 0 ? 2 : (steps_other-1)/VEHICLE_STEPS_PER_TILE + get_tile_length() + 1;
 		if(  tiles > 0  &&  idx+(uint32)tiles >= route.get_count()  ) {
 			// needs more space than there
 			return false;

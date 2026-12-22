@@ -333,13 +333,10 @@ obj_desc_t *vehicle_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 		desc->retire_date = (desc->retire_date/16)*12 + (desc->retire_date%16);
 	}
 
-	// before the length was always 1/8 (=half a tile)
+	// before the length was always the same
 	if(version<7) {
-		desc->len = CARUNITS_PER_TILE/2;
+		desc->len = DEFAULT_CARUNITS;
 	}
-
-	// adjust length for different offset step sizes (which may arise in future)
-	desc->len *= OBJECT_OFFSET_STEPS/CARUNITS_PER_TILE;
 
 	// before version 8 vehicles could only have one freight image in each direction
 	if(version<8) {

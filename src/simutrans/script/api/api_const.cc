@@ -281,8 +281,9 @@ void export_global_constants(HSQUIRRELVM vm)
 	 * Internal units.
 	 */
 	begin_enum("units");
-	/// The length of one side of a tile in car units. @see vehicle_desc_x::get_length
-	enum_slot(vm, "CARUNITS_PER_TILE", (uint32)CARUNITS_PER_TILE);
+	/// The car units that fit on a tile, rounded down: vehicles whose lengths add up to n times this fit on n tiles.
+	/// Sixteen make a tile edge. @see vehicle_desc_x::get_length, convoy_x::get_tile_length
+	enum_slot(vm, "CARUNITS_PER_TILE", (uint32)tiles_to_carunits(1));
 
 	end_enum();
 

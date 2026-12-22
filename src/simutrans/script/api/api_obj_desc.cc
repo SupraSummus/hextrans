@@ -467,9 +467,9 @@ void export_goods_desc(HSQUIRRELVM vm)
 	 */
 	register_method(vm, &vehicle_desc_t::get_weight, "get_weight"); // in kg
 	/**
-	 * @returns lengths in @ref units::CARUNITS_PER_TILE
+	 * @returns length in sixteenths of a tile edge, @ref units::CARUNITS_PER_TILE fit on a tile
 	 */
-	register_method(vm, &vehicle_desc_t::get_length, "get_length"); // in CAR_UNITS_PER_TILE
+	register_method(vm, &vehicle_desc_t::get_length, "get_length");
 	/**
 	 * Checks if the coupling of @p first and @p second is possible in this order.
 	 * @param first
