@@ -192,35 +192,6 @@ Next move: fill them with groundwater after generation,
 and check in `tools/save_roundtrip_test.py`
 that six steps give the same save.
 
-## Renderer port: per-tile detail and moving objects on the hex lattice (#371)
-
-### Pavement beside an arctic tile
-
-Below the snowline, bare ground fades to white
-at the corners it shares with a tile of arctic climate.
-Pavement does not, so its grey ends in a hard edge there.
-Next move: in `grund_t::display_boden`,
-draw the arctic corners with the snow (`get_under_snow`)
-instead of with the climates, which pavement skips.
-
-### Depth-clip plane spec sits partially used
-
-`hex_way_axis_t` + the "Depth-clip plane spec" docstring in
-`display/hex_proj.h` define the per-axis vertical plane that splits
-multi-layer way assets into Back / Front layers under hex projection;
-pak-side mirror is in `hextrans-pak128/tools/threed/hex_synth.py`
-(`HEX_DEPTH_CLIP_NORMAL`, `front_back_split`).
-The bridge .dat contract
-(`bridge_writer.cc::write_bridge_images`, `bridge_desc_t::img_t`)
-keys segments and pillars by the 3 axes (`s_n`, `sw_ne`, `se_nw`)
-and starts / ramps by the 6 hex edges, so the consumer side exists.
-`rail_060_bridge_hex` now ships all 3 axes plus ramp / start cells
-(pakset `93640ce`, `b01675d`),
-so the NE-SW rule has a real bake to check against.
-Re-evaluate the south-is-Front rule and the +x tie-break for N-S
-against those NE-SW / NW-SE cells;
-the rule was sketched against pak128's NS bridge convention only.
-
 ## Playability: what a player meets on the hex map, outside the geometry port (#449)
 
 ### Relief legibility

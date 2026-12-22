@@ -46,6 +46,11 @@ public:
 	 * Numbering of all image pieces, see get_ribi.  Each has a
 	 * single-height (`...`) and a double-height (`...2`) variant; the
 	 * latter is optional.
+	 *
+	 * The background is drawn before the vehicles on the tile, the
+	 * foreground after them: it holds what is nearer the camera than a
+	 * vehicle, beside it or over it (`Emit` in the pakset's
+	 * tools/threed/bridge.py).
 	 */
 	enum img_t {
 		NS_Segment, NE_SW_Segment, NW_SE_Segment,
