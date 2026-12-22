@@ -584,13 +584,13 @@ void main_view_t::display(bool force_dirty)
 	if( zeiger  &&  zeiger->get_pos() != koord3d::invalid ) {
 		bool dirty = zeiger->get_flag(obj_t::dirty);
 
-		scr_coord background_pos = viewport->get_screen_coord(zeiger->get_pos());
 		scr_coord pointer_pos = zeiger->get_screen_pos();
 
 		// mark the cursor position for all tools (except lower/raise)
 		if(zeiger->get_yoff()==Z_PLAN) {
 			grund_t *gr = welt->lookup( zeiger->get_pos() );
 			if(gr && gr->is_visible()) {
+				const scr_coord background_pos = viewport->get_screen_coord( koord3d( gr->get_pos().get_2d(), gr->get_disp_shown_height() ) );
 				const FLAGGED_PIXVAL transparent = TRANSPARENT25_FLAG|OUTLINE_FLAG| env_t::cursor_overlay_color;
 				if(  gr->get_image()==IMG_EMPTY  ) {
 					if(  gr->hat_wege()  ) {
