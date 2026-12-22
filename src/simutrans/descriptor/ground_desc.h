@@ -61,6 +61,9 @@ private:
 
 	static image_id image_offset;
 
+	/// @p image, under snow where @p gr is.
+	static image_id get_weathered(image_id image, const grund_t *gr);
+
 public:
 	static uint16 water_animation_stages;
 	static sint16 water_depth_levels;
@@ -72,7 +75,7 @@ public:
 	static const ground_desc_t *fences;
 	static const ground_desc_t *marker;
 	static const ground_desc_t *borders;
-	static const ground_desc_t *sidewalk; // city-road pavement, only its flat cell is used
+	static const ground_desc_t *sidewalk; // city-road pavement, flat cells only: bare, and optionally under snow
 	static const ground_desc_t *way_ground;  ///< per-(axis, slope) ground lightmap for tiles carrying a way; replaces the natural-ground lookup for those tiles. Optional.
 	static const ground_desc_t *sea;     // different water depth
 	static const ground_desc_t *outside;
@@ -125,10 +128,15 @@ public:
 
 	static image_id get_water_tile(slope_t::type slope, int stage);
 	static image_id get_climate_tile(climate cl, uint16 shape);
-	static image_id get_snow_tile(uint16 shape);
-	/// City-road pavement, also a building's footpath and a tunnel's floor.
+	/// Pavement without snow, for a tunnel's floor and a building's footpath.
 	/// IMG_EMPTY where the pakset has none.
 	static image_id get_sidewalk_tile(uint16 shape);
+	/// The city-road pavement @p gr shows, under snow where @p gr is.
+	static image_id get_sidewalk_tile(const grund_t *gr);
+
+	/// The ground or pavement @p image, in the same shape under snow.
+	/// IMG_EMPTY for any other image.
+	static image_id get_under_snow(image_id image);
 
 	static image_id get_beach_tile(slope_t::type slope, uint8 corners);
 	static image_id get_alpha_tile(slope_t::type slope, uint8 corners);
