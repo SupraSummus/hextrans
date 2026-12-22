@@ -611,18 +611,20 @@ public:
 	/// @p dir: one step that way from one of its tiles.
 	bool is_ahead(koord d, koord dir) const { return contains(d - dir)  &&  !contains(d); }
 
-	/// Hex distance from offset @p d to the nearest tile.
-	uint32 distance(koord d) const
+	/// The offset of the tile nearest to offset @p d.
+	koord nearest(koord d) const
 	{
-		uint32 best = 0xFFFFFFFFu;
+		koord best = at(first());
 		for (koord c : *this) {
-			const uint32 dc = koord_distance(d, c);
-			if (dc < best) {
-				best = dc;
+			if (koord_distance(d, c) < koord_distance(d, best)) {
+				best = c;
 			}
 		}
 		return best;
 	}
+
+	/// Hex distance from offset @p d to the nearest tile.
+	uint32 distance(koord d) const { return koord_distance(d, nearest(d)); }
 
 	/// The axial bounding rectangle: lowest and highest q and r of a tile.
 	koord min_offset() const

@@ -632,20 +632,6 @@ Next move: `-ai_policy SLOT=FILE` per player,
 so that soaks with several goods AIs on one map
 fit policies that compete for the same suppliers.
 
-## Square-grid residue: code that still reasons in 4 of 6 directions (#297)
-
-### Factory smoke for only four layouts
-
-`factory_desc_t` holds `smoketile` and `smokeoffset` for four layouts,
-and `factory_writer.cc` reads no more from a .dat,
-so a factory with six layouts smokes in layouts 4 and 5
-from the tile of layout 0 or 1.
-`smoke_desc_t`, for a factory with a single `smoketile`,
-turns it by quarters.
-Next move:
-six entries in the descriptor and the writer, with a new factory node version,
-and the single tile placed in each layout's own images.
-
 ## Robustness: fuzzing, sanitizers and network hardening (outside the port) (#380)
 
 ### Pak reader child-count expectations are implicit

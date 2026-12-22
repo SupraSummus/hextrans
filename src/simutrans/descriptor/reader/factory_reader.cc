@@ -267,8 +267,9 @@ obj_desc_t *factory_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 
 	typedef factory_desc_t::site_t site_t;
 
-	if(version == 6) {
-		// Versioned node, version 6 with explicit electricity producer information
+	if(version == 6  ||  version == 7) {
+		// Versioned node, version 6 with explicit electricity producer information,
+		// version 7 with smoke for six layouts instead of four
 		desc->placement            = (site_t)decode_uint16(p);
 		desc->productivity         = decode_uint16(p);
 		desc->range                = decode_uint16(p);
@@ -293,7 +294,7 @@ obj_desc_t *factory_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 		desc->sound_id             = decode_sint8(p);
 
 		desc->smokerotations = decode_sint8(p);
-		for( int i = 0; i < 4; i++ ) {
+		for( int i = 0; i < (version == 7 ? 6 : 4); i++ ) {
 			desc->smoketile  [i].x = decode_sint16(p);
 			desc->smoketile  [i].y = decode_sint16(p);
 			desc->smokeoffset[i].x = decode_sint16(p);
@@ -452,6 +453,10 @@ obj_desc_t *factory_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 		desc->electric_demand     = 65535;
 		desc->pax_demand          = 65535;
 		desc->mail_demand         = 65535;
+	}
+
+	if(  desc->smokerotations > lengthof(desc->smoketile)  ) {
+		dbg->fatal( "factory_reader_t::read_node()", "Smoke for %i layouts, at most %i are possible", desc->smokerotations, (int)lengthof(desc->smoketile) );
 	}
 
 	if(desc->sound_id==LOAD_SOUND) {
