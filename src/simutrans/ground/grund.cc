@@ -950,66 +950,6 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 }
 
 
-// Resolve the way's hex axis from the tile's first way + slope, or
-// return false if the tile has no way-bearing ground to overlay (no
-// way, flat tile, non-axis ribi).
-static bool resolve_way_ground(grund_t const* gr, uint8& axis_out, slope_t::type& slope_out)
-{
-	weg_t const* w = gr->get_weg_nr(0);
-	if(  !w  ) {
-		return false;
-	}
-	const ribi_t::ribi rib = w->get_ribi_unmasked();
-	if(  rib == ribi_t::none  ) {
-		return false;
-	}
-	const slope_t::type sl = gr->get_disp_slope();
-	if(  sl == slope_t::flat  ) {
-		return false;
-	}
-	if(  !slope_allows_ribi(sl, rib)  ) {
-		return false;
-	}
-	// `straight_axis` folds a 6-edge ribi onto its 3-axis equivalence
-	// class (north / northeast / northwest); multi-axis ribis (bends,
-	// junctions) return `none` and we skip — bends on slopes need a
-	// per-corner treatment the v1 atlas doesn't cover yet.
-	switch(  ribi_t::straight_axis(rib)  ) {
-		case ribi_t::north:     axis_out = hex_way_axis_t::NS;    break;
-		case ribi_t::northeast: axis_out = hex_way_axis_t::NE_SW; break;
-		case ribi_t::northwest: axis_out = hex_way_axis_t::NW_SE; break;
-		default:                return false;
-	}
-	slope_out = sl;
-	return true;
-}
-
-
-#ifdef MULTI_THREAD
-void grund_t::display_way_ground(sint16 xpos, sint16 ypos, sint8 clip_num) const
-#else
-void grund_t::display_way_ground(sint16 xpos, sint16 ypos) const
-#endif
-{
-	// Cheapest NULL-pakset gate: pak64 ships no WayGround.
-	if(  !ground_desc_t::way_ground  ) {
-		return;
-	}
-	uint8 axis;
-	slope_t::type sl;
-	if(  !resolve_way_ground(this, axis, sl)  ) {
-		return;
-	}
-	const climate cl = welt->get_climate(get_pos().get_2d());
-	const image_id img = ground_desc_t::get_way_ground_image(axis, sl, cl);
-	if(  img == IMG_EMPTY  ) {
-		return;
-	}
-	const bool dirty = get_flag(grund_t::dirty);
-	gfx->draw_normal( img, xpos, ypos, 0, true, dirty CLIP_NUM_PAR );
-}
-
-
 /// Back wall @p wall with its foot at @p x, @p y:
 /// @p steps of plain wall (wall_extension_steps), then image @p index on top.
 static void display_wall(sint16 x, sint16 y, uint8 wall, uint16 index, sint8 steps, bool artificial, bool dirty, sint16 raster_tile_width CLIP_NUM_DEF)
@@ -1096,6 +1036,11 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 			if (visible)  {
 				ground_layers_t layers;
 				layers.add( get_image() );
+				// only bare ground is reshaped by a way and takes the overlays
+				const bool bare = ground_desc_t::is_bare_ground( get_image() );
+				if(  bare  &&  hat_wege()  ) {
+					layers.add( ground_desc_t::get_way_ground_tile( this, get_weg_nr(0)->get_ribi_unmasked() ) );
+				}
 				// the overlays cut to the slope the image shows
 				const slope_t::type shown = get_shown_slope();
 				// `src` over the tile's `corners`, cut by the `alpha` cell of each corner atom
@@ -1109,8 +1054,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 				const planquadrat_t * plan = welt->access( k );
 				const uint8 climate_corners = plan->get_climate_corners();
 				const sint8 snow_transition = welt->get_snowline() - pos.z;
-				weg_t *weg = get_weg(road_wt);
-				if(  climate_corners != 0  &&  (!weg  ||  !weg->hat_gehweg())  ) {
+				if(  climate_corners != 0  &&  bare  ) {
 					const climate climate0 = plan->get_climate();
 					uint8 water_corners = 0;
 					// The climate drawn at each corner: the highest that meets it.
@@ -1153,8 +1097,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 				}
 
 				//display snow transitions if required
-				if(  shown != 0  &&  (!weg  ||  !weg->hat_gehweg())  ) {
-					// the gehweg flag is used for rail switches, but a slope has no switches ...
+				if(  shown != 0  &&  bare  ) {
 					const uint8 snow_corners = ground_desc_t::get_snow_corners(shown);
 					switch(  snow_transition  ) {
 						case 1: {
@@ -1218,16 +1161,6 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 			}
 			return;
 		}
-	}
-	// Way-bearing ground: chord-strip + off-axis corner triangles
-	// slanting to natural ground.  Drawn over the natural-ground
-	// tile, before the way sprite so the way sits on top.
-	if(  visible  ) {
-#ifdef MULTI_THREAD
-		display_way_ground( xpos, ytile, clip_num );
-#else
-		display_way_ground( xpos, ytile );
-#endif
 	}
 
 	// display ways

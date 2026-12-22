@@ -222,17 +222,6 @@ protected:
 	// calculates the slope image and sets the draw_as_obj flag correctly
 	void calc_back_image(const sint8 hgt,const slope_t::type slope_this);
 
-	// Draws the per-(axis, slope) way-bearing ground tile (chord
-	// strip + off-axis corner triangles slanting to natural ground)
-	// over the natural-ground draw, replacing what it covers.  Drawn
-	// from `display_boden` before the way sprite so vehicles render
-	// on top.  No-op under paksets without a WayGround descriptor.
-	void display_way_ground(sint16 xpos, sint16 ypos
-#ifdef MULTI_THREAD
-	                        , sint8 clip_num
-#endif
-	                        ) const;
-
 	// this is the real image calculation, called for the actual ground image
 	virtual void calc_image_internal(const bool calc_only_snowline_change) = 0;
 

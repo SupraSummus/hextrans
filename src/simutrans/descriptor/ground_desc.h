@@ -30,10 +30,10 @@ struct ground_layers_t
 		uint8 alpha_flags;  ///< ALPHA_RED etc., 0 to draw src whole
 	};
 
-	/// The base and the shore,
+	/// The base, the way ground and the shore,
 	/// and no more corner atoms than corners for each of
 	/// the climate overlays, the water and the snow.
-	static const uint8 MAX_LAYERS = 2 + 3*hex_corner_t::count;
+	static const uint8 MAX_LAYERS = 3 + 3*hex_corner_t::count;
 
 	layer_t layer[MAX_LAYERS];
 	uint8 count = 0;
@@ -101,7 +101,11 @@ public:
 	}
 
 	// image for all ground tiles
-	static image_id get_ground_tile(grund_t *gr);
+	static image_id get_ground_tile(const grund_t *gr);
+
+	/// Whether @p image is ground in a climate's texture or snow,
+	/// and not pavement, a tunnel's floor or water.
+	static bool is_bare_ground(image_id image);
 
 	static image_id get_water_tile(slope_t::type slope, int stage);
 	static image_id get_climate_tile(climate cl, slope_t::type slope);
@@ -204,31 +208,15 @@ public:
 		return get_back_wall_image(two_step ? 8 : 4, artificial, wall);
 	}
 
-	/// Full-tile ground sprite for tiles carrying a way along @p axis
-	/// (`hex_way_axis_t::NS`, `NE_SW`, `NW_SE`) on tile @p slope (raw
-	/// `slope_t`, normalised via `slope_t::lower_min_corner` before
-	/// lookup).  The central chord strip is at the way's chord
-	/// height; the two off-axis corner triangles slant from the
-	/// chord plane up/down to the slope's natural corner heights —
-	/// reads as a *cut* when the corner rises above the chord, a
-	/// *nasyp* (embankment) when it sinks below.
-	///
-	/// The pakset cells are Lambert lightmaps; `init_ground_textures`
-	/// composes each populated `(axis, slope)` against every climate's
-	/// `boden_texture` via `create_textured_tile`, and this accessor
-	/// returns the composited image_id for the caller's @p cl — so
-	/// the tile shows the same earth/grass texture as a normal ground
-	/// tile, Lambert-shaded by face normal.  @p cl is the climate
-	/// enum (water_climate..arctic_climate); the lookup picks the
-	/// desert variant for `water_climate` (which can't carry a way
-	/// anyway) so a misrouted call degrades to a visible sprite
-	/// rather than IMG_EMPTY.
-	///
-	/// Returns IMG_EMPTY when the pakset ships no `WayGround`
-	/// descriptor (pak64) or for `(axis, slope)` configurations the
-	/// atlas omits — the caller falls back to the natural-ground
-	/// `LightTexture` lookup.
-	static image_id get_way_ground_image(uint8 axis, slope_t::type slope, climate cl);
+	/// The ground of @p gr reshaped for a way with @p ribi:
+	/// a strip as wide as a tile edge runs level or as one ramp between the
+	/// edges the way crosses, and the corners beside it slant to it.
+	/// IMG_EMPTY where the ground needs no reshaping:
+	/// only a straight way crosses the middle of the tile,
+	/// a bend or junction stays on ground already level at its height
+	/// (`test_bends` in tools/hex_ground_surface_test).
+	/// Also IMG_EMPTY where the pakset has no such ground (pak64).
+	static image_id get_way_ground_tile(const grund_t *gr, ribi_t::ribi ribi);
 
 	static image_id get_border_image(slope_t::type slope_in)
 	{

@@ -207,7 +207,7 @@ const ground_desc_t *ground_desc_t::outside = NULL;
 // just don't render under city-road tiles in that case — see the
 // NULL guard in `get_sidewalk_image`.  WayGround is optional so
 // pak64 (which ships no way-bearing ground atlas) keeps loading;
-// `get_way_ground_image` then returns IMG_EMPTY and ways render on
+// `get_way_ground_tile` then returns IMG_EMPTY and ways render on
 // the unmodified natural-ground tile.
 static const int N_OPTIONAL_GROUNDS = 3;
 static special_obj_tpl<ground_desc_t> const grounds[] = {
@@ -462,7 +462,7 @@ void ground_desc_t::make_composites()
 }
 
 
-static image_id climate_image[32], water_image;
+static image_id climate_image[number_of_climates], climate_images_end, water_image;
 
 // Way-ground composited atlas.  `way_ground` ships as Lambert
 // lightmaps (per-face grey in RGB, coverage in alpha) keyed by
@@ -476,7 +476,7 @@ static image_id climate_image[32], water_image;
 // absent cells.  The slope→offset map is shared across climates
 // because every climate registers the same set of slopes in the
 // same canonical order.
-static const int N_WAY_GROUND_AXES = 3; // 0=NS, 1=NE_SW, 2=NW_SE
+static const int N_WAY_GROUND_AXES = hex_way_axis_t::count;
 static const uint16 WAY_GROUND_NO_SLOPE = 0xFFFFu;
 static uint16 way_ground_slope_to_imgnr[N_WAY_GROUND_AXES][totalslopes];
 static image_id way_ground_image_base[N_WAY_GROUND_AXES][number_of_climates];
@@ -654,7 +654,7 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 
 	// now the other transitions
 	for(  int i=0;  i < number_of_climates;  i++  ) {
-		// normal tile (no transition, not snow)
+		// normal tile (no transition); the arctic's are also the snow's
 		climate_image[i] = gfx->get_image_count();
 		for(  int dslope = 0;  dslope < totalslopes - 1;  dslope++  ) {
 			if(  doubleslope_to_imgnr[dslope] != 255  ) {
@@ -663,14 +663,7 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 			}
 		}
 	}
-	// finally full snow
-	climate_image[number_of_climates] = final_tile->get_id() + 1;
-	for(  int dslope = 0;  dslope < totalslopes - 1;  dslope++  ) {
-		if(  doubleslope_to_imgnr[dslope] != 255  ) {
-			final_tile = create_textured_tile( ground_light_map->get_image_ptr( dslope ), boden_texture->get_image_ptr( arctic_climate ) );
-			ground_image_list.append( final_tile );
-		}
-	}
+	climate_images_end = gfx->get_image_count();
 
 	// Every atom any mask is drawn as, shaped as its `LightTexture`
 	// cell: `draw_alpha` walks the alpha cell and the source tile in
@@ -709,9 +702,8 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 	// Way-ground lightmaps × climate texture.  The descriptor is
 	// optional (pak64 ships none); skipping leaves every
 	// `way_ground_image_base` slot at IMG_EMPTY and every per-slope
-	// slot at `WAY_GROUND_NO_SLOPE`, which `get_way_ground_image`
-	// returns as IMG_EMPTY (caller falls back to the natural-ground
-	// tile).  For each axis we fill the slope→offset table once,
+	// slot at `WAY_GROUND_NO_SLOPE`, which `get_way_ground_tile`
+	// returns as IMG_EMPTY.  For each axis we fill the slope→offset table once,
 	// then register one contiguous run per climate against that
 	// climate's `boden_texture` — same shape as the climate_image
 	// loop just above.
@@ -753,28 +745,6 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 }
 
 
-image_id ground_desc_t::get_way_ground_image(uint8 axis, slope_t::type slope, climate cl)
-{
-	slope = slope_t::lower_min_corner(slope);
-	if(  slope < 0  ||  slope >= totalslopes  ||  axis >= N_WAY_GROUND_AXES  ) {
-		return IMG_EMPTY;
-	}
-	const uint16 idx = way_ground_slope_to_imgnr[axis][slope];
-	if(  idx == WAY_GROUND_NO_SLOPE  ) {
-		return IMG_EMPTY;
-	}
-	// Map climate enum (water=0, desert=1, …, arctic=7) to climate_nr
-	// (desert=0, …, arctic=6) the same way `get_climate_tile` does.
-	// Water can't carry a way, but clamp defensively so a misrouted
-	// lookup degrades to the desert texture rather than indexing OOB.
-	const int cl_nr = (cl <= 0) ? 0 : (cl - 1);
-	if(  cl_nr >= number_of_climates  ) {
-		return IMG_EMPTY;
-	}
-	return way_ground_image_base[axis][cl_nr] + idx;
-}
-
-
 /* returns a ground image for all ground tiles
  * current is the current climate
  * transition is true, if the next level is another climate
@@ -805,7 +775,15 @@ static void require_normalized_ground_slope(slope_t::type slope, const char *cal
 }
 
 
-image_id ground_desc_t::get_ground_tile(grund_t *gr)
+/// The run of climate images the ground of @p gr is textured from.
+static sint16 ground_climate_nr(karte_t *world, const grund_t *gr)
+{
+	const climate cl = gr->get_hoehe() >= world->get_snowline() ? arctic_climate : world->get_climate( gr->get_pos().get_2d() );
+	return cl > 1 ? cl - 1 : 0;
+}
+
+
+image_id ground_desc_t::get_ground_tile(const grund_t *gr)
 {
 	slope_t::type slope = gr->get_shown_slope();
 	require_normalized_ground_slope(slope, "ground_desc_t::get_ground_tile");
@@ -818,9 +796,31 @@ image_id ground_desc_t::get_ground_tile(grund_t *gr)
 		int nr = min( -tile_h, list->get_count() - 2 );
 		return list->get_image( nr, 0 )->get_id();
 	}
-	const bool snow = height >= world->get_snowline();
-	const sint16 climate_nr = snow ? number_of_climates : (world->get_climate(k) > 1 ? world->get_climate(k) - 1 : 0);
-	return pick_ground_image(slope, climate_nr);
+	return pick_ground_image(slope, ground_climate_nr(world, gr));
+}
+
+
+bool ground_desc_t::is_bare_ground(image_id image)
+{
+	return image >= climate_image[0]  &&  image < climate_images_end;
+}
+
+
+image_id ground_desc_t::get_way_ground_tile(const grund_t *gr, ribi_t::ribi ribi)
+{
+	hex_way_axis_t::type axis;
+	switch(  ribi_t::straight_axis(ribi)  ) {
+		case ribi_t::north:     axis = hex_way_axis_t::NS;    break;
+		case ribi_t::northeast: axis = hex_way_axis_t::NE_SW; break;
+		case ribi_t::northwest: axis = hex_way_axis_t::NW_SE; break;
+		default:                return IMG_EMPTY;
+	}
+	const slope_t::type slope = gr->get_shown_slope();
+	const uint16 idx = way_ground_slope_to_imgnr[axis][slope];
+	if(  slope == slope_t::flat  ||  idx == WAY_GROUND_NO_SLOPE  ) {
+		return IMG_EMPTY;
+	}
+	return way_ground_image_base[axis][ground_climate_nr(world, gr)] + idx;
 }
 
 
@@ -843,8 +843,7 @@ image_id ground_desc_t::get_climate_tile(climate cl, slope_t::type slope)
 
 image_id ground_desc_t::get_snow_tile(slope_t::type slope)
 {
-	require_normalized_ground_slope(slope, "ground_desc_t::get_snow_tile");
-	return pick_ground_image(slope, number_of_climates);
+	return get_climate_tile(arctic_climate, slope);
 }
 
 
