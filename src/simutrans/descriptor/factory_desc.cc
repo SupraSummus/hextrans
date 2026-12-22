@@ -61,7 +61,7 @@ void factory_desc_t::correct_smoke()
 		const smoke_desc_t *oldsmoke = get_smoke();
 		const koord size = get_building()->get_size(0)-koord(1,1);
 
-		smokerotations = get_building()->get_all_layouts();
+		smokerotations = min( (int)get_building()->get_all_layouts(), (int)lengthof(smoketile) );
 		for( int i = 0; i < smokerotations; i++ ) {
 			smoketile[i] = oldsmoke->get_pos_off(size,i);
 			smokeoffset[i] = oldsmoke->get_xy_off(i);
