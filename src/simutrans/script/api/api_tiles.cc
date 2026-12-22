@@ -95,6 +95,15 @@ my_slope_t get_slope(grund_t *gr)
 	return gr->get_grund_hang();
 }
 
+static sint32 get_back_edge(grund_t *gr, uint8 edge)
+{
+	if(  edge >= grund_t::BACK_WALL_COUNT  ) {
+		return 0;
+	}
+	const back_edge_t e = gr->get_back_edges()[edge];
+	return e.artificial ? -(sint32)e.image : e.image;
+}
+
 // see obj_get_image in api_map_objects.cc for the IMG_EMPTY -> -1 rationale.
 static sint32 ground_get_image(grund_t *gr)
 {
@@ -248,15 +257,14 @@ void export_tiles(HSQUIRRELVM vm)
 	register_method(vm, &ground_get_image, "get_image", true);
 
 	/**
-	 * @returns the back-wall state the engine last computed for this tile,
-	 *          which does not need a pakset with images.
-	 *          The walls to the NW, N and NE neighbours are the digits 0, 1
-	 *          and 2 in base 11, each nonzero where a wall shows;
-	 *          a plain fence is encoded above 1331, and the value is negative
-	 *          for walls of foundations and artificial slopes.
-	 *          Use for asserting that a change on a neighbour redrew this tile.
+	 * What the engine last computed for a back edge of this tile,
+	 * which does not need a pakset with images.
+	 * Use for asserting that a change on a neighbour redrew this tile.
+	 * @param edge 0, 1 or 2 for the edge to the NW, N or NE neighbour
+	 * @returns 0 for nothing, 11 for a fence, else the image index of a wall;
+	 *          negative for a wall or fence of a foundation or an artificial slope
 	 */
-	register_method(vm, &grund_t::get_back_imageid, "get_back_walls");
+	register_method(vm, &get_back_edge, "get_back_edge", true);
 
 	/**
 	 * Returns text of a sign on this tile (station sign, city name, label).

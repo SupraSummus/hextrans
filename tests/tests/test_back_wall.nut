@@ -11,8 +11,8 @@
 // neighbours (grund_t::calc_back_image).  When a tile changes height,
 // slope or building, the tiles to its SE, S and SW have to be redrawn
 // (grund_t::recalc_back_wall_dependants), or they keep a wall to a tile
-// that is no longer there, or miss one.  tile_x::get_back_walls gives
-// the walls the engine computed last and needs no images.
+// that is no longer there, or miss one.  tile_x::get_back_edge gives
+// what the engine computed last and needs no images.
 //
 // Plain terrain never has walls: a vertex has one height for all three
 // tiles that share it, so tiles meet edge to edge.  Walls come from
@@ -21,42 +21,20 @@
 //
 
 
-// The wall of tile `tile` against its NW (wall 0), N (1) or NE (2)
-// neighbour: 0 for none, else the wall's image index.  The walls are
-// the base 11 digits of the state; a fence is coded from 11^3 up and
-// is no wall.
-function back_wall_digit(tile, wall)
-{
-	local code = tile.get_back_walls()
-	if (code < 0) {
-		code = -code
-	}
-	if (code >= 1331) {
-		return 0
-	}
-	for (local i = 0; i < wall; i++) {
-		code = code / 11
-	}
-	return code % 11
-}
+BACK_FENCE <- 11 // of tile_x::get_back_edge
 
 
-// Whether tile `tile` has a fence against its NW (wall 0), N (1) or
-// NE (2) neighbour.  A fence is coded only on a tile without walls,
-// as 11^3 plus one bit per wall.
-function back_fence(tile, wall)
+// The image index of the wall on back edge `edge` of `tile`, 0 for none.
+function back_wall_image(tile, edge)
 {
-	local code = tile.get_back_walls()
-	if (code < 0) {
-		code = -code
-	}
-	return code >= 1331  &&  ((code - 1331) >> wall) & 1
+	local image = abs(tile.get_back_edge(edge))
+	return image == BACK_FENCE ? 0 : image
 }
 
 
 // get_back_image_from_diff in grund.cc: the wall image for the heights
 // of the two corners of the tile behind above the corners of this one.
-function wall_digit_from_diff(h1, h2)
+function wall_image_from_diff(h1, h2)
 {
 	local min_diff = h1 < h2 ? h1 : h2
 	while (min_diff > 2  ||  (min_diff > 0  &&  h1 != h2)) {
@@ -102,7 +80,7 @@ function expected_back_wall(front, tile, f)
 	local diff_b = left + slope_corner(tile.get_slope(), f.b) - front.z
 	if ((diff_a - (this_a - back_height) > 0  ||  diff_b - (this_b - back_height) > 0)
 			&&  (diff_a > 0  ||  diff_b > 0)) {
-		return wall_digit_from_diff(diff_a, diff_b)
+		return wall_image_from_diff(diff_a, diff_b)
 	}
 	return 0
 }
@@ -122,7 +100,7 @@ function assert_front_walls(q, r, visible)
 			ASSERT_TRUE(expected > 0)
 		}
 
-		local actual = back_wall_digit(front, f.wall)
+		local actual = back_wall_image(front, f.wall)
 		if (actual != expected) {
 			throw "wall of the " + f.name + " neighbour of (" + q + ", " + r + "): "
 				+ actual + " instead of " + expected
@@ -207,6 +185,35 @@ function test_back_wall_set_slope()
 }
 
 
+// Each back edge stands for itself.  Natural ground between a raised
+// and a dug out tile has a built wall against the one, and still
+// a fence, a natural one, towards the other.
+function test_back_wall_beside_fence()
+{
+	TURN_TO_WORLD_FRAME()
+	local pl = player_x(0)
+	local tile = square_x(6, 6).get_ground_tile()
+
+	foreach (high in back_wall_fronts) {
+		foreach (low in back_wall_fronts) {
+			if (high == low) {
+				continue
+			}
+			ASSERT_EQUAL(command_x.set_slope(pl, coord3d(6 - high.dq, 6 - high.dr, 0), slope.all_up_slope), null)
+			ASSERT_EQUAL(command_x.set_slope(pl, coord3d(6 - low.dq, 6 - low.dr, 0), slope.all_down_slope), null)
+
+			ASSERT_EQUAL(tile.get_back_edge(high.wall), -wall_image_from_diff(1, 1))
+			ASSERT_EQUAL(tile.get_back_edge(low.wall), BACK_FENCE)
+
+			ASSERT_EQUAL(command_x.set_slope(pl, coord3d(6 - high.dq, 6 - high.dr, 1), slope.all_down_slope), null)
+			ASSERT_EQUAL(command_x.set_slope(pl, coord3d(6 - low.dq, 6 - low.dr, -1), slope.all_up_slope), null)
+		}
+	}
+
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // A road across a double slope levels it, which changes the tile's
 // corners on its front edges.  The road runs from N to S through (4, 4),
 // so its SW neighbour is not on the route and is redrawn only as a
@@ -221,14 +228,14 @@ function test_back_wall_road_terraform()
 
 	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(4, 4, 0), slope.northeast_double), null)
 	assert_front_walls(4, 4, true)
-	local before = square_x(3, 5).get_ground_tile().get_back_walls()
+	local before = square_x(3, 5).get_ground_tile().get_back_edge(2)
 
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(4, 3, 0), coord3d(4, 5, 0), road_desc, true), "Slope is too steep")
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(4, 3, 0), coord3d(4, 5, 0), road_desc, true, true), null)
 	ASSERT_TRUE(square_x(4, 4).get_ground_tile().get_slope() != slope.northeast_double)
 	assert_front_walls(4, 4, false)
 	// the SW neighbour in particular has another wall than before
-	ASSERT_TRUE(square_x(3, 5).get_ground_tile().get_back_walls() != before)
+	ASSERT_TRUE(square_x(3, 5).get_ground_tile().get_back_edge(2) != before)
 
 	ASSERT_EQUAL(remover.work(pl, coord3d(4, 3, 0), coord3d(4, 5, 0), "" + wt_road), null)
 	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(4, 4, 0), slope.all_down_slope), null)
@@ -259,8 +266,7 @@ function test_back_wall_tunnel_mouth_sliced_view()
 	ASSERT_TRUE(debug.set_sliced_view(true, 0))
 	foreach (f in back_wall_fronts) {
 		foreach (front in [square_x(6 + f.dq, 6 + f.dr).get_ground_tile(), square_x(6, 6).get_ground_tile()]) {
-			ASSERT_EQUAL(back_wall_digit(front, f.wall), 0)
-			ASSERT_FALSE(back_fence(front, f.wall))
+			ASSERT_EQUAL(front.get_back_edge(f.wall), 0)
 		}
 	}
 	ASSERT_TRUE(debug.set_sliced_view(false, 0))

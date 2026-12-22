@@ -65,6 +65,7 @@ all_tests <- [
 	test_back_wall_house_on_slope,
 	test_back_wall_city_house_on_slope,
 	test_back_wall_set_slope,
+	test_back_wall_beside_fence,
 	test_back_wall_road_terraform,
 	test_back_wall_tunnel_mouth_sliced_view,
 	test_building_build_house_invalid_param,

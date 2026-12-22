@@ -55,7 +55,7 @@ void brueckenboden_t::calc_image_internal(const bool calc_only_snowline_change)
 				case ribi_t::southwest: wall = 0; break;
 				default: break;
 			}
-			if(  wall < BACK_WALL_COUNT  &&  get_back_image(wall) != IMG_EMPTY  ) {
+			if(  wall < BACK_WALL_COUNT  &&  back_edges[wall].is_wall()  ) {
 				koord pos = get_pos().get_2d() + koord( get_grund_hang() );
 				if(  grund_t *gr = welt->lookup_kartenboden( pos )  ) {
 					gr->set_flag( grund_t::draw_as_obj );

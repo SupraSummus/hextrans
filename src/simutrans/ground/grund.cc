@@ -407,7 +407,7 @@ grund_t::grund_t(koord3d pos)
 	this->pos = pos;
 	flags = 0;
 	set_image(IMG_EMPTY);    // set   flags = dirty;
-	back_imageid = 0;
+	clear_back_image();
 }
 
 
@@ -591,11 +591,8 @@ void grund_t::info(cbuffer_t& buf) const
 	buf.printf("\nflags $%0X", flags );
 	buf.printf("\n\npos: (%s)",pos.get_str());
 	buf.printf("\nslope: %i",get_grund_hang());
-	{
-		const sint16 abs_id = (sint16)abs(back_imageid);
-		buf.printf("\nback0: %i", abs_id % grund_t::WALL_IMAGE_COUNT);
-		buf.printf("\nback1: %i", (abs_id / grund_t::WALL_IMAGE_COUNT) % grund_t::WALL_IMAGE_COUNT);
-		buf.printf("\nback2: %i", abs_id / (grund_t::WALL_IMAGE_COUNT * grund_t::WALL_IMAGE_COUNT));
+	for(  uint8 i = 0;  i < grund_t::BACK_WALL_COUNT;  i++  ) {
+		buf.printf("\nback%i: %i", i, back_edges[i].image);
 	}
 	if(  get_weg_nr(0)  ) {
 		buf.printf("\nway slope %i", (int)get_weg_hang() );
@@ -674,23 +671,6 @@ void grund_t::set_underground_mode(const uint8 ugm, const sint8 level)
 			underground_level = 127;
 	}
 }
-
-
-image_id grund_t::get_back_image(uint8 wall) const
-{
-	if(  back_imageid == 0  ||  abs(back_imageid) >= grund_t::BIID_ENCODE_FENCE_OFFSET  ) {
-		return IMG_EMPTY;
-	}
-	uint16 v = (uint16)abs(back_imageid);
-	for(  uint8 j = 0;  j < wall;  j++  ) {
-		v = (uint16)(v / grund_t::WALL_IMAGE_COUNT);
-	}
-	const uint16 index = (uint16)(v % grund_t::WALL_IMAGE_COUNT);
-	return ground_desc_t::get_back_wall_image(index, back_imageid < 0, wall);
-}
-
-
-static_assert(back_wall_count == grund_t::BACK_WALL_COUNT, "back_wall_geometry.h");
 
 
 /// The edge through which a tunnel mouth leads into its hill
@@ -821,7 +801,7 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 	// full underground mode or not ground -> no back image, no need for draw_as_obj
 	if(  underground_mode == ugm_all  ||  !ist_karten_boden()  ) {
 		clear_flag(grund_t::draw_as_obj);
-		this->back_imageid = 0;
+		clear_back_image();
 		return;
 	}
 
@@ -841,10 +821,12 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 	sint16 wall_corners_add[grund_t::BACK_WALL_COUNT + 1] = {0};
 
 	// now calculate back image
-	sint16 back_imageid=0;
-	bool is_building = get_typ()==grund_t::fundament || has_artificial_slope_overlay();
+	back_edges_t edges = back_edges_t();
+	const auto is_artificial = [](const grund_t *gr) {
+		return gr->get_typ()==grund_t::fundament  ||  gr->has_artificial_slope_overlay();
+	};
+	const bool artificial = is_artificial(this);
 	const bool isvisible = is_visible();
-	bool fence[grund_t::BACK_WALL_COUNT] = {false, false, false};
 	const koord k = get_pos().get_2d();
 
 	clear_flag(grund_t::draw_as_obj);
@@ -855,8 +837,7 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 		set_flag(grund_t::draw_as_obj);
 	}
 
-	sint16 mult = 1; // base-WALL_IMAGE_COUNT digit weight, advanced once per wall
-	for(  size_t i=0;  i<grund_t::BACK_WALL_COUNT;  i++, mult *= grund_t::WALL_IMAGE_COUNT  ) {
+	for(  size_t i=0;  i<grund_t::BACK_WALL_COUNT;  i++  ) {
 		const back_wall_geometry_t &g = back_wall_geometry[i];
 		// now enter the left/back two height differences
 		if(  const grund_t *gr=welt->lookup_kartenboden(k + g.nbr)  ) {
@@ -886,7 +867,6 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 					diff_from_ground_1 += 1;
 					diff_from_ground_2 += 1;
 					set_flag(grund_t::draw_as_obj);
-					fence[i] = corner_a==corner_b;
 				}
 				else if ( !isvisible && gr_is_visible){
 					diff_from_ground_1 = max(diff_from_ground_1, 1);
@@ -894,30 +874,21 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 				}
 			}
 
-			// up slope hiding something ...
-			if(diff_from_ground_1-corner_a<0  ||  diff_from_ground_2-corner_b<0)  {
-				if(  corner_a==corner_b  ) {
-					// ok, we need a fence here, if there is not a vertical bridgehead
-					weg_t const* w;
-					fence[i] = !(w = get_weg_nr(0)) || (
-						!(w->get_ribi_unmasked() & g.nbr_ribi) &&
-						(!(w = get_weg_nr(1)) || !(w->get_ribi_unmasked() & g.nbr_ribi))
-					);
-
-					// no fences between water tiles or between invisible tiles
-					if(  fence[i]  &&  ( (is_water() && gr->is_water()) || (!isvisible && !gr->is_visible()) )  ) {
-						fence[i] = false;
-					}
-				}
-			}
-			// any height difference AND something to see?  Pack the image
-			// index as a base-WALL_IMAGE_COUNT digit at position i — `mult`
-			// is `WALL_IMAGE_COUNT^i`, advanced by the loop step.
+			// any height difference AND something to see?
 			if(  (diff_from_ground_1-corner_a>0  ||  diff_from_ground_2-corner_b>0)
 				&&  (diff_from_ground_1>0  ||  diff_from_ground_2>0)  ) {
-				const bool neighbour_artificial = gr->has_artificial_slope_overlay();
-				back_imageid += get_back_image_from_diff( diff_from_ground_1, diff_from_ground_2 ) * mult;
-				is_building |= gr->get_typ()==grund_t::fundament || neighbour_artificial;
+				edges[i].image = get_back_image_from_diff( diff_from_ground_1, diff_from_ground_2 );
+				edges[i].artificial = artificial  ||  is_artificial(gr);
+			}
+			// a drop behind a level edge needs a fence, if no way leads over it (a vertical bridgehead)
+			else if(  corner_a==corner_b  &&  (diff_from_ground_1<corner_a  ||  diff_from_ground_2<corner_b)  ) {
+				const weg_t *w0 = get_weg_nr(0), *w1 = get_weg_nr(1);
+				const ribi_t::ribi ways = (w0 ? w0->get_ribi_unmasked() : ribi_t::none) | (w1 ? w1->get_ribi_unmasked() : ribi_t::none);
+				// no fences between water tiles or between invisible tiles
+				if(  !(ways & g.nbr_ribi)  &&  !(is_water()  &&  gr->is_water())  &&  (isvisible  ||  gr->is_visible())  ) {
+					edges[i].image = back_edge_t::fence;
+					edges[i].artificial = artificial;
+				}
 			}
 			// update corner heights
 			if (diff_from_ground_1 > corner_a) {
@@ -954,10 +925,9 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 				if (step == 0  &&  s  &&  gr->ist_tunnel()  &&  ribi_t::reverse_single(ribi_type(s)) != g.nbr_ribi) {
 					s = slope_t::flat;
 				}
-				const sint16 back_image = abs(gr->back_imageid);
 				// wall i runs from back corner i to back corner i+1
-				test[i]   = min(test[i],   hide_test_height(h, s, back_image, grund_t::WALL_IMAGE_COUNT, g.nbr_a, scale_z_step, scale_y_step));
-				test[i+1] = min(test[i+1], hide_test_height(h, s, back_image, grund_t::WALL_IMAGE_COUNT, g.nbr_b, scale_z_step, scale_y_step));
+				test[i]   = min(test[i],   hide_test_height(h, s, gr->back_edges, g.nbr_a, scale_z_step, scale_y_step));
+				test[i+1] = min(test[i+1], hide_test_height(h, s, gr->back_edges, g.nbr_b, scale_z_step, scale_y_step));
 			}
 		}
 		bool any_hidden = false, all_above = true;
@@ -976,15 +946,7 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 		}
 	}
 
-	// needs a fence?
-	if(back_imageid==0) {
-		// one bit per back edge; `display_boden` draws a fence image per bit
-		sint8 fence_offset = (sint8)(fence[0] + 2 * fence[1] + 4 * fence[2]);
-		if(fence_offset) {
-			back_imageid = (sint16)(grund_t::BIID_ENCODE_FENCE_OFFSET + fence_offset);
-		}
-	}
-	this->back_imageid = (is_building!=0)? -back_imageid : back_imageid;
+	back_edges = edges;
 }
 
 
@@ -1076,53 +1038,47 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 	const bool visible = !ist_karten_boden()  ||  is_karten_boden_visible();
 
 	// walls and fences, one image per back edge, each standing on the lower corner of its edge
-	if(back_imageid!=0) {
-		const sint16 abs_back_imageid = abs(back_imageid);
-		const bool artificial = back_imageid < 0;
-		// either a fence mask, bit i on edge i, or one base-WALL_IMAGE_COUNT wall digit per edge
-		const bool fences = abs_back_imageid > grund_t::BIID_ENCODE_FENCE_OFFSET;
-		const uint8 fence_mask = fences ? (uint8)(abs_back_imageid - grund_t::BIID_ENCODE_FENCE_OFFSET) : 0;
-		uint16 wall_digits = fences ? 0 : (uint16)abs_back_imageid;
+	const slope_t::type disp_slope = get_disp_slope();
+	for(  size_t i=0;  i<grund_t::BACK_WALL_COUNT;  i++  ) {
+		const back_edge_t edge = back_edges[i];
+		if(  edge.image == back_edge_t::nothing  ) {
+			continue;
+		}
+		const back_wall_geometry_t &g = back_wall_geometry[i];
+		const uint8 this_a = corner_height(disp_slope, g.this_a);
+		const uint8 this_b = corner_height(disp_slope, g.this_b);
+		const uint8 back_height = min(this_a, this_b);
 
-		const slope_t::type disp_slope = get_disp_slope();
-		for(  size_t i=0;  i<grund_t::BACK_WALL_COUNT;  i++, wall_digits /= grund_t::WALL_IMAGE_COUNT  ) {
-			const back_wall_geometry_t &g = back_wall_geometry[i];
-			const uint8 this_a = corner_height(disp_slope, g.this_a);
-			const uint8 this_b = corner_height(disp_slope, g.this_b);
-			const uint8 back_height = min(this_a, this_b);
+		if (back_height + get_disp_shown_height() > underground_level) {
+			continue;
+		}
 
-			if (back_height + get_disp_shown_height() > underground_level) {
-				continue;
-			}
+		// HEX-PORT: cliff yoff in hex z-basis to match
+		// `simview.cc` tile world-z.
+		const sint16 yoff = hex_height_raster_scale_y( -TILE_HEIGHT_STEP*back_height, raster_tile_width );
+		if(  edge.image == back_edge_t::fence  ) {
+			const uint16 typ = (uint16)(i + (edge.artificial ? grund_t::FENCE_IMAGE_COUNT : 0));
+			gfx->draw_normal( ground_desc_t::fences->get_image(typ), xpos, ypos + yoff, 0, true, dirty CLIP_NUM_PAR );
+		}
+		else {
+			sint8 steps = 0;
+			if(  const grund_t *gr = welt->lookup_kartenboden( k + g.nbr )  ) {
+				const slope_t::type gr_slope = gr->get_disp_slope();
+				uint8 corner_a = corner_height(gr_slope, g.nbr_a);
+				uint8 corner_b = corner_height(gr_slope, g.nbr_b);
 
-			// HEX-PORT: cliff yoff in hex z-basis to match
-			// `simview.cc` tile world-z.
-			const sint16 yoff = hex_height_raster_scale_y( -TILE_HEIGHT_STEP*back_height, raster_tile_width );
-			if(  fence_mask & (1u << i)  ) {
-				const uint16 typ = (uint16)(i + (artificial ? grund_t::FENCE_IMAGE_COUNT : 0));
-				gfx->draw_normal( ground_desc_t::fences->get_image(typ), xpos, ypos + yoff, 0, true, dirty CLIP_NUM_PAR );
-			}
-			const uint16 wall_image = wall_digits % grund_t::WALL_IMAGE_COUNT;
-			if(  wall_image  ) {
-				sint8 steps = 0;
-				if(  const grund_t *gr = welt->lookup_kartenboden( k + g.nbr )  ) {
-					const slope_t::type gr_slope = gr->get_disp_slope();
-					uint8 corner_a = corner_height(gr_slope, g.nbr_a);
-					uint8 corner_b = corner_height(gr_slope, g.nbr_b);
-
-					// at least one level of solid wall between invisible and visible tiles
-					if (!visible  &&  gr->is_visible()) {
-						corner_a = max(1, corner_a);
-						corner_b = max(1, corner_b);
-					}
-
-					// the neighbour's ground above the foot of the wall
-					const sint8 nbr_hgt = gr->get_disp_shown_height() - get_disp_shown_height() - back_height
-						+ ((underground_mode == ugm_level  &&  gr->pos.z > underground_level) ? 1 : 0);
-					steps = wall_extension_steps(nbr_hgt + corner_a, nbr_hgt + corner_b);
+				// at least one level of solid wall between invisible and visible tiles
+				if (!visible  &&  gr->is_visible()) {
+					corner_a = max(1, corner_a);
+					corner_b = max(1, corner_b);
 				}
-				display_wall( xpos, ypos + yoff, (uint8)i, wall_image, steps, artificial, dirty, raster_tile_width CLIP_NUM_PAR );
+
+				// the neighbour's ground above the foot of the wall
+				const sint8 nbr_hgt = gr->get_disp_shown_height() - get_disp_shown_height() - back_height
+					+ ((underground_mode == ugm_level  &&  gr->pos.z > underground_level) ? 1 : 0);
+				steps = wall_extension_steps(nbr_hgt + corner_a, nbr_hgt + corner_b);
 			}
+			display_wall( xpos, ypos + yoff, (uint8)i, edge.image, steps, edge.artificial, dirty, raster_tile_width CLIP_NUM_PAR );
 		}
 	}
 
@@ -1516,7 +1472,8 @@ void grund_t::display_obj_all(const sint16 xpos, const sint16 ypos, const sint16
 	}
 
 	// ships might be large and could be clipped by vertical walls on our tile
-	const bool ontile_front = back_imageid  &&  is_water();
+	const bool has_back_image = back_edges[0].image  ||  back_edges[1].image  ||  back_edges[2].image;
+	const bool ontile_front = has_back_image  &&  is_water();
 	// get slope of way as displayed
 	const slope_t::type slope = get_disp_way_slope();
 	// tunnel portals need special clipping
@@ -1529,7 +1486,7 @@ void grund_t::display_obj_all(const sint16 xpos, const sint16 ypos, const sint16
 	// are active AND we have a back image; otherwise our back wall
 	// would clip into the back-image area drawn by the back-wall
 	// neighbour.
-	const uint8 non_convex = ((ribi & ribi_t::upper_half) == ribi_t::upper_half)  &&  back_imageid ? 0 : 64;
+	const uint8 non_convex = ((ribi & ribi_t::upper_half) == ribi_t::upper_half)  &&  has_back_image ? 0 : 64;
 	add_hex_edge_clips(xpos, ypos, raster_tile_width, slope, ribi, non_convex CLIP_NUM_PAR);
 
 	// display background
