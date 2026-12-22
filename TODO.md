@@ -908,6 +908,22 @@ find-replace.
 
 ## Outside any epic
 
+### Scenario suite on pak128
+
+The suite runs on pak64, which has no hex art,
+so a test of what is drawn needs its own art in `tests/test-pak/`.
+`tools/test.py --pak128` runs it on `SupraSummus/hextrans-pak128`;
+319 of 453 tests pass there, each run alone.
+Most of the other 134 stop at an object pak64 has and pak128 has not;
+none has been looked at one by one.
+The most are in `test_halt.nut` (35), `test_way_road.nut` (10),
+`test_city.nut` and `test_building.nut` (9 each).
+Next move:
+port one file at a time, starting with `test_halt.nut`,
+asking for an object by its properties
+or taking it from `tests/test-pak/` instead of by a pak64 name.
+Once all pass, CI and the default of `tools/test.py` change to pak128.
+
 ### Test leftovers
 
 **`ASSERT_THROWS` helper for scenario tests.**

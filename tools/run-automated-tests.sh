@@ -31,7 +31,7 @@ set -e
 SIM_FAST="${SIM_FAST-1}"
 
 pushd simutrans
-../sim -use_workdir -objects pak -lang en -scenario automated-tests -addons -debug 2 ${SIM_FAST:+-fast} 2>&1 | ts -s | tee output.log &
+../sim -use_workdir -objects "${PAKSET:-pak}" -lang en -scenario automated-tests -addons -debug 2 ${SIM_FAST:+-fast} 2>&1 | ts -s | tee output.log &
 pid=$!
 
 result=1
