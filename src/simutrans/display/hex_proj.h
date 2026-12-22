@@ -190,10 +190,9 @@ inline koord hex_round_to_axial(double q_f, double r_f)
 /// Centre-relative object-offset units for picking the nearest drawn
 /// hex corner.  Object offsets use a 64-unit tile basis
 /// (`tile_raster_scale_*`), so these values are raster-size
-/// independent.  Match the generated hex ground/marker vertices from
-/// `synth_hex_geometry`: the footprint is rasterized into a half-open
-/// 64x32 bbox, so the right and bottom vertices land one pixel inside
-/// the ideal lattice edge.
+/// independent.  A corner is where the pakset's marker draws it,
+/// on the tile's own pixels, so E and the south ones
+/// lie a unit inside the lattice edge.
 inline koord hex_corner_centre_offset(hex_corner_t::type c)
 {
 	static const koord offsets[hex_corner_t::count] = {
