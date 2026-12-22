@@ -13,9 +13,13 @@ Usage:
     tools/test.py --rotate       # the suite on the map turned by 180 degrees
                                  # first; combines with --map and patterns
     tools/test.py --rotate=N     # the same, turned by N 60-degree steps
+    tools/test.py --pak128 tunnel  # on the hex pak128 instead of pak64;
+                                 # part of the suite still needs pak64
+                                 # (TODO.md, "Scenario suite on pak128")
 
-First run downloads pak64 (~30 MB) into simutrans/pak/; subsequent runs
-reuse it. Other setup (sim symlink, simuconf, scenario symlink) is also
+First run downloads pak64 (~30 MB) into simutrans/pak/, or the pak128
+nightly (~100 MB) into simutrans/pak128/; subsequent runs reuse it.
+Other setup (sim symlink, simuconf, scenario symlink) is also
 idempotent — anything already in place is left alone.
 
 The engine's user dir ($XDG_DATA_HOME/simutrans) points into build/, so
@@ -27,8 +31,10 @@ Requires the cmake build dir at build/ (the session-start hook configures it).
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,9 +42,20 @@ USER_DATA = ROOT / "build" / "test-data"
 FILTER = ROOT / "tests" / "filter.nut"
 
 
-def ensure_pak():
-    pak = ROOT / "simutrans" / "pak"
+PAK128_URL = ("https://github.com/SupraSummus/hextrans-pak128/releases/download/"
+              "Nightly/simupak128-nightly.zip")
+
+
+def ensure_pak(pakset):
+    pak = ROOT / "simutrans" / pakset
     if pak.is_dir() and any(pak.iterdir()):
+        return
+    if pakset == "pak128":
+        print("Fetching the pak128 nightly ...")
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "pak128.zip"
+            subprocess.check_call(["curl", "-L", "--fail", "-o", str(archive), PAK128_URL])
+            shutil.unpack_archive(archive, ROOT)  # holds simutrans/pak128/
         return
     print("Fetching pak64 ...")
     subprocess.check_call(["../tools/get_pak.sh", "pak64"], cwd=ROOT / "simutrans")
@@ -52,8 +69,8 @@ def ensure_simuconf():
     cfg.write_text("frames_per_second = 100\nfast_forward_frames_per_second = 100\n")
 
 
-def ensure_scenario_link():
-    link = USER_DATA / "simutrans" / "addons" / "pak" / "scenario" / "automated-tests"
+def ensure_scenario_link(pakset):
+    link = USER_DATA / "simutrans" / "addons" / pakset / "scenario" / "automated-tests"
     target = ROOT / "tests"
     link.parent.mkdir(parents=True, exist_ok=True)
     if link.is_symlink() and Path(os.readlink(link)) == target:
@@ -82,8 +99,8 @@ def build():
     )
 
 
-def ensure_test_pak():
-    """Bake `tests/test-pak/` into `~/simutrans/addons/pak/test-pak.pak`.
+def ensure_test_pak(pakset):
+    """Bake `tests/test-pak/` into `test-pak.pak` in the addons of `pakset`.
 
     Carries descriptors with engine flags pak64 itself does not opt
     into (e.g. `has_double_slopes=1`), so scenario tests can exercise
@@ -95,7 +112,7 @@ def ensure_test_pak():
         [str(ROOT / "build" / "src" / "makeobj" / "makeobj"),
          "QUIET", "PAK", str(pak_out), str(pak_out.parent) + "/"],
     )
-    addons_link = USER_DATA / "simutrans" / "addons" / "pak" / "test-pak.pak"
+    addons_link = USER_DATA / "simutrans" / "addons" / pakset / "test-pak.pak"
     addons_link.parent.mkdir(parents=True, exist_ok=True)
     if (addons_link.is_symlink()
             and Path(os.readlink(addons_link)) == pak_out):
@@ -124,6 +141,10 @@ def write_filter(patterns, map_file=None, rotate=0):
 
 def main(argv):
     patterns = argv[1:]
+    pakset = "pak"  # pak64
+    if "--pak128" in patterns:
+        patterns.remove("--pak128")
+        pakset = "pak128"
     map_file = None
     # The scripts see the world as before the turn (script_api's
     # coordinate_transform_t), so every test doubles as a rotation test.
@@ -161,15 +182,16 @@ def main(argv):
     if filter_only:
         write_filter(patterns, map_file, rotate)
         return
-    ensure_pak()
+    ensure_pak(pakset)
     ensure_simuconf()
-    ensure_scenario_link()
+    ensure_scenario_link(pakset)
     ensure_sim_symlink()
     build()
-    ensure_test_pak()
+    ensure_test_pak(pakset)
     write_filter(patterns, map_file, rotate)
     env = os.environ.copy()
     env["XDG_DATA_HOME"] = str(USER_DATA)
+    env["PAKSET"] = pakset
     env.setdefault("SDL_VIDEODRIVER", "dummy")
     env.setdefault("ASAN_OPTIONS", "print_stacktrace=1 abort_on_error=1 detect_leaks=0")
     env.setdefault("UBSAN_OPTIONS", "print_stacktrace=1 abort_on_error=1")

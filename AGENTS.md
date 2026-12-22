@@ -494,7 +494,8 @@ never as a tree-wide sweep
 Each tool's docstring or file header says how to run it.
 CI runs these:
 
-  - `tools/test.py` — the scenario suite against pak64, the local loop.
+  - `tools/test.py` — the scenario suite against pak64, the local loop;
+    `--pak128` runs it on the hex pakset, where only part of it passes yet.
   - `tools/nwc_protocol_test/` — black-box multiplayer wire tests.
   - `tools/hex_*_test/` — standalone self-tests of the hex geometry.
   - `tools/heightfield_import_test.py` — relief-image import against a geometric model.
