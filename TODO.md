@@ -726,6 +726,18 @@ a minimized reproducer per fix (`documentation/fuzz-corpora.md`).
 The crash artifacts are not committed — rerun the campaign to
 resurface them.
 
+### Network play: the whole suite, and actions in any order
+
+CI plays part of the suite with `tools/test.py --net`;
+all of it takes some 20 minutes.
+The suite also plays one client,
+and only sequences of actions somebody thought of.
+Next move: a job in `fuzz-campaign.yml` that plays the whole suite at night.
+After that, a script that has two clients
+send random commands from a seed at the same time;
+it needs no assertions,
+since `-heavy 1` already compares the worlds.
+
 ### TRACK_DESCRIPTORS engine teardown: verify and extend to reload
 
 `free_all_descriptors()` is wired into `simu_main`'s shutdown under
@@ -900,6 +912,15 @@ wherever `simcity.cc` builds, replaces or tears down a house.
 Next move: keep it where the town's building list changes
 (`add_gebaeude_to_stadt`, `update_gebaeude_from_stadt`, `remove_gebaeude_from_stadt`)
 and drop the copies, then offer the fix upstream.
+
+### Scripts of normal players cannot change the climate over the network
+
+`command_x.change_climate_at` clicks twice on the same tile,
+but in a network game only the public player may drag the climate tool,
+so for anyone else the call fails with "First click has side effects".
+Next move: in `param<call_tool_work>::push`,
+drop the second click when both are on one tile and the first would do the work,
+and let `test_climate_flat` call it as player 0 again.
 
 ### New-world dialogs that show the same settings
 

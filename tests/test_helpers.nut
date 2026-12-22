@@ -87,6 +87,31 @@ function ASSERT_FALSE(a)
 }
 
 
+// A second company, human unless told otherwise, and its end.  In a network
+// game both take effect only once the server has sent the command back.
+function create_company(nr, type = 1)
+{
+	ASSERT_TRUE(world.create_player(nr, type))
+	local pl = player_x(nr)
+	for (local i = 0; i < 100  &&  !(pl.is_valid()  &&  (type != 1  ||  pl.is_active())); ++i) {
+		sleep()
+	}
+	ASSERT_TRUE(pl.is_valid())
+	return pl
+}
+
+
+// The first company is founded anew at once, so nothing shows its end.
+function remove_company(pl)
+{
+	ASSERT_TRUE(world.remove_player(pl))
+	for (local i = 0; i < 100  &&  pl.is_valid(); ++i) {
+		sleep()
+	}
+	ASSERT_EQUAL(pl.is_valid(), pl.nr == 0)
+}
+
+
 // Set player funds (incl. non-cash assets) to some specific amount (in credit-cents).
 // book_cash takes 32 bits, so a bigger change goes in steps.
 function SET_PLAYER_FUNDS(pl, amount)

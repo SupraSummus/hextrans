@@ -259,12 +259,12 @@ function test_powerline_build_transformer()
 
 	{
 		// cannot build transformer on water even if adjacent to factory
-		ASSERT_EQUAL(setclimate.work(pl, coord3d(3, 2, 0), coord3d(3, 2, 0), "" + cl_water), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(3, 2, 0), coord3d(3, 2, 0), "" + cl_water), null)
 
 		ASSERT_EQUAL(build_trafo.work(pl, coord3d(3, 2, 0)), "Transformer only on flat bare land!")
 		ASSERT_EQUAL(pl.get_current_maintenance(), 0)
 
-		ASSERT_EQUAL(setclimate.work(pl, coord3d(3, 2, 0), coord3d(3, 2, 0), "" + cl_mediterran), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(3, 2, 0), coord3d(3, 2, 0), "" + cl_mediterran), null)
 	}
 
 	{

@@ -17,12 +17,14 @@ scenario.version = "0.1"
 
 include("test_helpers")
 include("all_tests")
+include("not_over_the_network")
 // rewritten by tools/test.py per run; committed default `[]` = full suite
 // on map.file above.
 include("filter")
 
 // tools/test.py --map FILE runs on another fixture, e.g. the W x H x D
-// hexagon tests/empty-hex-9x7x5.sve for the test_map_shape tests.
+// hexagon tests/empty-hex-9x7x5.sve for the test_map_shape tests;
+// "<attach>" (--net) plays on the map of the server the client has joined.
 if (test_map_file != null) {
 	map.file = test_map_file
 }
@@ -47,6 +49,13 @@ if (test_filter_patterns.len() > 0) {
 	}
 	all_tests = filtered
 	print("Filter active: " + all_tests.len() + " test(s) selected.")
+}
+
+
+if (test_map_file == "<attach>") {
+	local selected = all_tests.len()
+	all_tests = all_tests.filter(@(i, t) not_over_the_network.find(t) == null)
+	print("Left out over the network: " + (selected - all_tests.len()) + " test(s).")
 }
 
 
@@ -82,6 +91,10 @@ function run_all_tests()
 		++num_tests_done
 	}
 
+	// in a network game, time for the hashes of the last command to be compared
+	for (local i = 0; i < 12; ++i) {
+		sleep()
+	}
 	print("Tests completed successfully.")
 }
 
@@ -135,6 +148,8 @@ function start()
 	if (test_rotate_map > 0  &&  !debug.rotate_map(test_rotate_map)) {
 		throw "cannot rotate the map"
 	}
+	// a client has to be let into the server's game before it can play
+	sleep()
 	run_all_tests()
 }
 
@@ -147,12 +162,6 @@ function resume_game()
 
 function is_scenario_completed(pl)
 {
-	if (error_msg != null) {
-		return -1
-	}
-	else if (num_tests == 0) {
-		return 100
-	}
-
-	return (100*num_tests_done) / num_tests
+	// nothing to win, and a client that kept a score of its own would differ from the server
+	return 0
 }

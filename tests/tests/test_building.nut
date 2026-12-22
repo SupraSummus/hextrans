@@ -507,7 +507,7 @@ function test_building_rotate_harbour()
 	harbours = harbours.filter(@(idx, val) val.get_type() == building_desc_x.harbour)
 	local harbour = harbours[0]
 
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 2, 0), coord3d(5, 2, 0), "" + cl_water), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 2, 0), coord3d(5, 2, 0), "" + cl_water), null)
 	ASSERT_EQUAL(setslope(pl, coord3d(3, 2, 0), slope.southeast_narrow), null)  // low SE → ramps into water at the SE neighbour (4,2)
 	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(3, 2, 0), harbour.get_name()), null)
 
@@ -518,7 +518,7 @@ function test_building_rotate_harbour()
 	// clean up
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(3, 2, 0)), null)
 	ASSERT_EQUAL(setslope(pl, coord3d(3, 2, 0), slope.flat), null)
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 2, 0), coord3d(5, 2, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 2, 0), coord3d(5, 2, 0), "" + cl_mediterran), null)
 
 	RESET_ALL_PLAYER_FUNDS()
 }

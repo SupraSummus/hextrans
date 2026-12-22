@@ -97,9 +97,9 @@ function test_depot_build_invalid_pos()
 
 	// no land depots on water
 	{
-		ASSERT_EQUAL(command_x(tool_set_climate).work(pl, coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
+		ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
 		ASSERT_EQUAL(command_x.build_depot(pl, coord3d(4, 2, 0), hangar), "Depots must be built on flat dead-end way tiles!")
-		ASSERT_EQUAL(command_x(tool_set_climate).work(pl, coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
+		ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
 	}
 
 	// no hangars on runways
@@ -330,7 +330,7 @@ function test_depot_build_water()
 	ASSERT_TRUE(default_depot != null)
 	ASSERT_EQUAL(depot_x.get_depot_list(pl, wt_water).len(), 0)
 
-	ASSERT_EQUAL(command_x(tool_set_climate).work(pl, coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
 
 	// build depot as normal player
 	{
@@ -341,7 +341,7 @@ function test_depot_build_water()
 
 	// clean up
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 2, 0)), null)
-	ASSERT_EQUAL(command_x(tool_set_climate).work(pl, coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 

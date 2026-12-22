@@ -94,7 +94,7 @@ function test_way_planner_step_cost_slope()
 
 function test_way_planner_step_cost_refused()
 {
-	local pl = player_x(0)
+	local pl = player_x(1)
 	local planner = make_road_planner()
 	local setclimate = command_x(tool_set_climate)
 
@@ -151,7 +151,7 @@ function test_way_planner_step_cost_matches_is_allowed_step()
 
 	// a corner of the map with a way, water and a slope in it
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(3, 1, 0), coord3d(3, 4, 0), road, true), null)
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(6, 6, 0), coord3d(6, 6, 0), "" + cl_water), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(6, 6, 0), coord3d(6, 6, 0), "" + cl_water), null)
 	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(5, 2, 0), slope.south_narrow), null)
 
 	// a cost must appear exactly when the step is allowed, it is the same call
@@ -182,7 +182,7 @@ function test_way_planner_step_cost_matches_is_allowed_step()
 
 	// clean up
 	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(5, 2, 0), slope.flat), null)
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(6, 6, 0), coord3d(6, 6, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(6, 6, 0), coord3d(6, 6, 0), "" + cl_mediterran), null)
 	ASSERT_EQUAL(remover.work(pl, tile_x(3, 1, 0), tile_x(3, 4, 0), "" + wt_road), null)
 
 	RESET_ALL_PLAYER_FUNDS()
@@ -419,7 +419,7 @@ function test_way_planner_terraform_is_no_bypass()
 	on.set_build_types(road, true)
 
 	// water is not a slope, and terraforming is no licence to fill it in
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_water), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_water), null)
 	ASSERT_TRUE(tile_x(4, 4, 0).is_water())
 
 	ASSERT_FALSE(on.is_allowed_step(tile_x(4, 3, 0), tile_x(4, 4, 0)))
@@ -434,7 +434,7 @@ function test_way_planner_terraform_is_no_bypass()
 	ASSERT_TRUE(on.is_allowed_step(tile_x(2, 2, 0), tile_x(3, 2, 0)))
 
 	// clean up
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 

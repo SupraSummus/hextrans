@@ -781,10 +781,7 @@ function test_way_bridge_planner_flat_start_over_obstacle()
 	local bridge_desc = bridge_desc_x.get_available_bridges(wt_road)[0]
 	local invalid     = coord3d(-1, -1, -1).tostring()
 
-	if (!player_x(2).is_valid()) {
-		world.create_player(2, 1)
-	}
-	local other = player_x(2)
+	local other = create_company(2)
 
 	// the tile next to the start carries an object of another player, so no bridge can end there
 	ASSERT_EQUAL(label_x.create(blocked, other, "Foo Bar"), null)
@@ -797,6 +794,7 @@ function test_way_bridge_planner_flat_start_over_obstacle()
 	// clean up
 	ASSERT_EQUAL(command_x(tool_remover).work(other, blocked), null)
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
+	remove_company(other)
 	RESET_ALL_PLAYER_FUNDS()
 }
 
@@ -807,16 +805,12 @@ function test_way_bridge_planner_ownership()
 	local start_pos   = coord3d(11, 1, 0)
 
 	// player 1 is the public player, its property may be used by everybody
-	if (!player_x(2).is_valid()) {
-		world.create_player(2, 1)
-	}
-	local other = player_x(2)
+	local other = create_company(2)
 
 	local bridge_desc = bridge_desc_x.get_available_bridges(wt_road)[0]
 	local remover     = command_x(tool_remover)
 	local invalid     = coord3d(-1, -1, -1).tostring()
 
-	ASSERT_TRUE(other.is_valid())
 	ASSERT_TRUE(bridge_desc != null)
 
 	ASSERT_EQUAL(command_x.set_slope(pl, start_pos, slope.south_narrow), null)
@@ -832,6 +826,7 @@ function test_way_bridge_planner_ownership()
 	ASSERT_EQUAL(remover.work(other, start_pos), null)
 	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(11, 6, 0), slope.flat), null)
 	ASSERT_EQUAL(command_x.set_slope(pl, start_pos, slope.flat), null)
+	remove_company(other)
 	RESET_ALL_PLAYER_FUNDS()
 }
 

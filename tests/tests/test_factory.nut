@@ -97,7 +97,7 @@ function test_factory_build_climate()
 
 	{
 		foreach (cl in all_climates) {
-			ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl), null)
+			ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl), null)
 
 			local err = build_factory(pl, coord3d(3, 4, 0), false /*don't ignore climates*/, 0, 1024, "Kohlegrube")
 
@@ -120,7 +120,7 @@ function test_factory_build_climate()
 	// and ignore climates
 	{
 		foreach (cl in all_climates) {
-			ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl), null)
+			ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl), null)
 
 			local err = build_factory(pl, coord3d(3, 4, 0), 1 /*ignore climates*/, 0, 1024, "Kohlegrube")
 
@@ -140,14 +140,14 @@ function test_factory_build_climate()
 			RESET_ALL_PLAYER_FUNDS()
 		}
 
-		ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
 		RESET_ALL_PLAYER_FUNDS()
 	}
 
 	// partially on disallowed climate
 	{
-		ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(3, 7, 0), "" + cl_temperate), null)
-		ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(3, 7, 0), "" + cl_temperate), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
 
 		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), false /*don't ignore climates*/, 0, 1024, "Kohlegrube"), "No suitable ground!")
 		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), true  /*ignore climates*/,       0, 1024, "Kohlegrube"), null)
@@ -159,7 +159,7 @@ function test_factory_build_climate()
 	}
 
 	// clean up
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 
@@ -215,14 +215,14 @@ function test_factory_build_short_param()
 
 	// An empty one picks a random consumer and rotation.
 	// No consumer is allowed in water, so none is picked and nothing is built.
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_water), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_water), null)
 	foreach (tool in [tool_build_factory, tool_land_chain, tool_city_chain]) {
 		ASSERT_EQUAL(command_x(tool).work(pl, coord3d(4, 4, 0), ""), "")
 	}
 
 	// single desert tile in the water: every consumer allowed in desert
 	// needs more than one tile, so whichever one is picked does not fit
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_desert), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_desert), null)
 	foreach (tool in [tool_build_factory, tool_land_chain]) {
 		// consumer and rotation are random, so try often
 		for (local i = 0; i < 100; ++i) {
@@ -232,7 +232,7 @@ function test_factory_build_short_param()
 	ASSERT_EQUAL(factory_list_x().get_count(), 0)
 
 	// clean up
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 
@@ -251,7 +251,7 @@ function test_factory_build_with_fields()
 
 	// build in non-suitable climate
 	{
-		ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_arctic), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_arctic), null)
 		ASSERT_EQUAL(build_factory(pl, coord3d(3, 4, 0), 0, 0, 1024, "PVkraftwerk"), "No suitable ground!")
 	}
 
@@ -272,7 +272,7 @@ function test_factory_build_with_fields()
 	}
 
 	// clean up
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 

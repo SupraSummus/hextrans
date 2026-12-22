@@ -78,14 +78,14 @@ function test_way_fail_reason_ground()
 
 	ASSERT_TRUE(road != null)
 
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_water), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_water), null)
 
 	// a road cannot enter water
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(2, 4, 0), coord3d(6, 4, 0), road, true),
 		"No suitable ground!")
 
 	// clean up
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 4, 0), coord3d(4, 4, 0), "" + cl_mediterran), null)
 
 	RESET_ALL_PLAYER_FUNDS()
 }

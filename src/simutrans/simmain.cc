@@ -2048,6 +2048,12 @@ int simu_main(int argc, char** argv)
 		intr_set_view(view);
 		win_set_world(welt);
 
+		// With -load net:HOST the scenario plays as a client:
+		// the map is the server's, so its map.file has to be "<attach>".
+		if (strstart(loadgame.c_str(), "net:")  &&  !welt->load(loadgame.c_str())) {
+			dbg->fatal("simu_main()", "Could not join %s", loadgame.c_str());
+		}
+
 		const char *err = "";
 		if (env_t::default_settings.get_with_private_paks()) {
 			// try addon directory first

@@ -13,6 +13,9 @@ Usage:
     tools/test.py --rotate       # the suite on the map turned by 180 degrees
                                  # first; combines with --map and patterns
     tools/test.py --rotate=N     # the same, turned by N 60-degree steps
+    tools/test.py --net [pat]    # the suite as a client of a second process
+                                 # (tools/run-automated-tests.sh); combines
+                                 # with patterns
     tools/test.py --pak128 tunnel  # on the hex pak128 instead of pak64;
                                  # part of the suite still needs pak64
                                  # (TODO.md, "Scenario suite on pak128")
@@ -66,7 +69,9 @@ def ensure_simuconf():
     if cfg.exists():
         return
     cfg.parent.mkdir(parents=True, exist_ok=True)
-    cfg.write_text("frames_per_second = 100\nfast_forward_frames_per_second = 100\n")
+    cfg.write_text("frames_per_second = 100\nfast_forward_frames_per_second = 100\n"
+                   # --net: no slack for a slow line, which every command would wait out
+                   "server_frames_ahead = 1\nadditional_client_frames_behind = 0\n")
 
 
 def ensure_scenario_link(pakset):
@@ -173,6 +178,11 @@ def main(argv):
             sys.exit(f"no fixture tests/{map_file}")
         if not patterns:
             patterns = ["test_map_shape", "=test_world_rotate_roundtrip"]
+    if "--net" in patterns:
+        if map_file or rotate:
+            sys.exit("--net plays on the server's map, as it is")
+        patterns.remove("--net")
+        map_file = "<attach>"
     if patterns:
         matches = [n for n in active_test_names()
                    if any(p == "=" + n or (not p.startswith("=") and p in n) for p in patterns)]

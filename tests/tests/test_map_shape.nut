@@ -173,7 +173,7 @@ function test_map_shape_no_water_factory_off_map()
 		}
 	}
 
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), last, "" + cl_water), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), last, "" + cl_water), null)
 	local built = 0
 	foreach (t in tiles) {
 		local err = build_factory(pl, t, 1, 0, 1000, "Oelbohrinsel")
@@ -187,7 +187,7 @@ function test_map_shape_no_water_factory_off_map()
 	}
 	ASSERT_TRUE(built > 0)
 	ASSERT_TRUE(built < tiles.len())
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), last, "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), last, "" + cl_mediterran), null)
 
 	// the climate tool leaves the water table of the land at -1,
 	// where lowering it would flood; raising a tile resets it

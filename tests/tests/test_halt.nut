@@ -127,7 +127,7 @@ function test_halt_build_harbour()
 
 	// build harbour on sloped land adjacent to water: should succeed
 	{
-		ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 3, 0), coord3d(4, 3, 0), "" + cl_water), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 3, 0), coord3d(4, 3, 0), "" + cl_water), null)
 		ASSERT_EQUAL(stationbuilder.work(pl, coord3d(4, 2, 0), station_desc.get_name()), null)
 
 		ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 3, 0)), null)
@@ -135,7 +135,7 @@ function test_halt_build_harbour()
 		ASSERT_EQUAL(pl.get_current_maintenance(), 0)
 		ASSERT_EQUAL(tile_x(4, 2, 0).find_object(mo_building), null)
 
-		ASSERT_EQUAL(setclimate.work(pl, coord3d(4, 3, 0), coord3d(4, 3, 0), "" + cl_mediterran), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(4, 3, 0), coord3d(4, 3, 0), "" + cl_mediterran), null)
 	}
 
 	// clean up
@@ -167,7 +167,7 @@ function set_dock_water(pl, k, face, n, climate)
 	local v = dir.to_coord(face)
 	for (local i = 1; i <= n; i++) {
 		local t = coord3d(k.x + v.x * i, k.y + v.y * i, 0)
-		ASSERT_EQUAL(command_x(tool_set_climate).work(pl, t, t, "" + climate), null)
+		ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), t, t, "" + climate), null)
 	}
 }
 
@@ -289,14 +289,14 @@ function test_halt_build_harbour_line()
 
 function test_halt_build_flat_dock_near_water()
 {
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
 
 	{
 		ASSERT_EQUAL(command_x(tool_build_station).work(player_x(0), coord3d(4, 3, 0), "LakeShipStop"), null)
 	}
 
 	// clean up
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 3, 0)), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
@@ -304,30 +304,30 @@ function test_halt_build_flat_dock_near_water()
 
 function test_halt_build_flat_dock_near_water_multiple_rotations()
 {
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(3, 3, 0), coord3d(3, 3, 0), "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(3, 3, 0), coord3d(3, 3, 0), "" + cl_water), null)
 
 	{
 		ASSERT_EQUAL(command_x(tool_build_station).work(player_x(0), coord3d(4, 3, 0), "LakeShipStop"), "More than one possibility to build this dock found.")
 	}
 
 	// clean up
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(3, 3, 0), coord3d(3, 3, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(3, 3, 0), coord3d(3, 3, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 
 
 function test_halt_build_flat_dock_near_water_fixed_rotation_valid()
 {
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
 
 	{
 		ASSERT_EQUAL(command_x(tool_build_station).work(player_x(0), coord3d(4, 3, 0), "LakeShipStop,2"), null)
 	}
 
 	// clean up
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 3, 0)), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
@@ -335,14 +335,14 @@ function test_halt_build_flat_dock_near_water_fixed_rotation_valid()
 
 function test_halt_build_flat_dock_near_water_fixed_rotation_invalid()
 {
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
 
 	{
 		ASSERT_EQUAL(command_x(tool_build_station).work(player_x(0), coord3d(4, 3, 0), "LakeShipStop,1"), "No suitable ground!")
 	}
 
 	// clean up
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 
@@ -360,14 +360,14 @@ function test_halt_build_flat_dock_outside_map()
 
 function test_halt_build_flat_dock_near_map_border_auto_rotation()
 {
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 1, 0), coord3d(4, 1, 0), "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 1, 0), coord3d(4, 1, 0), "" + cl_water), null)
 
 	{
 		ASSERT_EQUAL(command_x(tool_build_station).work(player_x(0), coord3d(4, 0, 0), "LakeShipStop"), null)
 	}
 
 	// clean up
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 1, 0), coord3d(4, 0, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 1, 0), coord3d(4, 0, 0), "" + cl_mediterran), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 0, 0)), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
@@ -418,7 +418,7 @@ function test_halt_build_flat_dock_on_slope()
 
 function test_halt_build_flat_dock_near_cliff()
 {
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
 	ASSERT_EQUAL(command_x.set_slope(player_x(0), coord3d(4, 3, 0), slope.all_up_slope), null)
 
 	{
@@ -426,7 +426,7 @@ function test_halt_build_flat_dock_near_cliff()
 	}
 
 	// clean up
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
 	ASSERT_EQUAL(command_x.set_slope(player_x(0), coord3d(4, 3, 1), slope.all_down_slope), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
@@ -434,14 +434,14 @@ function test_halt_build_flat_dock_near_cliff()
 
 function test_halt_build_flat_dock_in_water()
 {
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_water), null)
 
 	{
 		ASSERT_EQUAL(command_x(tool_build_station).work(player_x(0), coord3d(4, 2, 0), "LakeShipStop"), "No suitable ground!")
 	}
 
 	// clean up
-	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(0), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(4, 2, 0), coord3d(4, 2, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 
@@ -1084,9 +1084,7 @@ function test_halt_build_multi_player()
 	local public_pl = player_x(1)
 
 	// create another player
-	world.create_player(2,1)
-	local pl2 = player_x(2)
-	ASSERT_EQUAL(pl2.is_valid(), true)
+	local pl2 = create_company(2)
 	ASSERT_EQUAL(pl2.is_active(), true)
 
 	local road_desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
@@ -1169,7 +1167,7 @@ function test_halt_build_multi_player()
 		ASSERT_EQUAL(my_halt.get_tile_list().len(), 2)
 		ASSERT_EQUAL(pub_halt.get_tile_list().len(), 2)
 
-		world.remove_player(pl2)
+		remove_company(pl2)
 		ASSERT_EQUAL(my_halt.get_tile_list().len(), 1)
 
 		ASSERT_EQUAL(command_x(tool_remove_way).work(public_pl, coord3d(4, 4, 0), coord3d(3, 4, 0), "" + wt_road), null)
@@ -2171,9 +2169,7 @@ function test_halt_make_public_shared()
 	local wayremover = command_x(tool_remove_way)
 
 	// second company that will co-own the halt
-	world.create_player(2, 1)
-	local pl2 = player_x(2)
-	ASSERT_TRUE(pl2.is_valid())
+	local pl2 = create_company(2)
 	SET_PLAYER_FUNDS(pl2, 200000 * 100)
 
 	// a public road, so that stations of different players may be built along it
@@ -2207,7 +2203,7 @@ function test_halt_make_public_shared()
 	}
 
 	// cleanup
-	world.remove_player(pl2)
+	remove_company(pl2)
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(4, 2, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(4, 3, 0)), null)
 	ASSERT_EQUAL(wayremover.work(public_pl, coord3d(4, 1, 0), coord3d(4, 5, 0), "" + wt_road), null)

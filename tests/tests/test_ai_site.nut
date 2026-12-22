@@ -26,14 +26,14 @@ function ai_site_make_ai(type = 2) // 2 == player_t::AI_GOODS
 		}
 	}
 	ASSERT_TRUE(slot >= 2)
-	ASSERT_TRUE(world.create_player(slot, type))
+	create_company(slot, type)
 	return slot
 }
 
 
 function ai_site_drop_ai(slot)
 {
-	ASSERT_TRUE(world.remove_player(player_x(slot)))
+	remove_company(player_x(slot))
 }
 
 

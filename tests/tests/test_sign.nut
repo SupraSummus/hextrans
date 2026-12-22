@@ -1238,7 +1238,7 @@ function test_sign_signal_when_player_removed()
 	ASSERT_EQUAL(command_x(tool_build_roadsign).work(public_pl, coord3d(5, 3, 0), signal.get_name()), null)
 
 	{
-		world.remove_player(pl)
+		remove_company(pl)
 		ASSERT_EQUAL(tile_x(5, 3, 0).find_object(mo_way), null)
 		ASSERT_TRUE(tile_x(5, 3, 0).find_object(mo_signal) != null)
 	}
@@ -1266,9 +1266,7 @@ function test_sign_signals_removed_with_bankrupt_company()
 	ASSERT_TRUE(eoc != null)
 	ASSERT_TRUE(oneway != null)
 
-	ASSERT_TRUE(world.create_player(2, 1))
-	local victim = player_x(2)
-	ASSERT_TRUE(victim.is_valid())
+	local victim = create_company(2)
 
 	// (5,3) rail + a signal proper, which is a signal_t
 	ASSERT_EQUAL(command_x.build_way(victim, coord3d(4, 3, 0), coord3d(6, 3, 0), rail, true), null)
@@ -1305,7 +1303,7 @@ function test_sign_signals_removed_with_bankrupt_company()
 		ASSERT_EQUAL(tile_x(5, 9, 0).find_object(mo_roadsign).get_owner().get_name(), public_pl.get_name())
 	}
 
-	world.remove_player(victim)
+	remove_company(victim)
 
 	// after the bankruptcy
 	{
