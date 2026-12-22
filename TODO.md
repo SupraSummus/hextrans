@@ -214,6 +214,18 @@ canonical edge ramp (plateau-chord rule in
 A load-time validator remains the
 proper cleanup move when save migration gets a dedicated pass.
 
+### Dark seams between flat tiles
+
+On pak128 every other column of flat ground shows a line one pixel wide
+along the NE edges of its tiles, in the background colour:
+no tile draws there.
+Every column has the same offset from the next one,
+so tiles drawn alike would leave the line in all columns or in none.
+Next move: compare the image and screen position `display_boden` draws
+for two flat tiles side by side, one with the line and one without.
+The number of drawing threads makes no difference,
+and `tools/a11y.py` `shot` shows the lines on any flat map.
+
 ### Road lanes and sidewalks on hex road art
 
 Moving objects cross a tile on the chord between the middles of its
