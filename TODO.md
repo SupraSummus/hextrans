@@ -214,19 +214,6 @@ canonical edge ramp (plateau-chord rule in
 A load-time validator remains the
 proper cleanup move when save migration gets a dedicated pass.
 
-### Fences beside walls
-
-A fence is coded only on a tile without walls (`calc_back_image`),
-so a hillside tile with a wall on one back edge
-and a drop behind another shows no fence there.
-Next move: code a fence as one more digit value of its edge,
-`WALL_IMAGE_COUNT`, in base `WALL_IMAGE_COUNT + 1`
-(12^3 still fits `back_imageid`),
-in place of the mask above `BIID_ENCODE_FENCE_OFFSET`.
-`display_boden` then reads one digit per edge,
-and `has_back_wall`, `get_back_image` and `test_back_wall.nut`
-skip the fence digit.
-
 ### Road lanes and sidewalks on hex road art
 
 Moving objects cross a tile on the chord between the middles of its

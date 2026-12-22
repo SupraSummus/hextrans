@@ -8,11 +8,6 @@
 #include "simutrans/ground/back_wall_geometry.h"
 
 
-// grund_t::WALL_IMAGE_COUNT, hard-coded so the test stays stand-alone.
-static constexpr uint16 WALL_IMAGES = 11;
-static constexpr sint16 FENCE_OFFSET = WALL_IMAGES * WALL_IMAGES * WALL_IMAGES;
-
-
 static void expect(bool ok, const char *what)
 {
 	if (!ok) {
@@ -67,27 +62,29 @@ static void test_hide_columns()
 static void test_lowest_ground_at_corner()
 {
 	const slope_t::type s = make_slope(/*e*/0, /*se*/3, /*sw*/3, /*w*/1, /*nw*/3, /*ne*/2);
-	const sint16 wall0 = 1, wall1 = WALL_IMAGES, wall2 = WALL_IMAGES * WALL_IMAGES;
+	const back_edge_t wall = { 1, 0 }, fence = { back_edge_t::fence, 0 };
+	const back_edges_t none = {}, wall0 = {{ wall }}, wall1 = {{ {}, wall }}, wall2 = {{ {}, {}, wall }};
 	for (uint8 c = 0; c < hex_corner_t::count; c++) {
-		expect(lowest_ground_at_corner(s, 0, WALL_IMAGES, (hex_corner_t::type)c) == corner_height(s, (hex_corner_t::type)c), "no wall clamps");
+		expect(lowest_ground_at_corner(s, none, (hex_corner_t::type)c) == corner_height(s, (hex_corner_t::type)c), "no wall clamps");
 	}
 	// a wall reaches down to the lower corner of its edge, on that edge only
-	expect(lowest_ground_at_corner(s, wall0, WALL_IMAGES, hex_corner_t::NW) == 1, "wall 0 at NW");
-	expect(lowest_ground_at_corner(s, wall0, WALL_IMAGES, hex_corner_t::NE) == 2, "wall 0 at NE");
-	expect(lowest_ground_at_corner(s, wall1, WALL_IMAGES, hex_corner_t::NW) == 2, "wall 1 at NW");
-	expect(lowest_ground_at_corner(s, wall2, WALL_IMAGES, hex_corner_t::NE) == 0, "wall 2 at NE");
-	expect(lowest_ground_at_corner(s, wall2, WALL_IMAGES, hex_corner_t::NW) == 3, "wall 2 at NW");
-	expect(lowest_ground_at_corner(s, FENCE_OFFSET - 1, WALL_IMAGES, hex_corner_t::SE) == 3, "all walls at SE");
-	expect(lowest_ground_at_corner(s, FENCE_OFFSET + wall0, WALL_IMAGES, hex_corner_t::NW) == 3, "a fence clamps");
+	expect(lowest_ground_at_corner(s, wall0, hex_corner_t::NW) == 1, "wall 0 at NW");
+	expect(lowest_ground_at_corner(s, wall0, hex_corner_t::NE) == 2, "wall 0 at NE");
+	expect(lowest_ground_at_corner(s, wall1, hex_corner_t::NW) == 2, "wall 1 at NW");
+	expect(lowest_ground_at_corner(s, wall2, hex_corner_t::NE) == 0, "wall 2 at NE");
+	expect(lowest_ground_at_corner(s, wall2, hex_corner_t::NW) == 3, "wall 2 at NW");
+	expect(lowest_ground_at_corner(s, back_edges_t{{ wall, wall, wall }}, hex_corner_t::SE) == 3, "all walls at SE");
+	expect(lowest_ground_at_corner(s, back_edges_t{{ fence }}, hex_corner_t::NW) == 3, "a fence clamps");
+	expect(lowest_ground_at_corner(s, back_edges_t{{ fence, wall }}, hex_corner_t::NW) == 2, "wall 1 beside a fence at NW");
 }
 
 
 static void test_hide_test_height()
 {
 	const sint16 h = 100, z = 16, row = 32;
-	expect(hide_test_height(h, make_slope(0, 0, 1, 0, 2, 0), 0, WALL_IMAGES, hex_corner_t::SW, z, row) == h + z,   "foot lowest");
-	expect(hide_test_height(h, make_slope(0, 0, 3, 0, 0, 0), 0, WALL_IMAGES, hex_corner_t::SW, z, row) == h + row, "head lowest");
-	expect(hide_test_height(h, make_slope(0, 0, 0, 3, 0, 0), 0, WALL_IMAGES, hex_corner_t::W,  z, row) == h + 3*z, "W alone");
+	expect(hide_test_height(h, make_slope(0, 0, 1, 0, 2, 0), back_edges_t{}, hex_corner_t::SW, z, row) == h + z,   "foot lowest");
+	expect(hide_test_height(h, make_slope(0, 0, 3, 0, 0, 0), back_edges_t{}, hex_corner_t::SW, z, row) == h + row, "head lowest");
+	expect(hide_test_height(h, make_slope(0, 0, 0, 3, 0, 0), back_edges_t{}, hex_corner_t::W,  z, row) == h + 3*z, "W alone");
 }
 
 

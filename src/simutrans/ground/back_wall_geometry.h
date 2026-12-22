@@ -6,12 +6,9 @@
 #ifndef GROUND_BACK_WALL_GEOMETRY_H
 #define GROUND_BACK_WALL_GEOMETRY_H
 
+#include "back_edge.h"
 #include "../dataobj/koord.h"
 #include "../dataobj/ribi.h"
-
-
-/// `grund_t::BACK_WALL_COUNT`, here so that this header builds without the engine.
-static const uint8 back_wall_count = 3;
 
 
 /// Per-back-wall geometry shared by `calc_back_image` and `display_boden`.
@@ -38,31 +35,15 @@ static const back_wall_geometry_t back_wall_geometry[back_wall_count] = {
 };
 
 
-/// Whether a tile whose `abs(back_imageid)` is @p back_image has back wall
-/// @p wall.  Values from `wall_image_count^3` up encode fences, not walls.
-static inline bool has_back_wall(sint16 back_image, uint16 wall_image_count, uint8 wall)
-{
-	const sint32 fence_offset = (sint32)wall_image_count * wall_image_count * wall_image_count;
-	if(  back_image <= 0  ||  back_image >= fence_offset  ) {
-		return false;
-	}
-	sint32 digits = back_image;
-	for(  uint8 i = 0;  i < wall; i++  ) {
-		digits /= wall_image_count;
-	}
-	return digits % wall_image_count != 0;
-}
-
-
 /// Height of the lowest ground a tile shows at its corner @p c:
 /// the corner, or the foot of a back wall through it,
 /// which is drawn up from the lower corner of its edge.
-static inline uint8 lowest_ground_at_corner(slope_t::type s, sint16 back_image, uint16 wall_image_count, hex_corner_t::type c)
+static inline uint8 lowest_ground_at_corner(slope_t::type s, const back_edges_t &back_edges, hex_corner_t::type c)
 {
 	uint8 h = corner_height(s, c);
 	for(  uint8 i = 0;  i < back_wall_count;  i++  ) {
 		const back_wall_geometry_t &g = back_wall_geometry[i];
-		if(  (g.this_a == c  ||  g.this_b == c)  &&  has_back_wall(back_image, wall_image_count, i)  ) {
+		if(  (g.this_a == c  ||  g.this_b == c)  &&  back_edges[i].is_wall()  ) {
 			h = min(h, min(corner_height(s, g.this_a), corner_height(s, g.this_b)));
 		}
 	}
@@ -86,13 +67,13 @@ static inline hex_corner_t::type corner_above(hex_corner_t::type c)
 /// Screen height of the lowest ground a tile shows on the column of the
 /// screen through its front corner @p c (W, SW, SE or E), from the flat
 /// height of that corner.  @p h is the tile's height, @p s its slope,
-/// @p back_image `abs(back_imageid)`, all scaled as `calc_back_image` scales them.
-static inline sint16 hide_test_height(sint16 h, slope_t::type s, sint16 back_image, uint16 wall_image_count,
+/// @p back_edges its walls, all scaled as `calc_back_image` scales them.
+static inline sint16 hide_test_height(sint16 h, slope_t::type s, const back_edges_t &back_edges,
 	hex_corner_t::type c, sint16 scale_z, sint16 scale_y)
 {
 	return h + min(
-		lowest_ground_at_corner(s, back_image, wall_image_count, c) * scale_z,
-		lowest_ground_at_corner(s, back_image, wall_image_count, corner_above(c)) * scale_z + scale_y);
+		lowest_ground_at_corner(s, back_edges, c) * scale_z,
+		lowest_ground_at_corner(s, back_edges, corner_above(c)) * scale_z + scale_y);
 }
 
 

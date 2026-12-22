@@ -62,11 +62,10 @@ jobs:
       # drive-on-left the mirror image of drive-on-right on the hex grid.
       # ~1 second.
       run: make -C tools/hex_junction_test run
-    - name: Back-image wall-floor decoder self-test
-      # Pins the base-WALL_IMAGE_COUNT digit extraction in
-      # ground/back_image_decode.h: range gates, single-wall
-      # presence, all-wall combinations, slope clamping, and the
-      # mh == rh identity from the legacy approximation.  ~1 second.
+    - name: Back-wall geometry self-test
+      # ground/back_wall_geometry.h: the corners each back wall shares
+      # with its neighbour, and the lowest ground the hide test reads.
+      # ~1 second.
       run: make -C tools/hex_back_image_test run
     - name: Water-clamp slope self-test
       # slope_t::raise_base in dataobj/ribi.h: all 6 corners, E and W

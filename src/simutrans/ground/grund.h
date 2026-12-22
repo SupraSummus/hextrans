@@ -7,6 +7,7 @@
 #define GROUND_GRUND_H
 
 
+#include "back_edge.h"
 #include "../halthandle.h"
 #include "../display/simimg.h"
 #include "../simcolor.h"
@@ -125,14 +126,7 @@ public:
 	 * back-wall slot.  Square era only had 2 (NW + N); the NE neighbour
 	 * is hex-only and was missing.
 	 */
-	static size_t const BACK_WALL_COUNT = 3;
-
-	/**
-	 * @brief Number of wall images per wall.
-	 *
-	 * Number of unique wall image graphics per wall.
-	 */
-	static uint16 const WALL_IMAGE_COUNT = 11;
+	static size_t const BACK_WALL_COUNT = back_wall_count;
 
 	/**
 	 * @brief Number of fence images.
@@ -141,16 +135,6 @@ public:
 	 * edge, as for walls, since the back edges can be level at different heights.
 	 */
 	static uint16 const FENCE_IMAGE_COUNT = BACK_WALL_COUNT;
-
-	/**
-	 * @brief Back image ID offset for encoding fences.
-	 *
-	 * The offset used to encode the fence image into a back image ID. Anything
-	 * less than this offset can be considered a wall.  Under hex, three back
-	 * walls combine in base-WALL_IMAGE_COUNT (11^3 = 1331), so the encoding
-	 * needs 16-bit storage.
-	 */
-	static sint16 const BIID_ENCODE_FENCE_OFFSET = (sint16)(WALL_IMAGE_COUNT * WALL_IMAGE_COUNT * WALL_IMAGE_COUNT);
 
 	/**
 	 * @brief Maximum distance in tiles that hide test will be performed for.
@@ -207,11 +191,9 @@ protected:
 	slope_t::type slope;
 
 	/**
-	 * Image of the walls.  Three back walls (NW, N, NE neighbours) combined
-	 * in base-WALL_IMAGE_COUNT, plus a fence-encoding range above
-	 * BIID_ENCODE_FENCE_OFFSET; sign indicates artificial/fundament vs natural cliff.
+	 * Walls and fences on the back edges
 	 */
-	sint16 back_imageid;
+	back_edges_t back_edges;
 
 	/**
 	 * Flags to indicate existence of halts, ways, to mark dirty
@@ -351,18 +333,10 @@ public:
 	/**
 	* Returns the number of an eventual foundation
 	*/
-	// Per-wall accessor for the artificial back-wall sprite encoded in
-	// `back_imageid`.  `wall` is one of [0, BACK_WALL_COUNT): wall 0 =
-	// NW back edge, wall 1 = N back edge, wall 2 = NE back edge.
-	// Returns IMG_EMPTY for an empty wall slot, or when `back_imageid`
-	// encodes a fence (range above BIID_ENCODE_FENCE_OFFSET).
-	image_id get_back_image(uint8 wall) const;
-	virtual void clear_back_image() {back_imageid=0;}
+	virtual void clear_back_image() { back_edges = back_edges_t(); }
 
-	// The raw encoded back-wall state `calc_back_image` last stored, for
-	// the script API: unlike `get_back_image` it does not need a pakset
-	// with images, so headless tests can see a stale tile.
-	sint16 get_back_imageid() const { return back_imageid; }
+	// for the script API, so that headless tests can see a stale tile
+	const back_edges_t &get_back_edges() const { return back_edges; }
 
 	/**
 	* if ground is deleted mark the old spot as dirty

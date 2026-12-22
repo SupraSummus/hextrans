@@ -12,7 +12,7 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 INCLUDES ?= -I ../../src
 SOURCES   = hex_back_image_test.cc ../../src/simutrans/dataobj/koord_hex.cc
 
-hex_back_image_test: $(SOURCES) ../../src/simutrans/ground/back_wall_geometry.h ../../src/simutrans/display/hex_proj.h
+hex_back_image_test: $(SOURCES) ../../src/simutrans/ground/back_wall_geometry.h ../../src/simutrans/ground/back_edge.h ../../src/simutrans/display/hex_proj.h
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -o $@ $(SOURCES)
 
 .PHONY: run clean
