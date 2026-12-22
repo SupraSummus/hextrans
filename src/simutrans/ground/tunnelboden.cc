@@ -67,7 +67,7 @@ void tunnelboden_t::calc_image_internal(const bool calc_only_snowline_change)
 				boden_t::calc_image_internal( calc_only_snowline_change );
 			}
 			// default tunnel ground images
-			set_image( ground_desc_t::get_sidewalk_image(slope_t::flat) );
+			set_image( ground_desc_t::get_sidewalk_tile( ground_desc_t::get_shape(slope_t::flat) ) );
 			clear_flag( draw_as_obj );
 		}
 		else {
@@ -97,10 +97,8 @@ void tunnelboden_t::calc_image_internal(const bool calc_only_snowline_change)
 	// inside tunnel
 	else if(  !calc_only_snowline_change  ) {
 		clear_back_image();
-		// Default tunnel ground images: the sidewalk descriptor doubles
-		// as the tunnel texture — same hex slope_t key, same per-slope
-		// art.
-		set_image( ground_desc_t::get_sidewalk_image(get_disp_slope()) );
+		// the pavement doubles as the tunnel's floor
+		set_image( ground_desc_t::get_sidewalk_tile( ground_desc_t::get_shape(this) ) );
 	}
 }
 
