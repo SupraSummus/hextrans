@@ -291,8 +291,8 @@ private:
 	*/
 	void set_erstes_letztes();
 
-	// returns the index of the vehicle at position length (16=1 tile)
-	int get_vehicle_at_length(uint16);
+	/// @returns the index of the vehicle @p steps behind the front of the convoi
+	int get_vehicle_at_steps(uint16 steps);
 
 	/**
 	* calculate income for last hop
@@ -329,7 +329,13 @@ private:
 	 */
 	void unregister_stops();
 
-	uint32 move_to(route_t::index_t start_index);
+	/**
+	 * Places the convoi with its rear end at the edge the route enters
+	 * the tile @p start_index by.  A convoi stops with its front at the edge of
+	 * the last tile, so one that turns back stays where it stood.
+	 * @returns false if the route ends before the front gets there
+	 */
+	bool line_up(route_t::index_t start_index);
 
 public:
 	uint32 get_arrival_ticks() const { return arrived_time; }
@@ -525,7 +531,7 @@ public:
 	/**
 	 * @return length of convoi in the correct units for movement
 	 */
-	uint32 get_length_in_steps() const { return get_length() * VEHICLE_STEPS_PER_CARUNIT; }
+	uint32 get_length_in_steps() const { return carunits_to_steps(get_length()); }
 
 	/**
 	 * Add the costs for travelling one tile

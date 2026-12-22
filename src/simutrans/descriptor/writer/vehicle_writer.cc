@@ -163,8 +163,8 @@ void vehicle_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 	}
 	node.write_uint8(fp, uv8);
 
-	// the length (default 8)
-	uint8 length = obj.get_int("length", 8);
+	// in sixteenths of a tile edge
+	uint8 length = obj.get_int("length", DEFAULT_CARUNITS);
 	node.write_uint8(fp, length);
 
 	// The freight type
