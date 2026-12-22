@@ -16,8 +16,7 @@ struct checklist_t
 {
 public:
 	checklist_t();
-	explicit checklist_t(const uint32 &hash);
-	checklist_t(uint32 _random_seed, uint16 _halt_entry, uint16 _line_entry, uint16 _convoy_entry);
+	checklist_t(uint32 _random_seed, uint16 _halt_entry, uint16 _line_entry, uint16 _convoy_entry, uint32 _hash = 0);
 
 	bool operator==(const checklist_t &other) const;
 	bool operator!=(const checklist_t &other) const;

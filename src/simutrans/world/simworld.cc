@@ -6553,17 +6553,11 @@ bool karte_t::interactive(uint32 quit_month)
 					}
 					sync_steps = steps * settings.get_frames_per_step() + network_frame_count;
 
-					switch(env_t::network_heavy_mode) {
-						case 0:
-						default:
-							LCHKLST(sync_steps) = checklist_t(get_random_seed(), halthandle_t::get_next_check(), linehandle_t::get_next_check(), convoihandle_t::get_next_check());
-							break;
-						case 2:
-							heavy_rotate_saves(env_t::server ? "server" : "client", sync_steps, 10);
-							// fall-through
-						case 1:
-							LCHKLST(sync_steps) = checklist_t(get_gamestate_hash());
+					if(  env_t::network_heavy_mode == 2  ) {
+						heavy_rotate_saves(env_t::server ? "server" : "client", sync_steps, 10);
 					}
+					// the hash does not see the random seed until it has changed something
+					LCHKLST(sync_steps) = checklist_t(get_random_seed(), halthandle_t::get_next_check(), linehandle_t::get_next_check(), convoihandle_t::get_next_check(), env_t::network_heavy_mode ? get_gamestate_hash() : 0);
 					// some server side tasks
 					if(  env_t::networkmode  &&  env_t::server  ) {
 						// broadcast sync info regularly and when lagged
