@@ -1037,12 +1037,16 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 				ground_layers_t layers;
 				// the overlays cut to the slope the image shows
 				const slope_t::type shown = get_shown_slope();
-				const uint16 shape = ground_desc_t::get_shape( this );
 				layers.add( get_image() );
-				// pavement takes no overlay but the snow
 				const bool bare = ground_desc_t::is_bare_ground( get_image() );
-				// `src` over the tile's `corners`, cut by the `alpha` cell of each corner atom
+				// what climate and snow lie on: not a tunnel's floor, which is pavement too
+				const image_id open_ground = bare  ||  !ist_tunnel() ? get_image() : IMG_EMPTY;
+				// `src` over the tile's `corners`, cut by the `alpha` cell of each corner atom;
+				// the image the tile shows already changes nothing
 				const auto add_corners = [&]( image_id src, image_id (*alpha)(slope_t::type, uint8), uint8 corners, uint8 alpha_flags, bool animated ) {
+					if(  src == get_image()  ) {
+						return;
+					}
 					ground_desc_t::for_each_corner_atom( corners, [&]( uint8 atom ) {
 						layers.add( src, alpha( shown, atom ), alpha_flags, animated );
 					} );
@@ -1052,7 +1056,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 				const planquadrat_t * plan = welt->access( k );
 				const uint8 climate_corners = plan->get_climate_corners();
 				const sint8 snow_transition = welt->get_snowline() - pos.z;
-				if(  climate_corners != 0  &&  bare  ) {
+				if(  climate_corners != 0  ) {
 					const climate climate0 = plan->get_climate();
 					uint8 water_corners = 0;
 					// The climate drawn at each corner: the highest that meets it.
@@ -1073,11 +1077,11 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 									overlay_corners |= (uint8)(1u << ci);
 								}
 							}
-							add_corners( ground_desc_t::get_climate_tile( (climate)cl, shape ), ground_desc_t::get_alpha_tile, overlay_corners, ALPHA_GREEN | ALPHA_BLUE, false );
+							add_corners( ground_desc_t::get_in_climate( open_ground, (climate)cl ), ground_desc_t::get_alpha_tile, overlay_corners, ALPHA_GREEN | ALPHA_BLUE, false );
 						}
 					}
 					// finally overlay any water transition
-					if(  water_corners  ) {
+					if(  water_corners  &&  bare  ) {
 						// a flat tile shows the animated sea
 						const image_id water = shown ? ground_desc_t::get_water_tile(shown, wasser_t::stage) : ground_desc_t::sea->get_image(0,wasser_t::stage);
 						add_corners( water, ground_desc_t::get_beach_tile, water_corners, ALPHA_RED, true );
@@ -1095,9 +1099,8 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 				}
 
 				//display snow transitions if required
-				// a tunnel's pavement is its floor, and stays dry
-				if(  shown != 0  &&  (bare  ||  !ist_tunnel())  ) {
-					const image_id snow = ground_desc_t::get_under_snow( get_image() );
+				if(  shown != 0  ) {
+					const image_id snow = ground_desc_t::get_in_climate( open_ground, arctic_climate );
 					const uint8 snow_corners = ground_desc_t::get_snow_corners(shown);
 					switch(  snow_transition  ) {
 						case 1: {

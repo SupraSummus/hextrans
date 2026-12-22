@@ -179,8 +179,7 @@ static const int N_CUTS = 1 + hex_way_axis_t::count; // the bare slope, and one 
 static uint16 shape_nr[N_CUTS][totalslopes];
 static uint16 shapes; // how many there are
 
-// the textures: the climates, whose arctic is also the snow, and the pavement, bare and under snow
-static const int SNOW_TEXTURE = arctic_climate - 1;
+// the textures: the climates (climate_texture), whose arctic is also the snow, and the pavement, bare and under snow
 static const int PAVEMENT_TEXTURE = MAX_CLIMATES - 1;
 static const int SNOWY_PAVEMENT_TEXTURE = PAVEMENT_TEXTURE + 1;
 static const int N_TEXTURES = SNOWY_PAVEMENT_TEXTURE + 1;
@@ -739,6 +738,12 @@ uint16 ground_desc_t::get_shape(const grund_t *gr)
 }
 
 
+static int climate_texture(climate cl)
+{
+	return cl <= 0 ? 0 : cl - 1;
+}
+
+
 /// IMG_EMPTY for a shape the pakset has no lightmap for,
 /// as pak64 has none for many hex slopes.
 static image_id get_textured_tile(int texture, uint16 shape)
@@ -754,21 +759,24 @@ static int get_texture(image_id image)
 }
 
 
-image_id ground_desc_t::get_under_snow(image_id image)
+image_id ground_desc_t::get_in_climate(image_id image, climate cl)
 {
 	const int texture = get_texture( image );
 	if(  texture < 0  ) {
 		return IMG_EMPTY;
 	}
-	const int snowy = texture < PAVEMENT_TEXTURE ? SNOW_TEXTURE : SNOWY_PAVEMENT_TEXTURE;
-	return image + (snowy - texture)*shapes;
+	int target = climate_texture( cl );
+	if(  texture >= PAVEMENT_TEXTURE  ) {
+		target = cl == arctic_climate ? SNOWY_PAVEMENT_TEXTURE : PAVEMENT_TEXTURE;
+	}
+	return image + (target - texture)*shapes;
 }
 
 
 image_id ground_desc_t::get_weathered(image_id image, const grund_t *gr)
 {
 	const bool snow = gr->get_hoehe() >= world->get_snowline()  ||  world->get_climate( gr->get_pos().get_2d() ) == arctic_climate;
-	return snow ? get_under_snow( image ) : image;
+	return snow ? get_in_climate( image, arctic_climate ) : image;
 }
 
 
@@ -803,7 +811,7 @@ image_id ground_desc_t::get_water_tile(slope_t::type slope, int stage)
 
 image_id ground_desc_t::get_climate_tile(climate cl, uint16 shape)
 {
-	return get_textured_tile( cl <= 0 ? 0 : cl - 1, shape );
+	return get_textured_tile( climate_texture( cl ), shape );
 }
 
 

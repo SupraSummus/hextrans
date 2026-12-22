@@ -134,9 +134,10 @@ public:
 	/// The city-road pavement @p gr shows, under snow where @p gr is.
 	static image_id get_sidewalk_tile(const grund_t *gr);
 
-	/// The ground or pavement @p image, in the same shape under snow.
+	/// The ground or pavement @p image as it looks in climate @p cl, in the same shape.
+	/// Only the arctic, which is snow, changes pavement.
 	/// IMG_EMPTY for any other image.
-	static image_id get_under_snow(image_id image);
+	static image_id get_in_climate(image_id image, climate cl);
 
 	static image_id get_beach_tile(slope_t::type slope, uint8 corners);
 	static image_id get_alpha_tile(slope_t::type slope, uint8 corners);
