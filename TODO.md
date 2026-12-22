@@ -124,17 +124,6 @@ short-circuit the auto-extension for those — a `way_builder` is
 overkill when one flat neighbour is the target, a direct
 `neuen_weg_bauen` would do.
 
-### Climate generator wind direction
-
-`karte_t::calc_humidity_map_region` branches on `ribi_t::northwest`
-/ `southeast` / `north` for wind direction, leaving NE, SW and
-explicit S unhandled — only 4 of the 6 hex wind directions feed the
-gradient walk.  The gradient itself is a per-tile NE-NW corner pair
-(the hex-port translation of the legacy `lookup(x+1, y) - lookup(x, y)`
-square-axis read), so it's still computing the same horizontal slope
-regardless of wind direction.  Both quirks land together in a
-hex-aware rewrite of the climate generator.
-
 ### W×H×D hexagon world
 
 **Enlarging moves the old grid.**

@@ -12,7 +12,7 @@ CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 INCLUDES ?= -I ../../src
 SOURCES   = hex_mapgen_test.cc ../../src/simutrans/dataobj/koord_hex.cc
-HEADERS   = ../../src/simutrans/dataobj/mapgen_shape.h ../../src/simutrans/dataobj/koord.h
+HEADERS   = ../../src/simutrans/dataobj/mapgen_shape.h ../../src/simutrans/dataobj/koord.h ../../src/simutrans/dataobj/ribi.h
 
 hex_mapgen_test: $(SOURCES) $(HEADERS)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -o $@ $(SOURCES)

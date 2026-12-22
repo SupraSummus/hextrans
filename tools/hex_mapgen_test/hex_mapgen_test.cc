@@ -4,11 +4,12 @@
 // basis e_q, e_r is 60 degrees apart, so a set of tiles that is round in
 // (q, r) has a physical gyration tensor with eigenvalues in the ratio
 // 3 : 1 (an aspect of sqrt(3)), and a "cosine" q1*q2 + r1*r2 is not the
-// cosine of anything.  Each check pairs the hex-aware shape with the
+// cosine of anything.  Each check of a shape pairs it with the
 // legacy axial formula, so that a test that cannot fail would show.
 //
 // Covers karte_t::calc_climate_map_region (smoothing weights and rounding,
-// patch shape), karte_t::distribute_cities (obtuse-angle test) and
+// patch shape), karte_t::calc_humidity_map_region (wind),
+// karte_t::distribute_cities (obtuse-angle test) and
 // karte_t::find_free_discs (hex_disc region).
 
 #include <cmath>
@@ -362,8 +363,53 @@ static void test_free_disc()
 }
 
 
+// carry_downwind: for each of the six winds every tile gets what the tile
+// upwind of it returned, or the start value where that one is outside.
+static void test_carry_downwind()
+{
+	const koord size(7, 4);
+	const auto id = [size](koord k) {
+		const bool inside = k.x >= 0  &&  k.y >= 0  &&  k.x < size.x  &&  k.y < size.y;
+		return (sint16)(inside ? k.y * size.x + k.x : -1);
+	};
+	for (uint8 wind = 0; wind < 6; wind++) {
+		std::vector<int> visits(size.x * size.y);
+		carry_downwind(size, wind, -1, [&](koord k, sint16 value) {
+			CHECK(id(k) >= 0);
+			CHECK(value == id(k + koord::neighbours[wind]));
+			visits[id(k)]++;
+			return id(k);
+		});
+		for (int n : visits) {
+			CHECK(n == 1);
+		}
+	}
+}
+
+
+// downwind_rise_x2: a one-level ramp climbs one level, the way back
+// is as far down, and turning wind and slope together changes nothing.
+static void test_downwind_rise()
+{
+	// raised on its south edge, so the north wind (edge 4) climbs it
+	const slope_t::type ramp = slope_t::raised_SE + slope_t::raised_SW;
+	CHECK(downwind_rise_x2(ramp, 4) == 2);
+
+	for (int s = 0; s <= slope_t::max_number; s++) {
+		const slope_t::type slope = (slope_t::type)s;
+		for (uint8 wind = 0; wind < 6; wind++) {
+			const sint16 rise = downwind_rise_x2(slope, wind);
+			CHECK(downwind_rise_x2(slope, (wind + 3) % 6) == -rise);
+			CHECK(downwind_rise_x2(slope_t::rotate60(slope), (wind + 1) % 6) == rise);
+		}
+	}
+}
+
+
 int main()
 {
+	test_carry_downwind();
+	test_downwind_rise();
 	test_smoothing();
 	test_smoothing_rounds_to_nearest();
 	test_patch();
