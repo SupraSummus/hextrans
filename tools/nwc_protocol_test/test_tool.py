@@ -34,6 +34,7 @@ TOOL = {
     "TOOL_PAUSE": SIMPLE_TOOL | 0,
     "TOOL_UNDO": SIMPLE_TOOL | 4,
     "TOOL_QUIT": SIMPLE_TOOL | 17,
+    "TOOL_CHANGE_LINE": SIMPLE_TOOL | 25,
     "TOOL_RENAME": SIMPLE_TOOL | 31,
     "TOOL_LOAD_SCENARIO": SIMPLE_TOOL | 41,
     "TOOL_WORK_WORLD": SIMPLE_TOOL | 44,
@@ -118,3 +119,11 @@ class ToolTest(wire.ServerTestCase, unittest.TestCase):
         unbound, not index past the table."""
         wire.assert_survives_run(self.srv, *command(
             self.srv, "TOOL_RENAME", default_param=b"c1024,x"))
+
+    def test_schedule_with_too_many_stops_is_refused(self):
+        """A schedule holds at most 254 stops."""
+        stops = b"5,5,0,0,0|" * 300
+        wire.assert_refuses(self.srv, *command(
+            self.srv, "TOOL_CHANGE_LINE",
+            default_param=b"c,0,1,0,0|1|" + stops),
+            said="too many entries!")

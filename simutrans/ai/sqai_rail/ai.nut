@@ -11,7 +11,7 @@ ai <- {}
 ai.short_description <- "AI player implementation road/ship/rail"
 
 ai.author <- "dwachs/Andarix"
-ai.version <- "0.10.2.2"
+ai.version <- "0.10.2.3"
 
 // Its stations and double track are built on square offsets,
 // so it refuses to load on the hex grid; see TODO.md.
