@@ -201,9 +201,9 @@ Way-ground on bend / junction ribis returns early in
 so the natural-ground tile is drawn unmodified — the way sprite
 then renders against unfilled corner triangles and the embankment
 visually vanishes.  The atlas key would have to widen
-(`(ribi, slope)` or layered single-axis cells), and the bend's
-chord plane isn't a single straight strip so the
-`way_ground/build_pakset.py` geometry needs a second case.
+(`(ribi, slope)` or layered single-axis cells),
+and the pakset needs a cut of the slope for bends and junctions
+beside the straight `way_partition` (its `tools/threed/hex_synth.py`).
 Triggers when a city builder places a junction on a slope, and now
 also when a player builds a 2-edge bend or 3-edge Y junction on a
 canonical edge ramp (plateau-chord rule in
@@ -214,17 +214,16 @@ canonical edge ramp (plateau-chord rule in
 A load-time validator remains the
 proper cleanup move when save migration gets a dedicated pass.
 
-### Dark seams between flat tiles
+### Pinholes between sloped tiles at full zoom
 
-On pak128 every other column of flat ground shows a line one pixel wide
-along the NE edges of its tiles, in the background colour:
-no tile draws there.
-Every column has the same offset from the next one,
-so tiles drawn alike would leave the line in all columns or in none.
-Next move: compare the image and screen position `display_boden` draws
-for two flat tiles side by side, one with the line and one without.
-The number of drawing threads makes no difference,
-and `tools/a11y.py` `shot` shows the lines on any flat map.
+At the 2x zoom a single background pixel shows
+at some corners where three sloped tiles meet.
+`zoomin_pixel` (`display/imagemanager16.cc`) rounds the corners of an image:
+it leaves out a quarter of a pixel that sticks out alone,
+and there all three tiles leave out the same one.
+Next move: a recode flag set on the ground images
+(`ground_desc_t::init_ground_textures`)
+that doubles their pixels without the rounding.
 
 ### Road lanes and sidewalks on hex road art
 
