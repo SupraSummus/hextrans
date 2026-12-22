@@ -85,16 +85,12 @@ fi
 
 
 # The sanitizers of the project's own builds,
-# less the signed overflow check:
-# an input picks every number,
-# and sums such as the finance history totals overflow without touching memory.
+# less the signed overflow check (cmake/SimutransCompileOptions.cmake).
 build() {
-	nooverflow=-fno-sanitize=signed-integer-overflow
 	cmake -S . -B build-fuzz -DCMAKE_BUILD_TYPE=Debug \
 		-DSIMUTRANS_BUILD_FUZZERS=ON -DSIMUTRANS_BACKEND=none \
 		-DCMAKE_C_COMPILER=afl-clang-fast -DCMAKE_CXX_COMPILER=afl-clang-fast++ \
-		-DSIMUTRANS_SANITIZE_ADDRESS=ON -DSIMUTRANS_SANITIZE_UNDEFINED=ON \
-		-DCMAKE_C_FLAGS=$nooverflow -DCMAKE_CXX_FLAGS=$nooverflow > /dev/null
+		-DSIMUTRANS_SANITIZE_ADDRESS=ON -DSIMUTRANS_SANITIZE_UNDEFINED=ON > /dev/null
 	cmake --build build-fuzz --target svnheader
 	cmake --build build-fuzz --target "fuzz_$harness" -j "$(nproc)"
 }
