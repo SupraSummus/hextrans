@@ -194,17 +194,6 @@ that six steps give the same save.
 
 ## Renderer port: per-tile detail and moving objects on the hex lattice (#371)
 
-### Pinholes between sloped tiles at full zoom
-
-At the 2x zoom a single background pixel shows
-at some corners where three sloped tiles meet.
-`zoomin_pixel` (`display/imagemanager16.cc`) rounds the corners of an image:
-it leaves out a quarter of a pixel that sticks out alone,
-and there all three tiles leave out the same one.
-Next move: a recode flag set on the ground images
-(`ground_desc_t::init_ground_textures`)
-that doubles their pixels without the rounding.
-
 ### Pavement and climate overlays on a way's ramp
 
 A straight way reshapes the bare ground under it
