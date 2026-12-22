@@ -18,7 +18,8 @@ private:
 	const tunnel_desc_t *desc;
 	image_id image;
 	image_id foreground_image;
-	uint8 broad_type; // Is this a broad tunnel mouth?
+
+	ribi_t::ribi get_joined_edges() const;
 
 public:
 	tunnel_t(loadsave_t *file);
@@ -56,7 +57,9 @@ public:
 	void cleanup(player_t *player) OVERRIDE;
 
 
-	uint8 get_broad_type() const { return broad_type; }
+	/// Redraws the portals around @p pos, after one there
+	/// was built, removed or changed its type.
+	static void calc_images_around(koord pos);
 
 	/**
 	 * @return NULL when OK, otherwise an error message

@@ -640,6 +640,7 @@ void tunnel_builder_t::build_tunnel_portal(player_t *player, koord3d end, koord 
 
 	tunnel->calc_image();
 	tunnel->set_flag(grund_t::dirty);
+	tunnel_t::calc_images_around(end.get_2d());
 
 	// Auto-connect to a way outside the new tunnel mouth
 	grund_t *ground_outside = welt->lookup(end-zv);
@@ -792,36 +793,13 @@ const char *tunnel_builder_t::remove(player_t *player, koord3d start, waytype_t 
 			// removes single signals, bridge head, pedestrians, stops, changes catenary etc
 			ribi_t::ribi ribi = gr->get_weg_ribi_unmasked(wegtyp) & mask;
 
-			tunnel_t *t = gr->find<tunnel_t>();
-			uint8 broad_type = t->get_broad_type();
 			gr->remove_everything_from_way(player,wegtyp,ribi); // removes stop and signals correctly
 
 			// remove tunnel portals
-			t = gr->find<tunnel_t>();
+			tunnel_t *t = gr->find<tunnel_t>();
 			if(t) {
 				t->cleanup(player);
 				delete t;
-			}
-
-			if( broad_type ) {
-				slope_t::type hang = gr->get_grund_hang();
-				// HEX-PORT: never finds a broad partner on hexes
-				// (TODO.md, "`ribi_t::rotate_perpendicular` sweep")
-				ribi_t::ribi dir = ribi_t::rotate_perpendicular(ribi_type( hang ));
-				if( broad_type & 1 ) {
-					const grund_t *gr_l = welt->lookup(pos + dir);
-					tunnel_t* tunnel_l = gr_l ? gr_l->find<tunnel_t>() : NULL;
-					if( tunnel_l ) {
-						tunnel_l->calc_image();
-					}
-				}
-				if( broad_type & 2 ) {
-					const grund_t *gr_r = welt->lookup(pos - dir);
-					tunnel_t* tunnel_r = gr_r ? gr_r->find<tunnel_t>() : NULL;
-					if( tunnel_r ) {
-						tunnel_r->calc_image();
-					}
-				}
 			}
 
 			// corrects the ways
@@ -839,6 +817,7 @@ const char *tunnel_builder_t::remove(player_t *player, koord3d start, waytype_t 
 		// then add the new ground, copy everything and replace the old one
 		grund_t *gr_new = new boden_t(pos, gr->get_grund_hang());
 		welt->access(pos.get_2d())->kartenboden_setzen(gr_new);
+		tunnel_t::calc_images_around(pos.get_2d());
 
 		if(gr_new->get_leitung()) {
 			gr_new->get_leitung()->finish_rd();

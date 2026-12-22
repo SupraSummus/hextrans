@@ -1,0 +1,37 @@
+# Test-only road tunnel with broad portals, for the automated test
+# scenario.  Baked into test-pak.pak by tools/test.py::ensure_test_pak.
+#
+# Which image a portal takes is read off which of its two images is there:
+# neither for a lone portal, the back one for the left end of a row (l),
+# the front one for the right end (r), both for the middle (m).
+# It is slower than test_tunnel_portals, so that one can replace it.
+
+obj=tunnel
+name=test_tunnel_broad
+copyright=hextrans test
+waytype=road
+topspeed=100
+backimage[nl]=icon.0.0
+frontimage[nr]=icon.0.0
+backimage[nm]=icon.0.0
+frontimage[nm]=icon.0.0
+backimage[sl]=icon.0.0
+frontimage[sr]=icon.0.0
+backimage[sm]=icon.0.0
+frontimage[sm]=icon.0.0
+backimage[nel]=icon.0.0
+frontimage[ner]=icon.0.0
+backimage[nem]=icon.0.0
+frontimage[nem]=icon.0.0
+backimage[sel]=icon.0.0
+frontimage[ser]=icon.0.0
+backimage[sem]=icon.0.0
+frontimage[sem]=icon.0.0
+backimage[swl]=icon.0.0
+frontimage[swr]=icon.0.0
+backimage[swm]=icon.0.0
+frontimage[swm]=icon.0.0
+backimage[nwl]=icon.0.0
+frontimage[nwr]=icon.0.0
+backimage[nwm]=icon.0.0
+frontimage[nwm]=icon.0.0
