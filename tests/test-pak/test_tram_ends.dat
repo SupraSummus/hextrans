@@ -1,0 +1,15 @@
+# Test-only tram track with an image for each of the six dead ends:
+# pak64 has them for the square edges only.
+
+obj=way
+name=test_tram_ends
+copyright=hextrans test
+waytype=tram_track
+icon=icon.0.0
+image[-]=-
+image[n]=icon.0.0
+image[s]=icon.0.0
+image[ne]=icon.0.0
+image[se]=icon.0.0
+image[sw]=icon.0.0
+image[nw]=icon.0.0
