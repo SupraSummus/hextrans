@@ -153,10 +153,15 @@ After `set_slope(south_narrow)` on a flat tile,
 whose corners show 0 over a grid height of 1.
 `test_world_rotate_roundtrip` raises its bridge ramps with the grid tools
 for this reason.
-Next move: after the write, give each of the six neighbours
-the slope the grid now holds, as the grid raise and lower tools do,
-and refuse the change where a neighbour cannot take it;
-check it with `aitest_terrain_faults` in a `set_slope` test.
+A later raise or lower that moves another corner of such a neighbour
+shows it from the grid, so it jumps to the height it was left behind.
+Giving the neighbours the slope the grid holds would end the faults,
+but also the walled cliffs the tool builds, as upstream
+(`test_back_wall_set_slope`),
+and the tool would refuse a tile beside a road or a house.
+So the maintainer picks the rule: neighbours that follow, or cliffs.
+Next move for cliffs: keep the neighbours' heights in the grid
+and let the set tile alone differ from it, as a foundation does.
 
 ### The ground under a foundation moves one way only
 
