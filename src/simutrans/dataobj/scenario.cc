@@ -77,7 +77,7 @@ scenario_t::scenario_t(karte_t *w) :
 scenario_t::~scenario_t()
 {
 	delete script;
-	clear_rules();
+	delete_rules();
 	cached_text_files.clear();
 }
 
@@ -516,12 +516,20 @@ void scenario_t::allow_way_tool_cube(uint8 player_nr, uint16 tool_id, waytype_t 
 }
 
 
-void scenario_t::clear_rules()
+void scenario_t::delete_rules()
 {
 	for (uint pnr = 0; pnr < MAX_PLAYER_COUNT; pnr++) {
 		clear_ptr_vector(forbidden_tools[pnr]);
 	}
 	need_toolbar_update = true;
+}
+
+
+void scenario_t::clear_rules()
+{
+	for (uint pnr = 0; pnr < MAX_PLAYER_COUNT; pnr++) {
+		clear_player_rules(pnr);
+	}
 }
 
 
@@ -567,8 +575,14 @@ sint32 scenario_t::matching_rule(const uint8 player_nr, const forbidden_t &test,
 
 void scenario_t::clear_player_rules(uint8 player_nr)
 {
-	clear_ptr_vector(forbidden_tools[player_nr]);
-	need_toolbar_update = true;
+	// each rule goes the way it came, so the clients of a network game drop it too
+	vector_tpl<forbidden_t*> rules;
+	for (forbidden_t const* const rule : forbidden_tools[player_nr]) {
+		rules.append(new forbidden_t(*rule));
+	}
+	for (forbidden_t* const rule : rules) {
+		call_forbid_tool(rule, player_nr, false);
+	}
 }
 
 
@@ -1149,7 +1163,7 @@ void scenario_t::rdwr(loadsave_t *file)
 
 	// load forbidden tool
 	if (file->is_loading()) {
-		clear_rules();
+		delete_rules();
 	}
 
 	if (file->is_version_atleast(124, 3)) {
