@@ -34,7 +34,7 @@ void tunnel_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj)
 	retire_date += obj.get_int("retire_month", 1) - 1;
 
 	// a portal by its edge (tunnel_desc_t::get_edge); broad portals add
-	// the left, right or middle neighbour
+	// the left end, right end and middle of a row, seen looking uphill
 	static const char* const add[] = { "", "l", "r", "m" };
 	// Image of one portal, `<pos>image[<edge><add>][<season>]`,
 	// or without the season index for season 0.

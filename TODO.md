@@ -646,21 +646,6 @@ Next move:
 six entries in the descriptor and the writer, with a new factory node version,
 and the single tile placed in each layout's own images.
 
-### `ribi_t::rotate_perpendicular` sweep
-
-Square-era "90° off this direction" sites, stubbed to `rotate60`.
-They are build geometry:
-broad-tunnel side tiles (`tunnel.cc`, `tunnelbauer.cc`).
-The broad-portal check wants a portal beside this one
-with the same slope at the same height,
-and no hex tile has one:
-no neighbour of a narrow or wide ramp carries the same ramp,
-and the neighbours of a double ramp that carry it sit a level up or down.
-pak128 ships no broad portals.
-Next move:
-pair a double ramp with the tiles a level up and down beside it
-and decide which of them the left and right images mean.
-
 ## Robustness: fuzzing, sanitizers and network hardening (outside the port) (#380)
 
 ### Pak reader child-count expectations are implicit

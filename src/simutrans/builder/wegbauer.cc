@@ -3052,6 +3052,7 @@ bool way_builder_t::build_tunnel_tile()
 						weg->set_max_speed( wo->get_desc()->get_topspeed() );
 					}
 					gr->calc_image();
+					tunnel_t::calc_images_around(gr->get_pos().get_2d());
 					// respect speed limit of crossing
 					weg->count_sign();
 

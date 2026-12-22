@@ -658,6 +658,96 @@ function test_way_tunnel_portal_image_on_double_slope()
 }
 
 
+// Portals on one planar hillside join over its side edges, where the
+// next tile of the same ramp lies a level up or a level down.
+function test_way_tunnel_broad_portals()
+{
+	local pl = player_x(0)
+	local digger = command_x(tool_build_tunnel)
+	local remover = command_x(tool_remover)
+	local setslope = command_x.set_slope
+
+	// clockwise, and the double ramp that goes up that way
+	local steps = [coord(1, 0), coord(0, 1), coord(-1, 1), coord(-1, 0), coord(0, -1), coord(1, -1)]
+	local ramps = [slope.northwest_double, slope.north_double, slope.northeast_double,
+	               slope.southeast_double, slope.south_double, slope.southwest_double]
+
+	local build = function(pos) {
+		digger.set_flags(2)
+		ASSERT_EQUAL(digger.work(pl, pos, "test_tunnel_broad"), null)
+		digger.set_flags(0)
+	}
+	// 0: alone, 1: joined on the right as one looks uphill, 2: on the left, 3: on both
+	// (tests/test-pak/test_tunnel_broad.dat)
+	local joined = function(pos) {
+		local way = tile_x(pos.x, pos.y, pos.z).get_way(wt_road)
+		return (way.get_image() != -1 ? 1 : 0) + (way.get_front_image() != -1 ? 2 : 0)
+	}
+
+	for (local up = 0; up < 6; up++) {
+		RESET_ALL_PLAYER_FUNDS()
+		local at = @(turn, z) coord3d(6, 6, z) + steps[(up + turn) % 6]
+		local mid        = coord3d(6, 6, 1)
+		local right_up   = at(1, 2)
+		local right_down = at(2, 0)
+		local left_down  = at(4, 0)
+		local left_up    = at(5, 2)
+		local hillside = [mid, right_up, right_down, left_down, left_up]
+		foreach (pos in hillside) {
+			for (local z = 0; z < pos.z; z++) {
+				ASSERT_EQUAL(setslope(pl, coord3d(pos.x, pos.y, z), slope.all_up_slope), null)
+			}
+			ASSERT_EQUAL(setslope(pl, pos, ramps[up]), null)
+		}
+
+		build(mid)
+		foreach (right in [right_up, right_down]) {
+			build(right)
+			ASSERT_EQUAL(joined(right), 2)
+			foreach (left in [left_up, left_down]) {
+				build(left)
+				ASSERT_EQUAL(joined(left), 1)
+				ASSERT_EQUAL(joined(mid), 3)
+				ASSERT_EQUAL(remover.work(pl, left), null)
+				ASSERT_EQUAL(joined(mid), 1)
+			}
+			ASSERT_EQUAL(remover.work(pl, right), null)
+			ASSERT_EQUAL(joined(mid), 0)
+		}
+
+		// a portal rebuilt as another type leaves the row
+		build(right_down)
+		ASSERT_EQUAL(joined(mid), 1)
+		local inside = coord3d(right_up.x, right_up.y, right_down.z)
+		ASSERT_EQUAL(digger.work(pl, right_down, inside, "test_tunnel_portals"), null)
+		ASSERT_EQUAL(joined(mid), 0)
+		ASSERT_EQUAL(remover.work(pl, right_down), null)
+		ASSERT_EQUAL(remover.work(pl, mid), null)
+
+		foreach (pos in hillside) {
+			ASSERT_EQUAL(setslope(pl, pos, slope.flat), null)
+			for (local z = pos.z; z > 0; z--) {
+				ASSERT_EQUAL(setslope(pl, coord3d(pos.x, pos.y, z), slope.all_down_slope), null)
+			}
+		}
+	}
+
+	// the same ramp beside it at the same height: a cliff between
+	local pair = [coord3d(6, 6, 0), coord3d(7, 5, 0)]
+	foreach (pos in pair) {
+		ASSERT_EQUAL(setslope(pl, pos, slope.south_double), null)
+		build(pos)
+	}
+	foreach (pos in pair) {
+		ASSERT_EQUAL(joined(pos), 0)
+		ASSERT_EQUAL(remover.work(pl, pos), null)
+		ASSERT_EQUAL(setslope(pl, pos, slope.flat), null)
+	}
+
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_way_tunnel_build_invalid_param_type()
 {
 	local digger = command_x(tool_build_tunnel)

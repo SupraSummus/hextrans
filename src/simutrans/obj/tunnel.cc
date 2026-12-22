@@ -35,7 +35,6 @@ tunnel_t::tunnel_t(loadsave_t* const file) : obj_no_info_t()
 	desc = 0;
 	rdwr(file);
 	image = foreground_image = IMG_EMPTY;
-	broad_type = 0;
 }
 
 
@@ -46,13 +45,47 @@ tunnel_t::tunnel_t(koord3d pos, player_t *player, const tunnel_desc_t *desc) :
 	this->desc = desc;
 	set_owner( player );
 	image = foreground_image = IMG_EMPTY;
-	broad_type = 0;
 }
 
 
 waytype_t tunnel_t::get_waytype() const
 {
 	return desc ? desc->get_waytype() : invalid_wt;
+}
+
+
+/**
+ * The edges over which the hillside of this portal goes on unbroken
+ * to another portal of its type.
+ */
+ribi_t::ribi tunnel_t::get_joined_edges() const
+{
+	const grund_t *gr = welt->lookup(get_pos());
+	ribi_t::ribi joined = ribi_t::none;
+	for(  uint8 i = 0;  i < 6;  i++  ) {
+		const grund_t *to = welt->lookup_kartenboden( get_pos().get_2d() + koord::neighbours[i] );
+		const tunnel_t *tunnel = to ? to->find<tunnel_t>() : NULL;
+		if(  tunnel  &&  tunnel->get_desc() == desc  &&  to->get_grund_hang() == gr->get_grund_hang()  ) {
+			// edge i runs from corner a to b, which are a+4 and b+2 of the tile beyond
+			const hex_corner_t::type a = (hex_corner_t::type)i;
+			const hex_corner_t::type b = hex_axial_rotate( a, 1 );
+			if(  gr->get_hoehe(a) == to->get_hoehe( hex_axial_rotate(a, 4) )  &&  gr->get_hoehe(b) == to->get_hoehe( hex_axial_rotate(b, 2) )  ) {
+				joined |= ribi_t::nesw[i];
+			}
+		}
+	}
+	return joined;
+}
+
+
+void tunnel_t::calc_images_around(koord pos)
+{
+	for(  uint8 i = 0;  i < 6;  i++  ) {
+		const grund_t *gr = welt->lookup_kartenboden( pos + koord::neighbours[i] );
+		if(  tunnel_t *tunnel = gr ? gr->find<tunnel_t>() : NULL  ) {
+			tunnel->calc_image();
+		}
+	}
 }
 
 
@@ -65,32 +98,15 @@ void tunnel_t::calc_image()
 	if(  gr->ist_karten_boden()  &&  desc  ) {
 		slope_t::type hang = gr->get_grund_hang();
 
-		broad_type = 0;
+		// 1: joined on the right as one looks uphill, 2: on the left, 3: on both;
+		// each side has two edges, one to a tile further up and one further down
+		uint8 broad_type = 0;
 		if(  desc->has_broad_portals()  ) {
-			// HEX-PORT: never finds a broad partner on hexes
-			// (TODO.md, "`ribi_t::rotate_perpendicular` sweep")
-			ribi_t::ribi dir = ribi_t::rotate_perpendicular(ribi_type( hang ));
-			if(  dir==0  ) {
-				dbg->error( "tunnel_t::calc_image()", "pos=%s, dir=%i, hang=%i", get_pos().get_str(), dir, hang );
-			}
-			else {
-				const grund_t *gr_l = welt->lookup(get_pos() + dir);
-				tunnel_t* tunnel_l = gr_l ? gr_l->find<tunnel_t>() : NULL;
-				if(  tunnel_l  &&  tunnel_l->get_desc() == desc  &&  gr_l->get_grund_hang() == hang  ) {
-					broad_type += 1;
-					if(  !(tunnel_l->get_broad_type() & 2)  ) {
-						tunnel_l->calc_image();
-					}
-				}
-				const grund_t *gr_r = welt->lookup(get_pos() - dir);
-				tunnel_t* tunnel_r = gr_r ? gr_r->find<tunnel_t>() : NULL;
-				if(  tunnel_r  &&  tunnel_r->get_desc() == desc  &&  gr_r->get_grund_hang() == hang  ) {
-					broad_type += 2;
-					if(  !(tunnel_r->get_broad_type() & 1)  ) {
-						tunnel_r->calc_image();
-					}
-				}
-			}
+			const ribi_t::ribi joined = get_joined_edges();
+			const ribi_t::ribi right = ribi_t::rotate60( ribi_type(hang) );
+			const ribi_t::ribi left = ribi_t::rotate60l( ribi_type(hang) );
+			broad_type |= joined & (right | ribi_t::backward(left)) ? 1 : 0;
+			broad_type |= joined & (left | ribi_t::backward(right)) ? 2 : 0;
 		}
 
 		if (weg_t* w = gr->get_weg_nr(0)) {
