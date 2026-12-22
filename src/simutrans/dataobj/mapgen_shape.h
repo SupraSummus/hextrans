@@ -8,11 +8,12 @@
 
 
 #include "koord.h"
+#include "ribi.h"
 
 
 // Shapes the map generator draws on the hex grid, kept apart from
 // karte_t so tools/hex_mapgen_test can compile and check them.
-// Header-only over koord.h.
+// Header-only over koord.h and ribi.h.
 
 
 /**
@@ -92,6 +93,44 @@ public:
 		    && x2 * wx * wx + y2 * wy * wy < limit_sq_x4;
 	}
 };
+
+
+/**
+ * Carries a value with a wind that comes in over edge @p wind_edge
+ * (an index into koord::neighbours) across the rectangle from (0, 0) to @p size.
+ * The wind enters each row with @p start,
+ * and @p cross(tile, value) returns the value it leaves the tile with.
+ */
+template<class cross_t>
+void carry_downwind(koord size, uint8 wind_edge, sint16 start, cross_t cross)
+{
+	const koord upwind = koord::neighbours[wind_edge];
+	const auto inside = [size](koord k) { return k.x >= 0  &&  k.y >= 0  &&  k.x < size.x  &&  k.y < size.y; };
+
+	for(  sint16 y = 0;  y < size.y;  y++  ) {
+		for(  sint16 x = 0;  x < size.x;  x++  ) {
+			if(  !inside(koord(x, y) + upwind)  ) {
+				sint16 value = start;
+				for(  koord k(x, y);  inside(k);  k = k - upwind  ) {
+					value = cross(k, value);
+				}
+			}
+		}
+	}
+}
+
+
+/**
+ * Twice the height a wind over edge @p wind_edge climbs across a tile:
+ * from the middle of that edge to the middle of the opposite one,
+ * which is where the next tile downwind starts.
+ */
+static inline sint16 downwind_rise_x2(slope_t::type slope, uint8 wind_edge)
+{
+	// edge i runs between the corners i and i + 1
+	const auto h = [=](int i) { return corner_height(slope, (hex_corner_t::type)((wind_edge + i) % 6)); };
+	return h(3) + h(4) - h(0) - h(1);
+}
 
 
 #endif
