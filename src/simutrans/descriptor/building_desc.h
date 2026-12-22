@@ -175,7 +175,7 @@ public:
 			FLAG_NULL        = 0,
 			FLAG_NO_INFO     = 1 << 0, ///< do not show info window
 			FLAG_NO_PIT      = 1 << 1, ///< do not show construction pit
-			FLAG_NEED_GROUND = 1 << 2, ///< needs ground drawn below
+			FLAG_NEED_GROUND = 1 << 2, ///< not read: every foundation draws its ground
 			FLAG_HAS_CURSOR  = 1 << 3  ///< there is cursor/icon for this
 		};
 private:
@@ -330,9 +330,6 @@ public:
 
 	/** Returns waytype used for finance stats (distinguishes between tram track and train track) */
 	waytype_t get_finance_waytype() const;
-
-	// ground is transparent
-	bool needs_ground() const { return (flags & FLAG_NEED_GROUND) != 0; }
 
 	// no construction stage
 	bool no_construction_pit() const { return (flags & FLAG_NO_PIT) != 0; }
