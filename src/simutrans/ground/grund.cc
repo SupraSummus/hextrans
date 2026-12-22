@@ -1039,7 +1039,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 				const slope_t::type shown = get_shown_slope();
 				const uint16 shape = ground_desc_t::get_shape( this );
 				layers.add( get_image() );
-				// pavement takes no overlays
+				// pavement takes no overlay but the snow
 				const bool bare = ground_desc_t::is_bare_ground( get_image() );
 				// `src` over the tile's `corners`, cut by the `alpha` cell of each corner atom
 				const auto add_corners = [&]( image_id src, image_id (*alpha)(slope_t::type, uint8), uint8 corners, uint8 alpha_flags, bool animated ) {
@@ -1095,16 +1095,18 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 				}
 
 				//display snow transitions if required
-				if(  shown != 0  &&  bare  ) {
+				// a tunnel's pavement is its floor, and stays dry
+				if(  shown != 0  &&  (bare  ||  !ist_tunnel())  ) {
+					const image_id snow = ground_desc_t::get_under_snow( get_image() );
 					const uint8 snow_corners = ground_desc_t::get_snow_corners(shown);
 					switch(  snow_transition  ) {
 						case 1: {
-							add_corners( ground_desc_t::get_snow_tile(shape), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_GREEN | ALPHA_BLUE, false );
+							add_corners( snow, ground_desc_t::get_alpha_tile, snow_corners, ALPHA_GREEN | ALPHA_BLUE, false );
 							break;
 						}
 						case 2: {
 							if(  slope_t::max_diff(shown) > 1  ) {
-								add_corners( ground_desc_t::get_snow_tile(shape), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_BLUE, false );
+								add_corners( snow, ground_desc_t::get_alpha_tile, snow_corners, ALPHA_BLUE, false );
 							}
 							break;
 						}

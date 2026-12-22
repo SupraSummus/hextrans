@@ -194,14 +194,14 @@ that six steps give the same save.
 
 ## Renderer port: per-tile detail and moving objects on the hex lattice (#371)
 
-### Snow on city pavement
+### Pavement beside an arctic tile
 
-Pavement stays grey above the snowline,
-where the ground beside it is white.
-Next move: ship a snowy flat cell `Image[0][1]` of `Sidewalk`,
-add it as a texture next to `PAVEMENT_TEXTURE` (`ground_desc.cc`),
-and let `grund_t::display_boden` lay it over the pavement
-by the snow corners, as it does snow over bare ground.
+Below the snowline, bare ground fades to white
+at the corners it shares with a tile of arctic climate.
+Pavement does not, so its grey ends in a hard edge there.
+Next move: in `grund_t::display_boden`,
+draw the arctic corners with the snow (`get_under_snow`)
+instead of with the climates, which pavement skips.
 
 ### Road lanes and sidewalks on hex road art
 

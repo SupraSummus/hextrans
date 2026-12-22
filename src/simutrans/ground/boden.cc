@@ -131,7 +131,7 @@ void boden_t::calc_image_internal(const bool calc_only_snowline_change)
 	const weg_t *const weg = get_weg( road_wt );
 	image_id img = IMG_EMPTY;
 	if(  weg  &&  weg->hat_gehweg()  ) {
-		img = ground_desc_t::get_sidewalk_tile( ground_desc_t::get_shape(this) );
+		img = ground_desc_t::get_sidewalk_tile(this);
 	}
 	if(  img == IMG_EMPTY  ) {
 		img = ground_desc_t::get_ground_tile(this);

@@ -179,8 +179,11 @@ static const int N_CUTS = 1 + hex_way_axis_t::count; // the bare slope, and one 
 static uint16 shape_nr[N_CUTS][totalslopes];
 static uint16 shapes; // how many there are
 
-// the textures: the climates, whose arctic is also the snow, and the pavement
+// the textures: the climates, whose arctic is also the snow, and the pavement, bare and under snow
+static const int SNOW_TEXTURE = arctic_climate - 1;
 static const int PAVEMENT_TEXTURE = MAX_CLIMATES - 1;
+static const int SNOWY_PAVEMENT_TEXTURE = PAVEMENT_TEXTURE + 1;
+static const int N_TEXTURES = SNOWY_PAVEMENT_TEXTURE + 1;
 static image_id textured_images, water_image;
 
 
@@ -568,9 +571,14 @@ static void check_alpha_cell(const ground_desc_t *alpha, const char *name, int d
 
 
 /// The cell tiled into the pavement's texture, NULL if the pakset has none.
-static const image_t *pavement_cell()
+/// A pakset without a snowy one has the bare one for both.
+static const image_t *pavement_cell(bool snowy)
 {
-	return ground_desc_t::sidewalk ? ground_desc_t::sidewalk->get_image_ptr( slope_t::flat ) : NULL;
+	if(  !ground_desc_t::sidewalk  ) {
+		return NULL;
+	}
+	const image_t *const cell = ground_desc_t::sidewalk->get_image_ptr( slope_t::flat, snowy );
+	return cell ? cell : ground_desc_t::sidewalk->get_image_ptr( slope_t::flat );
 }
 
 
@@ -667,16 +675,21 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 
 	// now the ground in every other texture
 	textured_images = gfx->get_image_count();
-	const image_t *const pavement = pavement_cell() ? create_texture_from_tile( pavement_cell(), boden_texture->get_image_ptr( water_climate ) ) : NULL;
-	for(  int i = 0;  i <= PAVEMENT_TEXTURE;  i++  ) {
-		const image_t *const texture = i == PAVEMENT_TEXTURE ? pavement : boden_texture->get_image_ptr( i+1 );
-		if(  texture  ) {
-			for(  const image_t *lightmap : lightmaps  ) {
-				ground_image_list.append( create_textured_tile( lightmap, texture ) );
-			}
+	const auto add_texture = [&]( const image_t *texture ) {
+		for(  const image_t *lightmap : lightmaps  ) {
+			ground_image_list.append( create_textured_tile( lightmap, texture ) );
+		}
+	};
+	for(  int i = 0;  i < PAVEMENT_TEXTURE;  i++  ) {
+		add_texture( boden_texture->get_image_ptr( i+1 ) );
+	}
+	for(  const bool snowy : { false, true }  ) {
+		if(  const image_t *cell = pavement_cell( snowy )  ) {
+			const image_t *const texture = create_texture_from_tile( cell, boden_texture->get_image_ptr( water_climate ) );
+			add_texture( texture );
+			delete texture;
 		}
 	}
-	delete pavement;
 
 	// every atom any mask is drawn as
 	for(  int dslope = 0;  dslope < totalslopes - 1;  dslope++  ) {
@@ -734,6 +747,31 @@ static image_id get_textured_tile(int texture, uint16 shape)
 }
 
 
+/// The texture of an image from get_textured_tile, -1 for any other image.
+static int get_texture(image_id image)
+{
+	return image >= textured_images  &&  image < textured_images + N_TEXTURES*shapes ? (image - textured_images) / shapes : -1;
+}
+
+
+image_id ground_desc_t::get_under_snow(image_id image)
+{
+	const int texture = get_texture( image );
+	if(  texture < 0  ) {
+		return IMG_EMPTY;
+	}
+	const int snowy = texture < PAVEMENT_TEXTURE ? SNOW_TEXTURE : SNOWY_PAVEMENT_TEXTURE;
+	return image + (snowy - texture)*shapes;
+}
+
+
+image_id ground_desc_t::get_weathered(image_id image, const grund_t *gr)
+{
+	const bool snow = gr->get_hoehe() >= world->get_snowline()  ||  world->get_climate( gr->get_pos().get_2d() ) == arctic_climate;
+	return snow ? get_under_snow( image ) : image;
+}
+
+
 image_id ground_desc_t::get_ground_tile(const grund_t *gr)
 {
 	const sint16 height = gr->get_hoehe();
@@ -745,13 +783,14 @@ image_id ground_desc_t::get_ground_tile(const grund_t *gr)
 		int nr = min( -tile_h, list->get_count() - 2 );
 		return list->get_image( nr, 0 )->get_id();
 	}
-	return get_climate_tile( height >= world->get_snowline() ? arctic_climate : world->get_climate(k), get_shape(gr) );
+	return get_weathered( get_climate_tile( world->get_climate(k), get_shape(gr) ), gr );
 }
 
 
 bool ground_desc_t::is_bare_ground(image_id image)
 {
-	return image >= textured_images  &&  image < textured_images + PAVEMENT_TEXTURE*shapes;
+	const int texture = get_texture( image );
+	return texture >= 0  &&  texture < PAVEMENT_TEXTURE;
 }
 
 
@@ -768,15 +807,15 @@ image_id ground_desc_t::get_climate_tile(climate cl, uint16 shape)
 }
 
 
-image_id ground_desc_t::get_snow_tile(uint16 shape)
+image_id ground_desc_t::get_sidewalk_tile(uint16 shape)
 {
-	return get_climate_tile( arctic_climate, shape );
+	return pavement_cell( false ) ? get_textured_tile( PAVEMENT_TEXTURE, shape ) : IMG_EMPTY;
 }
 
 
-image_id ground_desc_t::get_sidewalk_tile(uint16 shape)
+image_id ground_desc_t::get_sidewalk_tile(const grund_t *gr)
 {
-	return pavement_cell() ? get_textured_tile( PAVEMENT_TEXTURE, shape ) : IMG_EMPTY;
+	return get_weathered( get_sidewalk_tile( get_shape(gr) ), gr );
 }
 
 
