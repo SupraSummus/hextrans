@@ -165,6 +165,8 @@ public:
 	void rdwr_byte(uint8 &c);
 	void rdwr_short(sint16 &i);
 	void rdwr_short(uint16 &i);
+	/// a loaded value outside lo..hi is fatal
+	void rdwr_short(sint16 &i, sint32 lo, sint32 hi);
 	void rdwr_long(sint32 &i);
 	void rdwr_long(uint32 &i);
 	void rdwr_longlong(sint64 &i);

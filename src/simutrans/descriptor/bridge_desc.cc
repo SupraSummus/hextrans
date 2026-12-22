@@ -12,24 +12,21 @@
 
 /**
  * Returns image index of a straight piece (excluding start pieces),
- * on the axis of the straight @p ribi (single direction or axis pair).
+ * on the axis of the straight @p ribi (single direction or axis pair),
+ * or img_t_count for a ribi that is not straight.
  */
 bridge_desc_t::img_t bridge_desc_t::get_straight(ribi_t::ribi ribi, uint8 height) const
 {
-	const ribi_t::ribi axis = ribi_t::doubles(ribi);
-	assert(axis != ribi_t::none);
 	const bool use_double = (height > 1)
 	    && get_background(NS_Segment2, 0) != IMG_EMPTY;
-	return find( use_double ? NS_Segment2 : NS_Segment, axis );
+	return find( use_double ? NS_Segment2 : NS_Segment, ribi_t::doubles(ribi) );
 }
 
 
 // ditto for pillars
 bridge_desc_t::img_t bridge_desc_t::get_pillar(ribi_t::ribi ribi)
 {
-	const ribi_t::ribi axis = ribi_t::doubles(ribi);
-	assert(axis != ribi_t::none);
-	return find( NS_Pillar, axis );
+	return find( NS_Pillar, ribi_t::doubles(ribi) );
 }
 
 
