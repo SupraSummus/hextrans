@@ -734,7 +734,8 @@ invalid `building_desc_t::flag_t` / `btype` / `old_btyp::typ` loads
 in `building_reader` (validate on decode); and a signed-int overflow
 in `building_reader`'s `2 + size.x*size.y*layouts` child-count test
 (widen the operands before multiplying;
-the night builds without the signed overflow check, `tools/fuzz.sh`,
+the night builds without the signed overflow check
+(`cmake/SimutransCompileOptions.cmake`),
 so its reproducer has to come from a project UBSAN build).
 Work them smallest-risk first,
 a minimized reproducer per fix (`documentation/fuzz-corpora.md`).

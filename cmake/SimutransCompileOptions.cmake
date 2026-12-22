@@ -18,6 +18,8 @@ if (NOT MSVC)
 	option(SIMUTRANS_SANITIZE_THREAD    "Build with Thread Sanitizer support (-fsanitize=thread)" OFF)
 endif ()
 
+option(SIMUTRANS_BUILD_FUZZERS "Build the fuzz harnesses" OFF)
+
 option(SIMUTRANS_VALGRIND_SUPPORT  "Add support for valgrind \"memcheck\" tool" OFF)
 
 if (CMAKE_USE_PTHREADS_INIT)
@@ -203,6 +205,11 @@ else (MSVC) # Assume GCC/Clang
 			-fno-sanitize=shift
 			-fno-sanitize=function # not supported by GCC
 		)
+		if (SIMUTRANS_BUILD_FUZZERS)
+			# An input picks every number, and sums such as the finance history
+			# totals overflow without touching memory.
+			SIMUTRANS_CHECK_CXX_COMPILER_FLAGS(SIMUTRANS_COMMON_COMPILE_OPTIONS -fno-sanitize=signed-integer-overflow)
+		endif ()
 		add_link_options(-fsanitize=undefined)
 	endif ()
 
