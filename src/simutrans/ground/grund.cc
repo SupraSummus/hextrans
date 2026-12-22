@@ -1035,14 +1035,12 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 			// show image if tile is visible
 			if (visible)  {
 				ground_layers_t layers;
-				layers.add( get_image() );
-				// only bare ground is reshaped by a way and takes the overlays
-				const bool bare = ground_desc_t::is_bare_ground( get_image() );
-				if(  bare  &&  hat_wege()  ) {
-					layers.add( ground_desc_t::get_way_ground_tile( this, get_weg_nr(0)->get_ribi_unmasked() ) );
-				}
 				// the overlays cut to the slope the image shows
 				const slope_t::type shown = get_shown_slope();
+				const uint16 shape = ground_desc_t::get_shape( this );
+				layers.add( get_image() );
+				// pavement takes no overlays
+				const bool bare = ground_desc_t::is_bare_ground( get_image() );
 				// `src` over the tile's `corners`, cut by the `alpha` cell of each corner atom
 				const auto add_corners = [&]( image_id src, image_id (*alpha)(slope_t::type, uint8), uint8 corners, uint8 alpha_flags, bool animated ) {
 					ground_desc_t::for_each_corner_atom( corners, [&]( uint8 atom ) {
@@ -1075,7 +1073,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 									overlay_corners |= (uint8)(1u << ci);
 								}
 							}
-							add_corners( ground_desc_t::get_climate_tile( (climate)cl, shown ), ground_desc_t::get_alpha_tile, overlay_corners, ALPHA_GREEN | ALPHA_BLUE, false );
+							add_corners( ground_desc_t::get_climate_tile( (climate)cl, shape ), ground_desc_t::get_alpha_tile, overlay_corners, ALPHA_GREEN | ALPHA_BLUE, false );
 						}
 					}
 					// finally overlay any water transition
@@ -1101,12 +1099,12 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 					const uint8 snow_corners = ground_desc_t::get_snow_corners(shown);
 					switch(  snow_transition  ) {
 						case 1: {
-							add_corners( ground_desc_t::get_snow_tile(shown), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_GREEN | ALPHA_BLUE, false );
+							add_corners( ground_desc_t::get_snow_tile(shape), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_GREEN | ALPHA_BLUE, false );
 							break;
 						}
 						case 2: {
 							if(  slope_t::max_diff(shown) > 1  ) {
-								add_corners( ground_desc_t::get_snow_tile(shown), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_BLUE, false );
+								add_corners( ground_desc_t::get_snow_tile(shape), ground_desc_t::get_alpha_tile, snow_corners, ALPHA_BLUE, false );
 							}
 							break;
 						}

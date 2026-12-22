@@ -128,29 +128,10 @@ const char *boden_t::get_name() const
 
 void boden_t::calc_image_internal(const bool calc_only_snowline_change)
 {
-	const slope_t::type slope_this = get_disp_slope();
-
 	const weg_t *const weg = get_weg( road_wt );
 	image_id img = IMG_EMPTY;
 	if(  weg  &&  weg->hat_gehweg()  ) {
-		// Hex sidewalk: one cell per valid hex slope, looked up by raw
-		// slope_t (normalised so the lowest corner is at z=0).  Snow /
-		// transition stages may be absent (or the whole descriptor —
-		// pakset is optional); each get_sidewalk_image returns
-		// IMG_EMPTY in that case and we fall back to the next stage,
-		// then to the bare ground tile.
-		const bool snow = get_hoehe() >= welt->get_snowline()  ||  welt->get_climate(pos.get_2d()) == arctic_climate;
-		const bool transition = slope_this != 0  &&  get_hoehe() == welt->get_snowline() - 1;
-
-		if(  snow  ) {
-			img = ground_desc_t::get_sidewalk_image(slope_this, 1);
-		}
-		else if(  transition  ) {
-			img = ground_desc_t::get_sidewalk_image(slope_this, 2);
-		}
-		if(  img == IMG_EMPTY  ) {
-			img = ground_desc_t::get_sidewalk_image(slope_this, 0);
-		}
+		img = ground_desc_t::get_sidewalk_tile( ground_desc_t::get_shape(this) );
 	}
 	if(  img == IMG_EMPTY  ) {
 		img = ground_desc_t::get_ground_tile(this);
@@ -158,6 +139,6 @@ void boden_t::calc_image_internal(const bool calc_only_snowline_change)
 	set_image( img );
 
 	if(  !calc_only_snowline_change  ) {
-		grund_t::calc_back_image( get_disp_height(), slope_this );
+		grund_t::calc_back_image( get_disp_height(), get_disp_slope() );
 	}
 }

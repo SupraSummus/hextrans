@@ -14,6 +14,8 @@
 #include "spezial_obj_tpl.h"
 #include "ground_desc.h"
 #include "../dataobj/environment.h"
+#include "../ground/grund.h"
+#include "../obj/way/weg.h"
 #include "../tpl/hashtable_tpl.h"
 #include "../tpl/vector_tpl.h"
 #include "../utils/simthread.h"
@@ -166,16 +168,20 @@ static image_t* create_texture_from_tile(const image_t* image, const image_t* re
 karte_t *ground_desc_t::world = NULL;
 
 
-// since we only use valid slope (to gain some more image slots) we use this lookup table
-// 255 slopes are invalid
-/* for double slope it should look like this, and for single slope like above
-	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-	16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
-	32, 33, 34, 35, 36, 37, 38, 39, 255, 255, 40, 255, 255, 41, 42, 43,
-	44, 255, 255, 45, 255, 255, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
-	56, 57, 58, 255, 255, 59, 255, 255, 60, 61, 62, 63, 255, 255, 64, 255, 255
-*/
-uint16 doubleslope_to_imgnr[totalslopes];
+/**
+ * Every generated ground image is a texture lit by the lightmap of a shape.
+ * A shape is a slope, or a slope reshaped along the axis of a way on it.
+ * They are numbered in one row, those of `LightTexture` first,
+ * then those of `WayGround`, and each texture has an image for each of them.
+ */
+static const uint16 NO_SHAPE = 0xFFFFu;
+static const int N_CUTS = 1 + hex_way_axis_t::count; // the bare slope, and one per way axis
+static uint16 shape_nr[N_CUTS][totalslopes];
+static uint16 shapes; // how many there are
+
+// the textures: the climates, whose arctic is also the snow, and the pavement
+static const int PAVEMENT_TEXTURE = MAX_CLIMATES - 1;
+static image_id textured_images, water_image;
 
 
 // how many animation stages we got for waves
@@ -204,11 +210,10 @@ const ground_desc_t *ground_desc_t::outside = NULL;
 // via `grounds + N_OPTIONAL_GROUNDS`.  Sidewalk is optional so legacy
 // paksets without an `Obj=ground Sidewalk` block (their old
 // `Obj=misc Sidewalk` is silently shelved) keep loading; sidewalks
-// just don't render under city-road tiles in that case — see the
-// NULL guard in `get_sidewalk_image`.  WayGround is optional so
+// just don't render under city-road tiles in that case — see
+// `get_sidewalk_tile`.  WayGround is optional so
 // pak64 (which ships no way-bearing ground atlas) keeps loading;
-// `get_way_ground_tile` then returns IMG_EMPTY and ways render on
-// the unmodified natural-ground tile.
+// ways then render on the unmodified natural-ground tile.
 static const int N_OPTIONAL_GROUNDS = 3;
 static special_obj_tpl<ground_desc_t> const grounds[] = {
 	{ &ground_desc_t::shore,           "Shore"          },
@@ -237,7 +242,6 @@ static const char* const climate_names[MAX_CLIMATES] =
 // from this number on there will be all ground images
 // i.e. 15 times slopes + 7
 image_id ground_desc_t::image_offset = IMG_EMPTY;
-static const uint8 number_of_climates = 7;
 static slist_tpl<image_t *> ground_image_list;
 
 
@@ -462,26 +466,6 @@ void ground_desc_t::make_composites()
 }
 
 
-static image_id climate_image[number_of_climates], climate_images_end, water_image;
-
-// Way-ground composited atlas.  `way_ground` ships as Lambert
-// lightmaps (per-face grey in RGB, coverage in alpha) keyed by
-// `(axis, slope)`; at startup we compose each populated cell
-// against every climate texture via `create_textured_tile`, so the
-// way-bearing ground tile reads as the local biome's earth.  Lookup
-// mirrors the natural-ground pattern: `way_ground_image_base[axis]
-// [climate_nr]` is the base image_id of the contiguous (slope-
-// ordered) run, `way_ground_slope_to_imgnr[axis][slope]` is the
-// per-slope offset within that run, or `WAY_GROUND_NO_SLOPE` for
-// absent cells.  The slope→offset map is shared across climates
-// because every climate registers the same set of slopes in the
-// same canonical order.
-static const int N_WAY_GROUND_AXES = hex_way_axis_t::count;
-static const uint16 WAY_GROUND_NO_SLOPE = 0xFFFFu;
-static uint16 way_ground_slope_to_imgnr[N_WAY_GROUND_AXES][totalslopes];
-static image_id way_ground_image_base[N_WAY_GROUND_AXES][number_of_climates];
-
-
 /*
  *      called every time an object is read
  *      the object will be assigned according to its name
@@ -537,23 +521,31 @@ char const* ground_desc_t::get_climate_name_from_bit(climate n)
 
 
 #if COLOUR_DEPTH != 0
-static void check_alpha_cell(const ground_desc_t *alpha, const char *name, int dslope, uint8 corners, const image_t *lightmap)
+/// `draw_alpha` walks the alpha cell and the source tile in lockstep,
+/// so each of them has the outline of the slope's `LightTexture` cell.
+static void check_outline(const image_t *cell, const char *name, int index0, int index1, int dslope, const image_t *lightmap)
 {
-	const image_t* const cell = alpha->get_image_ptr( (uint16)dslope, corners );
-	if(  cell == NULL  ) {
-		dbg->fatal( "ground_desc_t::init_ground_textures", "%s has no cell [%d][%d]", name, dslope, corners );
-	}
 	if(  cell->w != lightmap->w  ||  cell->h != lightmap->h
 	  ||  cell->x != lightmap->x  ||  cell->y != lightmap->y
 	  ||  cell->len != lightmap->len  ) {
 		dbg->fatal( "ground_desc_t::init_ground_textures",
 			"%s[%d][%d] shape (x=%d y=%d w=%d h=%d len=%lu) "
 			"differs from LightTexture[%d] (x=%d y=%d w=%d h=%d len=%lu)",
-			name, dslope, corners,
+			name, index0, index1,
 			cell->x, cell->y, cell->w, cell->h, (unsigned long)cell->len,
 			dslope,
 			lightmap->x, lightmap->y, lightmap->w, lightmap->h, (unsigned long)lightmap->len );
 	}
+}
+
+
+static void check_alpha_cell(const ground_desc_t *alpha, const char *name, int dslope, uint8 corners, const image_t *lightmap)
+{
+	const image_t* const cell = alpha->get_image_ptr( (uint16)dslope, corners );
+	if(  cell == NULL  ) {
+		dbg->fatal( "ground_desc_t::init_ground_textures", "%s has no cell [%d][%d]", name, dslope, corners );
+	}
+	check_outline( cell, name, dslope, corners, dslope, lightmap );
 	// all or nothing: `for_each_corner_atom` draws overlapping atoms, and a composite copies
 	const STORED_PIXVAL *sp = cell->data;
 	for(  scr_coord_val row = 0;  row < cell->h;  row++  ) {
@@ -573,6 +565,13 @@ static void check_alpha_cell(const ground_desc_t *alpha, const char *name, int d
 	}
 }
 #endif
+
+
+/// The cell tiled into the pavement's texture, NULL if the pakset has none.
+static const image_t *pavement_cell()
+{
+	return ground_desc_t::sidewalk ? ground_desc_t::sidewalk->get_image_ptr( slope_t::flat ) : NULL;
+}
 
 
 void ground_desc_t::init_ground_textures(karte_t *world)
@@ -598,36 +597,51 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 	assert(boden_texture->get_image_ptr(0)->get_pic()->w == ground_desc_t::outside->get_image_ptr(0)->get_pic()->w);
 	const ground_desc_t* const ground_light_map = hex_light_map;
 
-	// `doubleslope_to_imgnr`: the slope's index among the generated
-	// water, climate and snow tiles
-	doubleslope_to_imgnr[0] = 0;
-	for(  int slope = 1, slopeimgnr=1;  slope < totalslopes;  slope++  ) {
-		doubleslope_to_imgnr[slope] = 255;
-
-		if(  slope != slope_t::all_up_two  &&  slope_t::is_all_up(slope)  ) {
+	// number the shapes: each slope with a lightmap ...
+	vector_tpl<const image_t*> lightmaps;
+	for(  int cut = 0;  cut < N_CUTS;  cut++  ) {
+		for(  int slope = 0;  slope < totalslopes;  slope++  ) {
+			shape_nr[cut][slope] = NO_SHAPE;
+		}
+	}
+	for(  int slope = 0;  slope < totalslopes;  slope++  ) {
+		if(  slope != slope_t::flat  &&  slope != slope_t::all_up_two  &&  slope_t::is_all_up(slope)  ) {
 			// no need to initialize unneeded slopes — all_up_two is
 			// kept as a special case (bridgehead / flat-top).
 			continue;
 		}
-
-		if(  ground_light_map->get_image_ptr((uint16)slope) == NULL  ) {
-			// Sparse hex paksets intentionally leave absent slopes as
-			// empty slots.  Missing display-time slopes trip in the
-			// lookup helpers below rather than falling back to square
-			// lightmaps.
-			continue;
+		// Sparse hex paksets intentionally leave absent slopes as empty slots.
+		if(  const image_t *lightmap = ground_light_map->get_image_ptr( (uint16)slope )  ) {
+			shape_nr[0][slope] = lightmaps.get_count();
+			lightmaps.append( lightmap );
 		}
-
-		doubleslope_to_imgnr[slope] = slopeimgnr++;
 	}
+
+	// ... and each cut of it by a way, or the slope itself where the pakset has none.
+	// Flat ground stays one shape, so that tiles with and without a way share composites.
+	for(  int axis = 0;  axis < hex_way_axis_t::count;  axis++  ) {
+		for(  int slope = 0;  slope < totalslopes;  slope++  ) {
+			const uint16 bare = shape_nr[0][slope];
+			shape_nr[1 + axis][slope] = bare;
+			if(  !way_ground  ||  slope == slope_t::flat  ||  bare == NO_SHAPE  ) {
+				continue;
+			}
+			if(  const image_t *cell = way_ground->get_image_ptr( (uint16)axis, (uint16)slope )  ) {
+#if COLOUR_DEPTH != 0
+				check_outline( cell, "WayGround", axis, slope, slope, lightmaps[bare] );
+#endif
+				shape_nr[1 + axis][slope] = lightmaps.get_count();
+				lightmaps.append( cell );
+			}
+		}
+	}
+	shapes = lightmaps.get_count();
 
 #if COLOUR_DEPTH == 0
 	// no textures to generate, but get_climate_tile and friends still read
-	// doubleslope_to_imgnr at runtime, so it is set up above this return
+	// shape_nr at runtime, so it is set up above this return
 	return;
 #else
-	image_t *final_tile = NULL;
-
 	// from here on the images are generated by us => deletion also by us then
 	image_offset = gfx->get_image_count();
 	DBG_MESSAGE("ground_desc_t::init_ground_textures()","image_offset=%d", image_offset );
@@ -639,12 +653,11 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 	for(uint16 stage = 0; stage < water_animation_stages; stage++) {
 		water_stage_texture[stage] = create_texture_from_tile(sea->get_image_ptr(0 /*depth*/, stage), boden_texture->get_image_ptr(water_climate));
 	}
-	for(  int dslope = 0;  dslope < totalslopes - 1;  dslope++  ) {
-		for(uint16 stage = 0; stage < water_animation_stages; stage++) {
-			if(  doubleslope_to_imgnr[dslope] != 255  ) {
-				final_tile = create_textured_tile( ground_light_map->get_image_ptr( dslope ), water_stage_texture[stage], true);
-				ground_image_list.append( final_tile );
-			}
+	// unlit, so a way does not change its look
+	for(  int slope = 0;  slope < totalslopes;  slope++  ) {
+		const uint16 shape = shape_nr[0][slope];
+		for(  uint16 stage = 0;  shape != NO_SHAPE  &&  stage < water_animation_stages;  stage++  ) {
+			ground_image_list.append( create_textured_tile( lightmaps[shape], water_stage_texture[stage], true ) );
 		}
 	}
 	for(uint16 stage = 0; stage < water_animation_stages; stage++) {
@@ -652,22 +665,20 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 	}
 	delete [] water_stage_texture;
 
-	// now the other transitions
-	for(  int i=0;  i < number_of_climates;  i++  ) {
-		// normal tile (no transition); the arctic's are also the snow's
-		climate_image[i] = gfx->get_image_count();
-		for(  int dslope = 0;  dslope < totalslopes - 1;  dslope++  ) {
-			if(  doubleslope_to_imgnr[dslope] != 255  ) {
-				final_tile = create_textured_tile( ground_light_map->get_image_ptr( dslope ), boden_texture->get_image_ptr( i+1 ) );
-				ground_image_list.append( final_tile );
+	// now the ground in every other texture
+	textured_images = gfx->get_image_count();
+	const image_t *const pavement = pavement_cell() ? create_texture_from_tile( pavement_cell(), boden_texture->get_image_ptr( water_climate ) ) : NULL;
+	for(  int i = 0;  i <= PAVEMENT_TEXTURE;  i++  ) {
+		const image_t *const texture = i == PAVEMENT_TEXTURE ? pavement : boden_texture->get_image_ptr( i+1 );
+		if(  texture  ) {
+			for(  const image_t *lightmap : lightmaps  ) {
+				ground_image_list.append( create_textured_tile( lightmap, texture ) );
 			}
 		}
 	}
-	climate_images_end = gfx->get_image_count();
+	delete pavement;
 
-	// Every atom any mask is drawn as, shaped as its `LightTexture`
-	// cell: `draw_alpha` walks the alpha cell and the source tile in
-	// lockstep.
+	// every atom any mask is drawn as
 	for(  int dslope = 0;  dslope < totalslopes - 1;  dslope++  ) {
 		const image_t* const lightmap = ground_light_map->get_image_ptr( dslope );
 		if(  lightmap == NULL  ) {
@@ -681,88 +692,8 @@ void ground_desc_t::init_ground_textures(karte_t *world)
 		}
 	}
 
-	for(  int slope = 1;  slope < totalslopes;  slope++  ) {
-		if(  doubleslope_to_imgnr[slope] != 255  ) {
-			continue;
-		}
-
-		slope_t::type hex_slope = (slope_t::type)slope;
-		if(  slope <= LEGACY_SLOPE4_MAX  ) {
-			hex_slope = slope_from_legacy_slope4_table((sint16)slope);
-		}
-		hex_slope = slope_t::lower_min_corner(hex_slope);
-		if(  hex_slope >= 0
-		  &&  hex_slope < totalslopes
-		  &&  hex_slope != slope
-		  &&  doubleslope_to_imgnr[hex_slope] != 255  ) {
-			doubleslope_to_imgnr[slope] = doubleslope_to_imgnr[hex_slope];
-		}
-	}
-
-	// Way-ground lightmaps × climate texture.  The descriptor is
-	// optional (pak64 ships none); skipping leaves every
-	// `way_ground_image_base` slot at IMG_EMPTY and every per-slope
-	// slot at `WAY_GROUND_NO_SLOPE`, which `get_way_ground_tile`
-	// returns as IMG_EMPTY.  For each axis we fill the slope→offset table once,
-	// then register one contiguous run per climate against that
-	// climate's `boden_texture` — same shape as the climate_image
-	// loop just above.
-	for(int axis = 0; axis < N_WAY_GROUND_AXES; axis++) {
-		for(int cl_nr = 0; cl_nr < number_of_climates; cl_nr++) {
-			way_ground_image_base[axis][cl_nr] = IMG_EMPTY;
-		}
-		for(int slope = 0; slope < totalslopes; slope++) {
-			way_ground_slope_to_imgnr[axis][slope] = WAY_GROUND_NO_SLOPE;
-		}
-	}
-	if(  ground_desc_t::way_ground  ) {
-		const ground_desc_t* const desc = ground_desc_t::way_ground;
-		for(int axis = 0; axis < N_WAY_GROUND_AXES; axis++) {
-			uint16 idx = 0;
-			for(int slope = 0; slope < totalslopes; slope++) {
-				if(desc->get_image_ptr((uint16)axis, (uint16)slope)) {
-					way_ground_slope_to_imgnr[axis][slope] = idx++;
-				}
-			}
-			for(int cl_nr = 0; cl_nr < number_of_climates; cl_nr++) {
-				way_ground_image_base[axis][cl_nr] = gfx->get_image_count();
-				const image_t* const climate_texture = boden_texture->get_image_ptr(cl_nr + 1);
-				for(int slope = 0; slope < totalslopes; slope++) {
-					const image_t* const lightmap = desc->get_image_ptr((uint16)axis, (uint16)slope);
-					if(!lightmap) {
-						continue;
-					}
-					image_t* composed = create_textured_tile(lightmap, climate_texture);
-					ground_image_list.append(composed);
-				}
-			}
-		}
-	}
-
-	//dbg->message("ground_desc_t::calc_water_level()", "Last image nr %u", final_tile->get_pic()->imageid);
 	DBG_DEBUG("ground_desc_t::init_ground_textures()", "Init ground textures successful");
 #endif
-}
-
-
-/* returns a ground image for all ground tiles
- * current is the current climate
- * transition is true, if the next level is another climate
- * snow is true, if above slowline
- *
- * Since not all of the climates are used in their numerical order, we use a
- * private (static table "height_to_texture_climate" for lookup)
- */
-// Ground lookup.  LightTexture owns ground imagery; missing slots
-// resolve to IMG_EMPTY so paksets that don't ship a hex-aware
-// LightTexture (e.g. stock pak64) still boot and render the slopes
-// they do cover.
-static image_id pick_ground_image(slope_t::type slope, sint16 climate_nr)
-{
-	if(  slope < 0  ||  slope >= totalslopes  ||  doubleslope_to_imgnr[slope] == 255  ) {
-		return IMG_EMPTY;
-	}
-	return climate_image[climate_nr] + doubleslope_to_imgnr[slope];
 }
 
 
@@ -775,75 +706,77 @@ static void require_normalized_ground_slope(slope_t::type slope, const char *cal
 }
 
 
-/// The run of climate images the ground of @p gr is textured from.
-static sint16 ground_climate_nr(karte_t *world, const grund_t *gr)
+uint16 ground_desc_t::get_shape(slope_t::type slope, ribi_t::ribi way)
 {
-	const climate cl = gr->get_hoehe() >= world->get_snowline() ? arctic_climate : world->get_climate( gr->get_pos().get_2d() );
-	return cl > 1 ? cl - 1 : 0;
+	require_normalized_ground_slope(slope, "ground_desc_t::get_shape");
+	int cut = 0;
+	switch(  ribi_t::straight_axis(way)  ) {
+		case ribi_t::north:     cut = 1 + hex_way_axis_t::NS;    break;
+		case ribi_t::northeast: cut = 1 + hex_way_axis_t::NE_SW; break;
+		case ribi_t::northwest: cut = 1 + hex_way_axis_t::NW_SE; break;
+		default: break;
+	}
+	return shape_nr[cut][slope];
+}
+
+
+uint16 ground_desc_t::get_shape(const grund_t *gr)
+{
+	return get_shape( gr->get_shown_slope(), gr->hat_wege() ? gr->get_weg_nr(0)->get_ribi_unmasked() : (ribi_t::ribi)ribi_t::none );
+}
+
+
+/// IMG_EMPTY for a shape the pakset has no lightmap for,
+/// as pak64 has none for many hex slopes.
+static image_id get_textured_tile(int texture, uint16 shape)
+{
+	return shape == NO_SHAPE ? IMG_EMPTY : textured_images + texture*shapes + shape;
 }
 
 
 image_id ground_desc_t::get_ground_tile(const grund_t *gr)
 {
-	slope_t::type slope = gr->get_shown_slope();
-	require_normalized_ground_slope(slope, "ground_desc_t::get_ground_tile");
-	sint16 height = gr->get_hoehe();
-	koord k = gr->get_pos().get_2d();
+	const sint16 height = gr->get_hoehe();
+	const koord k = gr->get_pos().get_2d();
 	const sint16 tile_h = height - world->get_water_hgt(k);
-	if(  tile_h < 0  ||  (tile_h == 0  &&  slope == slope_t::flat)  ) {
+	if(  tile_h < 0  ||  (tile_h == 0  &&  gr->get_shown_slope() == slope_t::flat)  ) {
 		// deep water
 		image_array_t const* const list = sea->get_child<image_array_t>(2);
 		int nr = min( -tile_h, list->get_count() - 2 );
 		return list->get_image( nr, 0 )->get_id();
 	}
-	return pick_ground_image(slope, ground_climate_nr(world, gr));
+	return get_climate_tile( height >= world->get_snowline() ? arctic_climate : world->get_climate(k), get_shape(gr) );
 }
 
 
 bool ground_desc_t::is_bare_ground(image_id image)
 {
-	return image >= climate_image[0]  &&  image < climate_images_end;
-}
-
-
-image_id ground_desc_t::get_way_ground_tile(const grund_t *gr, ribi_t::ribi ribi)
-{
-	hex_way_axis_t::type axis;
-	switch(  ribi_t::straight_axis(ribi)  ) {
-		case ribi_t::north:     axis = hex_way_axis_t::NS;    break;
-		case ribi_t::northeast: axis = hex_way_axis_t::NE_SW; break;
-		case ribi_t::northwest: axis = hex_way_axis_t::NW_SE; break;
-		default:                return IMG_EMPTY;
-	}
-	const slope_t::type slope = gr->get_shown_slope();
-	const uint16 idx = way_ground_slope_to_imgnr[axis][slope];
-	if(  slope == slope_t::flat  ||  idx == WAY_GROUND_NO_SLOPE  ) {
-		return IMG_EMPTY;
-	}
-	return way_ground_image_base[axis][ground_climate_nr(world, gr)] + idx;
+	return image >= textured_images  &&  image < textured_images + PAVEMENT_TEXTURE*shapes;
 }
 
 
 image_id ground_desc_t::get_water_tile(slope_t::type slope, int stage)
 {
-	require_normalized_ground_slope(slope, "ground_desc_t::get_water_tile");
-	if(  slope < 0  ||  slope >= totalslopes  ||  doubleslope_to_imgnr[slope] == 255  ) {
-		return IMG_EMPTY;
-	}
-	return water_image + stage + water_animation_stages*doubleslope_to_imgnr[slope];
+	const uint16 shape = get_shape( slope );
+	return shape == NO_SHAPE ? IMG_EMPTY : water_image + stage + water_animation_stages*shape;
 }
 
 
-image_id ground_desc_t::get_climate_tile(climate cl, slope_t::type slope)
+image_id ground_desc_t::get_climate_tile(climate cl, uint16 shape)
 {
-	require_normalized_ground_slope(slope, "ground_desc_t::get_climate_tile");
-	return pick_ground_image(slope, cl <= 0 ? 0 : cl - 1);
+	return get_textured_tile( cl <= 0 ? 0 : cl - 1, shape );
 }
 
 
-image_id ground_desc_t::get_snow_tile(slope_t::type slope)
+image_id ground_desc_t::get_snow_tile(uint16 shape)
 {
-	return get_climate_tile(arctic_climate, slope);
+	return get_climate_tile( arctic_climate, shape );
+}
+
+
+image_id ground_desc_t::get_sidewalk_tile(uint16 shape)
+{
+	return pavement_cell() ? get_textured_tile( PAVEMENT_TEXTURE, shape ) : IMG_EMPTY;
 }
 
 

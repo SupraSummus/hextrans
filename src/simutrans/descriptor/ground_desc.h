@@ -30,10 +30,10 @@ struct ground_layers_t
 		uint8 alpha_flags;  ///< ALPHA_RED etc., 0 to draw src whole
 	};
 
-	/// The base, the way ground and the shore,
+	/// The base and the shore,
 	/// and no more corner atoms than corners for each of
 	/// the climate overlays, the water and the snow.
-	static const uint8 MAX_LAYERS = 3 + 3*hex_corner_t::count;
+	static const uint8 MAX_LAYERS = 2 + 3*hex_corner_t::count;
 
 	layer_t layer[MAX_LAYERS];
 	uint8 count = 0;
@@ -72,7 +72,7 @@ public:
 	static const ground_desc_t *fences;
 	static const ground_desc_t *marker;
 	static const ground_desc_t *borders;
-	static const ground_desc_t *sidewalk; // city-road pavement, keyed by raw slope_t
+	static const ground_desc_t *sidewalk; // city-road pavement, only its flat cell is used
 	static const ground_desc_t *way_ground;  ///< per-(axis, slope) ground lightmap for tiles carrying a way; replaces the natural-ground lookup for those tiles. Optional.
 	static const ground_desc_t *sea;     // different water depth
 	static const ground_desc_t *outside;
@@ -100,16 +100,36 @@ public:
 		return image ? image->get_id() : IMG_EMPTY;
 	}
 
-	// image for all ground tiles
+	/// The ground @p gr shows, in the shape its way gives it,
+	/// so a change of the way's ribi needs grund_t::calc_image.
 	static image_id get_ground_tile(const grund_t *gr);
 
 	/// Whether @p image is ground in a climate's texture or snow,
 	/// and not pavement, a tunnel's floor or water.
 	static bool is_bare_ground(image_id image);
 
+	/**
+	 * The shape of the ground on @p slope under a way with @p way,
+	 * for the get_*_tile below that take one.
+	 * A straight way reshapes it:
+	 * a strip as wide as a tile edge runs level or as one ramp between the
+	 * edges the way crosses, and the corners beside it slant to it.
+	 * The outline stays that of the slope,
+	 * so an alpha cell of the slope cuts every shape of it.
+	 * Under a bend or junction the ground is already level at its height
+	 * (`test_bends` in tools/hex_ground_surface_test).
+	 */
+	static uint16 get_shape(slope_t::type slope, ribi_t::ribi way = ribi_t::none);
+	/// The shape @p gr shows.
+	static uint16 get_shape(const grund_t *gr);
+
 	static image_id get_water_tile(slope_t::type slope, int stage);
-	static image_id get_climate_tile(climate cl, slope_t::type slope);
-	static image_id get_snow_tile(slope_t::type slope);
+	static image_id get_climate_tile(climate cl, uint16 shape);
+	static image_id get_snow_tile(uint16 shape);
+	/// City-road pavement, also a building's footpath and a tunnel's floor.
+	/// IMG_EMPTY where the pakset has none.
+	static image_id get_sidewalk_tile(uint16 shape);
+
 	static image_id get_beach_tile(slope_t::type slope, uint8 corners);
 	static image_id get_alpha_tile(slope_t::type slope, uint8 corners);
 	/// The corners the snow overlay covers: the slope's high ones.
@@ -208,31 +228,9 @@ public:
 		return get_back_wall_image(two_step ? 8 : 4, artificial, wall);
 	}
 
-	/// The ground of @p gr reshaped for a way with @p ribi:
-	/// a strip as wide as a tile edge runs level or as one ramp between the
-	/// edges the way crosses, and the corners beside it slant to it.
-	/// IMG_EMPTY where the ground needs no reshaping:
-	/// only a straight way crosses the middle of the tile,
-	/// a bend or junction stays on ground already level at its height
-	/// (`test_bends` in tools/hex_ground_surface_test).
-	/// Also IMG_EMPTY where the pakset has no such ground (pak64).
-	static image_id get_way_ground_tile(const grund_t *gr, ribi_t::ribi ribi);
-
 	static image_id get_border_image(slope_t::type slope_in)
 	{
 		return borders->get_image(slope_t::lower_min_corner(slope_in));
-	}
-
-	/// City-road pavement under a `weg_t` whose `hat_gehweg()` is true,
-	/// and the building footpath sprite via `gebaeude.cc` (slope=flat).
-	/// `stage` is 0 = base, 1 = snow, 2 = transition; missing stages
-	/// (or a missing descriptor — sidewalk is optional) return
-	/// IMG_EMPTY and the caller falls back, see
-	/// `boden_t::calc_image_internal`.
-	static image_id get_sidewalk_image(slope_t::type slope_in, uint8 stage = 0)
-	{
-		return sidewalk ? sidewalk->get_image(slope_t::lower_min_corner(slope_in), stage)
-		                : IMG_EMPTY;
 	}
 };
 

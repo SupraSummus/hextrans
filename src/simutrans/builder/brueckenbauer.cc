@@ -1178,7 +1178,7 @@ const char *bridge_builder_t::remove(player_t *player, koord3d pos_start, waytyp
 								}
 							}
 							else {
-								w->calc_image();
+								prev->calc_image();
 							}
 						}
 					}
@@ -1246,7 +1246,7 @@ const char *bridge_builder_t::remove(player_t *player, koord3d pos_start, waytyp
 							}
 						}
 						else {
-							w->calc_image();
+							prev->calc_image();
 						}
 					}
 				}

@@ -194,17 +194,14 @@ that six steps give the same save.
 
 ## Renderer port: per-tile detail and moving objects on the hex lattice (#371)
 
-### Pavement and climate overlays on a way's ramp
+### Snow on city pavement
 
-A straight way reshapes the bare ground under it
-(`ground_desc_t::get_way_ground_tile`),
-but pavement and the climate, snow and water overlays
-keep the creases of the natural slope,
-which show beside the road where they cover a ramp.
-Next move: draw an overlay from the way's shape,
-`get_way_ground_tile` in the overlay's texture,
-which has the outline of its alpha cell since hextrans-pak128 `5e4b7a6`,
-and bake `Sidewalk` per axis there as `WayGround` is.
+Pavement stays grey above the snowline,
+where the ground beside it is white.
+Next move: ship a snowy flat cell `Image[0][1]` of `Sidewalk`,
+add it as a texture next to `PAVEMENT_TEXTURE` (`ground_desc.cc`),
+and let `grund_t::display_boden` lay it over the pavement
+by the snow corners, as it does snow over bare ground.
 
 ### Road lanes and sidewalks on hex road art
 

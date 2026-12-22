@@ -153,7 +153,7 @@ static void test_alternating()
 
 /// Under a bend or junction the ground is level at the way's height
 /// between all corners of the edges it crosses,
-/// so `ground_desc_t::get_way_ground_tile` leaves them out.
+/// so `ground_desc_t::get_shape` gives them that of the bare slope.
 static void test_bends()
 {
 	for (int s = 1; s < slope_t::max_slopes; s++) {
