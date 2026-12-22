@@ -403,7 +403,7 @@ function test_schedule_route_monorail()
 //
 function test_schedule_route_water()
 {
-	local pl = player_x(0)
+	local pl = player_x(1)
 	local climate = command_x(tool_set_climate)
 
 	ASSERT_EQUAL(climate.work(pl, coord3d(10, 2, 0), coord3d(12, 10, 0), "" + cl_water), null)

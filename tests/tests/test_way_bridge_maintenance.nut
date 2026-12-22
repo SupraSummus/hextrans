@@ -216,8 +216,7 @@ function test_way_bridge_maintenance_failed_build()
 //
 function test_way_bridge_maintenance_owner()
 {
-	world.create_player(2, 1)
-	local pl     = player_x(2)
+	local pl     = create_company(2)
 	local other  = player_x(0)
 	ASSERT_TRUE(pl.is_valid())
 
@@ -238,6 +237,7 @@ function test_way_bridge_maintenance_owner()
 
 	ASSERT_EQUAL(pl.get_current_maintenance(), before)
 	ASSERT_EQUAL(other.get_current_maintenance(), other_before)
+	remove_company(pl)
 	RESET_ALL_PLAYER_FUNDS()
 }
 

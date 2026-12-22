@@ -323,7 +323,7 @@ function check_city_seed_next_to_building(kind, road_to, seed_dir, town_dir, joi
 	foreach (d in dir.nsew) {
 		local c = townhall + dir.to_coord(d)
 		if (c.x == seed.x && c.y == seed.y) continue
-		ASSERT_EQUAL(command_x(tool_set_climate).work(pl, c, c, "" + cl_water), null)
+		ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), c, c, "" + cl_water), null)
 		flooded.append(c)
 	}
 
@@ -342,7 +342,7 @@ function check_city_seed_next_to_building(kind, road_to, seed_dir, town_dir, joi
 	// clean up
 	clear_townhall_and_roads(public_pl, townhall.x, townhall.y)
 	foreach (c in flooded) {
-		ASSERT_EQUAL(command_x(tool_set_climate).work(pl, c, c, "" + cl_mediterran), null)
+		ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), c, c, "" + cl_mediterran), null)
 	}
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, site), null)
 	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, site, out, "" + wt_road), null)

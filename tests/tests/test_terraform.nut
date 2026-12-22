@@ -92,7 +92,7 @@ function test_terraform_raise_lower_land_at_water_center()
 	// under hex grid_raise here would lift (3,3) out of water, so the
 	// idempotent-lower invariant is the one that actually survives.)
 	for (local pass = 0; pass < 2; ++pass) {
-		clim.work(player_x(0), coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_water)
+		clim.work(player_x(1), coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_water)
 
 		ASSERT_EQUAL(command_x.grid_lower(player_x(0), coord3d(3, 3, 0)), "")
 
@@ -107,7 +107,7 @@ function test_terraform_raise_lower_land_at_water_center()
 	// gated), so terrain is unchanged — but `clim.work` to cl_mediterran
 	// converts the wasser_t tiles to boden_t, and set_slope ensures the
 	// final shape regardless.
-	clim.work(player_x(0), coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_mediterran)
+	clim.work(player_x(1), coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_mediterran)
 	for (local q = 2; q <= 3; ++q) {
 		for (local r = 2; r <= 3; ++r) {
 			command_x.set_slope(player_x(0), coord3d(q, r, 0), slope.flat)
@@ -144,7 +144,7 @@ function check_water_block_raise(cases)
 
 	foreach (c in cases) {
 		flatten_water_block_region(pl)
-		clim.work(pl, coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_water)
+		clim.work(player_x(1), coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_water)
 
 		command_x.grid_raise_at_corner(pl, c.tile, c.corner)
 
@@ -174,7 +174,7 @@ function check_water_block_raise(cases)
 	// Restore flat mediterran for the next test: drop any leftover
 	// raised corners and convert the still-wasser_t tiles to boden.
 	flatten_water_block_region(pl)
-	ASSERT_EQUAL(clim.work(pl, coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(clim.work(player_x(1), coord3d(2, 3, 0), coord3d(3, 2, 0), "" + cl_mediterran), null)
 
 	RESET_ALL_PLAYER_FUNDS()
 }
@@ -237,7 +237,7 @@ function test_terraform_raise_lower_land_at_water_edge()
 function test_terraform_flatten_beside_water()
 {
 	local clim = command_x(tool_set_climate)
-	local pl   = player_x(0)
+	local pl   = player_x(1)
 	local terrain0 = terrain_at(0, 0, 6, 6)
 
 	foreach (t in [[1, 2], [1, 3], [2, 1], [3, 1], [4, 1], [4, 2], [4, 3], [3, 4], [2, 4], [1, 4]]) {
@@ -441,7 +441,7 @@ function assert_water_init_fails(pl, param, no_param = false)
 	local caught = false
 	try {
 		local tool = command_x(tool_change_water_height)
-		no_param ? tool.work(pl, coord3d(0, 0, 0)) : tool.work(pl, coord3d(0, 0, 0), param)
+		no_param ? tool.work(player_x(1), coord3d(0, 0, 0)) : tool.work(player_x(1), coord3d(0, 0, 0), param)
 	}
 	catch (e) {
 		caught = true
@@ -472,12 +472,12 @@ function test_terraform_raise_water_at_e_w_corner()
 
 		local chg_water = command_x(tool_change_water_height)
 		chg_water.set_flags(2) // ctrl
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "1"), null)
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "1"), null)
 		assert_water_exactly(4, 4, 8, 8, pit)
 		ASSERT_EQUAL(square_x(6, 6).get_ground_tile().z, 0)
 
 		chg_water.set_flags(0)
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "0"), null)
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "0"), null)
 		assert_water_exactly(4, 4, 8, 8, [])
 		ASSERT_EQUAL(terrain_at(4, 4, 8, 8), dug)
 
@@ -499,8 +499,8 @@ function test_terraform_shore_keeps_floor()
 	lower_hex_tile_by_2(pl, 6, 6, -2)
 	local dug = terrain_at(4, 4, 8, 8)
 	local chg_water = command_x(tool_change_water_height)
-	ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "1"), null)
-	ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "1"), null)
+	ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, -2), "1"), null)
+	ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, -2), "1"), null)
 	local filled = terrain_at(4, 4, 8, 8)
 
 	// Rim tile i lies across edge i of the pit, in koord::neighbours order;
@@ -512,8 +512,8 @@ function test_terraform_shore_keeps_floor()
 		ASSERT_EQUAL(aitest_terrain_faults(coord(4, 4), coord(8, 8)), "")
 	}
 
-	ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -1), "0"), null)
-	ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "0"), null)
+	ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, -1), "0"), null)
+	ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, -2), "0"), null)
 	assert_water_exactly(4, 4, 8, 8, [])
 	ASSERT_EQUAL(terrain_at(4, 4, 8, 8), dug)
 
@@ -545,7 +545,7 @@ function cut_beside_lake(cuts)
 	}
 	local chg_water = command_x(tool_change_water_height)
 	foreach (z in [-3, -3, -2]) {
-		ASSERT_EQUAL(chg_water.work(player_x(0), coord3d(9, 9, z), "1"), null)
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(9, 9, z), "1"), null)
 	}
 
 	foreach (h in cuts) {
@@ -598,17 +598,17 @@ function test_terraform_raise_lower_water_level()
 
 	// invalid pos
 	{
-		ASSERT_EQUAL(command_x(tool_change_water_height).work(pl, coord3d(-1, -1, -1), "0"), "Cannot alter water")
+		ASSERT_EQUAL(command_x(tool_change_water_height).work(player_x(1), coord3d(-1, -1, -1), "0"), "Cannot alter water")
 	}
 
 	// lowering water on dry ground always fails, with or without ctrl
 	{
 		local chg_water = command_x(tool_change_water_height)
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "0"), "Cannot alter water")
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "0"), "Cannot alter water")
 		chg_water.set_flags(2)
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "0"), "Cannot alter water")
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "0"), "Cannot alter water")
 		chg_water.set_flags(2)
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "0"), "Cannot alter water")
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "0"), "Cannot alter water")
 	}
 
 	// single hex pit: raise makes shallow water on the floor (cl_water),
@@ -618,7 +618,7 @@ function test_terraform_raise_lower_water_level()
 		local old_cash = pl.get_current_cash()
 		local chg_water = command_x(tool_change_water_height)
 
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "1"), null)
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "1"), null)
 
 		// (6,6) is the only water tile; the rim contains the flood
 		assert_water_exactly(4, 4, 8, 8, [[6, 6]])
@@ -630,12 +630,12 @@ function test_terraform_raise_lower_water_level()
 
 		// raising the surface to the rim level would overflow: refused,
 		// still free, nothing changed
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "1"), "Cannot alter water")
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "1"), "Cannot alter water")
 		ASSERT_EQUAL(pl.get_current_cash(), old_cash)
 		assert_water_exactly(4, 4, 8, 8, [[6, 6]])
 
 		// drain back to dry land
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "0"), null)
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "0"), null)
 		assert_water_exactly(4, 4, 8, 8, [])
 
 		raise_hex_tile(pl, 6, 6, -1)
@@ -649,13 +649,13 @@ function test_terraform_raise_lower_water_level()
 		local dug = terrain_at(4, 4, 8, 8)
 		local chg_water = command_x(tool_change_water_height)
 
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "1"), null) // shallow at -2
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "1"), null) // deep at -1
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, -2), "1"), null) // shallow at -2
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, -2), "1"), null) // deep at -1
 		assert_water_exactly(4, 4, 8, 8, [[6, 6]])
 		ASSERT_TRUE(square_x(6, 6).get_tile_at_height(-1) != null)
 
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -1), "0"), null) // shallow at -2
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, -2), "0"), null) // dry
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, -1), "0"), null) // shallow at -2
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, -2), "0"), null) // dry
 		assert_water_exactly(4, 4, 8, 8, [])
 		ASSERT_EQUAL(terrain_at(4, 4, 8, 8), dug)
 
@@ -668,10 +668,10 @@ function test_terraform_raise_lower_water_level()
 		lower_hex_tile_pair_S(pl, 6, 6, -1)
 		local chg_water = command_x(tool_change_water_height)
 
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "1"), null)
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "1"), null)
 		assert_water_exactly(4, 4, 8, 9, [[6, 6], [6, 7]])
 
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "0"), null)
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "0"), null)
 		assert_water_exactly(4, 4, 8, 9, [])
 
 		raise_hex_tile_pair_S(pl, 6, 6, -1)
@@ -686,12 +686,12 @@ function test_terraform_raise_lower_water_level()
 		local chg_water = command_x(tool_change_water_height)
 		chg_water.set_flags(2) // ctrl
 
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "1"), null)
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "1"), null)
 		assert_water_exactly(4, 4, 8, 9, [[6, 6]])
 
 		// draining the lone water tile (no ctrl) restores it
 		chg_water.set_flags(0)
-		ASSERT_EQUAL(chg_water.work(pl, coord3d(6, 6, 0), "0"), null)
+		ASSERT_EQUAL(chg_water.work(player_x(1), coord3d(6, 6, 0), "0"), null)
 		assert_water_exactly(4, 4, 8, 9, [])
 
 		raise_hex_tile_pair_S(pl, 6, 6, -1)

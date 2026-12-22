@@ -130,7 +130,7 @@ function test_route_heuristics_way_open_ground_shortest()
 //
 function test_route_heuristics_water_route_is_connected()
 {
-	local pl = player_x(0)
+	local pl = player_x(1)
 	local climate = command_x(tool_set_climate)
 
 	// a lake with one island
@@ -194,7 +194,7 @@ function test_route_heuristics_canal_branch()
 
 	// a canal on land, then water south of it
 	ASSERT_EQUAL(command_x.build_way(pl, nw, c, canal, true), null)
-	ASSERT_EQUAL(climate.work(pl, w, coord3d(9, 12, 0), "" + cl_water), null)
+	ASSERT_EQUAL(climate.work(player_x(1), w, coord3d(9, 12, 0), "" + cl_water), null)
 	local water = tile_x(w.x, w.y, w.z)
 	ASSERT_EQUAL(water.get_way_dirs(wt_water) & dir.north, 0)
 
@@ -212,6 +212,6 @@ function test_route_heuristics_canal_branch()
 	ASSERT_EQUAL(remove.work(pl, c, c, "" + wt_water), null)
 	ASSERT_EQUAL(water.get_way_dirs(wt_water) & dir.north, 0)
 
-	ASSERT_EQUAL(climate.work(pl, w, coord3d(9, 12, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(climate.work(player_x(1), w, coord3d(9, 12, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }

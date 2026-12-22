@@ -496,7 +496,10 @@ Each tool's docstring or file header says how to run it.
 CI runs these:
 
   - `tools/test.py` — the scenario suite against pak64, the local loop;
-    `--pak128` runs it on the hex pakset, where only part of it passes yet.
+    `--pak128` runs it on the hex pakset, where only part of it passes yet;
+    `--net` plays it as the client of a second process,
+    so the actions cross the network and both worlds are compared at every step.
+    `tests/not_over_the_network.nut` lists the tests left out.
   - `tools/nwc_protocol_test/` — black-box multiplayer wire tests.
   - `tools/hex_*_test/` — standalone self-tests of the hex geometry.
   - `tools/heightfield_import_test.py` — relief-image import against a geometric model.

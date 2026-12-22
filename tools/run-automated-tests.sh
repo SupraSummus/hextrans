@@ -31,7 +31,30 @@ set -e
 SIM_FAST="${SIM_FAST-1}"
 
 pushd simutrans
-../sim -use_workdir -objects "${PAKSET:-pak}" -lang en -scenario automated-tests -addons -debug 2 ${SIM_FAST:+-fast} 2>&1 | ts -s | tee output.log &
+sim=(../sim -use_workdir -objects "${PAKSET:-pak}" -lang en -addons -debug 2)
+
+# A suite that attaches to a running game (tools/test.py --net) plays as a
+# client: another process serves the map, and every command crosses the wire
+# to it and back. With -heavy both hash the whole game state each step and part
+# when they differ, so the suite passes only if what it asserts holds and both
+# ends hold the same world.
+if grep -q '"<attach>"' ../tests/filter.nut
+then
+	port=$((20000 + RANDOM % 20000))
+	# Started in a subshell, so that %1 below stays the client.
+	server=$("${sim[@]}" -heavy 1 -server $port \
+		-load "../addons/${PAKSET:-pak}/scenario/automated-tests/empty-16x16" > server.log 2>&1 & echo $!)
+	trap 'kill $server 2>/dev/null || true' EXIT
+	until (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null
+	do
+		kill -0 $server || { tail server.log; exit 1; }
+		sleep 0.2
+	done
+	sim+=(-heavy 1 -load "net:127.0.0.1:$port")
+	SIM_FAST=
+fi
+
+"${sim[@]}" -scenario automated-tests ${SIM_FAST:+-fast} 2>&1 | ts -s | tee output.log &
 pid=$!
 
 result=1
@@ -44,6 +67,15 @@ do
 	then
 		# process crashed etc.
 		echo "Process crashed (test failed)"
+		result=1
+		break
+	fi
+
+	# A client that lost its server plays on alone, so look for that first.
+	if grep -q 'Lost synchronisation with server' output.log
+	then
+		echo "Client and server differ (test failed)"
+		kill %1
 		result=1
 		break
 	fi

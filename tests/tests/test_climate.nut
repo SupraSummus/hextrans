@@ -11,7 +11,7 @@
 
 function test_climate_invalid()
 {
-	local pl = player_x(0)
+	local pl = player_x(1)
 	local setclimate = command_x(tool_set_climate)
 	local pos = coord3d(3, 3, 0)
 
@@ -27,7 +27,7 @@ function test_climate_invalid()
 
 function test_climate_flat()
 {
-	local pl = player_x(0)
+	local pl = player_x(1)
 	local pos = coord3d(3, 2, 0)
 	local setclimate = command_x(tool_set_climate)
 	local climates = [ cl_water, cl_desert, cl_tropic, cl_mediterran, cl_temperate, cl_tundra, cl_rocky, cl_arctic ]
@@ -93,16 +93,16 @@ function test_climate_cliff()
 	// set climate not next to cliff
 	{
 		foreach (cl in climates) {
-			ASSERT_EQUAL(setclimate.work(pl, pos + coord3d(1, 1, 4), pos + coord3d(1, 1, 4), "" + cl), null)
+			ASSERT_EQUAL(setclimate.work(player_x(1), pos + coord3d(1, 1, 4), pos + coord3d(1, 1, 4), "" + cl), null)
 		}
 
-		ASSERT_EQUAL(setclimate.work(pl, pos + coord3d(1, 1, 4), pos + coord3d(1, 1, 4), "" + cl_mediterran), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), pos + coord3d(1, 1, 4), pos + coord3d(1, 1, 4), "" + cl_mediterran), null)
 	}
 
 	// set climate next to cliff
 	{
 		foreach (cl in climates) {
-			ASSERT_EQUAL(setclimate.work(pl, pos + coord3d(0, 0, 4), pos + coord3d(2, 2, 4), "" + cl), null)
+			ASSERT_EQUAL(setclimate.work(player_x(1), pos + coord3d(0, 0, 4), pos + coord3d(2, 2, 4), "" + cl), null)
 
 			if (cl == cl_water) {
 				// cannot build water next to cliff edge
@@ -114,7 +114,7 @@ function test_climate_cliff()
 			}
 		}
 
-		ASSERT_EQUAL(setclimate.work(pl, pos + coord3d(0, 0, 4), pos + coord3d(2, 2, 4), "" + cl_mediterran), null)
+		ASSERT_EQUAL(setclimate.work(player_x(1), pos + coord3d(0, 0, 4), pos + coord3d(2, 2, 4), "" + cl_mediterran), null)
 	}
 
 	// clean up
@@ -128,7 +128,7 @@ function test_climate_cliff()
 		}
 	}
 
-	ASSERT_EQUAL(setclimate.work(pl, coord3d(0, 0, 0), coord3d(15, 15, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(15, 15, 0), "" + cl_mediterran), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 

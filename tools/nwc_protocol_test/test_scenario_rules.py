@@ -9,8 +9,9 @@ import unittest
 
 from . import wire
 
-# A round of rules in every step, so that a client connecting at any time
-# sees whole ones.
+# Forbids and clears over and over, for a client connecting at any time.
+# A rule takes effect on the server when its command comes round, after the
+# sleeps.
 SCENARIO = """
 function get_rule_text(pl) { return "" }
 function is_scenario_completed(pl)

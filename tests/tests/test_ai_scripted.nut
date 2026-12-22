@@ -61,8 +61,7 @@ function make_scripted_ai()
 
 function drop_scripted_ai(slot)
 {
-	ASSERT_TRUE(world.remove_player(player_x(slot)))
-	ASSERT_FALSE(player_x(slot).is_valid())
+	remove_company(player_x(slot))
 }
 
 
@@ -249,8 +248,7 @@ function test_ai_scripted_slot_allocation_skips_occupied()
 	ASSERT_TRUE(first >= AI_SLOT_FIRST)
 
 	// occupy it with an ordinary player, as another test would
-	ASSERT_TRUE(world.create_player(first, 1))
-	ASSERT_TRUE(player_x(first).is_valid())
+	create_company(first)
 
 	// the allocator must now choose a different, genuinely free slot
 	local second = find_free_ai_slot()
@@ -266,6 +264,5 @@ function test_ai_scripted_slot_allocation_skips_occupied()
 	ASSERT_TRUE(player_x(first).is_valid())
 
 	drop_scripted_ai(second)
-	ASSERT_TRUE(world.remove_player(player_x(first)))
-	ASSERT_FALSE(player_x(first).is_valid())
+	remove_company(player_x(first))
 }

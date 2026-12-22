@@ -147,6 +147,8 @@ jobs:
         mkdir -p ~/simutrans/
         echo "frames_per_second = 100"              >> ~/simutrans/simuconf.tab
         echo "fast_forward_frames_per_second = 100" >> ~/simutrans/simuconf.tab
+        echo "server_frames_ahead = 1"              >> ~/simutrans/simuconf.tab
+        echo "additional_client_frames_behind = 0"  >> ~/simutrans/simuconf.tab
     - name: Run tests
       run: |
         export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
@@ -178,6 +180,16 @@ jobs:
           python3 tools/test.py --rotate=$steps --map --filter-only
           ./run-automated-tests.sh
         done
+    - name: Run tests as a network client
+      # Both processes hash the whole world at every step and a command takes
+      # a trip to the server and back, so the full suite takes some 20 minutes.
+      # These parts send most kinds of commands.
+      run: |
+        export ASAN_OPTIONS="print_stacktrace=1 abort_on_error=1 detect_leaks=0"
+        export UBSAN_OPTIONS="print_stacktrace=1 abort_on_error=1"
+        python3 tools/test.py --net --filter-only test_way_road_ test_wayobj_ \
+          test_halt_build_ test_depot_ test_player_ test_climate_ test_city_add_
+        ./run-automated-tests.sh
     - name: Run heightfield import test
       # Builds a map from relief images through the engine's
       # -heightfield hook (the new-world dialog's "Load relief" path)
