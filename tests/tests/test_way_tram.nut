@@ -334,3 +334,28 @@ function test_way_tram_build_in_tunel()
 	lower_hex_tile(pl, 3, 2, 0)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// The tram track in a road tunnel's mouth shows only where the mouth
+// faces the viewer, on the three lower sides of a hill.
+function test_way_tram_shown_in_tunnel_mouth()
+{
+	TURN_TO_WORLD_FRAME() // which side faces the viewer
+	local pl = player_x(0)
+	local tramway = way_desc_x("test_tram_ends")
+	local mouths = raise_hex_hill_with_six_mouths(pl, 5, 5, 0, tunnel_desc_x("test_tunnel_portals"))
+
+	for (local i = 0; i < 6; i += 2) {
+		ASSERT_EQUAL(command_x.build_way(pl, mouths[i], mouths[i+1], tramway, true), null)
+	}
+	foreach (m in mouths) {
+		local faces_viewer = 2 * (m.y - 5) + (m.x - 5) > 0
+		ASSERT_EQUAL(tile_x(m.x, m.y, m.z).get_way(wt_rail).get_image() != -1, faces_viewer)
+	}
+
+	local remover = command_x(tool_remover)
+	remover.set_flags(2)
+	ASSERT_EQUAL(remover.work(pl, mouths[0]), null)
+	lower_hex_tile(pl, 5, 5, 0)
+	RESET_ALL_PLAYER_FUNDS()
+}

@@ -1585,7 +1585,7 @@ void grund_t::display_obj_all(const sint16 xpos, const sint16 ypos, const sint16
 	// foreground
 	if (tunnel_portal  &&  slope != 0) {
 		// clip at the upper edge
-		gfx->activate_ribi_clip( (ribi & (corner_se(slope)>0 ?  ribi_t::southeast : ribi_t::northwest) )| 64 CLIP_NUM_PAR );
+		gfx->activate_ribi_clip( ribi_type(slope) | 64 CLIP_NUM_PAR );
 	}
 	else {
 		gfx->clear_all_poly_clip( CLIP_NUM_VAR );
