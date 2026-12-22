@@ -40,7 +40,7 @@ static pthread_mutex_t freelist_mutex_create = PTHREAD_MUTEX_INITIALIZER;
 void* freelist_t::gimme_node(size_t size)
 {
 	size_t idx = (size + FREELIST_ALIGNMENT -1 ) / FREELIST_ALIGNMENT;
-	if (idx > NUM_LIST) {
+	if (idx >= NUM_LIST) {
 		return xmalloc(size);
 	}
 	if (all_lists[idx] == NULL) {
@@ -58,7 +58,7 @@ void* freelist_t::gimme_node(size_t size)
 void freelist_t::putback_node(size_t size, void* p)
 {
 	size = (size + FREELIST_ALIGNMENT - 1) / FREELIST_ALIGNMENT;
-	if (size > NUM_LIST) {
+	if (size >= NUM_LIST) {
 		free(p);
 	}
 	else {
