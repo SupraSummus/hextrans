@@ -1847,6 +1847,26 @@ int simu_main(int argc, char** argv)
 		}
 	}
 
+	// check a savegame against the pakset and quit;
+	// placed before the code below renames the autosave to start from it
+	if(  args.has_arg("-savecheck")  ) {
+		dr_chdir( env_t::user_dir );
+		const char *name = args.gimme_arg("-savecheck", 1);
+		const bool repair = name  &&  *name != '-';
+
+		karte_t *welt = new karte_t();
+		bool ok = welt->load( loadgame.c_str() );
+		if(  ok  ) {
+			save_check( welt, repair );
+			if(  repair  ) {
+				ok = welt->save( (SAVE_PATH_X + searchfolder_t::complete(name, "sve")).c_str(), false, true );
+			}
+		}
+		delete welt;
+		gfx->exit();
+		return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+	}
+
 	// recover last server game
 	if(  new_world  &&  env_t::server  ) {
 		dr_chdir( env_t::user_dir );
@@ -2272,17 +2292,6 @@ int simu_main(int argc, char** argv)
 			intr_set_view(view);
 			win_set_world(welt);
 			welt->type_of_generation = karte_t::RESTORED_WORLD;
-		}
-
-		if(  args.has_arg("-savecheck")  ) {
-			const char *name = args.gimme_arg("-savecheck", 1);
-			const bool repair = name  &&  *name != '-';
-			save_check( welt, repair );
-			if(  repair  ) {
-				dr_chdir( env_t::user_dir );
-				welt->save( (SAVE_PATH_X + searchfolder_t::complete(name, "sve")).c_str(), false, true );
-			}
-			env_t::quit_simutrans = true;  // skip the interactive loop below
 		}
 
 		tool_t::toolbar_tool[0]->init(welt->get_active_player());
