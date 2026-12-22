@@ -473,6 +473,8 @@ PIXVAL inline compress_pixel_transparent(uint8* p)
 }
 
 // zoom-in pixel taking color of above/below and transparency of diagonal neighbor into account
+// It fills inner corners but does not cut outer ones:
+// where three tiles meet, all three would cut the same pixel and leave a hole.
 PIXVAL inline zoomin_pixel(uint8* p, uint8* pab, uint8* prl, uint8* pdia)
 {
 	if (p[0] == 255) {
@@ -494,13 +496,7 @@ PIXVAL inline zoomin_pixel(uint8* p, uint8* pab, uint8* prl, uint8* pdia)
 			return (r / valid) + (((uint16)(g / valid)) << 5) + (((uint16)(b / valid)) << 10);
 		}
 	}
-	else {
-		if ((pab[0] & prl[0] & pdia[0]) != 255) {
-			// pixel and one neighbor not transparent
-			return compress_pixel(p);
-		}
-		return 0x73FE;
-	}
+	return compress_pixel(p);
 }
 
 
@@ -673,13 +669,6 @@ static void rezoom_img(const image_id n, const uint8 zoom_factor)
 						uint8* px1 = p1 + (x * 4);
 						// pixel at 2,2 in 2x2 superpixel
 						dest[x * 2 + 1] = zoomin_pixel(px1, px1 + 4, px1 + basewidth * 4, px1 + basewidth * 4 + 4);
-
-						// 2x2 superpixel is transparent but original pixel was not
-						// preserve one pixel
-						if (dest[x * 2 + 1] == 0x73FE && px1[0] != 255 && dest[x * 2] == 0x73FE && dest[x * 2 - newzoomwidth] == 0x73FE && dest[x * 2 - newzoomwidth - 1] == 0x73FE) {
-							// preserve one pixel
-							dest[x * 2 + 1] = compress_pixel(px1);
-						}
 
 						// pixel at 2,1 in next 2x2 superpixel
 						dest[x * 2 + 2] = zoomin_pixel(px1 + 4, px1, px1 + basewidth * 4 + 4, px1 + basewidth * 4);
