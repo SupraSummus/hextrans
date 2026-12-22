@@ -626,3 +626,40 @@ function test_factory_free_corners()
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(5, 5, 0)), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// Factory smoke rises from the same tile of the building in all six layouts,
+// or from the one the pak names.  The factory stands on (7,7) and (7,8);
+// the table has the y of its smoke after each step of the map, which take it
+// through layouts 0, 5, 3, 2, 4, 1.
+function test_factory_smoke_in_six_layouts()
+{
+	local pl = player_x(0)
+	local public_pl = player_x(1)
+	local smoke_y = {
+		TEST_SMOKE_TURNED_FACTORY = [7, 7, 7, 7, 7, 7],
+		TEST_SMOKE_NAMED_FACTORY  = [7, 8, 7, 7, 8, 7],
+	}
+
+	foreach (name, ys in smoke_y) {
+		ASSERT_EQUAL(build_factory(pl, coord3d(7, 7, 0), 1, 0, 1024, name), null)
+
+		for (local step = 0; step < 6; step++) {
+			local y = ys[debug.get_map_rotation()]
+			local other_y = 15 - y
+			// smoke from before the step has to go first
+			local smokes = false
+			for (local i = 0; i < 1000  &&  !smokes; i++) {
+				sleep()
+				smokes = tile_x(7, y, 0).find_object(mo_cloud) != null
+					&&  tile_x(7, other_y, 0).find_object(mo_cloud) == null
+			}
+			ASSERT_TRUE(smokes)
+			ASSERT_TRUE(debug.rotate_map(1))
+		}
+
+		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(7, 7, 0)), null)
+	}
+
+	RESET_ALL_PLAYER_FUNDS()
+}

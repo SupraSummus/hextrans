@@ -141,6 +141,7 @@ all_tests <- [
 	test_factory_fields_follow_rotated_footprint,
 	test_factory_on_cells,
 	test_factory_free_corners,
+	test_factory_smoke_in_six_layouts,
 	test_factory_build_climate,
 	test_factory_build_on_water_occupied,
 	test_factory_build_short_param,

@@ -195,7 +195,7 @@ void factory_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 	// how long between sounds
 	uint32 const sound_interval   =  obj.get_int("sound_interval",     0xFFFFFFFFul );
 
-	uint16 total_len = 81;
+	uint16 total_len = 97;
 
 	// must be done here, since it may affect the len of the header!
 	string sound_str = ltrim( obj.get("sound") );
@@ -283,15 +283,15 @@ void factory_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 
 	// now used here instead with the smoke
 
-	koord  pos_off[ 4 ];
-	koord  xy_off[ 4 ];
+	koord  pos_off[ 6 ];
+	koord  xy_off[ 6 ];
 	uint8  num_smoke_offsets = 0;
 	sint16 const smokeuplift = obj.get_int("smokeuplift", DEFAULT_SMOKE_UPLIFT );
 	sint16 const smokelifetime = obj.get_int("smokelifetime", DEFAULT_FACTORYSMOKE_TIME );
 	char str_smoketile[] = "smoketile[0]";
 	char str_smokeoffset[] = "smokeoffset[0]";
 	if(  *obj.get( str_smoketile )  ) {
-		for( int i = 0; i < 4;  i++  ) {
+		for( uint i = 0; i < lengthof(pos_off);  i++  ) {
 			str_smoketile[10] = '0' + i;
 			str_smokeoffset[12] = '0' + i;
 			if( !*obj.get( str_smoketile ) ) {
@@ -310,8 +310,8 @@ void factory_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 		xy_off[0] = obj.get_koord( "smokeoffset", koord( 0, 0 ) );
 	}
 
-	// new version with pax_level, and smoke offsets part of factory
-	node.write_version(fp, 6);
+	// version 7: smoke for six layouts
+	node.write_version(fp, 7);
 
 	node.write_uint16(fp, placement);
 	node.write_uint16(fp, productivity);
@@ -337,7 +337,7 @@ void factory_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 	node.write_uint8 (fp, sound_id);
 
 	node.write_uint8 (fp, num_smoke_offsets);
-	for( int i = 0; i < 4; i++ ) {
+	for( uint i = 0; i < lengthof(pos_off); i++ ) {
 		node.write_sint16( fp, pos_off[i].x);
 		node.write_sint16( fp, pos_off[i].y);
 		node.write_sint16( fp, xy_off[i].x);

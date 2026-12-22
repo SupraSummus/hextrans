@@ -108,25 +108,11 @@ public:
 	const char *get_copyright() const { return get_images()->get_copyright(); }
 	skin_desc_t const* get_images() const { return get_child<skin_desc_t>(0); }
 
-	// get the tile with the smoke
-	koord get_pos_off( koord size, uint8 rotation) const {
-		switch( rotation%4 ) {
-			case 1: return koord( size.y-pos_off.y, pos_off.x );
-			case 2: return koord( size.x-pos_off.x, size.y-pos_off.y );
-			case 3: return koord( pos_off.y, size.x-pos_off.x );
-		}
-		return pos_off;
-	}
+	/// Tile in layout 0 of the building.
+	koord get_pos_off() const { return pos_off; }
 
-	// offset in pixel (depends on OBJECT_OFFSET_STEPS==16)
-	koord get_xy_off(uint8 rotation) const {
-		switch( rotation%4 ) {
-			case 1: return koord( 0, xy_off.y+xy_off.x/2 );
-			case 2: return koord( -xy_off.x, xy_off.y );
-			case 3: return koord( 0, xy_off.y-xy_off.x/2 );
-		}
-		return xy_off;
-	}
+	/// Offset in pixel of a 64 wide tile (depends on OBJECT_OFFSET_STEPS==16).
+	koord get_xy_off() const { return xy_off; }
 };
 
 
@@ -229,11 +215,16 @@ private:
 	uint16 mail_demand          = 65535;
 	uint16 smokeuplift          = 0;
 	uint16 smokelifetime        = 0;
-	koord  smoketile[4];
-	koord  smokeoffset[4];
+	/// One per layout, as a tile and an offset in the images of that layout.
+	/// The pak names the first smokerotations, correct_smoke() the rest.
+	koord  smoketile[6];
+	koord  smokeoffset[6];
 	uint8  smokerotations       = 0;
 	sint8  sound_id             = 0;
 	uint32 sound_interval       = 0;
+
+	/// Moves smoke of @p layout that is on no tile of the building to the nearest.
+	void move_smoke_inside(uint8 layout);
 
 public:
 	const char *get_name() const { return get_building()->get_name(); }
@@ -241,9 +232,10 @@ public:
 	building_desc_t  const* get_building()  const { return get_child<building_desc_t>(0); }
 
 	smoke_desc_t const* get_smoke() const { return get_child<smoke_desc_t>(1); }
+	/// Gives every layout of the building smoke, on one of its tiles.
 	void correct_smoke();
-	koord get_smoketile( uint8 rot ) const { return smoketile[ rot%smokerotations ]; }
-	koord get_smokeoffset( uint8 rot ) const { return smokeoffset[ rot%smokerotations ]; }
+	koord get_smoketile( uint8 layout ) const { return smoketile[ layout%lengthof(smoketile) ]; }
+	koord get_smokeoffset( uint8 layout ) const { return smokeoffset[ layout%lengthof(smokeoffset) ]; }
 	uint16 get_smokeuplift() const { return smokeuplift; }
 	uint16 get_smokelifetime() const { return smokelifetime; }
 

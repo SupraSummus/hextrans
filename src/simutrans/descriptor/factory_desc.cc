@@ -5,6 +5,7 @@
 
 #include "factory_desc.h"
 #include "xref_desc.h"
+#include "../display/hex_proj.h"
 #include "../network/checksum.h"
 
 
@@ -56,36 +57,61 @@ void factory_product_desc_t::calc_checksum(checksum_t *chk) const
 
 void factory_desc_t::correct_smoke()
 {
-	if(  smokerotations == 0   &&  get_smoke()  ) {
-		// old type of factory, we have to build the tile and smoke offsets here
-		const smoke_desc_t *oldsmoke = get_smoke();
-		const koord size = get_building()->get_size(0)-koord(1,1);
+	const smoke_desc_t *smoke = get_smoke();
+	if(  !smoke  ) {
+		return;
+	}
+	const building_desc_t *building = get_building();
 
-		smokerotations = min( (int)get_building()->get_all_layouts(), (int)lengthof(smoketile) );
-		for( int i = 0; i < smokerotations; i++ ) {
-			smoketile[i] = oldsmoke->get_pos_off(size,i);
-			smokeoffset[i] = oldsmoke->get_xy_off(i);
-			smokeoffset[i] -= koord(0, LEGACY_SMOKE_YOFFSET);
-		}
+	if(  smokerotations == 0  ) {
+		// a single smoketile, for layout 0
+		smoketile[0] = smoke->get_pos_off();
+		smokeoffset[0] = smoke->get_xy_off() - koord(0, LEGACY_SMOKE_YOFFSET);
+		smokerotations = 1;
 		smokeuplift = DEFAULT_SMOKE_UPLIFT;
 		smokelifetime = DEFAULT_FACTORYSMOKE_TIME;
 	}
-	// check for smoke outside of boundries
-	if (get_smoke()) {
-		for (int i = 0; i < smokerotations; i++) {
-			koord new_tile;
-			new_tile.x = clamp((int)smoketile[i].x, 0, get_building()->get_x(i) - 1);
-			new_tile.y = clamp((int)smoketile[i].y, 0, get_building()->get_y(i) - 1);
-			if (new_tile != smoketile[i]) {
-				// tile is outside => compensate with new offsets
-				smokeoffset[i].x += ((smoketile[i].x - new_tile.x) * gfx->get_tile_raster_width()) / 2 - ((smoketile[i].y - new_tile.y) * gfx->get_tile_raster_width()) / 2;
-				smokeoffset[i].y += ((smoketile[i].x - new_tile.x) * gfx->get_tile_raster_width()) / 4 + ((smoketile[i].y - new_tile.y) * gfx->get_tile_raster_width()) / 4;
-				smoketile[i] = new_tile;
 
-				dbg->warning("factory_desc_t::correct_smoke()", "smoke of \"%s\" in rotation %d, changed to (%s) and offsets %d,%d", get_name(), i, new_tile.get_str(), smoketile[i].x, smoketile[i].y);
+	// the smoke of layout 0, turned with the building
+	uint8 layout = 0;
+	ribi_t::ribi facing = building->get_facing(layout);
+	koord tile = smoketile[0];
+	const koord offset = smokeoffset[0];
+	// points to the right on screen, 6 units long
+	koord right(2, -1);
+
+	for(  uint8 step = 0;  step < 6;  step++  ) {
+		if(  layout < building->get_all_layouts()  ) {
+			if(  layout >= smokerotations  ) {
+				smoketile[layout] = tile;
+				// Takes y for the height of the chimney, which does not turn.
+				// It also holds how far the chimney stands from the middle of
+				// the tile; where that shows, the pak has to name the layout.
+				smokeoffset[layout] = koord( (sint16)(offset.x * hex_screen_dx(right.x, 4) / 6), (sint16)(offset.y + offset.x * hex_screen_dy(right.x, right.y, 4) / 6) );
 			}
+			move_smoke_inside(layout);
 		}
+
+		tile = building->turn_tile(layout, facing, tile);
+		right = hex_axial_rotate(right, 1);
 	}
+}
+
+
+void factory_desc_t::move_smoke_inside(uint8 layout)
+{
+	const footprint_t fp = get_building()->get_footprint(layout);
+	koord &tile = smoketile[layout];
+	if(  fp.has(tile.x, tile.y)  ) {
+		return;
+	}
+	const koord from = fp.at(tile.x, tile.y);
+	const koord to = fp.nearest(from);
+	// the smoke stays where it is on screen
+	smokeoffset[layout] += koord( (sint16)hex_screen_dx(from.x - to.x, 64), (sint16)hex_screen_dy(from.x - to.x, from.y - to.y, 64) );
+	tile = fp.tile_at(to);
+
+	dbg->warning("factory_desc_t::move_smoke_inside()", "smoke of \"%s\" in layout %d is outside the building, changed to (%s) and offsets %d,%d", get_name(), layout, tile.get_str(), smokeoffset[layout].x, smokeoffset[layout].y);
 }
 
 
