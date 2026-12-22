@@ -151,6 +151,33 @@ static void test_alternating()
 }
 
 
+/// Under a bend or junction the ground is level at the way's height
+/// between all corners of the edges it crosses,
+/// so `ground_desc_t::get_way_ground_tile` leaves them out.
+static void test_bends()
+{
+	for (int s = 1; s < slope_t::max_slopes; s++) {
+		for (int r = 1; r < 64; r++) {
+			const ribi_t::ribi ribi = (ribi_t::ribi)r;
+			if (ribi_t::straight_axis(ribi) || !slope_allows_ribi(s, ribi)) {
+				continue;
+			}
+			const int h = slope_flat_way_chord_h(s, ribi);
+			const int corners = ribi_corners(ribi);
+			for (int i = 0; i < 6; i++) {
+				for (int j = 0; j <= i; j++) {
+					if ((corners >> i) & (corners >> j) & 1) {
+						const int x = (corner_x[i] + corner_x[j]) / 2;
+						const int y = (corner_y[i] + corner_y[j]) / 2;
+						CHECK(ground_height_at(s, x, y, 2) == 2 * h);
+					}
+				}
+			}
+		}
+	}
+}
+
+
 int main()
 {
 	test_corners();
@@ -158,6 +185,7 @@ int main()
 	test_single_corner();
 	test_symmetry();
 	test_alternating();
+	test_bends();
 	if (failures) {
 		std::fprintf(stderr, "%d failure(s)\n", failures);
 		return 1;

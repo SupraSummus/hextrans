@@ -194,26 +194,6 @@ that six steps give the same save.
 
 ## Renderer port: per-tile detail and moving objects on the hex lattice (#371)
 
-### Way ground on bends and junctions
-
-Way-ground on bend / junction ribis returns early in
-`display_way_ground` (any ribi where `straight_axis` is `none`),
-so the natural-ground tile is drawn unmodified — the way sprite
-then renders against unfilled corner triangles and the embankment
-visually vanishes.  The atlas key would have to widen
-(`(ribi, slope)` or layered single-axis cells),
-and the pakset needs a cut of the slope for bends and junctions
-beside the straight `way_partition` (its `tools/threed/hex_synth.py`).
-Triggers when a city builder places a junction on a slope, and now
-also when a player builds a 2-edge bend or 3-edge Y junction on a
-canonical edge ramp (plateau-chord rule in
-`slope_admits_plateau_chord`).
-`resolve_way_ground` skips save-state slope/ribi pairs rejected by
-`slope_allows_ribi`, so a save with forbidden ways
-(crafted, or written before a rule tightened) does not abort while drawing.
-A load-time validator remains the
-proper cleanup move when save migration gets a dedicated pass.
-
 ### Pinholes between sloped tiles at full zoom
 
 At the 2x zoom a single background pixel shows
@@ -224,6 +204,18 @@ and there all three tiles leave out the same one.
 Next move: a recode flag set on the ground images
 (`ground_desc_t::init_ground_textures`)
 that doubles their pixels without the rounding.
+
+### Pavement and climate overlays on a way's ramp
+
+A straight way reshapes the bare ground under it
+(`ground_desc_t::get_way_ground_tile`),
+but pavement and the climate, snow and water overlays
+keep the creases of the natural slope,
+which show beside the road where they cover a ramp.
+Next move: draw an overlay from the way's shape,
+`get_way_ground_tile` in the overlay's texture,
+which has the outline of its alpha cell since hextrans-pak128 `5e4b7a6`,
+and bake `Sidewalk` per axis there as `WayGround` is.
 
 ### Road lanes and sidewalks on hex road art
 
@@ -958,6 +950,15 @@ where its footprint, fields left out, is free.
 A stop or depot faces the way it stands on,
 so its check compares its layout with the one
 `hausbauer_t::get_facing_ribi` reads from its ways.
+
+### Save check of ways on slopes that forbid them
+
+A save can hold a way whose slope and ribi `slope_allows_ribi` rejects,
+crafted or written before a rule tightened;
+it only draws wrong.
+Next move: report such ways in `-savecheck` (`world/save_check.cc`),
+and with a file name to save to,
+drop the ribi of the edges the slope does not admit.
 
 ### Town housing and jobs
 
