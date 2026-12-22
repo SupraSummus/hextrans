@@ -59,8 +59,6 @@ private:
 	uint8 season:3;
 	uint8 background_animated:1;
 
-	uint8 remove_ground:1;  // true if ground image can go
-
 	uint8 anim_frame;
 
 	/**

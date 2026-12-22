@@ -71,7 +71,6 @@ void gebaeude_t::init()
 	is_factory = false;
 	season = 0;
 	background_animated = false;
-	remove_ground = true;
 	anim_frame = 0;
 //	insta_zeit = 0; // init in set_tile()
 	ptr.fab = NULL;
@@ -269,7 +268,6 @@ void gebaeude_t::set_tile( const building_tile_desc_t *new_tile, bool start_with
 #endif
 	}
 	tile = new_tile;
-	remove_ground = tile->has_image()  &&  !tile->get_desc()->needs_ground();
 	set_flag(obj_t::dirty);
 }
 
@@ -326,10 +324,6 @@ sync_result gebaeude_t::sync_step(uint32 delta_t)
 void gebaeude_t::calc_image()
 {
 	grund_t *gr = welt->lookup( get_pos() );
-	// need no ground?
-	if(  remove_ground  &&  gr->get_typ() == grund_t::fundament  ) {
-		gr->set_image( IMG_EMPTY );
-	}
 
 	static uint8 effective_season[][5] = { {0,0,0,0,0}, {0,0,0,0,1}, {0,0,0,0,1}, {0,1,2,3,2}, {0,1,2,3,4} };  // season image lookup from [number of images] and [actual season/snow]
 
@@ -978,9 +972,6 @@ void gebaeude_t::rdwr(loadsave_t *file)
 		 */
 		if (tile  &&  tile->get_desc()->get_type() == building_desc_t::monument) {
 			hausbauer_t::monument_erected(tile->get_desc());
-		}
-		if (tile) {
-			remove_ground = tile->has_image()  &&  !tile->get_desc()->needs_ground();
 		}
 	}
 
