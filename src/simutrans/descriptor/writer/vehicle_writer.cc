@@ -16,6 +16,7 @@
 #include "imagelist_writer.h"
 #include "imagelist2d_writer.h"
 #include "get_waytype.h"
+#include "sprite_dir_keys.h"
 #include "vehicle_writer.h"
 
 using std::string;
@@ -176,21 +177,18 @@ void vehicle_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 	xref_writer_t::instance()->write_obj(fp, node, obj_smoke, obj.get("smoke"), false);
 
 	// Now comes the Image-list
-	static const char* const dir_codes[] = {
-		"s", "w", "sw", "se", "n", "e", "ne", "nw"
-	};
+	const sprite_dir_keys_t dirs = sprite_dir_keys_t::of(obj, "emptyimage[%s]");
 	slist_tpl<string> emptykeys;
 	slist_tpl<slist_tpl<string> > freightkeys;
 	slist_tpl<string> freightkeys_old;
 	string str;
 
 	int  freight_image_type  = 0;
-	bool has_8_images = false;
 
 	// first: find out how many freight?
 	for (i = 0; i < 127; i++) {
 		char buf[40];
-		sprintf(buf, "freightimage[%d][%s]", i, dir_codes[0]);
+		sprintf(buf, "freightimage[%d][%s]", i, dirs.names[0]);
 		str = obj.get(buf);
 		if (str.empty()) {
 			freight_image_type = i;
@@ -199,17 +197,14 @@ void vehicle_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 	}
 
 	// now load the images strings
-	for (i = 0; i < 8; i++) {
+	for (i = 0; i < dirs.count; i++) {
 		char buf[40];
 
-		// Empty vehicle image for direction, direction in "s", "w", "sw", "se", unsymmetrical vehicles need also "n", "e", "ne", "nw"
-		sprintf(buf, "emptyimage[%s]", dir_codes[i]);
+		// Empty vehicle image for each direction; square art of symmetrical vehicles has only the first four
+		sprintf(buf, "emptyimage[%s]", dirs.names[i]);
 		str = obj.get(buf);
 		if (!str.empty()) {
 			emptykeys.append(str);
-			if (i >= 4) {
-				has_8_images = true;
-			}
 		}
 		else {
 			// stop when empty string is found
@@ -219,7 +214,7 @@ void vehicle_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 		if (freight_image_type == 0) {
 			// a single freight image
 			// old style definition - just [direction]
-			sprintf(buf, "freightimage[%s]", dir_codes[i]);
+			sprintf(buf, "freightimage[%s]", dirs.names[i]);
 			str = obj.get(buf);
 			if (!str.empty()) {
 				freightkeys_old.append(str);
@@ -228,10 +223,10 @@ void vehicle_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 		else {
 			freightkeys.append();
 			for(int freight = 0; freight < freight_image_type; freight++) {
-				sprintf(buf, "freightimage[%d][%s]", freight, dir_codes[i]);
+				sprintf(buf, "freightimage[%d][%s]", freight, dirs.names[i]);
 				str = obj.get(buf);
 				if (str.empty()) {
-					dbg->fatal( "Vehicle", "Missing freightimage[%d][%s]!", freight, dir_codes[i]);
+					dbg->fatal( "Vehicle", "Missing freightimage[%d][%s]!", freight, dirs.names[i]);
 				}
 				freightkeys.at(i).append(str);
 			}
@@ -239,11 +234,11 @@ void vehicle_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 	}
 
 	// added more error checks
-	if (has_8_images && emptykeys.get_count() < 8) {
-		dbg->fatal( "Vehicle", "Missing images (must be either 4 or 8 directions (but %i found)!)", emptykeys.get_count());
+	if (emptykeys.get_count() != dirs.count && (dirs.is_hex() || emptykeys.get_count() > 4)) {
+		dbg->fatal( "Vehicle", "Missing emptyimage[%s]!", dirs.names[emptykeys.get_count()]);
 	}
 	if (!freightkeys_old.empty() && emptykeys.get_count() != freightkeys_old.get_count()) {
-		dbg->fatal( "Vehicle", "Missing freigthimages (must be either 4 or 8 directions (but %i found)!)", freightkeys_old.get_count());
+		dbg->fatal( "Vehicle", "Missing freightimages (%i for %i emptyimages)!", freightkeys_old.get_count(), emptykeys.get_count());
 	}
 
 	imagelist_writer_t::instance()->write_obj(fp, node, emptykeys);

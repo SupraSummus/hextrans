@@ -39,7 +39,7 @@ vehiclelist_stats_t::vehiclelist_stats_t(const vehicle_desc_t *v) :
 	veh = v;
 
 	// width of image
-	const image_id image = veh->get_image_id( ribi_t::dir_south, veh->get_freight_type() );
+	const image_id image = veh->get_image_id( SPRITE_DIR_ICON, veh->get_freight_type() );
 	const scr_rect r = gfx->get_base_image_offset(image);
 
 	if( r.w > img_width ) {
@@ -128,7 +128,7 @@ void vehiclelist_stats_t::draw( scr_coord offset )
 	offset.x += D_MARGIN_LEFT;
 	offset.y += D_V_SPACE/2;
 
-	const image_id image = veh->get_image_id( ribi_t::dir_south, veh->get_freight_type() );
+	const image_id image = veh->get_image_id( SPRITE_DIR_ICON, veh->get_freight_type() );
 	const scr_rect r = gfx->get_base_image_offset(image);
 	gfx->draw_base_img(image, offset.x - r.x, offset.y - r.y, world()->get_active_player_nr(), false, true CLIP_NUM_DEFAULT);
 

@@ -17,6 +17,7 @@
 #include "../ground/grund.h"
 
 #include "../descriptor/groundobj_desc.h"
+#include "../descriptor/sprite_dir.h"
 
 #include "../utils/cbuffer.h"
 #include "../utils/simrandom.h"
@@ -153,7 +154,7 @@ void movingobj_t::calc_image()
 			break;
 		}
 	}
-	set_image( get_desc()->get_image( season, get_sprite_dir() )->get_id() );
+	set_image( get_desc()->get_image( season, sprite_index( get_sprite_dir(), get_desc()->get_phases() ) )->get_id() );
 }
 
 

@@ -716,8 +716,6 @@ void karte_t::init_tiles()
 
 	halthandle_t::init( 1024 );
 
-	vehicle_base_t::set_overtaking_offsets( get_settings().is_drive_left() );
-
 	scenario = new scenario_t(this);
 
 

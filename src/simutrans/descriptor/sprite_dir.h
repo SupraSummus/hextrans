@@ -7,65 +7,63 @@
 #define DESCRIPTOR_SPRITE_DIR_H
 
 
-#include "../dataobj/koord.h"
 #include "../dataobj/ribi.h"
 
 
-/**
- * Slot of the 8-direction sprite table (ribi_t::_dir) for an object heading
- * along the axial step @p step.
- *
- * Vehicle, city car, pedestrian and animal art comes in 8 directions named
- * after the square grid it was drawn for, and each name is a heading on
- * screen in that 2:1 dimetric view: N runs up the right-hand diagonal
- * (2,-1), E (2,1), S (-2,1), W (-2,-1), NE straight right, SE straight
- * down, SW left, NW up.  A hex heading takes the slot whose screen heading
- * is nearest to its own under display/hex_proj.h, not the slot of the same
- * name: hex N runs straight up the screen and shows the NW sprite.
- *
- *     heading               step     on screen  slot  off by
- *     N                     ( 0,-1)  ( 0,-2)    NW     0°
- *     NE                    ( 1,-1)  ( 3,-1)    N      8.1°
- *     SE                    ( 1, 0)  ( 3, 1)    E      8.1°
- *     S                     ( 0, 1)  ( 0, 2)    SE     0°
- *     SW                    (-1, 1)  (-3, 1)    S      8.1°
- *     NW                    (-1, 0)  (-3,-1)    W      8.1°
- *     NE-SE bend chord      ( 2,-1)  ( 6, 0)    NE     0°
- *     SE-S bend chord       ( 1, 1)  ( 3, 3)    E     18.4°
- *     S-SW bend chord       (-1, 2)  (-3, 3)    S     18.4°
- *     SW-NW bend chord      (-2, 1)  (-6, 0)    SW     0°
- *     NW-N bend chord       (-1,-1)  (-3,-3)    W     18.4°
- *     N-NE bend chord       ( 1,-2)  ( 3,-3)    N     18.4°
- *
- * Those are all the steps a vehicle can head along
- * (vehicle_base_t::calc_direction); any other step, (0,0) included,
- * gives dir_invalid.
- * tools/hex_dir_test derives the table from hex_proj.h.
- * Hex art with more directions would widen ribi_t::_dir, this table and
- * vehicle_writer.cc's dir_codes[8] together.
- */
-inline ribi_t::dir sprite_dir_of_heading(koord step)
+/// Images of an object that moves: one per heading (ribi_t::dir).
+/// documentation/moving-object-art.md says how each is drawn.
+static const uint8 SPRITE_DIRS = 12;
+
+
+/// The heading an object is shown in where it has none,
+/// as in the depot and other windows.
+static const ribi_t::dir SPRITE_DIR_ICON = ribi_t::dir_sw;
+
+
+/// Heading of an object whose vehicle_base_t::direction is @p direction:
+/// an edge, or the two edges of a 60 degree bend for its chord.
+inline ribi_t::dir sprite_dir_of(ribi_t::ribi direction)
 {
-	static const struct { sint16 q, r; ribi_t::dir dir; } table[] = {
-		{  0, -1, ribi_t::dir_northwest },
-		{  1, -1, ribi_t::dir_north },
-		{  1,  0, ribi_t::dir_east },
-		{  0,  1, ribi_t::dir_southeast },
-		{ -1,  1, ribi_t::dir_south },
-		{ -1,  0, ribi_t::dir_west },
-		{  2, -1, ribi_t::dir_northeast },
-		{  1,  1, ribi_t::dir_east },
-		{ -1,  2, ribi_t::dir_south },
-		{ -2,  1, ribi_t::dir_southwest },
-		{ -1, -1, ribi_t::dir_west },
-		{  1, -2, ribi_t::dir_north },
-	};
-	for(  const auto &e : table  ) {
-		if(  e.q == step.x  &&  e.r == step.y  ) {
-			return e.dir;
+	for(  uint8 i = 0;  i < 6;  i++  ) {
+		const ribi_t::ribi edge = (ribi_t::ribi)(1 << i);
+		if(  direction == edge  ) {
+			return 2*i;
+		}
+		if(  direction == (edge | (ribi_t::ribi)(1 << (i + 1) % 6))  ) {
+			return 2*i + 1;
 		}
 	}
-	return ribi_t::dir_invalid;
+	return SPRITE_DIR_ICON;
+}
+
+
+/// True if a list of @p count images has one per heading,
+/// false if it is art drawn for the square grid.  That can count more than
+/// twelve: old makeobj padded animated pedestrians with empty lists.
+inline bool is_hex_art(uint16 count) { return count == SPRITE_DIRS; }
+
+
+/**
+ * Index of the image for @p dir in a list of @p count.
+ *
+ * Art drawn for the square grid has 8 images, or 4 for an object that looks
+ * the same from both ends, in the order S, W, SW, SE, N, E, NE, NW.  Each
+ * name is a heading on screen in the 2:1 dimetric view: N runs up the
+ * right-hand diagonal (2,-1), E (2,1), S (-2,1), W (-2,-1), NE straight
+ * right, SE straight down, SW left, NW up.  A heading takes the image whose
+ * screen heading is nearest to its own under display/hex_proj.h, up to 18
+ * degrees off, not the image of the same name.
+ * tools/hex_dir_test derives the table from hex_proj.h.
+ */
+inline uint8 sprite_index(ribi_t::dir dir, uint16 count)
+{
+	enum { S, W, SW, SE, N, E, NE, NW };
+	static const uint8 square[SPRITE_DIRS] = { E, E, SE, S, S, SW, W, W, NW, N, N, NE };
+
+	if(  is_hex_art(count)  ) {
+		return dir;
+	}
+	return count > 4 ? square[dir] : square[dir] % 4;
 }
 
 #endif

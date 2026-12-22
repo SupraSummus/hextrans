@@ -480,21 +480,24 @@ public:
 	typedef uint8 ribi;
 
 	/**
-	 * Slot of the 8-direction sprite table of vehicles, city cars,
-	 * pedestrians and animals, named after the square grid the art was
-	 * drawn for.  sprite_dir_of_heading() in descriptor/sprite_dir.h
-	 * picks the slot for a hex heading.
+	 * Headings of vehicles, city cars, pedestrians and animals, clockwise
+	 * in steps of 30 degrees: the edges at the even values, in the order of
+	 * koord::neighbours, and between two edges the chord of the bend that
+	 * joins them.  Art has an image per heading (descriptor/sprite_dir.h).
 	 */
 	enum _dir {
-		dir_invalid   = 0,
-		dir_south     = 0,
-		dir_west      = 1,
-		dir_southwest = 2,
-		dir_southeast = 3,
-		dir_north     = 4,
-		dir_east      = 5,
-		dir_northeast = 6,
-		dir_northwest = 7
+		dir_se    = 0,
+		dir_se_s  = 1,
+		dir_s     = 2,
+		dir_s_sw  = 3,
+		dir_sw    = 4,
+		dir_sw_nw = 5,
+		dir_nw    = 6,
+		dir_nw_n  = 7,
+		dir_n     = 8,
+		dir_n_ne  = 9,
+		dir_ne    = 10,
+		dir_se_ne = 11
 	};
 	typedef uint8 dir;
 

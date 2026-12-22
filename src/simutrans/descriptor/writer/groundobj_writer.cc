@@ -11,6 +11,7 @@
 #include "get_climate.h"
 #include "get_waytype.h"
 #include "groundobj_writer.h"
+#include "sprite_dir_keys.h"
 
 using std::string;
 
@@ -77,10 +78,8 @@ void groundobj_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& o
 	}
 	else {
 		// moving stuff
-		const char* const dir_codes[] = {
-			"s", "w", "sw", "se", "n", "e", "ne", "nw"
-		};
-		for (unsigned int dir = 0; dir<8; dir++) {
+		const sprite_dir_keys_t dirs = sprite_dir_keys_t::of(obj, "image[%s][0]");
+		for (unsigned int dir = 0; dir < dirs.count; dir++) {
 			keys.append();
 
 			for (int seasons = 0; seasons < number_of_seasons; seasons++) {
@@ -88,7 +87,7 @@ void groundobj_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& o
 
 				// Images of the tree
 				// age is 1..5 (usually five stages, seasons is the seasons
-				sprintf(buf, "image[%s][%d]", dir_codes[dir], seasons);
+				sprintf(buf, "image[%s][%d]", dirs.names[dir], seasons);
 				string str = obj.get(buf);
 				if(  str.empty()  ) {
 					dbg->fatal("groundobj_writer_t","Season image for season %i missing (expected %s)!", seasons, buf );

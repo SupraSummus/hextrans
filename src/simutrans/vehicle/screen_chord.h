@@ -78,6 +78,8 @@ inline uint16 chord_tile_steps(koord span)
 
 /// Steps along a tile edge: VEHICLE_STEPS_PER_TILE / sqrt 3.
 static const uint16 STEPS_PER_TILE_EDGE = 148;
+/// Steps from the middle of a road to the middle of a lane, 3/16 of an edge.
+static const sint32 LANE_OFFSET_STEPS = STEPS_PER_TILE_EDGE * 3 / 16;
 
 
 /// Steps to cut the inside corner of the bend with axial @p span on a

@@ -461,6 +461,7 @@ In `documentation/`:
   - `hex-junctions.md` — what blocks a road vehicle at a hex junction (#286).
   - `world-mutation-deferral.md` — why GUI handlers defer `welt->init()` / `load()` / `destroy()`.
   - `city-anisotropy.md` — measured shape of hex city growth.
+  - `moving-object-art.md` — how vehicle, car, pedestrian and animal images are drawn.
   - `hex-city-frontage.md` — how town houses and streets can look on hexes.
   - `perf-testing.md` — what an upstream patch costs in speed,
     and where hextrans spends its time.

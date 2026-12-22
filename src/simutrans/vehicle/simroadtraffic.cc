@@ -822,22 +822,7 @@ void private_car_t::info(cbuffer_t & buf) const
 void private_car_t::get_screen_offset( int &xoff, int &yoff, const sint16 raster_width ) const
 {
 	vehicle_base_t::get_screen_offset( xoff, yoff, raster_width );
-
-	if(  welt->get_settings().is_drive_left()  ) {
-		const int drive_left_dir = get_lane_offset_row();
-		xoff += tile_raster_scale_x( driveleft_base_offsets[drive_left_dir][0], raster_width );
-		yoff += tile_raster_scale_y( driveleft_base_offsets[drive_left_dir][1], raster_width );
-	}
-
-	// eventually shift position to take care of overtaking
-	if(  is_overtaking()  ) {
-		xoff += tile_raster_scale_x(overtaking_base_offsets[get_lane_offset_row()][0], raster_width);
-		yoff += tile_raster_scale_x(overtaking_base_offsets[get_lane_offset_row()][1], raster_width);
-	}
-	else if(  is_overtaken()  ) {
-		xoff -= tile_raster_scale_x(overtaking_base_offsets[get_lane_offset_row()][0], raster_width)/5;
-		yoff -= tile_raster_scale_x(overtaking_base_offsets[get_lane_offset_row()][1], raster_width)/5;
-	}
+	add_lane_offset( xoff, yoff, raster_width, desc->has_hex_art(), is_overtaking(), is_overtaken() );
 }
 
 

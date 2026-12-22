@@ -10,6 +10,7 @@
 #include "obj_base_desc.h"
 #include "image_list.h"
 #include "../dataobj/ribi.h"
+#include "sprite_dir.h"
 #include "../simtypes.h"
 #include "../network/checksum.h"
 
@@ -33,9 +34,12 @@ class citycar_desc_t : public obj_desc_timelined_t {
 public:
 	image_id get_image_id(ribi_t::dir dir) const
 	{
-		image_t const* const image = get_child<image_list_t>(2)->get_image(dir);
-		return image != NULL ? image->get_id() : IMG_EMPTY;
+		image_list_t const* const list = get_child<image_list_t>(2);
+		return list->get_image_id(sprite_index(dir, list->get_count()));
 	}
+
+	/// True if the images are drawn for the hex grid (descriptor/sprite_dir.h)
+	bool has_hex_art() const { return is_hex_art(get_child<image_list_t>(2)->get_count()); }
 
 	uint16 get_distribution_weight() const { return distribution_weight; }
 

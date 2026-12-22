@@ -78,7 +78,6 @@ namespace script_api {
 			return false;
 		}
 		welt->get_settings().set_drive_left(left);
-		vehicle_base_t::set_overtaking_offsets(left);
 		return true;
 	}
 

@@ -14,6 +14,7 @@
 #include "skin_desc.h"
 #include "sound_desc.h"
 #include "../dataobj/ribi.h"
+#include "sprite_dir.h"
 #include "../simtypes.h"
 #include "../simunits.h"
 
@@ -100,15 +101,15 @@ public:
 
 	skin_desc_t const* get_smoke() const { return get_child<skin_desc_t>(3); }
 
-	image_id get_base_image() const { return get_image_id(ribi_t::dir_south, get_freight_type() ); }
+	image_id get_base_image() const { return get_image_id(SPRITE_DIR_ICON, get_freight_type()); }
 
-	// returns the number of different directions
-	uint8 get_dirs() const { return get_child<image_list_t>(4)->get_image(4) ? 8 : 4; }
+	/// True if the images are drawn for the hex grid (descriptor/sprite_dir.h)
+	bool has_hex_art() const { return is_hex_art(get_child<image_list_t>(4)->get_count()); }
 
 	// return a matching image
 	// beware, there are three classes of vehicles
 	// vehicles with and without freight images, and vehicles with different freight images
-	// they can have 4 or 8 directions ...
+	// they can have 12, 8 or 4 directions (descriptor/sprite_dir.h)
 	image_id get_image_id(ribi_t::dir dir, const goods_desc_t *ware) const
 	{
 		const image_t *image=0;
@@ -128,12 +129,7 @@ public:
 
 			// vehicle has freight images and we want to use - get appropriate one (if no list then fallback to empty image)
 			image_array_t const* const list2d = get_child<image_array_t>(5);
-			image=list2d->get_image(dir, goods_index);
-			if(!image) {
-				if(dir>3) {
-					image = list2d->get_image(dir - 4, goods_index);
-				}
-			}
+			image=list2d->get_image(sprite_index(dir, list2d->get_count()), goods_index);
 			if (image != NULL) return image->get_id();
 		}
 
@@ -149,16 +145,7 @@ public:
 			}
 		}
 
-		image = list->get_image(dir);
-		if(!image) {
-			if(dir>3) {
-				image = list->get_image(dir - 4);
-			}
-			if(!image) {
-				return IMG_EMPTY;
-			}
-		}
-		return image->get_id();
+		return list->get_image_id(sprite_index(dir, list->get_count()));
 	}
 
 	/**

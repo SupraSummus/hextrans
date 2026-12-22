@@ -58,7 +58,7 @@ public:
 		return image != NULL ? image->get_id() : IMG_EMPTY;
 	}
 
-	// moving stuff should have eight
+	// moving stuff has one per heading (descriptor/sprite_dir.h)
 	// otherwise up to 16 for all slopes are ok
 	// if count==1, this will not appear on slopes
 	uint16 get_phases() const
