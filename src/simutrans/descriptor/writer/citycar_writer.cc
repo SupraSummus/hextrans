@@ -9,6 +9,7 @@
 #include "text_writer.h"
 #include "imagelist_writer.h"
 #include "citycar_writer.h"
+#include "sprite_dir_keys.h"
 
 
 void citycar_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj)
@@ -39,16 +40,14 @@ void citycar_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj
 
 	write_name_and_copyright(fp, node, obj);
 
-	static const char* const dir_codes[] = {
-		"s", "w", "sw", "se", "n", "e", "ne", "nw"
-	};
+	const sprite_dir_keys_t dirs = sprite_dir_keys_t::of(obj, "image[%s]");
 	slist_tpl<std::string> keys;
 	std::string str;
 
-	for (i = 0; i < 8; i++) {
+	for (i = 0; i < dirs.count; i++) {
 		char buf[40];
 
-		sprintf(buf, "image[%s]", dir_codes[i]);
+		sprintf(buf, "image[%s]", dirs.names[i]);
 		str = obj.get(buf);
 		keys.append(str);
 	}

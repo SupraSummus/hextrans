@@ -203,21 +203,6 @@ Next move: in `grund_t::display_boden`,
 draw the arctic corners with the snow (`get_under_snow`)
 instead of with the climates, which pavement skips.
 
-### Road lanes and sidewalks on hex road art
-
-Moving objects cross a tile on the chord between the middles of its
-entry and exit edges (`vehicle/screen_chord.h`).
-The road lane offsets (`driveleft_base_offsets`, `overtaking_base_offsets`)
-are still the square-era table, one row per sprite slot;
-once hex road art fixes where its lanes lie,
-derive them from `chord_left_offset` like the pedestrians' far sidewalk.
-Pedestrians are drawn on a road as wide as the tile pitch:
-the near sidewalk where the square-era art puts it,
-the far one `VEHICLE_STEPS_PER_TILE - 2*ped_offset` to its left.
-`sidewalk_corner_steps` cuts corners on a road as wide as the tile edge.
-Next move: with hex pedestrian art on such a road,
-draw the far sidewalk `STEPS_PER_TILE_EDGE - 2*ped_offset` to the left.
-
 ### Depth-clip plane spec sits partially used
 
 `hex_way_axis_t` + the "Depth-clip plane spec" docstring in

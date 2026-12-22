@@ -70,56 +70,15 @@ uint16 vehicle_base_t::get_tile_steps(ribi_t::ribi edges)
 	return chord_tile_steps(koord((ribi_t::ribi)(edges & ~one)) - koord(one));
 }
 
-// The lane offset tables have a row per sprite slot (ribi_t::dir), each
-// across the screen heading the art of that slot is drawn for; a vehicle
-// takes the row of the sprite it shows.
-uint8 vehicle_base_t::get_lane_offset_row() const
+// Lanes are counted from the middle of the way, left positive.  Art drawn for
+// the square grid has the right-hand lane in it and is moved from there.
+void vehicle_base_t::add_lane_offset( int &xoff, int &yoff, sint16 raster_width, bool hex_art, bool overtaking, bool overtaken ) const
 {
-	return get_sprite_dir();
-}
-
-
-// [0]=xoff [1]=yoff
-sint8 vehicle_base_t::driveleft_base_offsets[8][2] =
-{
-	{  12,  6 },
-	{ -12,  6 },
-	{   0,  6 },
-	{  12,  0 },
-	{ -12, -6 },
-	{  12, -6 },
-	{   0, -6 },
-	{ -12,  0 }
-};
-
-// [0]=xoff [1]=yoff
-sint8 vehicle_base_t::overtaking_base_offsets[8][2];
-
-// recalc offsets for overtaking
-void vehicle_base_t::set_overtaking_offsets( bool driving_on_the_left )
-{
-	const sint8 sign = driving_on_the_left ? -1 : 1;
-	// a tile has the internal size of
-	const sint8 XOFF = 12;
-	const sint8 YOFF = 6;
-
-	overtaking_base_offsets[0][0] =  sign * XOFF;
-	overtaking_base_offsets[1][0] = -sign * XOFF;
-	overtaking_base_offsets[2][0] = 0;
-	overtaking_base_offsets[3][0] =  sign * XOFF;
-	overtaking_base_offsets[4][0] = -sign * XOFF;
-	overtaking_base_offsets[5][0] =  sign * XOFF;
-	overtaking_base_offsets[6][0] = 0;
-	overtaking_base_offsets[7][0] =  sign * (-XOFF-YOFF);
-
-	overtaking_base_offsets[0][1] =  sign * YOFF;
-	overtaking_base_offsets[1][1] =  sign * YOFF;
-	overtaking_base_offsets[2][1] =  sign * YOFF;
-	overtaking_base_offsets[3][1] = 0;
-	overtaking_base_offsets[4][1] = -sign * YOFF;
-	overtaking_base_offsets[5][1] = -sign * YOFF;
-	overtaking_base_offsets[6][1] = -sign * YOFF;
-	overtaking_base_offsets[7][1] = 0;
+	const sint32 own = welt->get_settings().is_drive_left() ? LANE_OFFSET_STEPS : -LANE_OFFSET_STEPS;
+	const sint32 lane = overtaking ? -own : overtaken ? own + (2*own)/5 : own;
+	const koord off = chord_left_offset( koord(dx, dy), hex_art ? lane : lane + LANE_OFFSET_STEPS, raster_width );
+	xoff += off.x;
+	yoff += off.y;
 }
 
 
@@ -374,11 +333,10 @@ void vehicle_base_t::get_screen_offset( int &xoff, int &yoff, const sint16 raste
 // direction has none; calc_set_direction left the sign of their r in dy.
 ribi_t::dir vehicle_base_t::get_sprite_dir() const
 {
-	if(  direction != ribi_t::none  ) {
-		return sprite_dir_of_heading(koord(direction));
+	if(  direction == ribi_t::none  &&  dy != 0  ) {
+		return dy > 0 ? ribi_t::dir_se_s : ribi_t::dir_nw_n;
 	}
-	const sint16 r = (dy > 0) - (dy < 0);
-	return sprite_dir_of_heading(koord(r, r));
+	return sprite_dir_of(direction);
 }
 
 

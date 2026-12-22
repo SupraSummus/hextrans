@@ -530,7 +530,7 @@ void depot_frame_t::add_to_vehicle_list(const vehicle_desc_t *info)
 		}
 	}
 
-	gui_image_list_t::image_data_t* img_data = new gui_image_list_t::image_data_t(info->get_name(), info->get_image_id(ribi_t::dir_south, filter_freight));
+	gui_image_list_t::image_data_t* img_data = new gui_image_list_t::image_data_t(info->get_name(), info->get_image_id(SPRITE_DIR_ICON, filter_freight));
 
 	if(  info->get_engine_type() == vehicle_desc_t::electric  &&  (info->get_freight_type()==goods_manager_t::passengers  ||  info->get_freight_type()==goods_manager_t::mail)  ) {
 		electrics_vec.append(img_data);

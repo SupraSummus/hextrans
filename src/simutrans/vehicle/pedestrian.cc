@@ -372,12 +372,20 @@ void pedestrian_t::get_screen_offset( int &xoff, int &yoff, const sint16 raster_
 	xoff += off.x;
 	yoff += off.y + (get_hoff(raster_width))/(4*16);
 
-	if (on_left) {
-		// the far sidewalk, ped_offset steps in from the other road side
-		const koord left = chord_left_offset( koord(dx, dy), VEHICLE_STEPS_PER_TILE - 2*ped_offset, raster_width );
-		xoff += left.x;
-		yoff += left.y;
+	sint32 left_steps;
+	if (desc->has_hex_art()) {
+		// from the middle of a road as wide as the tile edge to a sidewalk
+		const sint32 aside = STEPS_PER_TILE_EDGE/2 - ped_offset;
+		left_steps = on_left ? aside : -aside;
 	}
+	else {
+		// art drawn for the square grid is on the near sidewalk already;
+		// the far one, on a road as wide as the tile
+		left_steps = on_left ? VEHICLE_STEPS_PER_TILE - 2*ped_offset : 0;
+	}
+	const koord left = chord_left_offset( koord(dx, dy), left_steps, raster_width );
+	xoff += left.x;
+	yoff += left.y;
 }
 
 

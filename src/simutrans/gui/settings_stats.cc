@@ -182,7 +182,6 @@ void settings_general_stats_t::read(settings_t* const sets)
 	READ_INIT
 
 	READ_BOOL_VALUE( sets->drive_on_left );
-	vehicle_base_t::set_overtaking_offsets( sets->drive_on_left );
 	READ_BOOL_VALUE( sets->signals_on_left );
 
 	READ_NUM_VALUE( env_t::autosave );

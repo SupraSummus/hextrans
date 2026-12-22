@@ -833,7 +833,7 @@ void vehicle_t::calc_image()
 
 image_id vehicle_t::get_loaded_image() const
 {
-	return desc->get_image_id(ribi_t::dir_south, fracht.empty() ?  NULL  : fracht.front().get_desc());
+	return desc->get_image_id(SPRITE_DIR_ICON, fracht.empty() ?  NULL  : fracht.front().get_desc());
 }
 
 

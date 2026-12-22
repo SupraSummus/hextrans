@@ -10,6 +10,7 @@
 #include "imagelist_writer.h"
 #include "imagelist2d_writer.h"
 #include "pedestrian_writer.h"
+#include "sprite_dir_keys.h"
 
 
 void pedestrian_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& obj)
@@ -22,9 +23,6 @@ void pedestrian_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& 
 
 	uint16 const distribution_weight = obj.get_int("distributionweight", 1);
 
-	static const char* const dir_codes[] = {
-		"s", "w", "sw", "se", "n", "e", "ne", "nw"
-	};
 	slist_tpl<std::string> keys;
 	slist_tpl<slist_tpl<std::string> > keys_animated;
 	std::string str;
@@ -32,18 +30,14 @@ void pedestrian_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& 
 
 	char buf[40];
 	// test for animation images
-	uint16 is_animated = 0;
-	for (i = 0; i < 8; i++) {
-		sprintf(buf, "image[%s][0]", dir_codes[i]);
-		str = obj.get(buf);
-		is_animated += !str.empty();
-	}
+	const bool is_animated = *obj.get("image[s][0]") != 0;
+	const sprite_dir_keys_t dirs = sprite_dir_keys_t::of(obj, is_animated ? "image[%s][0]" : "image[%s]");
 
-	for (i = 0; i < 8; i++) {
+	for (i = 0; i < dirs.count; i++) {
 		if (is_animated) {
+			keys_animated.append();
 			for (uint16 j = 0; j<500; j++) {
-				keys_animated.append();
-				sprintf(buf, "image[%s][%d]", dir_codes[i], j);
+				sprintf(buf, "image[%s][%d]", dirs.names[i], j);
 				str = obj.get(buf);
 				printf("%s : %s\n", buf, str.c_str());
 				if (str.empty()) {
@@ -53,7 +47,7 @@ void pedestrian_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& 
 			}
 		}
 		else {
-			sprintf(buf, "image[%s]", dir_codes[i]);
+			sprintf(buf, "image[%s]", dirs.names[i]);
 			str = obj.get(buf);
 			keys.append(str);
 		}
