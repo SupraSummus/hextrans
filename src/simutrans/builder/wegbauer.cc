@@ -511,20 +511,23 @@ static ribi_t::ribi short_ribi(const grund_t *from, const grund_t *to)
 }
 
 
+// A way needs slopes of its own for a double-height corner,
+// except on the ramp of a bridge for its waytype: the bridge draws that way.
+// An elevated way copies the slope to its own tile above.
+bool way_builder_t::check_double_corner(const grund_t *gr) const
+{
+	if(  is_one_high(gr->get_weg_hang())  ||  desc->has_double_slopes()  ) {
+		return true;
+	}
+	const bruecke_t *bridge = gr->find<bruecke_t>();
+	return bridge  &&  bridge->get_desc()->get_waytype() == desc->get_wtyp()  &&  (bautyp & elevated_flag) == 0;
+}
+
+
 // allowed slope?
 bool way_builder_t::check_slope( const grund_t *from, const grund_t *to )
 {
-	if(from==to) {
-		return slope_t::is_way_double(from->get_weg_hang(), desc->has_double_slopes());
-	}
-	if(  !check_slope_double(from, to)  ) {
-		return false;
-	}
-	// the axis fits; ways without double slopes still refuse a double-height corner
-	if(  is_one_high(from->get_weg_hang())  &&  is_one_high(to->get_weg_hang())  ) {
-		return true;
-	}
-	return desc->has_double_slopes();
+	return check_slope_double(from, to)  &&  check_double_corner(from)  &&  check_double_corner(to);
 }
 
 

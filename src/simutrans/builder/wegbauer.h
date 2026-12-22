@@ -265,6 +265,7 @@ public:
 	// allowed slope?
 	bool check_slope(const grund_t* from, const grund_t* to);
 	bool check_slope_double(const grund_t* from, const grund_t* to);
+	bool check_double_corner(const grund_t *gr) const;
 
 	bool check_terraforming( const grund_t *from, const grund_t *to, slope_t::type* new_from_slope=NULL, slope_t::type* new_to_slope=NULL) const;
 	bool check_terraforming( const grund_t *from, const grund_t *to, slope_t::type from_slope, sint8 from_hgt, slope_t::type to_slope, sint8 to_hgt, slope_t::type* new_from_slope, slope_t::type* new_to_slope) const;
