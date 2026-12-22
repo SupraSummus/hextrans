@@ -136,12 +136,12 @@ koord surface_t::get_random_tile() const
 surface_t::corner_climates_t surface_t::get_corner_climates(koord k, hex_corner_t::type c) const
 {
 	corner_climates_t met = { false, water_climate };
-	const sint8 h = lookup_kartenboden(k)->get_hoehe(c);
+	const sint8 h = lookup_kartenboden(k)->get_shown_height(c);
 	hex_vertex_t owners[3];
 	vertex_owners(k, c, owners);
 	for(  int i = 1;  i < 3;  i++  ) {
 		const grund_t *gr = lookup_kartenboden(owners[i].tile);
-		if(  gr  &&  gr->get_hoehe(owners[i].corner) == h  ) {
+		if(  gr  &&  gr->get_shown_height(owners[i].corner) == h  ) {
 			const climate cl = get_climate(owners[i].tile);
 			met.water |= cl == water_climate;
 			if(  cl > met.highest  ) {
@@ -828,10 +828,11 @@ void surface_t::recalc_transitions(koord k)
 	if(  !gr->is_water()  ) {
 		uint8 climate_corners = 0;
 		const climate climate0 = get_climate(k);
-		for(  uint8 ci = 0;  ci < (uint8)hex_corner_t::count;  ci++  ) {
-			const corner_climates_t met = get_corner_climates(k, (hex_corner_t::type)ci);
-			if(  met.water  ||  met.highest > climate0  ) {
-				climate_corners |= (uint8)(1u << ci);
+		// the corners next to neighbour d are d and d + 1
+		for(  uint8 d = 0;  d < lengthof(koord::neighbours);  d++  ) {
+			const koord n = k + koord::neighbours[d];
+			if(  is_within_limits(n)  &&  (get_climate(n) == water_climate  ||  get_climate(n) > climate0)  ) {
+				climate_corners |= (uint8)((1u << d) | (1u << ((d + 1) % hex_corner_t::count)));
 			}
 		}
 		pl->set_climate_transition_flag( climate_corners != 0 );

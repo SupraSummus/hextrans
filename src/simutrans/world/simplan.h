@@ -172,8 +172,11 @@ public:
 	}
 
 	/**
-	* returns corners which transition to another climate (six-bit mask,
-	* hex_corner_t order E..NE).  Legacy saves stored only four bits;
+	* returns corners where water or a higher climate lies beside the tile,
+	* at any height, so buildings do not change it
+	* (six-bit mask, hex_corner_t order E..NE).
+	* surface_t::get_corner_climates compares the heights.
+	* Legacy saves stored only four bits;
 	* those load as the low four corners of the hex model.
 	*/
 	inline uint8 get_climate_corners() const {
