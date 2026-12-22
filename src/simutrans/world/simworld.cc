@@ -3641,8 +3641,18 @@ bool karte_t::play_sound_area_clipped(koord const k, uint16 const idx, sound_typ
 }
 
 
-void karte_t::save(const char *filename, bool autosave, bool silent )
+/// Says why @p filename was not loaded or saved,
+/// on stderr too, because the log is silent by default.
+static void report_file_error(const char *filename, const char *text)
 {
+	fprintf( stderr, "\"%s\": %s\n", filename, translator::translate(text) );
+	create_win( new news_img(text), w_info, magic_none );
+}
+
+
+bool karte_t::save(const char *filename, bool autosave, bool silent )
+{
+	bool ok = false;
 	dbg->message("karte_t::save", "%s game to '%s', ticks=%u", autosave ? "Auto-saving" : "Saving", filename, ticks);
 
 	loadsave_t  file;
@@ -3654,7 +3664,7 @@ void karte_t::save(const char *filename, bool autosave, bool silent )
 	const int save_level = autosave ? loadsave_t::autosave_level : loadsave_t::save_level;
 
 	if(  file.wr_open( savename.c_str(), mode, save_level, env_t::pak_name.c_str() ) != loadsave_t::FILE_STATUS_OK  ) {
-		create_win(new news_img("Kann Spielstand\nnicht speichern.\n"), w_info, magic_none);
+		report_file_error( filename, "Kann Spielstand\nnicht speichern.\n" );
 		dbg->error("karte_t::save", "Cannot open file '%s' for writing! Check permissions!", savename.c_str());
 	}
 	else {
@@ -3663,10 +3673,13 @@ void karte_t::save(const char *filename, bool autosave, bool silent )
 		if(save_err) {
 			static char err_str[512];
 			sprintf( err_str, translator::translate("Error during saving:\n%s"), save_err );
-			create_win( new news_img(err_str), w_time_delete, magic_none);
+			report_file_error( filename, err_str );
+		}
+		else if(  dr_rename( savename.c_str(), filename ) != 0  ) {
+			report_file_error( filename, "Kann Spielstand\nnicht speichern.\n" );
 		}
 		else {
-			dr_rename( savename.c_str(), filename );
+			ok = true;
 			if(!silent) {
 				create_win( new news_img("Spielstand wurde\ngespeichert!\n"), w_time_delete, magic_none);
 				// update the filename, if no autosave
@@ -3676,6 +3689,7 @@ void karte_t::save(const char *filename, bool autosave, bool silent )
 		reset_interaction();
 	}
 	gfx->set_show_load_cursor(false);
+	return ok;
 }
 
 
@@ -3887,7 +3901,7 @@ bool karte_t::load(const char *filename)
 		dr_chdir( env_t::user_dir );
 		const char *err = network_connect(filename+4, this);
 		if(err) {
-			create_win( new news_img(err), w_info, magic_none );
+			report_file_error( filename, err );
 			gfx->set_show_load_cursor(false);
 			step_mode = NORMAL;
 			return false;
@@ -3936,11 +3950,11 @@ bool karte_t::load(const char *filename)
 	if(  status == loadsave_t::FILE_STATUS_ERR_NO_VERSION  ||  status == loadsave_t::FILE_STATUS_ERR_FUTURE_VERSION  ) {
 		// not a hextrans save, such as an upstream square one, or one from a newer build
 		dbg->warning("karte_t::load()", translator::translate("WRONGSAVE") );
-		create_win( new news_img("WRONGSAVE"), w_info, magic_none );
+		report_file_error( filename, "WRONGSAVE" );
 	}
 	else if(  status != loadsave_t::FILE_STATUS_OK  ) {
 		dbg->warning("karte_t::load()", translator::translate("Kann Spielstand\nnicht laden.\n") );
-		create_win(new news_img("Kann Spielstand\nnicht laden.\n"), w_info, magic_none);
+		report_file_error( filename, "Kann Spielstand\nnicht laden.\n" );
 	}
 	else {
 		DBG_MESSAGE("karte_t::load()","Savegame version is %u", file.get_version_int());
