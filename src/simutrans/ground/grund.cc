@@ -225,8 +225,7 @@ void grund_t::rdwr(loadsave_t *file)
 	}
 
 	if(file->is_version_atleast(88, 9)) {
-		// slope_t::type is sint16: 729 slopes under 6-corner base-3
-		file->rdwr_short(slope);
+		file->rdwr_short(slope, 0, slope_t::max_slopes-1);
 	}
 	else {
 		// safe init for old version
@@ -1147,7 +1146,7 @@ void grund_t::display_boden(const sint16 xpos, const sint16 ytile, const sint16 
 #else
 				if(  show_grid  ){
 #endif
-					// slope_t::type is sint16 (729 values); uint8 truncates >=256
+					// slope_t::type is sint16 (4096 values); uint8 truncates >=256
 					// and mis-keys hex border slopes vs get_ground_tile.
 					const slope_t::type hang = get_shown_slope();
 					gfx->draw_normal( ground_desc_t::get_border_image(hang), xpos, ypos, 0, true, dirty CLIP_NUM_PAR );

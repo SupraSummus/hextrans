@@ -88,11 +88,7 @@ void brueckenboden_t::rdwr(loadsave_t *file)
 		file->rdwr_byte(sl);
 	}
 	else {
-		// HEX-PORT: slope_t::type is sint16 (729 possible slopes under
-		// 6-corner base-3); was sint8 (81 slopes).  Save format width
-		// widens with it.  Old byte-encoded saves are handled by the
-		// version-gated branch above.
-		file->rdwr_short(weg_hang);
+		file->rdwr_short(weg_hang, 0, slope_t::max_slopes-1);
 	}
 
 	if(  file->is_loading()  &&  file->is_version_less(112, 7)  ) {
@@ -117,7 +113,12 @@ void brueckenboden_t::rdwr(loadsave_t *file)
 				height = 2;
 			}
 
-			bruecke_t *br = new bruecke_t( get_pos(), welt->get_public_player(), br_desc, ist_karten_boden() ? br_desc->get_end( slope, get_grund_hang(), get_weg_hang() ) : br_desc->get_straight( w->get_ribi_unmasked(), height ) );
+			const bridge_desc_t::img_t img = ist_karten_boden() ? br_desc->get_end( slope, get_grund_hang(), get_weg_hang() ) : br_desc->get_straight( w->get_ribi_unmasked(), height );
+			if(  img == bridge_desc_t::img_t_count  ) {
+				dbg->fatal("brueckenboden_t::rdwr", "No bridge piece fits the way on bridge ground at (%s)!", pos.get_str());
+			}
+
+			bruecke_t *br = new bruecke_t( get_pos(), welt->get_public_player(), br_desc, img );
 			obj_add( br );
 		}
 	}

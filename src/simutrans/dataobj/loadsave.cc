@@ -311,7 +311,7 @@ void loadsave_t::set_buffered(bool enable)
 void loadsave_t::check_range(sint32 value, sint32 lo, sint32 hi, const char *type_name) const
 {
 	if(  value < lo  ||  value > hi  ) {
-		dbg->fatal("loadsave_t::rdwr_enum()", "%s: %d not in %d..%d", type_name, value, lo, hi);
+		dbg->fatal("loadsave_t::check_range()", "%s: %d not in %d..%d", type_name, value, lo, hi);
 	}
 }
 
@@ -760,6 +760,15 @@ void loadsave_t::rdwr_short(sint16 &i)
 		sint64 ll = i;
 		rdwr_xml_number( ll, "i16" );
 		i = (sint16)ll;
+	}
+}
+
+
+void loadsave_t::rdwr_short(sint16 &i, sint32 lo, sint32 hi)
+{
+	rdwr_short(i);
+	if(  is_loading()  ) {
+		check_range(i, lo, hi, "short");
 	}
 }
 

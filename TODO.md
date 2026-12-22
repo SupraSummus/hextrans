@@ -632,18 +632,16 @@ then the slope check of the portal before it builds.
 ### Savegame loader findings of the nightly campaign
 
 A save is read from a server by every client that joins,
-and `fuzz_savegame` finds two faults in the loader within minutes.
-`grund_t::rdwr` takes a saved slope as it comes,
-and a tree on the tile then indexes the 4096 slopes of
-`ground_height_at` with it (`baum_t::calc_off`).
-Next move: a fatal for a slope `slope_t::max_slopes` cannot hold,
-as `stadt_t::rdwr` rejects a city off the map,
-with a night's input, minimized, as its reproducer.
-`brueckenboden_t::rdwr` asks `bridge_desc_t::get_straight`
-for the image of a saved bridge way with no direction,
-and its assertion fires.
-Next move: reject a bridge ground whose way has no direction
-in the same way, with its reproducer.
+and `fuzz_savegame` finds two faults in the loader.
+`stadt_t::remove_gebaeude_from_stadt` asserts
+that the city lists each building it is asked to remove,
+and a save can name a city for a building the city does not list.
+Next move: with a night's input, minimized, find who removes the building,
+and check the pair where the save gives the building its city.
+`depot_t::depot_t` asks the owner of a saved depot for its number,
+and a save can name a player that is not there.
+Next move: a fatal for a depot without an owner in `depot_t`'s loading,
+with its reproducer.
 
 ### Network tool handlers: attacker default_param / pos hardening
 

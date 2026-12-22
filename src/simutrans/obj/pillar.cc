@@ -34,6 +34,7 @@ pillar_t::pillar_t(loadsave_t *file) : obj_t()
 pillar_t::pillar_t( koord3d pos, player_t *player, const bridge_desc_t *desc, bridge_desc_t::img_t img, int hoehe ) : obj_t( pos )
 {
 	this->desc = desc;
+	assert(img >= bridge_desc_t::NS_Segment  &&  img < bridge_desc_t::img_t_count);
 	this->dir = (uint8)img;
 	set_yoff( -hoehe );
 	set_owner( player );
