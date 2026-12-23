@@ -30,7 +30,7 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get -y update
-        sudo apt-get -ym install libbz2-dev zlib1g-dev libpng-dev libcurl4-openssl-dev afl++ libclang-rt-17-dev cmake
+        sudo apt-get -ym install libbz2-dev zlib1g-dev libpng-dev libcurl4-openssl-dev libfreetype-dev afl++ libclang-rt-17-dev cmake
     - name: Restore corpus
       # The newest of any run on main rather than the previous night's,
       # so a night that never uploaded does not send the next back to the seeds.

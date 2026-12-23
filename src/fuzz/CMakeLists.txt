@@ -61,8 +61,7 @@ target_compile_options(fuzz_nettool PRIVATE -fsanitize=fuzzer-no-link)
 # they self-register at static init via OBJ_READER_DEF — which means
 # linking the full simutrans source set.  Rather than duplicate the
 # list, we inherit it from the simutrans target (already populated by
-# this point in configure), force the headless backend's compile
-# defines, and skip simsys main() via SIMUTRANS_NO_MAIN so the fuzz
+# this point in configure) with the headless backend, and skip simsys main() via SIMUTRANS_NO_MAIN so the fuzz
 # driver's main wins at link time.
 
 if (NOT SIMUTRANS_BACKEND STREQUAL "none")
@@ -104,15 +103,29 @@ add_executable(fuzz_pak
 	fuzz_pak.cc
 )
 
-target_sources(fuzz_pak PRIVATE ${_SIM_SOURCES_ABS})
+# The headless build skips the pixels of an image, which a player's build
+# reads.  So this harness takes the software renderer, which loads images
+# without a display, as src/bench does.
+set(_PAK_SOURCES ${_SIM_SOURCES_ABS})
+list(FILTER _PAK_SOURCES EXCLUDE REGEX "/simgraph0\\.cc$")
+list(APPEND _PAK_SOURCES
+	${CMAKE_SOURCE_DIR}/src/simutrans/display/simgraph16.cc
+	${CMAKE_SOURCE_DIR}/src/simutrans/display/imagemanager16.cc
+)
+set(_PAK_DEFS ${_SIM_DEFS})
+list(REMOVE_ITEM _PAK_DEFS COLOUR_DEPTH=0)
+list(APPEND _PAK_DEFS COLOUR_DEPTH=16 SIMSYS_POSIX_ALLOW_COLOUR_DEPTH=1)
+
+target_sources(fuzz_pak PRIVATE ${_PAK_SOURCES})
 target_include_directories(fuzz_pak PRIVATE ${_SIM_INCLUDES})
 # TRACK_DESCRIPTORS compiles in the per-iteration descriptor teardown
 # (obj_desc_t gains a virtual dtor; operator new/delete feed a tracking
 # table freed by free_all_descriptors).  Always on for this target so the
 # leak baseline stays clean regardless of the engine build option.
-target_compile_definitions(fuzz_pak PRIVATE ${_SIM_DEFS} SIMUTRANS_NO_MAIN=1 TRACK_DESCRIPTORS=1)
+target_compile_definitions(fuzz_pak PRIVATE ${_PAK_DEFS} SIMUTRANS_NO_MAIN=1 TRACK_DESCRIPTORS=1)
 target_compile_options(fuzz_pak PRIVATE ${_SIM_OPTS})
-target_link_libraries(fuzz_pak PRIVATE ${_SIM_LIBS})
+find_package(Freetype REQUIRED) # for the fonts of the software renderer
+target_link_libraries(fuzz_pak PRIVATE ${_SIM_LIBS} Freetype::Freetype)
 
 # Match simutrans's revision header generator.
 if (TARGET svnheader)
@@ -122,9 +135,8 @@ endif ()
 target_link_options(fuzz_pak PRIVATE -fsanitize=fuzzer)
 target_compile_options(fuzz_pak PRIVATE -fsanitize=fuzzer-no-link)
 
-# TRACK_DESCRIPTORS makes obj_desc_t polymorphic, so UBSAN's vptr check
-# also sees every downcast of a descriptor, and with it a node type that
-# obj_desc_t::get_child lets through but should not.
+# TRACK_DESCRIPTORS also gives obj_desc_t a vtable, so UBSAN reports a
+# descriptor used as the wrong type.
 
 
 #

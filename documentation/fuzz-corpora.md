@@ -130,6 +130,8 @@ so a night that added no coverage reads at a glance.
 
 *A crash, leak, or sanitizer hit* → fix the bug, then commit one
 minimized reproducer named after it alongside the fix.
+Replay it once with the fix taken out:
+a file that passes there pins nothing.
 This is the only path by which a fuzzed input enters the corpus.
 
 *A whole command or code path the seeds never reach* (a structural
