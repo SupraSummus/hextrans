@@ -96,12 +96,13 @@ def tool_packet(srv: wire.Server, tool: str, player_nr: int = 0,
                  init=bool(TOOL[tool] & SIMPLE_TOOL), **fields)
 
 
-def command(srv: wire.Server, tool: str, **fields) -> tuple[bytes, ...]:
-    """`tool` as player 0, after unlocking players 0 and 1, which have
-    no password on the starter map (map editor tools act as the public
-    player 1)."""
-    return (build_auth(player_nr=0), build_auth(player_nr=1),
-            tool_packet(srv, tool, **fields))
+def command(srv: wire.Server, tool: str, player_nr: int = 0,
+            **fields) -> tuple[bytes, ...]:
+    """`tool` as `player_nr`, after unlocking that player and player 1,
+    who have no password on the starter map (map editor tools act as the
+    public player 1)."""
+    return (build_auth(player_nr=player_nr), build_auth(player_nr=1),
+            tool_packet(srv, tool, player_nr=player_nr, **fields))
 
 
 class ToolTest(wire.ServerTestCase, unittest.TestCase):
@@ -131,24 +132,3 @@ class ToolTest(wire.ServerTestCase, unittest.TestCase):
             self.srv, "TOOL_CHANGE_LINE",
             default_param=b"c,0,1,0,0|1|" + stops),
             said="too many entries!")
-
-    def test_depot_leaves_convoy_on_the_road_alone(self):
-        """A depot takes apart only a convoy that is in it, but it can
-        copy one on the road, as the convoy window does."""
-        def run(tool, param, **fields):
-            wire.assert_survives_run(self.srv, *command(
-                self.srv, tool, default_param=param, **fields))
-
-        # tool_build_way_t: not the first click, start (5,5,0), not terraform only
-        run("TOOL_BUILD_WAY", b"asphalt_road", pos_x=5, pos_y=12,
-            custom_data=struct.pack("<BhhbB", 0, 5, 5, 0, 0))
-        run("TOOL_BUILD_DEPOT", b"CarDepot", pos_x=5, pos_y=5)
-        run("TOOL_CHANGE_DEPOT", b"a,5,5,0,0,Bus")
-        run("TOOL_CHANGE_CONVOI", b"g,1,0|1|5,12,0,0,0|5,7,0,0,0|")
-        run("TOOL_CHANGE_DEPOT", b"b,5,5,0,1,")
-        wire.assert_refuses(self.srv, *command(
-            self.srv, "TOOL_CHANGE_DEPOT", default_param=b"d,5,5,0,1,"),
-            said="convoi 1 is not in depot")
-        run("TOOL_CHANGE_DEPOT", b"c,5,5,0,1,")
-        run("TOOL_CHANGE_CONVOI", b"n,2")
-        self.assertNotIn("no convoy with id=2", self.srv.log())

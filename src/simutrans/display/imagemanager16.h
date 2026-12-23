@@ -45,7 +45,7 @@ public:
 	// query un-zoomed size
 	static scr_rect get_base_image_offset(image_id image);
 
-	// pixel data of the un-zoomed image
+	// the pixels at get_base_image_offset, before recolouring
 	static const STORED_PIXVAL *get_base_image_data(image_id image);
 
 	// attention, pointer is random

@@ -183,7 +183,7 @@ struct simgraph_t
 	/// unzoomed offsets
 	scr_rect (*get_base_image_offset)(image_id image);
 
-	/// The pixels @p image was registered with (`image_t::data`),
+	/// The pixels of @p image before recolouring,
 	/// at the offsets of @ref get_base_image_offset; NULL if the renderer keeps none.
 	const STORED_PIXVAL *(*get_base_image_data)(image_id image);
 

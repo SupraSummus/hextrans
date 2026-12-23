@@ -1,7 +1,7 @@
 # World-mutation re-entrancy and tool dispatch
 
 GUI event handlers run from `INT_CHECK`, which calls
-`interrupt_check` (`simintr.cc:97`) which calls
+`interrupt_check` which calls
 `karte_t::sync_step` which calls `eventmanager->check_events()` —
 so when a player clicks a button, the click handler is on a stack
 that may already contain `karte_t::step` mid-iteration over
@@ -16,7 +16,7 @@ calling `welt->init()` from inside its handler.
 
 World-mutating GUI actions fire a `tool_t` whose
 `is_init_keeps_game_state()` returns `false` (the tool changes
-state).  `karte_t::set_tool_api` (`world/simworld.cc:2288`) gates:
+state).  `karte_t::set_tool_api` gates:
 
 ```cpp
 if (tool_in->is_init_keeps_game_state()
@@ -29,17 +29,18 @@ else {
 ```
 
 `INTERACTIVE_RANDOM` is set around `check_events()` inside
-`karte_t::sync_step` (`world/simworld.cc:2787-2791`), so any tool
+`karte_t::sync_step`, so any tool
 fired from event dispatch lands in the `else` branch — queued
 onto `command_queue`, drained at the top of the next
-`karte_t::interactive()` loop iteration (`world/simworld.cc:6346`).
+`karte_t::interactive()` loop iteration.
 By the time the queued tool's `init()` runs, the step that
 originated the click has returned; no iteration is on the stack
 and `welt->init()` / `welt->load()` are safe to call.
 
-Tools used this way carry `WFL_LOCAL | WFL_NO_CHK`: local-only
-single-player control flow, not game state to replay across the
-network or gate behind scenario rules.
+Tools used this way return `true` from `is_enforce_local_work()`:
+they run where they are selected, in a network game too,
+the server refuses them from a peer,
+and no scenario rule or password gates them.
 
 ## Tools currently using the pattern
 
