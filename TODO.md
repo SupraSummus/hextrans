@@ -80,20 +80,6 @@ A way-object node older than version 3,
 such as the catenary of the CI pak64,
 still loads and draws its square images in the hex slots.
 
-### Signals on the left stand on the track
-
-With signals on the left, `roadsign_t::calc_dir_images` moves each image
-by `offset_left` steps laid out for the square grid.
-A hex signal drawn on the right of its edge
-lands on the track then, not at the corner on the left
-(pak128's `hex_rail_signals`).
-Signals read no drive-on-left list,
-because their second index is the state (`roadsign_writer.cc`).
-Next move: read `image_left[<edge>][<state>]` for signals,
-as traffic lights read `lightimage_left`,
-and draw it without the offsets;
-the pak bakes the post at the left corner into it.
-
 ### Compass images
 
 The rotate tool takes single 60° steps, offline,

@@ -40,8 +40,8 @@ public:
 	/// the optional image lists behind the cursor child
 	enum list_t {
 		LIST_FRONT,       ///< drawn before the vehicles, see get_front_image_id
-		LIST_LEFT,        ///< drive-on-left, the layout of the image list
-		LIST_LEFT_FRONT,  ///< drive-on-left front list
+		LIST_LEFT,        ///< drive-on-left: with it, this and the next replace the image list and the front list as a whole
+		LIST_LEFT_FRONT,
 		LIST_LIGHT,       ///< a traffic light's, see get_light_image_id
 		LIST_LIGHT_LEFT,  ///< drive-on-left light list
 		LISTS
@@ -115,32 +115,37 @@ private:
 		return square ? square_edge[edge] : edge;
 	}
 
+	/// a gap in front of a later list is written as an empty one
+	bool has_list(list_t list) const
+	{
+		return list_child[list]  &&  get_child<image_list_t>(list_child[list])->get_count() > 0;
+	}
+
 	// one image of one optional list, or IMG_EMPTY when the list or the image is missing
 	image_id list_image(list_t list, uint16 index) const
 	{
-		if(  !list_child[list]  ) {
-			return IMG_EMPTY;
-		}
-		image_t const* const image = get_child<image_list_t>(list_child[list])->get_image(index);
-		return image != NULL ? image->get_id() : IMG_EMPTY;
+		return has_list(list) ? get_child<image_list_t>(list_child[list])->get_image_id(index) : IMG_EMPTY;
 	}
 
+	list_t front_list(bool left) const { return left  &&  has_left_images() ? LIST_LEFT_FRONT : LIST_FRONT; }
+
 public:
-	/// image of the single edge or axis @p dir in @p state; a drive-on-left image it lacks falls back to the right-hand one
+	bool has_left_images() const { return has_list(LIST_LEFT); }
+
+	/// image of the single edge or axis @p dir in @p state
 	image_id get_image_id(uint16 state, ribi_t::ribi dir, bool left) const
 	{
 		const uint16 index = state * get_places() + place( dir );
-		const image_id img = left ? list_image( LIST_LEFT, index ) : IMG_EMPTY;
-		return img != IMG_EMPTY ? img : get_image_id( index );
+		return left  &&  has_left_images() ? list_image( LIST_LEFT, index ) : get_image_id( index );
 	}
 
 	/// as get_image_id, for the front list: when a pak provides it, the image list is drawn behind the vehicles and this one before them
 	image_id get_front_image_id(uint16 state, ribi_t::ribi dir, bool left) const
 	{
-		const uint16 index = state * get_places() + place( dir );
-		const image_id img = left ? list_image( LIST_LEFT_FRONT, index ) : IMG_EMPTY;
-		return img != IMG_EMPTY ? img : list_image( LIST_FRONT, index );
+		return list_image( front_list(left), state * get_places() + place( dir ) );
 	}
+
+	bool has_front_images(bool left) const { return has_list( front_list(left) ); }
 
 	/// a traffic light goes through 0 N-S, 1 NW-SE and 2 NE-SW green, then the same three yellow
 	enum { LIGHT_STATES = 6, LIGHT_SLOTS = ribi_t::all + 1 };
@@ -158,14 +163,10 @@ public:
 	 */
 	image_id get_light_image_id(uint8 state, ribi_t::ribi half_arms, bool left) const
 	{
-		const uint16 index = LIGHT_SLOTS*state + half_arms;
-		const image_id img = left ? list_image( LIST_LIGHT_LEFT, index ) : IMG_EMPTY;
-		return img != IMG_EMPTY ? img : list_image( LIST_LIGHT, index );
+		return list_image( left  &&  has_list(LIST_LIGHT_LEFT) ? LIST_LIGHT_LEFT : LIST_LIGHT, LIGHT_SLOTS*state + half_arms );
 	}
 
-	bool has_left_images()    const { return list_child[LIST_LEFT] != 0; }
-	bool has_front_images(bool left) const { return list_child[left ? LIST_LEFT_FRONT : LIST_FRONT] != 0; }
-	bool has_light_images() const { return list_child[LIST_LIGHT] != 0; }
+	bool has_light_images() const { return has_list(LIST_LIGHT); }
 
 	uint16 get_count() const { return get_child<image_list_t>(2)->get_count(); }
 

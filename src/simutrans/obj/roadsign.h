@@ -47,10 +47,14 @@ protected:
 	 * layers, behind the vehicles (@p back_image, with the offsets @p xoff and
 	 * @p yoff) and before them (foreground_image, with after_xoffset and
 	 * after_yoffset), which the caller has cleared, from the row of @p state.
-	 * Every direction stands on the side of the way its vehicles keep to: on the
-	 * left, when @p left_offsets, the layers swap and the signs move over.
 	 */
-	void calc_dir_images(ribi_t::ribi dirs, uint16 state, bool left_offsets, bool left_variant, image_id &back_image, sint8 &xoff, sint8 &yoff);
+	void calc_dir_images(ribi_t::ribi dirs, uint16 state, image_id &back_image, sint8 &xoff, sint8 &yoff);
+
+	/// the height of what stands at the edges @p dirs of the tile: raised when the way climbs to one of them
+	sint8 get_edge_yoff(ribi_t::ribi dirs) const;
+
+	/// whether the vehicles of this sign's way keep to the left
+	bool is_traffic_left() const;
 
 	/// the gate image of a private way sign, as the active player sees it
 	image_id get_private_image() const;

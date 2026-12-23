@@ -658,6 +658,7 @@ public:
 	bool is_drive_left() const { return drive_on_left; }
 	void set_drive_left(bool left) { drive_on_left = left; }
 	bool is_signals_left() const { return signals_on_left; }
+	void set_signals_left(bool left) { signals_on_left = left; }
 
 	sint32 get_way_toll_runningcost_percentage() const { return way_toll_runningcost_percentage; }
 	sint32 get_way_toll_waycost_percentage() const { return way_toll_waycost_percentage; }

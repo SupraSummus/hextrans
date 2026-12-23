@@ -10,6 +10,7 @@
 
 # A rail signal that draws nothing on n, s, nw and se in any of its states,
 # red, green and yellow.  Only the NE image of the red state is there.
+# On the left, only the SW image of the red state is there.
 obj=roadsign
 name=test_signal_ne_sw
 copyright=hextrans test
@@ -20,6 +21,9 @@ image[n,s,nw,se][0-2]=-
 image[ne][0]=icon.0.0
 image[sw][0]=-
 image[ne,sw][1-2]=-
+image_left[n,ne,s,nw,se][0]=-
+image_left[sw][0]=icon.0.0
+image_left[n,ne,s,sw,nw,se][1-2]=-
 ---
 # A private road sign.  The gate is shown open to the player who owns the
 # sign, so only the open gates are there: for the NW-SE axis and for the NE-SW
@@ -40,29 +44,26 @@ image[sw_ne][1]=icon.0.0
 # A one-way road sign with front images, drawn by NE and SW in the same way.
 # A sign facing one direction shows its back image and its front image: NE
 # has only the back image and SW only the front image.  The drive-on-left
-# lists ([..][1]) have the other two, so under drive-on-left, where a left
-# image falls back to the right one, both directions show both images.
+# lists have them the other way around.
 obj=roadsign
 name=test_oneway_ne_sw
 copyright=hextrans test
 cursor=icon.0.0
 waytype=road
 single_way=1
-image[n,s,nw,se][0-1]=-
-frontimage[n,s,nw,se][0-1]=-
+image[n,s,sw,nw,se][0]=-
 image[ne][0]=icon.0.0
-image[sw][0]=-
-frontimage[ne][0]=-
+frontimage[n,ne,s,nw,se][0]=-
 frontimage[sw][0]=icon.0.0
-image[ne][1]=-
-image[sw][1]=icon.0.0
-frontimage[ne][1]=icon.0.0
-frontimage[sw][1]=-
+image_left[n,ne,s,nw,se][0]=-
+image_left[sw][0]=icon.0.0
+frontimage_left[n,s,sw,nw,se][0]=-
+frontimage_left[ne][0]=icon.0.0
 ---
 # A traffic light with art in the light list, lightimage[<arms>][<state>],
 # for the halves of the junctions of test_sign_trafficlight_ne_sw_art only,
 # in states chosen so that each junction shows its own pattern of images.
-# The drive-on-left list, lightimage_left, adds art in states the light list
+# The drive-on-left list, lightimage_left, has art in states the light list
 # has none for.
 obj=roadsign
 name=test_trafficlight_arms
@@ -85,3 +86,14 @@ lightimage[se_s][3]=icon.0.0
 lightimage_left[nw_n_ne][2]=icon.0.0
 lightimage_left[se_sw][0]=icon.0.0
 lightimage_left[n][1]=icon.0.0
+---
+# A one-way road sign with drive-on-left images and no front images.
+# The empty front list that keeps the position does not count as one.
+obj=roadsign
+name=test_oneway_left_only
+copyright=hextrans test
+cursor=icon.0.0
+waytype=road
+single_way=1
+image[n,ne,s,sw,nw,se][0]=icon.0.0
+image_left[n,ne,s,sw,nw,se][0]=icon.0.0

@@ -40,8 +40,6 @@ function sign_images_at(pos)
 }
 
 
-// Whether the sign or signal on the tile has an image behind the vehicles
-// (back) and one before them (front).
 // Calls @p f with drive-on-left on and returns its result. Drive-on-left is
 // off again afterwards even if @p f fails, as the next tests expect.
 function with_drive_on_left(f)
@@ -60,6 +58,8 @@ function with_drive_on_left(f)
 }
 
 
+// Whether the sign or signal on the tile has an image behind the vehicles
+// (back) and one before them (front).
 function ASSERT_SIGN_DRAWN(pos, back, front)
 {
 	local t = tile_x(pos.x, pos.y, pos.z)
@@ -280,9 +280,8 @@ function test_sign_oneway_ne_sw_art()
 }
 
 
-// Under drive-on-left a one-way sign draws NE and SW from the [..][1] lists
-// of image and frontimage, and falls back to the right-hand
-// image where they have none: both directions show both images.
+// On the left a one-way sign is drawn from image_left and frontimage_left
+// alone, and one without front images changes its layer.
 function test_sign_oneway_ne_sw_art_left()
 {
 	TURN_TO_WORLD_FRAME()
@@ -294,16 +293,23 @@ function test_sign_oneway_ne_sw_art_left()
 
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(6, 2, 0), coord3d(2, 6, 0), road, true), null)
 
-	// facing SW (the first click), then NE
-	with_drive_on_left(function() {
+	// facing SW (the first click), then NE: behind the vehicles facing @p back,
+	// before them facing the other way
+	local check = function(sign, back) {
 		foreach (d in [dir.southwest, dir.northeast]) {
 			ASSERT_EQUAL(command_x.build_sign_at(pl, ne_sw, sign), null)
 			ASSERT_EQUAL(tile_x(ne_sw.x, ne_sw.y, ne_sw.z).find_object(mo_roadsign).get_dirs(), d)
-			ASSERT_SIGN_DRAWN(ne_sw, true, true)
+			ASSERT_SIGN_DRAWN(ne_sw, d == back, d != back)
 		}
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, ne_sw), null)
+	}
+	local one_layer = sign_desc_x("test_oneway_left_only")
+	check(one_layer, dir.southwest)
+	with_drive_on_left(function() {
+		check(one_layer, dir.northeast)
+		check(sign, dir.southwest)
 	})
 
-	ASSERT_EQUAL(command_x(tool_remover).work(pl, ne_sw), null)
 	ASSERT_EQUAL(wayremover.work(pl, coord3d(6, 2, 0), coord3d(2, 6, 0), "" + wt_road), null)
 
 	RESET_ALL_PLAYER_FUNDS()
@@ -531,12 +537,39 @@ function test_sign_trafficlight_ne_sw_art()
 }
 
 
-// Under drive-on-left the lightimage_left art adds to the light list's.
+// Under drive-on-left the lights are drawn from lightimage_left alone.
 function test_sign_trafficlight_ne_sw_art_left()
 {
 	TURN_TO_WORLD_FRAME()
 	local seen = with_drive_on_left(@() observe_trafficlight_junctions(sign_desc_x("test_trafficlight_arms")))
-	ASSERT_TRAFFICLIGHT_ART(seen, { nw_n_ne = [0, 1, 2, 5], se_s_sw = [1, 2], ne = [2, 4], se_sw = [0, 4, 5], n = [1, 3, 4], se_s = [0, 3] })
+	ASSERT_TRAFFICLIGHT_ART(seen, { nw_n_ne = [2], se_s_sw = [], ne = [], se_sw = [0], n = [1], se_s = [] })
+}
+
+
+// Signals on the left are drawn from image_left alone, SW before the vehicles.
+function test_sign_signal_ne_sw_art_left()
+{
+	TURN_TO_WORLD_FRAME()
+	local pl = player_x(0)
+	local wayremover = command_x(tool_remove_way)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	local signal = sign_desc_x("test_signal_ne_sw")
+	local ne_sw = coord3d(4, 4, 0)
+
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(6, 2, 0), coord3d(2, 6, 0), rail, true), null)
+
+	// both ways open, SW blocked, NE blocked
+	with_drive_on_left(function() {
+		foreach (sw_art in [true, false, true]) {
+			ASSERT_EQUAL(command_x.build_sign_at(pl, ne_sw, signal), null)
+			ASSERT_SIGN_DRAWN(ne_sw, false, sw_art)
+		}
+	})
+
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, ne_sw), null)
+	ASSERT_EQUAL(wayremover.work(pl, coord3d(6, 2, 0), coord3d(2, 6, 0), "" + wt_rail), null)
+
+	RESET_ALL_PLAYER_FUNDS()
 }
 
 

@@ -78,6 +78,7 @@ namespace script_api {
 			return false;
 		}
 		welt->get_settings().set_drive_left(left);
+		welt->get_settings().set_signals_left(left);
 		return true;
 	}
 
@@ -253,7 +254,7 @@ void export_control(HSQUIRRELVM vm)
 	STATIC register_method(vm, &run_save_check, "save_check", false, true);
 
 	/**
-	 * Switches drive-on-left on or off.
+	 * Switches drive-on-left and signals on the left on or off.
 	 * Signs and vehicles built afterwards take the new side;
 	 * those already there keep theirs.
 	 * Does not work in network games.

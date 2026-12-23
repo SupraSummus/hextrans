@@ -35,11 +35,11 @@ static std::vector<std::string> place_keys(bool private_way)
 }
 
 
-// parse "<name>[<place>][<state>]" for the states from @p state_begin up to the
-// first that has none of its keys, or @p state_end; a state that has one has all
-static void parse_rows(slist_tpl<std::string>& list, tabfileobj_t& obj, const std::vector<std::string>& places, const char* name, uint8 state_begin, uint8 state_end)
+// parse "<name>[<place>][<state>]" for the states up to the first that has none
+// of its keys, or @p states; a state that has one has all
+static void parse_rows(slist_tpl<std::string>& list, tabfileobj_t& obj, const std::vector<std::string>& places, const char* name, uint8 states)
 {
-	for(  uint8 state = state_begin;  state < state_end;  state++  ) {
+	for(  uint8 state = 0;  state < states;  state++  ) {
 		std::vector<std::string> row;
 		bool any = false;
 		for(  const std::string &place : places  ) {
@@ -163,18 +163,19 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 		}
 	}
 
-	// a signal or a gate uses the second index of image[..][..] for its states;
-	// a plain sign has one state, and uses the index for the drive-on-left variant
+	// only a signal and a gate have more than one state
 	const uint8 states = signal  ||  private_way ? 8 : 1;
 	const std::vector<std::string> places = place_keys(private_way);
+	if(  states == 1  &&  *obj.get("image[n][1]")  ) {
+		dbg->fatal("roadsign_writer", "image[n][1]: drive-on-left images are image_left[<edge>][0] and frontimage_left[<edge>][0]");
+	}
 
+	static const char* const list_names[] = { "frontimage", "image_left", "frontimage_left" };
 	slist_tpl<std::string> keys;
 	slist_tpl<std::string> optional[roadsign_desc_t::LISTS];
-	parse_rows(keys, obj, places, "image", 0, states);
-	parse_rows(optional[roadsign_desc_t::LIST_FRONT], obj, places, "frontimage", 0, states);
-	if(  states == 1  ) {
-		parse_rows(optional[roadsign_desc_t::LIST_LEFT], obj, places, "image", 1, 2);
-		parse_rows(optional[roadsign_desc_t::LIST_LEFT_FRONT], obj, places, "frontimage", 1, 2);
+	parse_rows(keys, obj, places, "image", states);
+	for(  int list = roadsign_desc_t::LIST_FRONT;  list <= roadsign_desc_t::LIST_LEFT_FRONT;  list++  ) {
+		parse_rows(optional[list], obj, places, list_names[list], states);
 	}
 	const bool traffic_light = !signal  &&  !private_way  &&  parse_light_images(optional[roadsign_desc_t::LIST_LIGHT], obj, "lightimage");
 	if(  traffic_light  ) {
@@ -184,9 +185,12 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 		dbg->fatal("roadsign_writer", "image[%s][0] is missing!", places[0].c_str());
 	}
 
+	if(  !optional[roadsign_desc_t::LIST_LEFT_FRONT].empty()  &&  optional[roadsign_desc_t::LIST_LEFT].empty()  ) {
+		dbg->fatal("roadsign_writer", "frontimage_left needs image_left, as one set");
+	}
+
 	// any other length would silently shift the images instead of failing
 	// here; the light lists always have their full length
-	static const char* const list_names[] = { "frontimage", "image[..][1]", "frontimage[..][1]" };
 	for(  int list = roadsign_desc_t::LIST_FRONT;  list <= roadsign_desc_t::LIST_LEFT_FRONT;  list++  ) {
 		if(  !optional[list].empty()  &&  optional[list].get_count() != keys.get_count()  ) {
 			dbg->fatal("roadsign_writer", "%i %s images given, but the sign needs %i!", optional[list].get_count(), list_names[list], keys.get_count());

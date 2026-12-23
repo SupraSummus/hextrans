@@ -51,18 +51,9 @@ void signal_t::calc_image()
 	after_xoffset = 0;
 	after_yoffset = 0;
 	sint8 xoff = 0, yoff = 0;
-	const bool left_swap = welt->get_settings().is_signals_left()  &&  desc->get_offset_left();
-	// use the drive-on-left variant lists when the pak has them and signals
-	// stand on the left
-	const bool left_variant = welt->get_settings().is_signals_left()  &&  desc->has_left_images();
 
 	grund_t *gr = welt->lookup(get_pos());
 	if(gr) {
-
-		const slope_t::type full_hang = gr->get_weg_hang();
-		const sint8 hang_diff = slope_t::max_diff(full_hang);
-		const ribi_t::ribi hang_dir = ribi_t::backward( ribi_type(full_hang) );
-
 		set_flag(obj_t::dirty);
 
 		weg_t *sch = gr->get_weg(desc->get_wtyp()!=tram_wt ? desc->get_wtyp() : track_wt);
@@ -75,34 +66,7 @@ void signal_t::calc_image()
 				row += plain_states;
 			}
 
-			// vertical offset of the signal positions
-			if(full_hang==slope_t::flat  ||  slope_allows_flat_way_chord(full_hang, sch->get_ribi_unmasked())) {
-				yoff = sch->get_yoff();
-				after_yoffset = yoff;
-			}
-			else {
-				const ribi_t::ribi test_hang = left_swap ? ribi_t::backward(hang_dir) : hang_dir;
-				if(test_hang==ribi_t::southeast ||  test_hang==ribi_t::north) {
-					yoff = -TILE_HEIGHT_STEP*hang_diff;
-					after_yoffset = 0;
-				}
-				else {
-					yoff = 0;
-					after_yoffset = -TILE_HEIGHT_STEP*hang_diff;
-				}
-			}
-
-			// and now calculate the images:
-			// we need to hide the "second" image on tunnel entries
-			ribi_t::ribi temp_dir = dir;
-			if(  gr->get_typ()==grund_t::tunnelboden  &&  gr->ist_karten_boden()  &&
-				(grund_t::underground_mode==grund_t::ugm_none  ||  (grund_t::underground_mode==grund_t::ugm_level  &&  gr->get_hoehe()<grund_t::underground_level))   ) {
-				// entering tunnel here: hide the image further in, the direction the slope climbs, if not undergroud/sliced
-				temp_dir &= ~ribi_type( gr->get_grund_hang() );
-			}
-
-			// signs for left side need other offsets and other front/back order
-			calc_dir_images( temp_dir, row, left_swap, left_variant, image, xoff, yoff );
+			calc_dir_images( dir, row, image, xoff, yoff );
 		}
 	}
 	set_xoff( xoff );
