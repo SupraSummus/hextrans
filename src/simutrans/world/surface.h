@@ -514,14 +514,16 @@ public:
 	/**
 	 * Raise vertex (q,r,c) to height @p h and propagate the per-edge ≤ 1
 	 * constraint to the 3 adjacent hex vertices.
+	 * The vertices of @p fixed and those off the map keep their heights and stop the propagation.
 	 */
-	void raise_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 h);
+	void raise_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 h, const map_shape_t &fixed = map_shape_t::none());
 
 	/**
 	 * Lower vertex (q,r,c) to height @p h and propagate the per-edge ≤ 1
 	 * constraint to the 3 adjacent hex vertices.
+	 * The vertices of @p fixed and those off the map keep their heights and stop the propagation.
 	 */
-	void lower_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 h);
+	void lower_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 h, const map_shape_t &fixed = map_shape_t::none());
 
 	// mostly used by AI: Ask to flatten a tile
 	bool can_flatten_tile(player_t *player, koord k, sint8 hgt, bool keep_water=false, bool make_underwater_hill=false);

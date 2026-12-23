@@ -588,14 +588,9 @@ namespace {
 }
 
 
-// Iterative LIFO walk of the 3-neighbour hex vertex graph, replacing
-// the direct recursion the square `raise_grid_to` body was originally
-// ported from.  Bounds + slot dedup are applied at dequeue, so an
-// out-of-range `h` cannot leak into `grid_hgts` even if a caller
-// passes one (the recursion variant wrote `h` first and bailed
-// after).  Hex vertex adjacency (flat-top, canonical E/SE corners
-// only): (q,r,E) neighbours (q,r,SE) (q,r-1,SE) (q+1,r-1,SE).
-void surface_t::raise_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 h)
+// A walk of the vertex graph with a worklist instead of recursion.
+// A vertex is checked when it is taken from the list.
+void surface_t::raise_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 h, const map_shape_t &fixed)
 {
 	const sint8 h_min = get_min_allowed_height();
 	vector_tpl<vertex_height_t> worklist(16);
@@ -606,15 +601,11 @@ void surface_t::raise_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 
 		const hex_vertex_t cv = job.v; // already canonical
 		const sint8 hh = job.h;
 
-		// Out-of-range guard, before any slot mutation.
 		if (hh < h_min) continue;
-		// Canonical tiles span x ∈ [-1, W-1], y ∈ [-1, H].
-		if ((uint16)(cv.tile.x + 1) > (uint16)cached_grid_size.x ||
-		    (uint16)(cv.tile.y + 1) > (uint16)(cached_grid_size.y + 1)) {
-			continue;
-		}
+		if (!get_map_shape().contains_vertex(cv)) continue;
 		const uint32 slot = vertex_slot_index(cv, cached_grid_size.x);
 		if (grid_hgts[slot] >= hh) continue;
+		if (fixed.contains_vertex(cv)) continue;
 		// Map-gen / lake-creation natural writer — both channels move together.
 		grid_hgts[slot] = hh;
 		natural_grid_hgts[slot] = hh;
@@ -630,7 +621,7 @@ void surface_t::raise_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 
 }
 
 
-void surface_t::lower_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 h)
+void surface_t::lower_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 h, const map_shape_t &fixed)
 {
 	const sint8 h_max = get_max_allowed_height();
 	vector_tpl<vertex_height_t> worklist(16);
@@ -642,12 +633,10 @@ void surface_t::lower_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 
 		const sint8 hh = job.h;
 
 		if (hh > h_max) continue;
-		if ((uint16)(cv.tile.x + 1) > (uint16)cached_grid_size.x ||
-		    (uint16)(cv.tile.y + 1) > (uint16)(cached_grid_size.y + 1)) {
-			continue;
-		}
+		if (!get_map_shape().contains_vertex(cv)) continue;
 		const uint32 slot = vertex_slot_index(cv, cached_grid_size.x);
 		if (grid_hgts[slot] <= hh) continue;
+		if (fixed.contains_vertex(cv)) continue;
 		grid_hgts[slot] = hh;
 		natural_grid_hgts[slot] = hh;
 		if (hh >= h_max) continue;
