@@ -27,6 +27,8 @@ TOOL = {
     "TOOL_TRANSFORMER": GENERAL_TOOL | 8,
     "TOOL_SCHEDULE_ADD": GENERAL_TOOL | 12,
     "TOOL_SCHEDULE_INS": GENERAL_TOOL | 13,
+    "TOOL_BUILD_WAY": GENERAL_TOOL | 14,
+    "TOOL_BUILD_DEPOT": GENERAL_TOOL | 21,
     "TOOL_BUILD_LAND_CHAIN": GENERAL_TOOL | 23,
     "TOOL_CITY_CHAIN": GENERAL_TOOL | 24,
     "TOOL_HEADQUARTER": GENERAL_TOOL | 27,
@@ -34,7 +36,9 @@ TOOL = {
     "TOOL_PAUSE": SIMPLE_TOOL | 0,
     "TOOL_UNDO": SIMPLE_TOOL | 4,
     "TOOL_QUIT": SIMPLE_TOOL | 17,
+    "TOOL_CHANGE_CONVOI": SIMPLE_TOOL | 24,
     "TOOL_CHANGE_LINE": SIMPLE_TOOL | 25,
+    "TOOL_CHANGE_DEPOT": SIMPLE_TOOL | 26,
     "TOOL_RENAME": SIMPLE_TOOL | 31,
     "TOOL_LOAD_SCENARIO": SIMPLE_TOOL | 41,
     "TOOL_WORK_WORLD": SIMPLE_TOOL | 44,
@@ -127,3 +131,24 @@ class ToolTest(wire.ServerTestCase, unittest.TestCase):
             self.srv, "TOOL_CHANGE_LINE",
             default_param=b"c,0,1,0,0|1|" + stops),
             said="too many entries!")
+
+    def test_depot_leaves_convoy_on_the_road_alone(self):
+        """A depot takes apart only a convoy that is in it, but it can
+        copy one on the road, as the convoy window does."""
+        def run(tool, param, **fields):
+            wire.assert_survives_run(self.srv, *command(
+                self.srv, tool, default_param=param, **fields))
+
+        # tool_build_way_t: not the first click, start (5,5,0), not terraform only
+        run("TOOL_BUILD_WAY", b"asphalt_road", pos_x=5, pos_y=12,
+            custom_data=struct.pack("<BhhbB", 0, 5, 5, 0, 0))
+        run("TOOL_BUILD_DEPOT", b"CarDepot", pos_x=5, pos_y=5)
+        run("TOOL_CHANGE_DEPOT", b"a,5,5,0,0,Bus")
+        run("TOOL_CHANGE_CONVOI", b"g,1,0|1|5,12,0,0,0|5,7,0,0,0|")
+        run("TOOL_CHANGE_DEPOT", b"b,5,5,0,1,")
+        wire.assert_refuses(self.srv, *command(
+            self.srv, "TOOL_CHANGE_DEPOT", default_param=b"d,5,5,0,1,"),
+            said="convoi 1 is not in depot")
+        run("TOOL_CHANGE_DEPOT", b"c,5,5,0,1,")
+        run("TOOL_CHANGE_CONVOI", b"n,2")
+        self.assertNotIn("no convoy with id=2", self.srv.log())
