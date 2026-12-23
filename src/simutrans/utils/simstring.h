@@ -157,6 +157,11 @@ std::string trim (const std::string &str );
 char const* strstart(char const* str, char const* start);
 
 /**
+ * Returns whether str ends with end.
+ */
+bool strend(char const* str, char const* end);
+
+/**
  * Returns whether s is a null pointer or the empty string.
  */
 static inline bool strempty(char const* const s) { return !s || s[0] == '\0'; }

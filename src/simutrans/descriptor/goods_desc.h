@@ -60,6 +60,8 @@ class goods_desc_t : public obj_named_desc_t {
 	uint16 weight_per_unit;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_good; }
+
 	// the measure for that good (crates, people, bags ... )
 	const char *get_mass() const
 	{

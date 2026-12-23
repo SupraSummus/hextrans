@@ -70,6 +70,9 @@ obj_desc_t *factory_field_class_reader_t::read_node(FILE *fp, obj_node_info_t &n
 
 obj_desc_t *factory_field_group_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 {
+	// left over if the last group was in a broken file
+	incomplete_field_class_desc = NULL;
+
 	node_body_t p(fp, node.size, get_type_name());
 	if (!p) return NULL;
 
@@ -151,8 +154,11 @@ void factory_field_group_reader_t::register_obj(obj_desc_t *&data)
 		// we *must* transfer the obj_desc_t array and not just the desc object itself
 		// as xref reader has already logged the address of the array element for xref resolution
 		field_class_desc->children  = desc->children;
+		field_class_desc->nchildren = desc->nchildren;
+		field_class_desc->node_type = obj_ffldclass;
 		desc->children              = new obj_desc_t*[1];
 		desc->children[0]           = field_class_desc;
+		desc->nchildren             = 1;
 		incomplete_field_class_desc = NULL;
 	}
 }

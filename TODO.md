@@ -466,21 +466,15 @@ fit policies that compete for the same suppliers.
 
 ## Robustness: fuzzing, sanitizers and network hardening (outside the port) (#380)
 
-### Pak reader child-count expectations are implicit
+### fuzz_pak has no seed source
 
-`obj_desc_t::get_child` now `dbg->fatal`s on out-of-bounds child
-access, which catches the malformed-pak class in one place and
-makes the fuzzer's recovery seam surface each offending reader by
-name.  But the per-reader "I expect at least N children" contract
-still lives only inside each reader's `register_obj` / desc
-accessor code — there's no declarative way to read off how many
-children a `bridge` / `vehicle` / `building` node needs.
-`fuzz_pak` has no seed source and starts from its reproducers alone
-(`documentation/fuzz-corpora.md`).
+`fuzz_pak` starts from its reproducers alone
+(`documentation/fuzz-corpora.md`),
+so a campaign has to find the well-formed node of each reader by mutation,
+and whole versions of them stay unreached.
 Next move: a seed source that `tools/fuzz.sh` writes,
-one node per reader type, which pins each contract;
-opportunistic and low priority
-until the next pak-loader bug or a CI gate motivates it.
+one object per reader type with all the children
+its descriptor asks for through `get_child`.
 
 ### fuzz_pak CMake source-list inheritance fragility
 
@@ -603,50 +597,6 @@ and `baum_t::recalc_off` finds no ground at their position.
 `fuzz_command` found it; upstream has the same code.
 Fix: look `gr1` up again after `flatten_tile`,
 with a scenario test that sets the slope on water.
-
-### Descriptor-driven allocation OOM in pak readers
-
-Several readers turn a decoded count/length field into an
-allocation (`desc->alloc(decode_*(p))`, `new[count]`) without first
-checking the count against the bytes remaining — a hostile value
-drives a multi-GB `new[]`, and in headless builds the copy-site
-bounds check that would otherwise catch the short read is skipped,
-so the alloc is the only guard point.
-`image_reader` versions 0–2 are fixed and show the shape:
-cap `len * 2` against `node.size` before the alloc.
-Version 3 still calls `desc->alloc((node.size-10)/2)`
-before it reads the node's tenth byte,
-so a 9-byte node wraps the unsigned subtraction into a ~4 GiB request.
-Next move: reject `node.size < 10` before that alloc.
-No other reader allocates from a decoded count today.
-
-### fuzz_pak UBSAN-class reader findings
-
-The `pak` campaign finds inputs that trip UBSAN but not ASAN;
-none corrupt memory,
-but each aborts under `abort_on_error`,
-so the night fails on them as it reaches them.
-
-A name child of the wrong type is still read as a name:
-`obj_named_desc_t::get_name` downcasts `get_child<text_desc_t>(0)` unconditionally.
-The `TRACK_DESCRIPTORS` virtual dtor makes that downcast visible to UBSAN's
-`-fsanitize=vptr`, disabled in `fuzz_pak` to keep the teardown vtable
-scoped to destruction; re-enabling it is a ready detector.
-
-The rest are narrower per-reader decodes: invalid `waytype_t` enum
-loads in `crossing_reader` (value is sound, only used in a
-`PAKSET_INFO` print — validate against the known set on read);
-invalid `building_desc_t::flag_t` / `btype` / `old_btyp::typ` loads
-in `building_reader` (validate on decode); and a signed-int overflow
-in `building_reader`'s `2 + size.x*size.y*layouts` child-count test
-(widen the operands before multiplying;
-the night builds without the signed overflow check
-(`cmake/SimutransCompileOptions.cmake`),
-so its reproducer has to come from a project UBSAN build).
-Work them smallest-risk first,
-a minimized reproducer per fix (`documentation/fuzz-corpora.md`).
-The crash artifacts are not committed — rerun the campaign to
-resurface them.
 
 ### Network play: the whole suite, and actions in any order
 

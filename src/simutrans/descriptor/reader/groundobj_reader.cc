@@ -29,9 +29,7 @@ void groundobj_reader_t::register_obj(obj_desc_t *&data)
 		movingobj_t::register_desc(desc);
 	}
 
-	checksum_t *chk = new checksum_t();
-	desc->calc_checksum(chk);
-	pakset_info_t::append(desc->get_name(), get_type_name(), chk);
+	pakset_info_t::append(desc, get_type_name());
 }
 
 
@@ -55,7 +53,7 @@ obj_desc_t *groundobj_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 
 	if (version == 2) {
 		// cost as sint64
-		desc->allowed_climates    = (climate_bits)decode_uint16(p);
+		desc->allowed_climates    = (climate_bits)(decode_uint16(p) & ALL_CLIMATES);
 		desc->distribution_weight = decode_uint16(p);
 		desc->number_of_seasons   = decode_uint8(p);
 		desc->trees_on_top        = (bool)decode_uint8(p);
@@ -64,7 +62,7 @@ obj_desc_t *groundobj_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 		desc->price               = decode_sint64(p);
 	}
 	else if (version == 1) {
-		desc->allowed_climates    = (climate_bits)decode_uint16(p);
+		desc->allowed_climates    = (climate_bits)(decode_uint16(p) & ALL_CLIMATES);
 		desc->distribution_weight = decode_uint16(p);
 		desc->number_of_seasons   = decode_uint8(p);
 		desc->trees_on_top        = (bool)decode_uint8(p);

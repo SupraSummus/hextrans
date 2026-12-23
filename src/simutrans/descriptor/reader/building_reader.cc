@@ -7,6 +7,7 @@
 #include <string.h>
 #include "../../builder/hausbauer.h"
 #include "../../simdebug.h"
+#include "../../utils/simstring.h"
 #include "../building_desc.h"
 #include "../intro_dates.h"
 #include "../obj_node_info.h"
@@ -22,7 +23,7 @@ struct old_btyp
 	/**
 	 * From type "unknown" also come special buildings e.q. Townhall
 	 */
-	enum typ {
+	enum typ : uint16 {
 		wohnung,
 		gewerbe,
 		industrie,
@@ -104,40 +105,39 @@ void building_reader_t::register_obj(obj_desc_t *&data)
 
 	if(  desc->type == building_desc_t::others  &&  desc->enables == 0x80  ) {
 		// this stuff is just for compatibility
-		size_t checkpos = strlen(desc->get_name());
 		desc->enables = 0;
 		// before station buildings were identified by their name ...
-		if(  strcmp("BusStop",desc->get_name()+checkpos-7)==0  ) {
+		if(  strend(desc->get_name(), "BusStop")  ) {
 			desc->type = building_desc_t::generic_stop;
 			desc->extra_data = road_wt;
 			desc->enables = 1;
 		}
-		if(  strcmp("CarStop",desc->get_name()+checkpos-7)==0  ) {
+		if(  strend(desc->get_name(), "CarStop")  ) {
 			desc->type = building_desc_t::generic_stop;
 			desc->extra_data = road_wt;
 			desc->enables = 4;
 		}
-		else if(  strcmp("TrainStop",desc->get_name()+checkpos-9)==0  ) {
+		else if(  strend(desc->get_name(), "TrainStop")  ) {
 			desc->type = building_desc_t::generic_stop;
 			desc->extra_data = track_wt;
 			desc->enables = 1|4;
 		}
-		else if(  strcmp("ShipStop",desc->get_name()+checkpos-8)==0  ) {
+		else if(  strend(desc->get_name(), "ShipStop")  ) {
 			desc->type = building_desc_t::dock;
 			desc->extra_data = water_wt;
 			desc->enables = 1|4;
 		}
-		else if(  strcmp("ChannelStop",desc->get_name()+checkpos-11)==0  ) {
+		else if(  strend(desc->get_name(), "ChannelStop")  ) {
 			desc->type = building_desc_t::generic_stop;
 			desc->extra_data = water_wt;
 			desc->enables = 1|4;
 		}
-		else if(  strcmp("PostOffice",desc->get_name()+checkpos-10)==0  ) {
+		else if(  strend(desc->get_name(), "PostOffice")  ) {
 			desc->type = building_desc_t::generic_extension;
 			desc->extra_data = 0;
 			desc->enables = 2;
 		}
-		else if(  strcmp("StationBlg",desc->get_name()+checkpos-10)==0  ) {
+		else if(  strend(desc->get_name(), "StationBlg")  ) {
 			desc->type = building_desc_t::generic_extension;
 			desc->extra_data = 0;
 			desc->enables = 1|4;
@@ -145,8 +145,7 @@ void building_reader_t::register_obj(obj_desc_t *&data)
 	}
 	// now old style depots ...
 	else if(  desc->type==building_desc_t::others  ) {
-		size_t checkpos = strlen(desc->get_name());
-		if(  strcmp("AirDepot",desc->get_name()+checkpos-8)==0  ) {
+		if(  strend(desc->get_name(), "AirDepot")  ) {
 			desc->type = building_desc_t::depot;
 			desc->extra_data = (uint16)air_wt;
 		}
@@ -216,11 +215,9 @@ void building_reader_t::register_obj(obj_desc_t *&data)
 
 		// do not calculate checksum of factory, will be done in factory_reader_t
 		if(  desc->type != building_desc_t::factory  ) {
-			checksum_t *chk = new checksum_t();
 			PAKSET_INFO("obj=building","");
-			desc->calc_checksum(chk);
+			pakset_info_t::append(desc, get_type_name());
 			PAKSET_INFO("--","");
-			pakset_info_t::append(desc->get_name(), get_type_name(), chk);
 		}
 	}
 }
@@ -459,12 +456,17 @@ obj_desc_t *building_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 		dbg->fatal( "building_reader_t::read_node()", "Cannot handle too new node version %i", version );
 	}
 
-	if(  desc->size.x <= 0  ||  desc->size.y <= 0  ) {
-		dbg->fatal( "building_reader_t::read_node()", "Building with zero size (%i,%i)", desc->size.x, desc->size.y );
+	if(  desc->size.x <= 0  ||  desc->size.y <= 0  ||  desc->layouts == 0  ) {
+		dbg->fatal( "building_reader_t::read_node()", "Building with zero size (%i,%i) or layouts (%i)", desc->size.x, desc->size.y, desc->layouts );
 	}
 
+	// name, copyright and tiles; counted in 64 bits, as the file may claim any size
+	const sint64 min_children = 2 + (sint64)desc->size.x * desc->size.y * desc->layouts;
+	if(  node.nchildren < min_children  ) {
+		dbg->fatal( "building_reader_t::read_node()", "Building of size (%i,%i) with %i layouts has only %i child nodes", desc->size.x, desc->size.y, desc->layouts, node.nchildren );
+	}
 	// there are additional nodes for cursor/icon
-	if(  node.nchildren > 2+desc->size.x*desc->size.y*desc->layouts  ) {
+	if(  node.nchildren > min_children  ) {
 		desc->flags |= building_desc_t::FLAG_HAS_CURSOR;
 	}
 

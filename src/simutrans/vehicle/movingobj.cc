@@ -66,9 +66,7 @@ bool movingobj_t::successfully_loaded()
 bool movingobj_t::register_desc(groundobj_desc_t *desc)
 {
 	// remove duplicates
-	if (groundobj_desc_t *old = desc_table.remove( desc->get_name() )  ) {
-		delete old;
-	}
+	desc_table.remove( desc->get_name() );
 	desc_table.put(desc->get_name(), desc );
 	return true;
 }

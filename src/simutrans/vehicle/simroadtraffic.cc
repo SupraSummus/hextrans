@@ -220,9 +220,7 @@ stringhashtable_tpl<const citycar_desc_t *> private_car_t::table;
 
 bool private_car_t::register_desc(const citycar_desc_t *desc)
 {
-	if(const citycar_desc_t *old = table.remove(desc->get_name())  ) {
-		delete old;
-	}
+	table.remove(desc->get_name());
 	table.put(desc->get_name(), desc);
 	return true;
 }

@@ -65,7 +65,7 @@ so a new scene or command seeds the next run with no second step,
 and no copy can fall behind its source.
 `fuzz_pak` and `fuzz_savegame` have no seed source.
 `pak/` starts its campaign from the reproducers alone
-(`TODO.md`, "Pak reader child-count expectations are implicit");
+(`TODO.md`, "fuzz_pak has no seed source");
 `savegame/` from the saves below.
 
 ## What is committed

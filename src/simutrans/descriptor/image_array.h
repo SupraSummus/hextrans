@@ -23,11 +23,13 @@ class image_array_t : public obj_desc_t {
 	uint16  count;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_imagelist2d; }
+
 	image_array_t() : count(0) {}
 
 	uint16 get_count() const { return count; }
 
-	image_list_t const* get_list(uint16 i)            const { return i < count ? get_child<image_list_t>(i)               : 0; }
+	image_list_t const* get_list(uint16 i)            const { return i < count ? get_optional_child<image_list_t>(i)               : 0; }
 	image_t      const* get_image(uint16 i, uint16 j) const { return i < count ? get_child<image_list_t>(i)->get_image(j) : 0; }
 };
 

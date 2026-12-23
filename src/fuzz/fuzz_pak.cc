@@ -8,7 +8,10 @@
  *
  * Fuzz bytes go in via `fmemopen` and are handed to
  * `pakset_manager_t::load_pak_from_fp` — the same entry the in-game
- * loader uses per file after `dr_fopen`.  Readers self-register at
+ * loader uses per file after `dr_fopen`, and `resolve_xrefs` then runs
+ * on whatever loaded, as it does after the last file of a pakset, even
+ * if that file was broken.  The rest of `finish_loading` can run only
+ * once per process, so it stays out.  Readers self-register at
  * static init via `OBJ_READER_DEF`, so the type table is populated
  * before `LLVMFuzzerTestOneInput` runs.
  *
@@ -64,6 +67,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 
 	try {
 		pakset_manager_t::load_pak_from_fp(fp, "<fuzz>");
+		pakset_manager_t::resolve_xrefs();
 	}
 	catch (const fuzz_fatal &) {
 		// reader rejected the input via dbg->fatal; the throw unwound the

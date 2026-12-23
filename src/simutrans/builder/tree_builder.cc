@@ -306,10 +306,7 @@ bool tree_builder_t::successfully_loaded()
 bool tree_builder_t::register_desc(const tree_desc_t *desc)
 {
 	// avoid duplicates with same name
-	if(const tree_desc_t *old =  desc_table.remove(desc->get_name())  ) {
-		delete old;
-	}
-
+	desc_table.remove(desc->get_name());
 	desc_table.put(desc->get_name(), desc );
 	return true;
 }

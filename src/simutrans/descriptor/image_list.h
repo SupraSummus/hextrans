@@ -23,6 +23,8 @@ class image_list_t : public obj_desc_t {
 	uint16  count;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_imagelist; }
+
 	image_list_t() : count(0) {}
 
 	uint16 get_count() const { return count; }
@@ -30,7 +32,7 @@ public:
 	// returns true, if all images are undefined in this list
 	bool is_empty() const {
 		for (uint16 i = 0; i < count; i++) {
-			if (const image_t* image = get_child<image_t>(i)) {
+			if (const image_t* image = get_optional_child<image_t>(i)) {
 				if (image->get_id() != IMG_EMPTY) {
 					return false;
 				}
@@ -39,7 +41,7 @@ public:
 		return true;
 	}
 
-	image_t const* get_image(uint16 i) const { return i < count ? get_child<image_t>(i) : 0; }
+	image_t const* get_image(uint16 i) const { return i < count ? get_optional_child<image_t>(i) : 0; }
 
 	image_id get_image_id(uint16 i) const {
 		const image_t *image = get_image(i);

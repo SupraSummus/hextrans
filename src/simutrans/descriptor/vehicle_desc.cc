@@ -26,7 +26,7 @@ void vehicle_desc_t::calc_checksum(checksum_t *chk) const
 	}
 	if(running_cost) PAKSET_INFO("running_cost=","%d",running_cost);
 	if(len!=8) PAKSET_INFO("length=","%d",len);
-	if(const xref_desc_t *xref = get_child<xref_desc_t>(2)) PAKSET_INFO("freight=","%s",xref->get_name());
+	if(const xref_desc_t *xref = get_optional_child<xref_desc_t>(2)) PAKSET_INFO("freight=","%s",xref->get_name());
 	switch((int)engine_type) {
 		case electric:  PAKSET_INFO("waytype=","electric"); break;
 		case steam:     PAKSET_INFO("waytype=","steam"); break;
@@ -43,12 +43,12 @@ void vehicle_desc_t::calc_checksum(checksum_t *chk) const
 	}
 	// leader constraints
 	for(uint16 i=0; i<leader_count; i++) {
-		if(const xref_desc_t *xref = get_child<xref_desc_t>(6+i))
+		if(const xref_desc_t *xref = get_optional_child<xref_desc_t>(6+i))
 			PAKSET_INFO("constraint[prev]","[%d]=%s",i,xref->get_name());
 	}
 	// trailer constraints
 	for(uint16 i=0; i<trailer_count; i++) {
-		if(const xref_desc_t *xref = get_child<xref_desc_t>(6+i+leader_count))
+		if(const xref_desc_t *xref = get_optional_child<xref_desc_t>(6+i+leader_count))
 			PAKSET_INFO("constraint[next]","[%d]=%s",i,xref->get_name());
 	}
 	PAKSET_INFO("--","");
@@ -65,11 +65,11 @@ void vehicle_desc_t::calc_checksum(checksum_t *chk) const
 	chk->input(trailer_count);
 	chk->input(engine_type);
 	// freight
-	const xref_desc_t *xref = get_child<xref_desc_t>(2);
+	const xref_desc_t *xref = get_optional_child<xref_desc_t>(2);
 	chk->input(xref ? xref->get_name() : "NULL");
 	// vehicle constraints
 	for(uint16 i=0; i<leader_count+trailer_count; i++) {
-		const xref_desc_t *xref = get_child<xref_desc_t>(6+i);
+		const xref_desc_t *xref = get_optional_child<xref_desc_t>(6+i);
 		chk->input(xref ? xref->get_name() : "NULL");
 	}
 }

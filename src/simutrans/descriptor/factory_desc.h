@@ -37,6 +37,8 @@ private:
 	uint16 spawn_weight;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_ffldclass; }
+
 	skin_desc_t const* get_images() const { return get_child<skin_desc_t>(0); }
 	const char *get_name() const { return get_images()->get_name(); }
 	const char *get_copyright() const { return get_images()->get_copyright(); }
@@ -64,6 +66,8 @@ private:
 	weighted_vector_tpl<uint16> field_class_indices;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_ffield; }
+
 	// fills the array, is only called once during successfully_loaded() after resolve xrefs
 	void init_field_class_indices()
 	{
@@ -104,6 +108,8 @@ private:
 	koord xy_off;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_fsmoke; }
+
 	const char *get_name() const { return get_images()->get_name(); }
 	const char *get_copyright() const { return get_images()->get_copyright(); }
 	skin_desc_t const* get_images() const { return get_child<skin_desc_t>(0); }
@@ -131,6 +137,8 @@ private:
 	uint16  consumption;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_fsupplier; }
+
 	goods_desc_t const* get_input_type() const { return get_child<goods_desc_t>(0); }
 	uint16 get_capacity() const { return capacity; }
 	uint16 get_supplier_count() const { return supplier_count; }
@@ -158,6 +166,8 @@ private:
 	uint16 factor;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_fproduct; }
+
 	goods_desc_t const* get_output_type() const { return get_child<goods_desc_t>(0); }
 	uint16 get_capacity() const { return capacity; }
 	uint16 get_factor() const { return factor; }
@@ -183,7 +193,7 @@ class factory_desc_t : public obj_desc_t {
 	friend class factory_reader_t;
 
 public:
-	enum site_t {
+	enum site_t : uint16 {
 		Land,
 		Water,
 		City,
@@ -231,7 +241,7 @@ public:
 	const char *get_copyright() const { return get_building()->get_copyright(); }
 	building_desc_t  const* get_building()  const { return get_child<building_desc_t>(0); }
 
-	smoke_desc_t const* get_smoke() const { return get_child<smoke_desc_t>(1); }
+	smoke_desc_t const* get_smoke() const { return get_optional_child<smoke_desc_t>(1); }
 	/// Gives every layout of the building smoke, on one of its tiles.
 	void correct_smoke();
 	koord get_smoketile( uint8 layout ) const { return smoketile[ layout%lengthof(smoketile) ]; }

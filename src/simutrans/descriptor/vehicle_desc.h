@@ -46,6 +46,8 @@ class vehicle_desc_t : public obj_desc_transport_related_t {
 	friend class vehicle_builder_t;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_vehicle; }
+
 	/**
 	 * Engine type
 	 */
@@ -99,7 +101,7 @@ public:
 
 	goods_desc_t const* get_freight_type() const { return get_child<goods_desc_t>(2); }
 
-	skin_desc_t const* get_smoke() const { return get_child<skin_desc_t>(3); }
+	skin_desc_t const* get_smoke() const { return get_optional_child<skin_desc_t>(3); }
 
 	image_id get_base_image() const { return get_image_id(SPRITE_DIR_ICON, get_freight_type()); }
 
@@ -121,7 +123,7 @@ public:
 			sint8 goods_index=0; // freight images: if not found use first freight
 
 			for( sint8 i=0;  i<freight_image_type;  i++  ) {
-				if (ware == get_child<goods_desc_t>(6 + trailer_count + leader_count + i)) {
+				if (ware == get_optional_child<goods_desc_t>(6 + trailer_count + leader_count + i)) {
 					goods_index = i;
 					break;
 				}
@@ -135,11 +137,11 @@ public:
 
 		// only try 1d freight image list for old style vehicles
 		if(freight_image_type==0  &&  ware!=NULL) {
-			list = get_child<image_list_t>(5);
+			list = get_optional_child<image_list_t>(5);
 		}
 
 		if(!list) {
-			list = get_child<image_list_t>(4);
+			list = get_optional_child<image_list_t>(4);
 			if(!list) {
 				return IMG_EMPTY;
 			}
@@ -158,7 +160,7 @@ public:
 		if(  i >= leader_count  ) {
 			return 0;
 		}
-		return get_child<vehicle_desc_t>(6 + i);
+		return get_optional_child<vehicle_desc_t>(6 + i);
 	}
 
 	uint8 get_leader_count() const { return leader_count; }
@@ -173,7 +175,7 @@ public:
 		if(  i >= trailer_count  ) {
 			return 0;
 		}
-		return get_child<vehicle_desc_t>(6 + leader_count + i);
+		return get_optional_child<vehicle_desc_t>(6 + leader_count + i);
 	}
 
 	uint8 get_trailer_count() const { return trailer_count; }
@@ -187,7 +189,7 @@ public:
 			return true;
 		}
 		for( uint8 i=0;  i<trailer_count;  i++  ) {
-			vehicle_desc_t const* const veh = get_child<vehicle_desc_t>(6 + leader_count + i);
+			vehicle_desc_t const* const veh = get_optional_child<vehicle_desc_t>(6 + leader_count + i);
 			if(  veh==next_veh  ) {
 				return true;
 			}
@@ -209,7 +211,7 @@ public:
 			return true;
 		}
 		for( uint8 i=0;  i<leader_count;  i++  ) {
-			vehicle_desc_t const* const veh = get_child<vehicle_desc_t>(6 + i);
+			vehicle_desc_t const* const veh = get_optional_child<vehicle_desc_t>(6 + i);
 			if(  veh==prev_veh  ) {
 				return true;
 			}

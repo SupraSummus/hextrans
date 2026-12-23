@@ -20,9 +20,7 @@ void tree_reader_t::register_obj(obj_desc_t *&data)
 	tree_desc_t *desc = static_cast<tree_desc_t *>(data);
 
 	tree_builder_t::register_desc(desc);
-	checksum_t *chk = new checksum_t();
-	desc->calc_checksum(chk);
-	pakset_info_t::append(desc->get_name(), get_type_name(), chk);
+	pakset_info_t::append(desc, get_type_name());
 }
 
 
@@ -45,7 +43,7 @@ obj_desc_t * tree_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 
 	if(version==2) {
 		// Versioned node, version 2
-		desc->allowed_climates = (climate_bits)decode_uint16(p);
+		desc->allowed_climates = (climate_bits)(decode_uint16(p) & ALL_CLIMATES);
 		desc->distribution_weight = (uint8)decode_uint8(p);
 		desc->number_of_seasons = (uint8)decode_uint8(p);
 	}

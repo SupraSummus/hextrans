@@ -61,7 +61,7 @@ private:
 		}
 		const uint16 n = hex_images ? 2 + AXES*AXES*list + AXES*a0 + a1
 		                            : 2 + 2*list + (ribi_t::straight_axis(way0) != ribi_t::north);
-		image_list_t const* const imglist = get_child<image_list_t>(n);
+		image_list_t const* const imglist = get_optional_child<image_list_t>(n);
 		return imglist ? imglist->get_image(phase) : NULL;
 	}
 
