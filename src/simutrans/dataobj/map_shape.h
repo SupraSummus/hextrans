@@ -175,6 +175,28 @@ struct map_shape_t
 		return contains(owners[0].tile)  ||  contains(owners[1].tile)  ||  contains(owners[2].tile);
 	}
 
+	/**
+	 * Calls @p f(hex_vertex_t) once for each vertex of the map, by its
+	 * canonical name, in the slot rows r_begin <= r < r_end of
+	 * documentation/hex-vertex-storage.md, which run from -1 to get_size_r().
+	 */
+	template<class F> void for_each_vertex(sint32 r_begin, sint32 r_end, F f) const
+	{
+		for(  sint32 r = r_begin;  r < r_end;  r++  ) {
+			for(  sint32 q = -1;  q < get_size_q();  q++  ) {
+				for(  hex_corner_t::type c : { hex_corner_t::E, hex_corner_t::SE }  ) {
+					const hex_vertex_t v = { koord((sint16)q, (sint16)r), c };
+					if(  contains_vertex(v)  ) {
+						f(v);
+					}
+				}
+			}
+		}
+	}
+
+	/// for_each_vertex over the whole map.
+	template<class F> void for_each_vertex(F f) const { for_each_vertex(-1, get_size_r() + 1, f); }
+
 	sint64 get_tile_count() const
 	{
 		const sint64 t = get_cut_lo();
@@ -218,33 +240,12 @@ struct map_shape_t
 	}
 
 	/**
-	 * Whether generation fills the canonical vertex slots (E and SE) of
-	 * tile (@p q, @p r), one of the slot range [-1, W'-1] x [-1, H']
-	 * (documentation/hex-vertex-storage.md): the slot lies within one
-	 * vertex step of an on-map vertex, so the smoothing of the relief
-	 * reads what it did for the rhombus.  At d == 1 that is the whole
-	 * range; with d > 1 it skips the middle of the cut corners.
-	 */
-	bool slot_near_map(sint32 q, sint32 r) const
-	{
-		return slot_near_map_cached(q, r, get_cut_lo(), get_cut_hi());
-	}
-
-	/// slot_near_map() with the cut of surface_t::cached_cut_lo/hi.
-	static bool slot_near_map_cached(sint32 q, sint32 r, sint32 cut_lo, sint32 cut_hi)
-	{
-		return q + r >= cut_lo - 2  &&  q + r <= cut_hi + 1;
-	}
-
-	/**
-	 * Upper bounds of hex_vertex_pos() over the slots slot_near_map()
-	 * accepts, which size the noise cache of init_perlin_map: x is
-	 * 1.5 W' (the exact maximum is 1.5 (W' - 1) + 1) and y is
-	 * sqrt(3) (H' + (W' - t) / 2), the exact maximum.
+	 * The largest x and y of hex_vertex_pos() over the vertices of the
+	 * map, which size the noise cache of init_perlin_map.
 	 */
 	hex_pos_t get_vertex_pos_bound() const
 	{
-		return { 1.5 * get_size_q(), 1.7320508075688772 * (get_size_r() + 0.5 * (get_size_q() - get_cut_lo())) };
+		return { 1.5 * get_size_q() - 0.5, 1.7320508075688772 * (get_size_r() - 1 + 0.5 * (get_size_q() - get_cut_lo())) };
 	}
 
 	/**

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Saves a generated map, loads it back and checks the terrain is unchanged.
+"""Saves a generated map, loads it back and checks the terrain is unchanged,
+and that a full turn of the map changes no slot of the vertex grid.
 
 Drives the engine's -mapstats hook with -saveroundtrip (simmain.cc says what it compares).
 
@@ -22,6 +23,7 @@ SIZE = 64
 SEED = 1  # a 64x64 map with both sea and land
 
 SUMMARY = re.compile(r"roundtrip: (\d+) corners off their natural height, (\d+) fields, (\d+) mismatches")
+TURN = re.compile(r"roundtrip: (\d+) height slots changed by a full turn")
 WATER = re.compile(r"mapstats: climate water (\d+)")
 
 
@@ -75,6 +77,9 @@ class SaveRoundtrip(unittest.TestCase):
         self.assertGreater(fields, 0)
         self.assertEqual(mismatches, 0, "\n".join(
             line for line in out.splitlines() if line.startswith("roundtrip: mismatch")))
+        turn = TURN.search(out)
+        self.assertTrue(turn, "no full turn")
+        self.assertEqual(int(turn.group(1)), 0, "height slots changed by a full turn")
 
 
 if __name__ == "__main__":

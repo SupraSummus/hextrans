@@ -106,7 +106,6 @@ which return early on a cell without ground.
 `gameinfo_t` draws off-map cells of its minimap black.
 The climate generators write climates for off-map cells too;
 nothing reads them, so they stay.
-`perlin_hoehe_loop` skips the middle of the cut corners (step 4).
 
 Step 3 fixed the loops a populated world runs through
 in generation, a game year of AI play and teardown:
@@ -242,19 +241,15 @@ so a tie at .5 is exact:
 the rounding adds `1e-9` so that ties round up on every platform.
 
 **Generation.** `perlin_hoehe` already samples at `hex_vertex_pos`,
-so only its loop skips cells:
-`perlin_hoehe_loop`, `fill_south_phantom_heights`
-and the relief import fill the canonical vertex slots
-that `map_shape_t::slot_near_map` accepts,
-those within one vertex step of an on-map vertex,
-which is everything at D = 1 and leaves the middle of the cut corners at the
-water level.
-The smoothing in `cleanup_karte` only raises vertices,
-so the low off-map ones never touch the map.
-`init_perlin_map` sizes its cache from the physical bounding box of those slots,
-`map_shape_t::get_vertex_pos_bound()`:
-the old `(W'+2) × (H'+2)`-based size at D = 1,
-smaller in y by `t/2` tiles otherwise.
+so generation only has to leave out what is off the map.
+`map_shape_t::for_each_vertex` walks the vertices of the map,
+each once by its canonical name,
+for the noise, the relief import, the smoothing, enlarging and rotation.
+The slots of other vertices stay at the water level:
+`raise_vertex_to` and `lower_vertex_to` stop at the map's edge,
+so nothing off the map shapes the terrain on it.
+`init_perlin_map` sizes its cache from `map_shape_t::get_vertex_pos_bound()`,
+the largest coordinates of a vertex.
 Cities, factories, rivers and trees pick candidates through `koord_random`
 and edge margins, so they follow the predicate.
 New worlds default to 150×150×150 (67 051 tiles, about the old 256×256);
@@ -291,26 +286,19 @@ The cities, ground objects and moving objects of the new part
 (`stadt_t::random_place`, `find_free_discs`, the `distribute_*` loops)
 take the old shape instead of `old_x`/`old_y`.
 
-Vertex heights are kept for the vertices of the old hexagon,
-except the south-phantom row, which is generated and then anchored
-to the corner heights of the old tiles above it, as before.
-Slots that are no vertex of the old hexagon are generated from the noise,
-inside the old rectangle too:
-after a load the ghost slots next to the cut hold nothing,
-and the smoothing would raise the map by them.
-The smoothing visits the new slots and the old ones next to them,
-the last slot column and row of the old extents and the far cut,
-and leaves the old interior alone.
-A D = 1 world differs from the old enlargement only in the ghost slots
-of its outer ring, which no tile reads,
-and in the halt lists, which now cover the new tiles on all sides of an old
-stop and not only in +y.
+The vertices of the old hexagon keep their heights in the grid,
+the ones it shares with new tiles too.
+The added ones are generated from the noise.
+`cleanup_karte` then lets adjacent vertices differ by one level at most:
+it raises and lowers the added ones, and the old ones stay fixed.
+Two old vertices more than one level apart, at a cliff of the set-slope tool,
+stay so, and the new tile between them is as steep.
 
 An enlargement beaches the water tiles of the old map within 19 of its far
 sides, as upstream does, so its water tiles there can become land;
-heights and slopes of the old tiles stay.
-The smoothing can still raise the old vertices next to the new ones
-("Enlarging moves the old grid" in `TODO.md`).
+which raises their floor.
+Before new towns level their sites,
+no other height of the old map changes.
 
 D stays: `enlarge_map` calls `dbg->fatal` for another D or a smaller W or H.
 Growing D would move the old map by `(a, b)` with `a + b = ΔD`,
@@ -454,7 +442,7 @@ and small `contains` hunks inside upstream loops.
    Test: `tools/hex_heightfield_test` pins the offset frame
    (corner offsets in thirds and halves, ties rounded up);
    `tools/hex_map_shape_test` pins the image frame against enumeration,
-   the vertex slot band and the noise cache bound,
+   the walk over the vertices and the noise cache bound,
    and the density scale at D = 1 and for 150×150×150;
    `tools/heightfield_import_test.py` imports a relief at D = 1,
    into a 9×7×5 world (13×13 pixels, the six corner tiles must differ)

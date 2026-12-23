@@ -90,25 +90,12 @@ public:
 	 */
 	static sint32 perlin_hoehe(settings_t const *sets, koord tile, hex_corner_t::type c, map_shape_t const &shape);
 
-	/**
-	 * Write both canonical vertex heights (E, SE) of @p tile from
-	 * perlin noise, @p tile a tile of @p shape (see perlin_hoehe).
-	 */
-	void set_vertex_heights_from_perlin(koord tile, map_shape_t const &shape);
+	/// Sets the height of vertex @p v of @p shape from perlin noise (see perlin_hoehe).
+	void set_vertex_height_from_perlin(hex_vertex_t v, map_shape_t const &shape);
 
-	/// The same for the one canonical vertex (@p tile, @p c), which is E or SE.
-	void set_vertex_height_from_perlin(koord tile, hex_corner_t::type c, map_shape_t const &shape);
-
-	/**
-	 * Fills canonical vertex heights for the map interior, one
-	 * `world_xy_loop` y-strip at a time.  Paired with
-	 * `fill_south_phantom_heights()` to cover the south-edge row
-	 * that `GRIDS_FLAG` doesn't reach.
-	 */
+	/// Sets the heights of the vertices of the map from perlin noise,
+	/// one `world_xy_loop` y-strip at a time.
 	void perlin_hoehe_loop(sint16, sint16, sint16, sint16);
-
-	/// Fill the hex south-phantom row (canonical r = H) from perlin.
-	void fill_south_phantom_heights();
 
 	enum player_cost {
 		WORLD_CITIZENS = 0,      ///< total people
@@ -544,7 +531,7 @@ private:
 
 	enum {
 		SYNCX_FLAG = 1 << 0,
-		GRIDS_FLAG = 1 << 1
+		GRIDS_FLAG = 1 << 1 ///< loop over the slots of the vertex grid, each counted from 0 instead of -1
 	};
 
 	void world_xy_loop(xy_loop_func func, uint8 flags);

@@ -234,18 +234,6 @@ function enlarge_city_count()
 }
 
 
-// the E, SE, SW, W, NW, NE corner heights of a tile
-function enlarge_corner_heights(t)
-{
-	local s = t.get_slope()
-	local hs = []
-	for (local c = 0; c < 6; c++) {
-		hs.append(t.z + ((s >> (2*c)) & 3))
-	}
-	return hs
-}
-
-
 // koord::neighbours: SE, S, SW, NW, N, NE
 ENLARGE_DIRS_Q <- [1, 0, -1, -1, 0, 1]
 ENLARGE_DIRS_R <- [0, 1, 1, 0, -1, -1]
@@ -282,40 +270,13 @@ function enlarge_snapshot(w, h, d, ground_only)
 }
 
 
-// Every pair of neighbouring land tiles agrees on the heights of the two
-// corners they share: the terrain is one surface across the old and the
-// generated part.  Water tiles report the water surface, not the bottom.
-function ASSERT_ENLARGE_SURFACE_CONTINUOUS(w, h, d)
+// Every tile matches the vertex grid, so the terrain is one surface across
+// the old and the generated part, and the old tiles, which look as before,
+// have their old corners.
+function ASSERT_ENLARGE_TERRAIN_SOUND()
 {
 	local size = world.get_size()
-	for (local y = 0; y < size.y; y++) {
-		for (local x = 0; x < size.x; x++) {
-			if (!map_shape_contains(w, h, d, x, y)) {
-				continue
-			}
-			local a = square_x(x, y).get_ground_tile()
-			if (a.is_water()) {
-				continue
-			}
-			local ha = enlarge_corner_heights(a)
-			// the SE, S and SW neighbours: every pair once
-			foreach (dir in [0, 1, 2]) {
-				local nx = x + ENLARGE_DIRS_Q[dir]
-				local ny = y + ENLARGE_DIRS_R[dir]
-				if (!map_shape_contains(w, h, d, nx, ny)) {
-					continue
-				}
-				local b = square_x(nx, ny).get_ground_tile()
-				if (b.is_water()) {
-					continue
-				}
-				local hb = enlarge_corner_heights(b)
-				// corner dir of a is corner dir+4 of b, corner dir+1 is dir+3
-				ASSERT_EQUAL(ha[dir], hb[(dir + 4) % 6])
-				ASSERT_EQUAL(ha[(dir + 1) % 6], hb[(dir + 3) % 6])
-			}
-		}
-	}
+	ASSERT_EQUAL(aitest_terrain_faults(coord(0, 0), coord(size.x - 1, size.y - 1)), "")
 }
 
 
@@ -381,11 +342,11 @@ function enlarge_prepare(pl, w, h, d)
 // Grows the map to (w2, h2) and checks the new hexagon: the extents and
 // the sides, ground on every on-map cell and none off the map, the tile
 // count.  Returns the shift of the script's coordinates.
-function enlarge_and_check(w, h, d, w2, h2, cities)
+function enlarge_and_check(w, h, d, w2, h2, cities, mountains)
 {
 	local cities_before = enlarge_city_count()
 
-	local shift = debug.enlarge_map(w2, h2, cities, 160)
+	local shift = debug.enlarge_map(w2, h2, cities, mountains)
 	ASSERT_TRUE(shift != null)
 
 	ASSERT_EQUAL(settings.get_map_side_w(), w2)
@@ -434,11 +395,11 @@ function ASSERT_ENLARGE_KEPT(before, w2, h2, d, shift, ground_only, spared)
 }
 
 
-// Two enlargements of the current map: the first grows both sides, the
-// second only W.  The new part has mountains, but no cities.  The first
-// leaves dry land alone but for the vertices it shares with the new part;
-// the second finds water in the old part, and an enlargement beaches the
-// water tiles within 19 of the far sides, so it keeps the old ground only.
+// Enlargements of the current map: two with a sea, where the old and the
+// new floor are steep enough to need smoothing across the seam, then flat
+// land, and mountains beside that, which must not lift it.  No cities.
+// From the second on the old part has water, which an enlargement beaches
+// within 19 of the far sides, so there only the old ground is compared.
 function test_map_shape_enlarge()
 {
 	TURN_TO_WORLD_FRAME()
@@ -448,21 +409,26 @@ function test_map_shape_enlarge()
 	local d = settings.get_map_side_d()
 
 	enlarge_prepare(pl, w, h, d)
-	ASSERT_ENLARGE_SURFACE_CONTINUOUS(w, h, d)
+	ASSERT_ENLARGE_TERRAIN_SOUND()
 
-	local before = enlarge_snapshot(w, h, d, false)
-	local shift = enlarge_and_check(w, h, d, w + 4, h + 3, 0)
-	ASSERT_ENLARGE_KEPT(before, w + 4, h + 3, d, shift, false, null)
-	ASSERT_ENLARGE_SURFACE_CONTINUOUS(w + 4, h + 3, d)
-
-	before = enlarge_snapshot(w + 4, h + 3, d, true)
-	shift = enlarge_and_check(w + 4, h + 3, d, w + 7, h + 3, 0)
-	ASSERT_ENLARGE_KEPT(before, w + 7, h + 3, d, shift, true, null)
-	ASSERT_ENLARGE_SURFACE_CONTINUOUS(w + 7, h + 3, d)
+	local grown = [
+		{ w = w + 4,  h = h + 3,  mountains = 160, ground_only = false },
+		{ w = w + 7,  h = h + 3,  mountains = 160, ground_only = true },
+		{ w = w + 18, h = h + 6,  mountains = 0,   ground_only = true },
+		{ w = w + 22, h = h + 10, mountains = 160, ground_only = true }
+	]
+	foreach (to in grown) {
+		local before = enlarge_snapshot(w, h, d, to.ground_only)
+		local shift = enlarge_and_check(w, h, d, to.w, to.h, 0, to.mountains)
+		ASSERT_ENLARGE_KEPT(before, to.w, to.h, d, shift, to.ground_only, null)
+		ASSERT_ENLARGE_TERRAIN_SOUND()
+		w = to.w
+		h = to.h
+	}
 
 	// shrinking is refused, not done
-	ASSERT_EQUAL(debug.enlarge_map(w, h, 0, -1), null)
-	ASSERT_EQUAL(settings.get_map_side_w(), w + 7)
+	ASSERT_EQUAL(debug.enlarge_map(w - 1, h, 0, -1), null)
+	ASSERT_EQUAL(settings.get_map_side_w(), w)
 }
 
 
@@ -482,7 +448,7 @@ function test_map_shape_enlarge_cities()
 	}
 
 	local before = enlarge_snapshot(w, h, d, true)
-	local shift = enlarge_and_check(w, h, d, w + 6, h + 6, 3)
+	local shift = enlarge_and_check(w, h, d, w + 6, h + 6, 3, 160)
 
 	// The position of a city moves as it grows, and its houses cross the
 	// seam, so a new city is one whose area (and not its position) has a

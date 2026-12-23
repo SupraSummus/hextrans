@@ -108,26 +108,6 @@ listed in `sim-symbols.dat` and `files_large`.
 
 ## Terrain, water and ramps on the hex vertex grid (#378)
 
-### W×H×D hexagon world
-
-**Enlarging moves the old grid.**
-`cleanup_karte` smooths an enlargement by raising each new slot and the old
-slots next to it by one and lowering them again,
-and the raise spreads through the old vertices on the way.
-A probe in `enlarge_map` found that the second of two enlargements
-of a D = 1 map with mountains left 9 of 1626 corners of old tiles above the
-water (0 before the smoothing) different from the grid heights, the next 8 more;
-the pre-step-5 engine produces the same map,
-so this is the upstream behaviour, and not visible as a cliff between tiles yet.
-Next move: make the kept slots fixed.
-Force each kept slot on the seam to its tile's corner height
-with a `raise_vertex_to` / `lower_vertex_to` that stops at kept slots
-(the clamp of the old far-side corners in `enlarge_map`
-raises and lowers through them today),
-and smooth the new slots alone;
-then count the corners with the probe,
-or a `debug` hook that reads a vertex slot, in a test.
-
 ### `set_slope` leaves its neighbours behind
 
 `tool_setslope_t` writes the corners of its tile into the shared vertex grid
@@ -143,7 +123,7 @@ Giving the neighbours the slope the grid holds would end the faults,
 but also the walled cliffs the tool builds, as upstream
 (`test_back_wall_set_slope`),
 and the tool would refuse a tile beside a road or a house.
-So the maintainer picks the rule: neighbours that follow, or cliffs.
+Whether the neighbours follow or stay as cliffs is decision #525.
 Next move for cliffs: keep the neighbours' heights in the grid
 and let the set tile alone differ from it, as a foundation does.
 
@@ -155,20 +135,10 @@ so a corner lowered from 3 to a floor at 2 cannot be raised back.
 Next move: a rule that gives the same answer for a move and its reverse,
 such as both heights on the same side of the floor, the floor included.
 That one also lets the ground around a building rise
-until the building sits in a pit,
-so the maintainer picks the rule.
+until the building sits in a pit;
+which rule holds is decision #526.
 Test: lower the high corner of a house on a slope from a neighbour,
 then raise it back, in `tests/tests/test_terraform.nut`.
-
-### Vertex slots off the map after a rotation
-
-A step sets the height slots of vertices that no on-map tile has
-to groundwater, where generation left heights of its own,
-so a game saved after six steps differs from one saved before
-in those slots alone.
-Next move: fill them with groundwater after generation,
-and check in `tools/save_roundtrip_test.py`
-that six steps give the same save.
 
 ## Playability: what a player meets on the hex map, outside the geometry port (#449)
 

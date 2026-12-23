@@ -410,62 +410,40 @@ static void test_image_frame(const map_shape_t &s)
 }
 
 
-// slot_near_map() skips only canonical slots whose vertex is off the
-// map and has no on-map neighbour, everything at d == 1, and it keeps
-// every slot of an on-map vertex.
-static void test_slot_band(const map_shape_t &s)
+// for_each_vertex() visits every corner of every tile once, by its
+// canonical name, and nothing else; strips of rows add up to the whole.
+static void test_for_each_vertex(const map_shape_t &s)
 {
 	const sint32 Q = s.get_size_q(), R = s.get_size_r();
-	int skipped = 0;
-	for (sint32 r = -1; r <= R; r++) {
-		for (sint32 q = -1; q < Q; q++) {
-			CHECK(s.slot_near_map(q, r) == map_shape_t::slot_near_map_cached(q, r, s.get_cut_lo(), s.get_cut_hi()));
-			for (int c = 0; c < 2; c++) {
-				const hex_vertex_t v = { koord((sint16)q, (sint16)r), c ? hex_corner_t::SE : hex_corner_t::E };
-				if (s.slot_near_map(q, r)) {
-					continue;
-				}
-				skipped++;
-				CHECK(!s.contains_vertex(v));
-				hex_vertex_t nb[3];
-				vertex_neighbours(v, nb);
-				for (const hex_vertex_t &n : nb) {
-					CHECK(!s.contains_vertex(n));
-				}
-			}
-		}
-	}
+	std::vector<int> visits(vertex_slot_count((sint16)Q, (sint16)R));
+	const auto visit = [&](hex_vertex_t v) { visits[vertex_slot_index(v, (sint16)Q)]++; };
+	s.for_each_vertex(visit);
+	std::vector<int> expected(visits.size());
 	for (koord k : tiles_of(s)) {
 		for (int c = 0; c < hex_corner_t::count; c++) {
-			const hex_vertex_t cv = canonical_vertex({ k, (hex_corner_t::type)c });
-			CHECK(s.slot_near_map(cv.tile.x, cv.tile.y));
+			expected[vertex_slot_index(canonical_vertex({ k, (hex_corner_t::type)c }), (sint16)Q)] = 1;
 		}
 	}
-	CHECK((s.d == 1) == (skipped == 0));
+	CHECK(visits == expected);
+	std::fill(visits.begin(), visits.end(), 0);
+	s.for_each_vertex(-1, R / 2, visit);
+	s.for_each_vertex(R / 2, R + 1, visit);
+	CHECK(visits == expected);
 }
 
 
-// The noise cache bound of get_vertex_pos_bound(): above every slot
-// generation fills, exact in y, within one tile in x.
+// get_vertex_pos_bound() is the largest x and y of any vertex.
 static void test_noise_bound(const map_shape_t &s)
 {
-	const sint32 Q = s.get_size_q(), R = s.get_size_r();
 	const hex_pos_t bound = s.get_vertex_pos_bound();
 	double max_x = 0.0, max_y = 0.0;
-	for (sint32 r = -1; r <= R; r++) {
-		for (sint32 q = -1; q < Q; q++) {
-			if (!s.slot_near_map(q, r)) {
-				continue;
-			}
-			for (int c = 0; c < 2; c++) {
-				const hex_pos_t p = hex_vertex_pos({ koord((sint16)q, (sint16)r), c ? hex_corner_t::SE : hex_corner_t::E });
-				max_x = std::max(max_x, p.x);
-				max_y = std::max(max_y, p.y);
-			}
-		}
-	}
-	CHECK(max_x <= bound.x  &&  bound.x - max_x <= 1.0);
-	CHECK(max_y <= bound.y + 1e-9  &&  bound.y - max_y <= 1e-9);
+	s.for_each_vertex([&](hex_vertex_t v) {
+		const hex_pos_t p = hex_vertex_pos(v);
+		max_x = std::max(max_x, p.x);
+		max_y = std::max(max_y, p.y);
+	});
+	CHECK(std::fabs(max_x - bound.x) <= 1e-9);
+	CHECK(std::fabs(max_y - bound.y) <= 1e-9);
 }
 
 
@@ -614,7 +592,7 @@ int main()
 		test_vertex_slots(s);
 		test_rotate_one_step_forms(s);
 		test_image_frame(s);
-		test_slot_band(s);
+		test_for_each_vertex(s);
 		test_noise_bound(s);
 		test_hex_round(s);
 		test_centre(s);

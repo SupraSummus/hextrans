@@ -208,7 +208,7 @@ void karte_t::world_xy_loop(xy_loop_func function, uint8 flags)
 {
 	const bool use_grids = (flags & GRIDS_FLAG) == GRIDS_FLAG;
 	uint16 max_x = use_grids?(cached_grid_size.x+1):cached_grid_size.x;
-	uint16 max_y = use_grids?(cached_grid_size.y+1):cached_grid_size.y;
+	uint16 max_y = use_grids?(cached_grid_size.y+2):cached_grid_size.y;
 #ifdef MULTI_THREAD
 	set_random_mode( INTERACTIVE_RANDOM ); // do not allow simrand() here!
 
@@ -322,49 +322,17 @@ sint32 karte_t::perlin_hoehe(settings_t const* const sets, koord tile, hex_corne
 }
 
 
-void karte_t::set_vertex_heights_from_perlin(koord tile, map_shape_t const &shape)
+void karte_t::set_vertex_height_from_perlin(hex_vertex_t v, map_shape_t const &shape)
 {
-	set_vertex_height_from_perlin(tile, hex_corner_t::E,  shape);
-	set_vertex_height_from_perlin(tile, hex_corner_t::SE, shape);
+	set_grid_hgt_nocheck(v.tile, v.corner, (sint8) perlin_hoehe(&settings, v.tile, v.corner, shape));
 }
 
 
-void karte_t::set_vertex_height_from_perlin(koord tile, hex_corner_t::type c, map_shape_t const &shape)
+void karte_t::perlin_hoehe_loop( sint16, sint16, sint16 y_min, sint16 y_max )
 {
-	set_grid_hgt_nocheck(tile, c, (sint8) perlin_hoehe(&settings, tile, c, shape));
-}
-
-
-void karte_t::perlin_hoehe_loop( sint16 x_min, sint16 x_max, sint16 y_min, sint16 y_max )
-{
-	// HEX-PORT: two canonical vertex slots (E, SE) per tile;
-	// world_xy_loop with GRIDS_FLAG gives (x, y) ∈ [0, W+1) × [0, H+1),
-	// which we treat as canonical tiles (x-1, y-1) covering
-	// q ∈ [-1, W-1], r ∈ [-1, H-1].  The south-phantom r = H row
-	// is filled separately by fill_south_phantom_heights().
-	for(  int y = y_min;  y < y_max;  y++  ) {
-		for(  int x = x_min;  x < x_max;  x++  ) {
-			if(  !map_shape_t::slot_near_map_cached(x - 1, y - 1, cached_cut_lo, cached_cut_hi)  ) {
-				continue; // inside a cut corner of the W x H x D hexagon, nothing reads it
-			}
-			set_vertex_heights_from_perlin(koord(x - 1, y - 1), get_map_shape());
-		}
-	}
-}
-
-
-void karte_t::fill_south_phantom_heights()
-{
-	// HEX-PORT: SW corners of south-edge tiles canonicalise to
-	// (q-1, H), one row past the tile grid.  world_xy_loop with
-	// GRIDS_FLAG stops at r = H-1 and can't reach this row, so it
-	// gets a dedicated O(W) pass after perlin_hoehe_loop returns.
-	const sint16 H = cached_grid_size.y;
-	for (sint16 q = -1; q < cached_grid_size.x; q++) {
-		if(  map_shape_t::slot_near_map_cached(q, H, cached_cut_lo, cached_cut_hi)  ) {
-			set_vertex_heights_from_perlin(koord(q, H), get_map_shape());
-		}
-	}
+	get_map_shape().for_each_vertex( y_min - 1, y_max - 1, [&](hex_vertex_t v) {
+		set_vertex_height_from_perlin( v, get_map_shape() );
+	});
 }
 
 
@@ -405,46 +373,22 @@ void karte_t::cleanup_grounds_loop( sint16 x_min, sint16 x_max, sint16 y_min, si
 
 void karte_t::cleanup_karte( const map_shape_t &old_shape )
 {
-	// we need a copy to smooth the map to a realistic level
-	// HEX-PORT: grid_hgts is per-hex-vertex now.  Smooth over the
-	// canonical vertex graph, not the legacy square-grid adapter, so
-	// generated high-roughness terrain cannot leave >1 height deltas
-	// along hex edges.
-	const sint32 grid_size = vertex_slot_count(get_size().x, get_size().y);
-	sint8 *grid_hgts_cpy = new sint8[grid_size];
-	memcpy( grid_hgts_cpy, grid_hgts, grid_size );
-
-	// Smooth the slots of the new tiles and the last slot column and row
-	// of the old map next to them, which the new tiles share; with a cut
-	// also its far slots.  The old interior keeps its heights.  A new world
-	// has no old map and smooths everything.
-	const sint32 old_x = old_shape.get_size_q();
-	const sint32 old_y = old_shape.get_size_r();
-	auto for_each_cleanup_vertex = [&](auto const& fn) {
-		for(sint32 r=-1; r<=get_size().y; r++) {
-			const sint32 q_start = r >= old_y - 1 ? -1 : max( -1, min( old_x - 1, old_shape.get_cut_hi() - r ) );
-			for(sint32 q=q_start; q<get_size().x; q++) {
-				const koord tile((sint16)q, (sint16)r);
-				fn(tile, hex_corner_t::E);
-				fn(tile, hex_corner_t::SE);
-			}
+	// Generated terrain can leave more than one level between adjacent
+	// vertices.  The new ones are raised to fit each other and the old ones,
+	// which stay, then lowered to fit the old ones.  Not the other way round:
+	// lowering stops at a low vertex, whatever stands behind it.
+	hex_vertex_t nb[3];
+	get_map_shape().for_each_vertex([&](hex_vertex_t v) {
+		vertex_neighbours( v, nb );
+		for(  hex_vertex_t const& n : nb  ) {
+			raise_vertex_to( n.tile.x, n.tile.y, n.corner, lookup_hgt_nocheck( v.tile, v.corner ) - 1, old_shape );
 		}
-	};
-
-	// the trick for smoothing is to raise each vertex by one
-	for_each_cleanup_vertex([&](koord tile, hex_corner_t::type corner) {
-		const uint32 slot = vertex_slot_index({tile, corner}, get_size().x);
-		raise_vertex_to(tile.x, tile.y, corner, grid_hgts_cpy[slot] + 1);
 	});
-	delete [] grid_hgts_cpy;
-
-	// but to leave the map unchanged, we lower the height again.
-	// Mirror the decrement onto the natural channel — raise_vertex_to
-	// above wrote both, so the unwind has to too.
-	for_each_cleanup_vertex([&](koord tile, hex_corner_t::type corner) {
-		const uint32 slot = vertex_slot_index({tile, corner}, get_size().x);
-		grid_hgts[slot] --;
-		natural_grid_hgts[slot] --;
+	old_shape.for_each_vertex([&](hex_vertex_t v) {
+		vertex_neighbours( v, nb );
+		for(  hex_vertex_t const& n : nb  ) {
+			lower_vertex_to( n.tile.x, n.tile.y, n.corner, lookup_hgt_nocheck( v.tile, v.corner ) + 1, old_shape );
+		}
 	});
 
 	// the ground of the tiles beyond the old hexagon, row by row
@@ -1748,14 +1692,6 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 		// D would move every tile and needs a 60° rotation step, see documentation/map-shape.md; shrinking is no more supported than upstream
 		dbg->fatal( "karte_t::enlarge_map", "a map of %d x %d x %d can only grow to the same D: %d x %d x %d is not larger", old_shape.w, old_shape.h, old_shape.d, new_shape.w, new_shape.h, new_shape.d );
 	}
-	// Whether the slot of vertex (tile, c) of the new storage holds the height
-	// of a vertex of the old hexagon, as the copy below keeps it: the slots of
-	// the old storage but its south-phantom row, which is generated and anchored
-	// to the heights of the tiles above.  The slots of other vertices, which
-	// the old map has none of, hold nothing after a load: they are generated.
-	const auto keeps_slot = [&](koord tile, hex_corner_t::type c) {
-		return tile.x < old_size.x  &&  tile.y < old_size.y  &&  (old_shape.contains(tile)  ||  old_shape.contains_vertex({ tile, c }));
-	};
 
 	if(  cached_grid_size.y>0  &&  cached_grid_size.y!=new_size.y  ) {
 		// to keep the labels
@@ -1808,27 +1744,12 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 				// hexagon: its water height is the default
 			}
 		}
-		for (sint16 iy = 0; iy<=old_size.y; iy++) {
-			for (sint16 ix = 0; ix<=old_size.x; ix++) {
-				// HEX-PORT: 2 canonical slots per (ix, iy) grid
-				// pair (E + SE); copy both so a future SE-writing
-				// caller survives the reshape.  The extra
-				// south-edge row at canonical r=H is left at the
-				// memset groundwater default — old storage had
-				// nothing there.
-				uint32 nr  = (ix + iy*(uint32)(old_size.x+1)) * 2;
-				uint32 nnr = (ix + iy*(uint32)(new_size.x+1)) * 2;
-				const koord tile(ix - 1, iy - 1);
-				if(  keeps_slot(tile, hex_corner_t::E)  ) {
-					new_grid_hgts[nnr    ] = grid_hgts[nr    ];
-					new_natural_grid_hgts[nnr    ] = natural_grid_hgts[nr    ];
-				}
-				if(  keeps_slot(tile, hex_corner_t::SE)  ) {
-					new_grid_hgts[nnr + 1] = grid_hgts[nr + 1];
-					new_natural_grid_hgts[nnr + 1] = natural_grid_hgts[nr + 1];
-				}
-			}
-		}
+		old_shape.for_each_vertex([&](hex_vertex_t v) {
+			const uint32 nr  = vertex_slot_index( v, old_size.x );
+			const uint32 nnr = vertex_slot_index( v, new_size.x );
+			new_grid_hgts[nnr]         = grid_hgts[nr];
+			new_natural_grid_hgts[nnr] = natural_grid_hgts[nr];
+		});
 		max_display_progress = 16 + sets->get_city_count()*2 + cities.get_count()*4;
 	}
 	else {
@@ -1859,35 +1780,23 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 		if(  h_field == NULL  ) {
 			dbg->fatal( "karte_t::enlarge_map", "heightfield '%s' is set, but no height data was loaded", settings.heightfield.c_str() );
 		}
-		// HEX-PORT: same walk as perlin_hoehe_loop plus the south
-		// phantom row — both canonical slots of every tile in
-		// q in [-1, W'-1], r in [-1, H'] — with the imported relief
-		// sampled at each vertex instead of the noise.  The image
+		// HEX-PORT: the imported relief sampled at each vertex
+		// instead of the noise.  The image
 		// is get_image_cols() x get_image_rows() pixels, the frame
 		// of documentation/map-shape.md; load_heightfield derived
 		// the shape from its size.
 		const sint16 image_w = (sint16)new_shape.get_image_cols();
 		const sint16 image_h = (sint16)new_shape.get_image_rows();
-		for(  sint16 r = -1;  r <= new_size.y;  r++  ) {
-			for(  sint16 q = -1;  q < new_size.x;  q++  ) {
-				if(  !new_shape.slot_near_map(q, r)  ) {
-					continue;
-				}
-				const koord tile(q, r);
-				set_grid_hgt_nocheck(tile, hex_corner_t::E,  height_field_vertex_height(h_field, image_w, image_h, { tile, hex_corner_t::E },  new_shape.get_cut_lo()));
-				set_grid_hgt_nocheck(tile, hex_corner_t::SE, height_field_vertex_height(h_field, image_w, image_h, { tile, hex_corner_t::SE }, new_shape.get_cut_lo()));
-			}
-		}
+		new_shape.for_each_vertex([&](hex_vertex_t v) {
+			set_grid_hgt_nocheck(v.tile, v.corner, height_field_vertex_height(h_field, image_w, image_h, v, new_shape.get_cut_lo()));
+		});
 		ls.set_progress(2);
 	}
 	else {
 		if(  sets->get_rotation()==0  &&  sets->get_origin_x()==0  &&  sets->get_origin_y()==0) {
 			// otherwise negative offsets may occur, so we cache only non-rotated maps
-			// HEX-PORT: world-space hex vertex positions reach
-			// the physical bounding box of the slots generation
-			// fills, p.x up to 1.5*W' and p.y up to
-			// sqrt(3)*(H' + (W' - t)/2).  At max freq=32 the
-			// perlin integer index is half that, plus
+			// HEX-PORT: at max freq=32 the perlin integer index is
+			// half the position of a vertex, plus
 			// interpolated_noise reads +1 and smoothed_noise reads
 			// ±1.  Size the cache to those extents rather than
 			// the legacy (W+2)×(H+2) square-tile range.
@@ -1897,72 +1806,21 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 			init_perlin_map(cache_w, cache_h);
 		}
 		if (  old_size.x > 0  &&  old_size.y > 0  ) {
-			// HEX-PORT: generate the canonical slots that the copy loop
-			// above did not keep, those the new hexagon reads that are not
-			// vertices of the old one, and the south-phantom row.
+			// HEX-PORT: generate the vertices that are not the old hexagon's,
 			// sampled in the frame of the old hexagon until the origin
 			// below moves to the new one
-			for (sint16 r = -1; r <= new_size.y; r++) {
-				for (sint16 q = -1; q < new_size.x; q++) {
-					if (!new_shape.slot_near_map(q, r)) {
-						continue; // inside a cut corner, nothing reads it
-					}
-					const koord tile(q, r);
-					if (!keeps_slot(tile, hex_corner_t::E)) {
-						set_vertex_height_from_perlin(tile, hex_corner_t::E, old_shape);
-					}
-					if (!keeps_slot(tile, hex_corner_t::SE)) {
-						set_vertex_height_from_perlin(tile, hex_corner_t::SE, old_shape);
-					}
+			new_shape.for_each_vertex([&](hex_vertex_t v) {
+				if (!old_shape.contains_vertex(v)) {
+					set_vertex_height_from_perlin(v, old_shape);
 				}
-				ls.set_progress( ((r + 1) * 16) / (new_size.y + 2) );
-			}
+			});
+			ls.set_progress(16);
 		}
 		else {
 			world_xy_loop(&karte_t::perlin_hoehe_loop, GRIDS_FLAG);
-			fill_south_phantom_heights();
 			ls.set_progress(2);
 		}
 		exit_perlin_map();
-	}
-
-	/** @note Anchor the boundary between the old region and the freshly
-	 * generated new region: for each old tile that abuts the new region,
-	 * clamp every world vertex on its outward-facing corners to that
-	 * tile's actual corner height.  The raise+lower idiom forces the
-	 * value with full ±1 propagation into the new region's vertex graph.
-	 *
-	 * Skipped for water tiles because `get_hoehe(corner)` returns the
-	 * water surface, not the underwater terrain.
-	 */
-
-	if (!new_world) {
-		// raise+lower at the same h forces the vertex to exactly h
-		// with full ±1 propagation into the new region.  Adjacent old
-		// tiles share their boundary world vertices; clamping each
-		// tile's outward corners is redundant but idempotent.
-		auto clamp_corner = [&](grund_t *gr, sint16 q, sint16 r, hex_corner_t::type c) {
-			const sint8 h = gr->get_hoehe(c);
-			raise_vertex_to(q, r, c, h);
-			lower_vertex_to(q, r, c, h);
-		};
-		// The old tiles with a new neighbour are those along the far sides of
-		// the old hexagon: its last row and column and its far cut.  The
-		// corners next to neighbour d of a tile are d and d + 1, so the
-		// south side has SW, SE (and W), the east side NE, E, SE.
-		for (sint16 r = 0; r < old_size.y; r++) {
-			for (sint16 q = (sint16)old_shape.get_far_q_begin(r, 1); q < old_shape.get_q_end(r); q++) {
-				grund_t *gr = lookup_kartenboden_nocheck(q, r);
-				if (gr->is_water()) continue;
-				for (uint8 d = 0; d < lengthof(koord::neighbours); d++) {
-					const koord n = koord(q, r) + koord::neighbours[d];
-					if (new_shape.contains(n)  &&  !old_shape.contains(n)) {
-						clamp_corner(gr, q, r, (hex_corner_t::type)d);
-						clamp_corner(gr, q, r, (hex_corner_t::type)((d + 1) % hex_corner_t::count));
-					}
-				}
-			}
-		}
 	}
 
 	// smooth the new part, reassign slopes on new part
@@ -2465,20 +2323,12 @@ void karte_t::rotate_one_step()
 	sint8 *new_natural_hgts = new sint8[new_slots];
 	memset( new_hgts,         groundwater, new_slots );
 	memset( new_natural_hgts, groundwater, new_slots );
-	for(  sint16 r = -1;  r <= cached_grid_size.y;  r++  ) {
-		for(  sint16 q = -1;  q < cached_grid_size.x;  q++  ) {
-			for(  hex_corner_t::type c : { hex_corner_t::E, hex_corner_t::SE }  ) {
-				const hex_vertex_t v = { koord( q, r ), c };
-				if(  !from.contains_vertex( v )  ) {
-					continue;
-				}
-				const uint32 nr     = vertex_slot_index( v, cached_grid_size.x );
-				const uint32 new_nr = vertex_slot_index( canonical_vertex( from.rotate_vertex( v ) ), new_grid_size.x );
-				new_hgts[new_nr]         = grid_hgts[nr];
-				new_natural_hgts[new_nr] = natural_grid_hgts[nr];
-			}
-		}
-	}
+	from.for_each_vertex([&](hex_vertex_t v) {
+		const uint32 nr     = vertex_slot_index( v, cached_grid_size.x );
+		const uint32 new_nr = vertex_slot_index( canonical_vertex( from.rotate_vertex( v ) ), new_grid_size.x );
+		new_hgts[new_nr]         = grid_hgts[nr];
+		new_natural_hgts[new_nr] = natural_grid_hgts[nr];
+	});
 
 	grund_t::finish_rotate_one_step();
 
