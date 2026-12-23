@@ -393,10 +393,10 @@ void karte_t::cleanup_grounds_loop( sint16 x_min, sint16 x_max, sint16 y_min, si
 			else {
 				// create ground
 				pl->kartenboden_setzen( new boden_t(koord3d( k, height), slope ) );
-			}
-
-			if(  max_hgt_nocheck(k) > water_hgt  ) {
-				set_water_hgt_nocheck(k, groundwater-4);
+				// a shore keeps the water it is shown over
+				if(  min_hgt_nocheck(k) >= water_hgt  ) {
+					set_water_hgt_nocheck(k, groundwater-4);
+				}
 			}
 		}
 	}
