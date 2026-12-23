@@ -14,6 +14,8 @@
 class xref_desc_t : public obj_desc_t
 {
 	public:
+	static bool is_node_type(obj_type type) { return type == obj_xref; }
+
 		const char* get_name() const { return name; }
 
 		using obj_desc_t::operator new;

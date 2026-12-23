@@ -63,7 +63,7 @@ bool goods_manager_t::successfully_loaded()
 		}
 	}
 	// mapping of waren_t::catg to catg_index, map[catg] = catg_index
-	uint8 map[255] = {0};
+	uint8 map[256] = {0};
 
 	for(goods_desc_t* const i : goods) {
 		uint8 const catg = i->get_catg();
@@ -120,7 +120,6 @@ bool goods_manager_t::register_desc(goods_desc_t *desc)
 	// avoid duplicates with same name
 	if(  const goods_desc_t *old_desc = desc_table.remove(desc->get_name())  ) {
 		goods.remove( const_cast<goods_desc_t*>(old_desc) );
-		delete old_desc;
 	}
 	desc_table.put(desc->get_name(), desc);
 

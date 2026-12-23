@@ -122,14 +122,9 @@ endif ()
 target_link_options(fuzz_pak PRIVATE -fsanitize=fuzzer)
 target_compile_options(fuzz_pak PRIVATE -fsanitize=fuzzer-no-link)
 
-# The TRACK_DESCRIPTORS virtual dtor makes obj_desc_t polymorphic, which would
-# otherwise switch on UBSAN's -fsanitize=vptr for every get_child<T> downcast —
-# turning the descriptor teardown into an unrelated type-confusion checker and
-# changing what this harness reports.  Keep the vtable scoped to destruction:
-# disable vptr so the finding surface matches the non-polymorphic shipping
-# build.  (The get_child downcast assumption is tracked separately; ASAN still
-# catches any out-of-bounds manifestation.)
-target_compile_options(fuzz_pak PRIVATE -fno-sanitize=vptr)
+# TRACK_DESCRIPTORS makes obj_desc_t polymorphic, so UBSAN's vptr check
+# also sees every downcast of a descriptor, and with it a node type that
+# obj_desc_t::get_child lets through but should not.
 
 
 #

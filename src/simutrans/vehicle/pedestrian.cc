@@ -31,9 +31,7 @@ stringhashtable_tpl<const pedestrian_desc_t *> pedestrian_t::table;
 
 bool pedestrian_t::register_desc(const pedestrian_desc_t *desc)
 {
-	if(const pedestrian_desc_t* old = table.remove(desc->get_name())  ) {
-		delete old;
-	}
+	table.remove(desc->get_name());
 	table.put(desc->get_name(), desc);
 	return true;
 }

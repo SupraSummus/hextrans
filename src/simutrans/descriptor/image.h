@@ -35,6 +35,8 @@ private:
 	static freelist_tpl<image_t> ifl;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_image; }
+
 	static const uint32 rgbtab[SPECIAL];
 
 	scr_coord_val x = 0;  ///< x offset of data[] image
@@ -110,6 +112,8 @@ private:
 	static freelist_tpl<image_t> ifl;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_image; }
+
 	static const uint32 rgbtab[SPECIAL];
 
 	size_t len = 0;       ///< length of data[] in STORED_PIXVAL units

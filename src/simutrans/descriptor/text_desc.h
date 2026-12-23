@@ -12,6 +12,8 @@
 
 class text_desc_t : public obj_desc_t {
 public:
+	static bool is_node_type(obj_type type) { return type == obj_text; }
+
 		const char* get_text() const { return text; }
 
 		using obj_desc_t::operator new;

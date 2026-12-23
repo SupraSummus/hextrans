@@ -33,15 +33,6 @@ obj_desc_t *image_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 	node_body_t p(fp, node.size, get_type_name());
 	if (!p) return NULL;
 
-	if(  node.nchildren != 0  ) {
-		// an image node is a leaf: makeobj only ever counts children on the parent.
-		// A file that claims otherwise would hang children off an image node that
-		// pixel dedup may share between parents, and a delete through obj_desc_t*
-		// would not dispatch to image_t::operator delete in an untracked build.
-		dbg->warning( "image_reader_t::read_node()", "Ignoring image node that declares %i children", node.nchildren );
-		return NULL;
-	}
-
 	p.seek(6);
 	// always zero in old version, since length was always less than 65535
 	// because a node could not hold more data
@@ -110,6 +101,9 @@ obj_desc_t *image_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 #endif
 	}
 	else if(version==3) {
+		if(  node.size < 10  ) {
+			dbg->fatal("image_reader_t::read_node", "node body of %u bytes is shorter than its header", node.size);
+		}
 		desc->x = decode_sint16(p);
 		desc->y = decode_sint16(p);
 		desc->w = decode_sint16(p);

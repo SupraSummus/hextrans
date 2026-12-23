@@ -137,12 +137,12 @@ public:
 	image_id get_background(img_t img, uint8 season) const {
 		const image_t *image = NULL;
 		if(season && number_of_seasons == 1) {
-			if (const image_list_t* il = get_child<image_list_t>(3 + offset)) {
+			if (const image_list_t* il = get_optional_child<image_list_t>(3 + offset)) {
 				image = il->get_image(img);
 			}
 		}
 		if(image == NULL) {
-			if (const image_list_t* il = get_child<image_list_t>(0 + offset)) {
+			if (const image_list_t* il = get_optional_child<image_list_t>(0 + offset)) {
 				image = il->get_image(img);
 			}
 		}
@@ -152,12 +152,12 @@ public:
 	image_id get_foreground(img_t img, uint8 season) const {
 		const image_t *image = NULL;
 		if(season && number_of_seasons == 1) {
-			if (const image_list_t* il = get_child<image_list_t>(4 + offset)) {
+			if (const image_list_t* il = get_optional_child<image_list_t>(4 + offset)) {
 				image = il->get_image(img);
 			}
 		}
 		if(image == NULL) {
-			if (const image_list_t* il = get_child<image_list_t>(1 + offset)) {
+			if (const image_list_t* il = get_optional_child<image_list_t>(1 + offset)) {
 				image = il->get_image(img);
 			}
 		}

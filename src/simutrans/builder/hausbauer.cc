@@ -227,13 +227,11 @@ bool hausbauer_t::register_desc(building_desc_t *desc)
 		// do not overlay existing factories if the new one is not a factory
 		if (old_desc->is_factory()  &&  !desc->is_factory()) {
 			dbg->error( "hausbauer_t::register_desc()", "Object %s could not be registered since it would overlay an existing factory building!", desc->get_name() );
-			delete desc;
 			return false;
 		}
 		desc_table.remove(desc->get_name());
 		tool_t::general_tool.remove( old_desc->get_builder() );
 		delete old_desc->get_builder();
-		delete old_desc;
 	}
 
 	// probably needs a tool if it has a cursor

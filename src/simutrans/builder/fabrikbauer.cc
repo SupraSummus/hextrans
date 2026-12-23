@@ -260,9 +260,7 @@ void factory_builder_t::register_desc(factory_desc_t *desc)
 		desc->set_productivity( (p&0x7FFF)*k.x*k.y );
 DBG_DEBUG("factory_builder_t::register_desc()","Correction for old factory: Increase production from %i by %i",p&0x7FFF,k.x*k.y);
 	}
-	if(  const factory_desc_t *old_desc = desc_table.remove(desc->get_name())  ) {
-		delete old_desc;
-	}
+	desc_table.remove(desc->get_name());
 	desc_table.put(desc->get_name(), desc);
 }
 
@@ -284,9 +282,7 @@ bool factory_builder_t::successfully_loaded()
 				dbg->fatal( "factory_builder_t::successfully_loaded()", "Factory %s output %s cannot be its own input!", i.key, current->get_supplier(j)->get_input_type()->get_name() );
 			}
 		}
-		checksum_t *chk = new checksum_t();
-		current->calc_checksum(chk);
-		pakset_info_t::append(current->get_name(), "factory", chk);
+		pakset_info_t::append(current, "factory");
 	}
 	return true;
 }

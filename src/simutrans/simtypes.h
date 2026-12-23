@@ -95,7 +95,7 @@ enum sound_type_t {
 /**
  * Vordefinierte Wegtypen.
  */
-enum waytype_t {
+enum waytype_t : int {
 	invalid_wt       =  -1,
 	ignore_wt        =   0, // fixme: many places assume invalid_wt stands for building any_wt
 	road_wt          =   1,

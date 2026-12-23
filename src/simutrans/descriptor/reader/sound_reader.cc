@@ -4,6 +4,7 @@
  */
 
 #include <stdio.h>
+#include <string>
 
 #include "../sound_desc.h"
 #include "sound_reader.h"
@@ -18,7 +19,6 @@ void sound_reader_t::register_obj(obj_desc_t *&data)
 	sound_desc_t *desc = static_cast<sound_desc_t *>(data);
 	sound_desc_t::register_desc(desc);
 	PAKSET_INFO("sound_reader_t::read_node()","sound %s registered at %i",desc->get_name(),desc->sound_id);
-	delete desc;
 }
 
 
@@ -41,7 +41,8 @@ obj_desc_t * sound_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 		desc->nr = decode_uint16(p);
 		uint16 len = decode_uint16(p);
 		if(  len>0  ) {
-			desc->nr = desc->get_sound_id(p.read_bytes(len));
+			const std::string name(p.read_bytes(len), len);
+			desc->nr = desc->get_sound_id(name.c_str());
 		}
 	}
 	else {

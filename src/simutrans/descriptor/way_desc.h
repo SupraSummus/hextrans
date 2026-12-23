@@ -101,6 +101,8 @@ private:
 	}
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_way; }
+
 
 	/**
 	* @return waytype used in finance stats (needed to distinguish \

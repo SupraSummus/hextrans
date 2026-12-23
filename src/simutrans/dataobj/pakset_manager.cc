@@ -13,7 +13,6 @@
 #include "../descriptor/ground_desc.h"
 #include "../descriptor/reader/obj_reader.h"
 #include "../descriptor/reader/image_reader.h"
-#include "../descriptor/reader/factory_reader.h"
 #include "../descriptor/vehicle_desc.h"
 #include "../utils/simstring.h"
 #include "../utils/cbuffer.h"
@@ -88,13 +87,12 @@ void pakset_manager_t::free_all_descriptors()
 	tracked_descs.clear();
 
 	// Drop the per-load registries (borrowed pointers, no delete) and the
-	// image-dedup cache + factory carry-over before freeing the nodes, so
-	// nothing holds a soon-to-dangle pointer afterwards.
+	// image-dedup cache before freeing the nodes, so nothing holds a
+	// soon-to-dangle pointer afterwards.
 	loaded.clear();
 	unresolved.clear();
 	fatals.clear();
 	image_reader_t::clear_dedup_cache();
-	factory_field_group_reader_t::clear_incomplete();
 
 	for(obj_desc_t *node : nodes) {
 		delete node;
@@ -295,6 +293,7 @@ bool pakset_manager_t::finish_loading()
 {
 	// vehicle to follow to mark something cannot lead a convoi (prev[0]=any) or cannot end a convoi (next[0]=any)
 	vehicle_desc_t::any_vehicle = new vehicle_desc_t(ignore_wt, 1, vehicle_desc_t::unknown);
+	vehicle_desc_t::any_vehicle->node_type = obj_vehicle;
 
 	// first we add the any_vehicle to xrefs
 	obj_for_xref( obj_vehicle, "any", vehicle_desc_t::any_vehicle );
@@ -415,10 +414,36 @@ static bool read_node_info(obj_node_info_t& node, FILE* const f, uint32 const ve
 }
 
 
+/// Deepest nesting of nodes; makeobj goes from the root through factory,
+/// building, tile and two image lists down to the image.
+static const int MAX_NODE_DEPTH = 16;
+
+/// @returns what is wrong with a node at this place of a pak, or NULL
+static const char *get_node_fault(const obj_node_info_t &node, int node_depth)
+{
+	// resolve_xrefs writes to the parent of an xref, so it needs one
+	if (node_depth == 0  &&  node.type != obj_root) {
+		return "is outside the root";
+	}
+	if (node_depth > MAX_NODE_DEPTH) {
+		return "is nested too deep";
+	}
+	// an xref is deleted once resolved, and equal images share one image_t
+	if (node.nchildren != 0  &&  (node.type == obj_xref  ||  node.type == obj_image)) {
+		return "has children";
+	}
+	return NULL;
+}
+
+
 bool pakset_manager_t::read_nodes(FILE *fp, obj_desc_t *&data, int node_depth, uint32 version)
 {
 	obj_node_info_t node;
 	if (!read_node_info(node, fp, version)) {
+		return false;
+	}
+	if (const char *const fault = get_node_fault(node, node_depth)) {
+		dbg->error("pakset_manager_t::read_nodes", "%.4s-node in pak '%s' %s", reinterpret_cast<const char *>(&node.type), get_loading_pak_name(), fault);
 		return false;
 	}
 
@@ -432,35 +457,14 @@ bool pakset_manager_t::read_nodes(FILE *fp, obj_desc_t *&data, int node_depth, u
 			return false;
 		}
 
-		// Note: a TRACK_DESCRIPTORS build already recorded this node in
-		// obj_desc_t::operator new, so no bookkeeping is needed here.
+		data->node_type = static_cast<obj_type>(node.type);
 
-		if (node.nchildren != 0  &&  data->children != NULL) {
-			// A pixel-deduped image hands back a shared desc that already owns
-			// a children array whose elements are registered for xref
-			// resolution; don't overwrite it.  Consume this occurrence's child
-			// subtrees to keep the cursor aligned.  Malformed input only —
-			// valid images carry no children.
-			for (int i = 0; i < node.nchildren; i++) {
-				if (!skip_nodes(fp, version)) {
-					return false;
-				}
-			}
-		}
-		else if (node.nchildren != 0) {
-			data->children = new obj_desc_t *[node.nchildren];
+		if (node.nchildren != 0) {
+			data->children = new obj_desc_t *[node.nchildren]();
 			data->nchildren = node.nchildren;
 
 			for (int i = 0; i < node.nchildren; i++) {
 				if (!read_nodes(fp, data->children[i], node_depth + 1, version)) {
-					// Note: cannot delete siblings of data->children[i], since equal images point to the same desc
-					// Same for `data` when it is an image: image_reader
-					// dedups identical pixels into a shared desc, so deleting
-					// here can double-free one an ancestor node also holds.
-					// Images aren't freed on the success path, so leak it.
-					if (node.type != obj_image) {
-						delete data; // data->children is delete[]'d by the destructor
-					}
 					data = NULL;
 					return false;
 				}
@@ -476,40 +480,23 @@ bool pakset_manager_t::read_nodes(FILE *fp, obj_desc_t *&data, int node_depth, u
 	else {
 		// no reader found ...
 		dbg->warning("pakset_manager_t::read_nodes", "Skipping unknown %.4s-node\n", reinterpret_cast<const char *>(&node.type));
-		if (fseek(fp, node.size, SEEK_CUR) != 0) {
-			return false;
-		}
-
-		for(int i = 0; i < node.nchildren; i++) {
-			if (!skip_nodes(fp,version)) {
-				return false;
-			}
-		}
-
 		data = NULL;
+		return fseek(fp, node.size, SEEK_CUR) == 0  &&  skip_nodes(fp, node.nchildren, version);
 	}
 
 	return true;
 }
 
 
-bool pakset_manager_t::skip_nodes(FILE *fp,uint32 version)
+bool pakset_manager_t::skip_nodes(FILE *fp, uint64 count, uint32 version)
 {
-	obj_node_info_t node;
-	if (!read_node_info(node, fp, version)) {
-		return false;
-	}
-
-	if (fseek(fp, node.size, SEEK_CUR) != 0) {
-		return false;
-	}
-
-	for(int i = 0; i < node.nchildren; i++) {
-		if (!skip_nodes(fp,version)) {
+	for(  ;  count > 0;  count--) {
+		obj_node_info_t node;
+		if (!read_node_info(node, fp, version)  ||  fseek(fp, node.size, SEEK_CUR) != 0) {
 			return false;
 		}
+		count += node.nchildren;
 	}
-
 	return true;
 }
 

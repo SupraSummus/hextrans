@@ -118,9 +118,7 @@ bool groundobj_t::register_desc(groundobj_desc_t *desc)
 {
 	assert(desc->get_speed()==0);
 	// remove duplicates
-	if(groundobj_desc_t *old = desc_table.remove( desc->get_name() )  ) {
-		delete old;
-	}
+	desc_table.remove( desc->get_name() );
 	desc_table.put(desc->get_name(), desc );
 	return true;
 }

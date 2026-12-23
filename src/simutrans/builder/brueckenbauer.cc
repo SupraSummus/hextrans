@@ -71,7 +71,6 @@ void bridge_builder_t::register_desc(bridge_desc_t *desc)
 	if(  const bridge_desc_t *old_desc = desc_table.remove(desc->get_name())  ) {
 		tool_t::general_tool.remove( old_desc->get_builder() );
 		delete old_desc->get_builder();
-		delete old_desc;
 	}
 
 	// add the tool

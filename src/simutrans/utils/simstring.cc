@@ -417,6 +417,14 @@ char const* strstart(char const* str, char const* start)
 }
 
 
+bool strend(char const* const str, char const* const end)
+{
+	const size_t str_len = strlen(str);
+	const size_t end_len = strlen(end);
+	return str_len >= end_len  &&  strcmp(str + str_len - end_len, end) == 0;
+}
+
+
 
 /**
  * Returns the file name without extension (optional) of a qualified filename

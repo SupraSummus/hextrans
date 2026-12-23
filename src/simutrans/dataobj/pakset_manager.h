@@ -54,7 +54,8 @@ class pakset_manager_t
 	/// @param register_nodes Nesting level for desc-nodes, should normally be 0
 	/// @param version File format version
 	static bool read_nodes(FILE *fp, obj_desc_t *&data, int register_nodes, uint32 version);
-	static bool skip_nodes(FILE *fp, uint32 version);
+	/// Skips the next @p count nodes with all their children
+	static bool skip_nodes(FILE *fp, uint64 count, uint32 version);
 
 	static std::string doublettes;
 	static std::string overlaid_warning;
@@ -79,6 +80,10 @@ public:
 	/// Reads a single pak from an already-open FILE*.  The fp is consumed but
 	/// not closed; @p display_name is used only for diagnostics.
 	static bool load_pak_from_fp(FILE *fp, const char *display_name);
+
+	/// Points the children read as xrefs to the objects of that name, once
+	/// the last pak is read.
+	static void resolve_xrefs();
 
 #ifdef TRACK_DESCRIPTORS
 	/// Delete every descriptor recorded since the last call and drop the
@@ -129,8 +134,6 @@ private:
 	static bool had_overlaid() { return !doublettes.empty(); }
 	static void clear_overlaid() { doublettes.clear(); }
 	static std::string get_overlaid() { return doublettes; }
-
-	static void resolve_xrefs();
 };
 
 

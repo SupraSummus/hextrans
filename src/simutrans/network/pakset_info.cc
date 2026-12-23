@@ -13,26 +13,27 @@
 stringhashtable_tpl<checksum_t*> pakset_info_t::info;
 checksum_t pakset_info_t::general;
 
-void pakset_info_t::append(const char* name, const char* type, checksum_t *chk)
+void pakset_info_t::append(const char* name, const char* type, checksum_t &chk)
 {
-	chk->finish();
+	chk.finish();
 
 	static cbuffer_t buf;
 	buf.clear();
 	buf.printf("%s:%s", type, name);
 
-	checksum_t *old = info.set( strdup( (const char*)buf), chk );
-
-	if (old) {
-		if (*chk == *old) {
+	if (checksum_t *const old = info.get(buf)) {
+		if (chk == *old) {
 			dbg->warning("pakset_info_t::append", "Object %s::%s is overlaid by identical object, using data of new object", type, name);
 		}
 		else {
 			dbg->warning("pakset_info_t::append", "Object %s::%s is overlaid by different object, using data of new object", type, name);
 			pakset_manager_t::doubled(type, name);
 		}
+		*old = chk;
 	}
-	delete old;
+	else {
+		info.put(strdup(buf), new checksum_t(chk));
+	}
 }
 
 

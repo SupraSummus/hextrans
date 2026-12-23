@@ -38,7 +38,7 @@ uint8 building_tile_desc_t::get_drawn_height() const
 	const sint16 level_h = max((sint16)1, (sint16)tile_raster_scale_y(TILE_HEIGHT_STEP, cell));
 
 	for(  uint8 season = 0;  season < seasons;  season++  ) {
-		image_array_t const* const imglist = get_child<image_array_t>(0 + 2 * season);
+		image_array_t const* const imglist = get_optional_child<image_array_t>(0 + 2 * season);
 		if(  imglist == NULL  ) {
 			continue;
 		}

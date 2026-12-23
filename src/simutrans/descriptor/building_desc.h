@@ -40,6 +40,8 @@ class building_tile_desc_t : public obj_desc_t {
 	uint8  free_corners;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_tile; }
+
 	void set_desc(const building_desc_t *building_desc) { building = building_desc; }
 
 	const building_desc_t *get_desc() const { return building; }
@@ -145,10 +147,12 @@ class building_desc_t : public obj_desc_timelined_t {
 	friend class building_reader_t;
 
 public:
+	static bool is_node_type(obj_type type) { return type == obj_building; }
+
 		/**
 		 * Building types
 		 */
-		enum btype
+		enum btype : uint8
 		{
 			unknown           =  0,
 			attraction_city   =  1,
@@ -171,7 +175,7 @@ public:
 		};
 
 
-		enum flag_t {
+		enum flag_t : uint8 {
 			FLAG_NULL        = 0,
 			FLAG_NO_INFO     = 1 << 0, ///< do not show info window
 			FLAG_NO_PIT      = 1 << 1, ///< do not show construction pit
@@ -281,7 +285,7 @@ public:
 		return (layout & 1) ? size.y : size.x;
 	}
 
-	sint16 get_area() const { return size.x * size.y; }
+	sint32 get_area() const { return size.x * size.y; }
 
 	/// The side @p layout faces (ribi_t::layout_to_ribi), or the axis a
 	/// through stop or depot lies on.  A layout the building lacks faces
@@ -518,7 +522,7 @@ public:
 	* Skin: cursor (index 0) and icon (index 1)
 	*/
 	const skin_desc_t * get_cursor() const {
-		return flags & FLAG_HAS_CURSOR ? get_child<skin_desc_t>(2 + size.x * size.y * layouts) : 0;
+		return flags & FLAG_HAS_CURSOR ? get_optional_child<skin_desc_t>(2 + size.x * size.y * layouts) : 0;
 	}
 
 	// the right house for this area?

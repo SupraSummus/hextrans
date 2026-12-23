@@ -138,12 +138,12 @@ void factory_desc_t::calc_checksum(checksum_t *chk) const
 	chk->input(pax_demand);
 	chk->input(mail_demand);
 
-	for (uint8 i=0; i<supplier_count; i++) {
+	for (uint16 i=0; i<supplier_count; i++) {
 		const factory_supplier_desc_t *supp = get_supplier(i);
 		supp->calc_checksum(chk);
 	}
 
-	for (uint8 i=0; i<product_count; i++) {
+	for (uint16 i=0; i<product_count; i++) {
 		const factory_product_desc_t *prod = get_product(i);
 		prod->calc_checksum(chk);
 	}
@@ -196,14 +196,14 @@ void factory_desc_t::calc_checksum(checksum_t *chk) const
 			}
 		}
 	}
-	for (uint8 i = 0; i < supplier_count; i++) {
+	for (uint16 i = 0; i < supplier_count; i++) {
 		const factory_supplier_desc_t* supp = get_supplier(i);
 		PAKSET_INFO("inputgood", "[%d]=%s", i, supp->get_input_type()->get_name());
 		PAKSET_INFO("inputsupplier", "[%d]=%d", i, supp->get_supplier_count());
 		PAKSET_INFO("inputcapacity", "[%d]=%d", i, supp->get_capacity());
 		PAKSET_INFO("inputfactor", "[%d]=%d", i, supp->get_consumption());
 	}
-	for (uint8 i = 0; i < product_count; i++) {
+	for (uint16 i = 0; i < product_count; i++) {
 		const factory_product_desc_t* prod = get_product(i);
 		PAKSET_INFO("outputgood", "[%d]=%s", i, prod->get_output_type()->get_name());
 		PAKSET_INFO("outputcapacity", "[%d]=%d", i, prod->get_capacity());

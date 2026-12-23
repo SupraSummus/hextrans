@@ -157,7 +157,6 @@ bool way_builder_t::register_desc(way_desc_t *desc)
 	if(  const way_desc_t *old_desc = desc_table.remove(desc->get_name())  ) {
 		tool_t::general_tool.remove( old_desc->get_builder() );
 		delete old_desc->get_builder();
-		delete old_desc;
 	}
 
 	if(  desc->get_cursor()->get_image_id(1)!=IMG_EMPTY  ) {

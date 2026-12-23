@@ -22,6 +22,12 @@
  */
 class skin_desc_t : public obj_named_desc_t {
 public:
+	static bool is_node_type(obj_type type)
+	{
+		return type == obj_menu  ||  type == obj_cursor  ||  type == obj_symbol
+			||  type == obj_field  ||  type == obj_smoke  ||  type == obj_miscimages;
+	}
+
 	image_t const* get_image(uint16 i) const { return get_child<image_list_t>(2)->get_image(i); }
 
 	uint16 get_count() const { return get_child<image_list_t>(2)->get_count(); }

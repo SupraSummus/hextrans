@@ -22,9 +22,7 @@ void goods_reader_t::register_obj(obj_desc_t *&data)
 
 	pakset_manager_t::obj_for_xref(get_type(), desc->get_name(), data);
 
-	checksum_t *chk = new checksum_t();
-	desc->calc_checksum(chk);
-	pakset_info_t::append(desc->get_name(), get_type_name(), chk);
+	pakset_info_t::append(desc, get_type_name());
 }
 
 
