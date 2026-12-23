@@ -80,17 +80,12 @@ A way-object node older than version 3,
 such as the catenary of the CI pak64,
 still loads and draws its square images in the hex slots.
 
-### Compass images
+### Compass in the paksets
 
-The rotate tool takes single 60° steps, offline,
-and the compass skins hold an image per step (`simskin.h`).
-pak64 and the `themes.src/pak64german` theme still carry four square images,
-so their compass points wrong at every rotation but 0;
-hextrans-pak128 has none.
-Next move: give the theme six images each in `compass-iso.png` and `compass-map.png`
-(twelve for the map, flat and isometric),
-the needle on the edge that was N at rotation 0,
-listed in `sim-symbols.dat` and `files_large`.
+Only the `pak64german` theme has a compass image per rotation (`simskin.h`).
+hextrans-pak128 ships no compass, so with any other theme it shows none.
+Next move: pack `CompassIso` and `CompassMap` there
+from the PNGs in `themes.src/pak64german/files`.
 
 ## Playability: what a player meets on the hex map, outside the geometry port (#449)
 

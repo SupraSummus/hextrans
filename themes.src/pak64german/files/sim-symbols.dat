@@ -128,6 +128,8 @@ Image[0]=> compass-iso.0.0
 Image[1]=> compass-iso.0.1
 Image[2]=> compass-iso.0.2
 Image[3]=> compass-iso.0.3
+Image[4]=> compass-iso.0.4
+Image[5]=> compass-iso.0.5
 --------------------
 Obj=symbol
 name=CompassMap
@@ -136,14 +138,14 @@ Image[0]=> compass-map.0.0
 Image[1]=> compass-map.0.1
 Image[2]=> compass-map.0.2
 Image[3]=> compass-map.0.3
-Image[4]=> -
-#compass-map.0.4
-Image[5]=> -
-#compass-map.0.5
-Image[6]=> -
-#compass-map.0.6
-Image[7]=> -
-#compass-map.0.7
+Image[4]=> compass-map.0.4
+Image[5]=> compass-map.0.5
+Image[6]=> compass-map.1.0
+Image[7]=> compass-map.1.1
+Image[8]=> compass-map.1.2
+Image[9]=> compass-map.1.3
+Image[10]=> compass-map.1.4
+Image[11]=> compass-map.1.5
 --------------------
 Obj=symbol
 name=station_type
