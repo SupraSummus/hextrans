@@ -380,7 +380,7 @@ void building_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 				// cell[l][y][x]=0: the building leaves this tile of its dims out
 				char cell[64];
 				sprintf(cell, "cell[%d][%d][%d]", l, y, x);
-				// free_corners[l][y][x]=E,SE: the ground may move at these
+				// free_corners[l][y][x]=E,SE: the ground shows at these
 				// corners of the tile, which its images leave uncovered
 				char free_corners[64];
 				sprintf(free_corners, "free_corners[%d][%d][%d]", l, y, x);

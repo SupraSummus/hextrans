@@ -11,9 +11,7 @@
 #include "../simdebug.h"
 #include "../descriptor/ground_desc.h"
 #include "../ground/grund.h"
-#include "../obj/gebaeude.h"
 #include "../obj/way/weg.h"
-#include "../descriptor/building_desc.h"
 #include "../gui/minimap.h"
 #include "../player/simplay.h"
 #include "../tpl/vector_tpl.h"
@@ -385,27 +383,6 @@ bool surface_t::is_plan_height_changeable(sint16 x, sint16 y) const
 }
 
 
-// documentation/hex-vertex-storage.md, "Under a foundation"
-static bool foundation_corner_movable(const grund_t *gr, sint8 h0, hex_corner_t::type c, sint8 h)
-{
-	const sint8 floor = gr->get_hoehe();
-	if(  (h0 <= h  &&  h <= floor)  ||  (floor <= h  &&  h <= h0)  ) {
-		return true;
-	}
-	bool free = false;
-	for(  uint8 i = 0;  i < gr->obj_count();  i++  ) {
-		const obj_t *obj = gr->obj_bei(i);
-		if(  const gebaeude_t *gb = obj_cast<gebaeude_t>(obj)  ) {
-			free = (gb->get_tile()->get_free_corners() >> c) & 1;
-		}
-		else if(  obj->get_typ() != obj_t::zeiger  &&  obj->get_typ() != obj_t::cloud  ) {
-			return false;
-		}
-	}
-	return free;
-}
-
-
 // The tile keeps its height, the river its height at every edge it crosses,
 // and the slope still carries it.
 // A floor at the bank (slope_way_bank_h) is no condition here:
@@ -455,16 +432,9 @@ bool surface_t::are_corners_movable(koord k, const sint8 hn[hex_corner_t::count]
 	if(  gr == NULL  ) {
 		return false;
 	}
-	sint8 h0[hex_corner_t::count];
-	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-		h0[c] = lookup_hgt_nocheck(k, (hex_corner_t::type)c);
-	}
+	// its building stands on the floor, whatever the ground under it does
+	// (documentation/hex-vertex-storage.md, "Under a foundation")
 	if(  gr->get_typ() == grund_t::fundament  ) {
-		for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-			if(  hn[c] != h0[c]  &&  !foundation_corner_movable(gr, h0[c], (hex_corner_t::type)c, hn[c])  ) {
-				return false;
-			}
-		}
 		return true;
 	}
 	return river_stays(gr, hn);

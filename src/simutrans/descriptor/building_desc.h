@@ -48,7 +48,7 @@ public:
 	bool is_in_footprint() const { return in_footprint; }
 
 	/// The corners of this tile that its images leave uncovered,
-	/// one bit per hex_corner_t (surface_t::are_corners_movable).
+	/// one bit per hex_corner_t (fundament_t::get_shown_slope).
 	/// Images do not turn with the building's facing, so neither do these.
 	uint8 get_free_corners() const { return free_corners; }
 	uint8 get_seasons() const { return seasons; }
