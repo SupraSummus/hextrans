@@ -5,4 +5,6 @@ Image[0]=> compass-iso.0.0
 Image[1]=> compass-iso.0.1
 Image[2]=> compass-iso.0.2
 Image[3]=> compass-iso.0.3
+Image[4]=> compass-iso.0.4
+Image[5]=> compass-iso.0.5
 --------------------
