@@ -745,6 +745,26 @@ bool network_send_data( SOCKET dest, const char *buf, const uint16 size, uint16 
 #endif
 
 	while (count < size) {
+		// The sockets are blocking, so test whether sending is possible:
+		// send() to a client that stopped reading would not return.
+		fd_set fds;
+		FD_ZERO(&fds);
+		FD_SET(dest,&fds);
+
+		struct timeval tv;
+		tv.tv_sec = timeout_ms / 1000;
+		tv.tv_usec = (timeout_ms % 1000) * 1000ul;
+
+		// can we write?
+		if(  select( FD_SETSIZE, NULL, &fds, NULL, &tv )!=1  ) {
+			if (timeout_ms <= 0) {
+				// no timeout, continue sending later
+				return true;
+			}
+			dbg->warning("network_send_data", "Could not write to socket [%d]", dest);
+			return false;
+		}
+
 		const int sent = send(dest, buf+count, size-count, 0);
 
 		if (sent == -1) {
@@ -754,28 +774,6 @@ bool network_send_data( SOCKET dest, const char *buf, const uint16 size, uint16 
 				dbg->warning("network_send_data", "Could not send to [%d]: \"%s\"", dest, strerror(err));
 				return false;
 			}
-
-			if (timeout_ms <= 0) {
-				// no timeout, continue sending later
-				return true;
-			}
-			else {
-				// try again, test whether sending is possible
-				fd_set fds;
-				FD_ZERO(&fds);
-				FD_SET(dest,&fds);
-
-				struct timeval tv;
-				tv.tv_sec = timeout_ms / 1000;
-				tv.tv_usec = (timeout_ms % 1000) * 1000ul;
-
-				// can we write?
-				if(  select( FD_SETSIZE, NULL, &fds, NULL, &tv )!=1  ) {
-					dbg->warning("network_send_data", "Could not write to socket [%d]", dest);
-					return false;
-				}
-			}
-
 			continue;
 		}
 		if (sent == 0) {

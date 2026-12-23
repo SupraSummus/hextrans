@@ -320,7 +320,8 @@ const char *network_send_file( const SOCKET dst_sock, const char *filename )
 		while(  !feof(fp)  ) {
 			int bytes_read = (int)fread( buffer, 1, sizeof(buffer), fp );
 			uint16 dummy;
-			if( !network_send_data(dst_sock, buffer, bytes_read, dummy, 250) ) {
+			// everybody waits meanwhile, but a short dropout should not end the join
+			if( !network_send_data(dst_sock, buffer, bytes_read, dummy, 10000) ) {
 				socket_list_t::remove_client(dst_sock);
 				goto error;
 			}
