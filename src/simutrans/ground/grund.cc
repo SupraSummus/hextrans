@@ -781,16 +781,20 @@ void grund_t::mark_image_dirty() const
 }
 
 
-bool grund_t::has_artificial_slope_overlay() const
+bool grund_t::stands_off_grid() const
 {
 	if(  !ist_karten_boden()  ||  !(get_typ() == grund_t::boden  ||  get_typ() == grund_t::wasser)  ) {
 		return false;
 	}
 
-	sint8 natural_height;
-	slope_t::type natural_slope;
-	welt->get_natural_height_slope_from_grid(pos.get_2d(), natural_height, natural_slope);
-	return natural_height != get_disp_height()  ||  natural_slope != get_disp_slope();
+	const koord k = pos.get_2d();
+	for(  uint8 i = 0;  i < hex_corner_t::count;  i++  ) {
+		const hex_corner_t::type c = (hex_corner_t::type)i;
+		if(  welt->get_ground_hgt(k, c) != welt->lookup_hgt_nocheck(k, c)  ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 
@@ -822,7 +826,7 @@ void grund_t::calc_back_image(const sint8 hgt, const slope_t::type slope_this)
 	// now calculate back image
 	back_edges_t edges = back_edges_t();
 	const auto is_artificial = [](const grund_t *gr) {
-		return gr->get_typ()==grund_t::fundament  ||  gr->has_artificial_slope_overlay();
+		return gr->get_typ()==grund_t::fundament  ||  gr->stands_off_grid();
 	};
 	const bool artificial = is_artificial(this);
 	const bool isvisible = is_visible();

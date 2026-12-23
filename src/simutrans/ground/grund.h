@@ -217,7 +217,8 @@ protected:
 	*/
 	static karte_ptr_t welt;
 
-	bool has_artificial_slope_overlay() const;
+	/// Whether the set-slope tool gave this tile ground of its own (surface_t::get_ground_hgt).
+	bool stands_off_grid() const;
 
 	// calculates the slope image and sets the draw_as_obj flag correctly
 	void calc_back_image(const sint8 hgt,const slope_t::type slope_this);

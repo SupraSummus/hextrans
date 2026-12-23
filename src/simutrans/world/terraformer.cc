@@ -406,7 +406,7 @@ const char *terraformer_t::can_lower_all(const player_t *player) const
 	}
 
 	vector_tpl<move_t> moves;
-	collect_moves(moves);
+	collect_moves(of_grid, moves);
 	dam_t dam;
 	dam_planner_t(welt, moves, dam).plan();
 	for(  tile_water_t const& d : dam.drained  ) {
@@ -428,11 +428,11 @@ const char *terraformer_t::can_lower_all(const player_t *player) const
 }
 
 
-void terraformer_t::collect_moves(vector_tpl<move_t> &moves) const
+void terraformer_t::collect_moves(heights_t heights, vector_tpl<move_t> &moves) const
 {
 	for(node_t const& i : list) {
 		move_t m;
-		if (node_corners(i, m.h0, m.hn)) {
+		if (node_corners(i, heights, m.h0, m.hn)) {
 			m.k = koord(i.x, i.y);
 			moves.append(m);
 		}
@@ -446,54 +446,85 @@ int terraformer_t::apply()
 
 	// The nodes share vertices, so each reads the ground before any of them writes it.
 	vector_tpl<move_t> moves(list.get_count());
-	collect_moves(moves);
+	collect_moves(of_tile, moves);
+	vector_tpl<move_t> grid_moves(list.get_count());
+	collect_moves(of_grid, grid_moves);
 
 	dam_t dam;
 	if(  op == terraformer_t::lower  ) {
-		dam_planner_t(welt, moves, dam).plan();
+		dam_planner_t(welt, grid_moves, dam).plan();
 	}
 
 	const sint8 factor = (op == terraformer_t::raise) ? +1 : -1;
 	int n = 0;
 	for(move_t const& m : moves) {
 		for (uint8 c = 0; c < HEX_N; c++) {
-			welt->set_grid_hgt_nocheck(m.k, (hex_corner_t::type)c, m.hn[c]);
 			n += factor * (m.hn[c] - m.h0[c]);
 		}
 	}
 
 	// The tiles whose ground or water the dam changes.  The dam is free, as upstream.
+	// They join the moves behind those of the nodes, unless a node moves them already:
+	// the dam raises no vertex the nodes move, but it may raise one of their other corners.
+	const uint32 node_moves = moves.get_count();
 	vector_tpl<koord> dam_tiles;
+	const auto move_of = [&](koord k) -> move_t& {
+		for(  move_t &m : moves  ) {
+			if(  m.k == k  ) {
+				return m;
+			}
+		}
+		move_t m;
+		m.k = k;
+		for(  uint8 c = 0;  c < HEX_N;  c++  ) {
+			m.h0[c] = m.hn[c] = get_hgt(of_tile, k, (hex_corner_t::type)c);
+		}
+		moves.append(m);
+		return moves.back();
+	};
 	for(  vertex_hgt_t const& r : dam.raised  ) {
-		welt->set_grid_hgt_nocheck(r.v.tile, r.v.corner, r.h);
 		hex_vertex_t owners[3];
 		vertex_owners(r.v.tile, r.v.corner, owners);
 		for(  hex_vertex_t const& o : owners  ) {
 			if(  welt->is_within_limits(o.tile)  ) {
+				sint8 &h = move_of(o.tile).hn[o.corner];
+				h = max(h, r.h);
 				dam_tiles.append_unique(o.tile);
 			}
 		}
 	}
 	for(  tile_water_t const& d : dam.drained  ) {
+		move_of(d.k);
 		dam_tiles.append_unique(d.k);
 	}
 
-	// The dam raises no vertex the nodes move, but it may raise one of their other corners.
-	for(move_t &m : moves) {
-		for (uint8 c = 0; c < HEX_N; c++) {
-			m.hn[c] = welt->lookup_hgt_nocheck(m.k, (hex_corner_t::type)c);
+	for(  move_t const& m : grid_moves  ) {
+		for(  uint8 c = 0;  c < HEX_N;  c++  ) {
+			welt->set_grid_hgt_nocheck(m.k, (hex_corner_t::type)c, m.hn[c]);
 		}
-		settle_tile(m);
+	}
+	for(  vertex_hgt_t const& r : dam.raised  ) {
+		welt->set_grid_hgt_nocheck(r.v.tile, r.v.corner, r.h);
+	}
+
+	for(  uint32 i = 0;  i < node_moves;  i++  ) {
+		settle_tile(moves[i]);
 	}
 
 	for(  tile_water_t const& d : dam.drained  ) {
 		welt->set_water_hgt_nocheck(d.k, d.water);
 	}
 	for(  koord k : dam_tiles  ) {
-		show_tile(k, welt->get_water_hgt_nocheck(k));
+		show_tile(k, move_of(k).hn, welt->get_water_hgt_nocheck(k));
 	}
 
 	return n;
+}
+
+
+sint8 terraformer_t::get_hgt(heights_t heights, koord k, hex_corner_t::type c) const
+{
+	return heights == of_grid ? welt->lookup_hgt_nocheck(k, c) : welt->get_ground_hgt(k, c);
 }
 
 
@@ -501,17 +532,12 @@ int terraformer_t::apply()
 // reaches all three tiles of a vertex, and some of them already have it
 // where the target lies.  Such a node changes nothing, so it neither
 // propagates, nor is vetoed by what stands on its tile, nor is applied.
-bool terraformer_t::node_corners(const node_t &node, sint8 h0[HEX_N], sint8 hn[HEX_N]) const
+bool terraformer_t::node_corners(const node_t &node, heights_t heights, sint8 h0[HEX_N], sint8 hn[HEX_N]) const
 {
-	for (uint8 c = 0; c < HEX_N; c++) {
-		h0[c] = welt->lookup_hgt_nocheck(koord(node.x, node.y), (hex_corner_t::type)c);
-	}
-
-	const sint8 factor = (op == terraformer_t::raise) ? +1 : -1;
 	bool moves = false;
 	for (uint8 c = 0; c < HEX_N; c++) {
-		hn[c] = h0[c];
-		if (factor * node.h[c] > factor * h0[c]) {
+		h0[c] = hn[c] = get_hgt(heights, koord(node.x, node.y), (hex_corner_t::type)c);
+		if (is_beyond(node.h[c], h0[c])) {
 			hn[c] = node.h[c];
 			moves = true;
 		}
@@ -527,25 +553,23 @@ bool terraformer_t::node_corners(const node_t &node, sint8 h0[HEX_N], sint8 hn[H
 // as `add_node_internal`.
 void terraformer_t::prepare_node(const node_t node)
 {
-	assert(welt->is_within_limits(node.x, node.y));
-
-	sint8 h0[HEX_N], hn[HEX_N];
-	node_corners(node, h0, hn);
+	const koord k(node.x, node.y);
+	assert(welt->is_within_limits(k));
 
 	const sint8 factor = (op == terraformer_t::raise) ? +1 : -1;
 
-	for (uint8 c = 0; c < HEX_N; c++) {
-		if (hn[c] == h0[c]) {
+	for (uint8 i = 0; i < HEX_N; i++) {
+		const hex_corner_t::type c = (hex_corner_t::type)i;
+		const sint8 h = node.h[c];
+		if (!is_beyond(h, get_hgt(of_tile, k, c))  &&  !is_beyond(h, get_hgt(of_grid, k, c))) {
 			continue;
 		}
-		add_vertex_node(koord(node.x, node.y), (hex_corner_t::type)c, hn[c]);
+		add_vertex_node(k, c, h);
 
-		const hex_vertex_t cv = canonical_vertex({ koord(node.x, node.y), (hex_corner_t::type)c });
 		hex_vertex_t nb[3];
-		vertex_neighbours(cv, nb);
-		const sint8 h1 = (sint8)(hn[c] - factor);
-		for (int i = 0; i < 3; i++) {
-			add_vertex_node(nb[i].tile, nb[i].corner, h1);
+		vertex_neighbours(canonical_vertex({ k, c }), nb);
+		for (hex_vertex_t const& n : nb) {
+			add_vertex_node(n.tile, n.corner, (sint8)(h - factor));
 		}
 	}
 }
@@ -559,7 +583,7 @@ const char *terraformer_t::can_raise_tile_to(const node_t &node, const player_t 
 	const sint8 water_hgt = welt->get_water_hgt_nocheck(node.x,node.y);
 
 	sint8 h0[HEX_N], hn[HEX_N];
-	if (!node_corners(node, h0, hn)) {
+	if (!node_corners(node, of_tile, h0, hn)) {
 		return NULL;
 	}
 
@@ -583,7 +607,7 @@ const char* terraformer_t::can_lower_tile_to(const node_t &node, const player_t 
 	assert(welt->is_within_limits(node.x,node.y));
 
 	sint8 h0[HEX_N], hn[HEX_N];
-	if (!node_corners(node, h0, hn)) {
+	if (!node_corners(node, of_tile, h0, hn)) {
 		return NULL;
 	}
 
@@ -610,9 +634,7 @@ void terraformer_t::settle_tile(const move_t &m)
 
 	grund_t *gr = welt->lookup_kartenboden_nocheck(k);
 	if(  gr->get_typ() == grund_t::fundament  ) {
-		// the floor stays; the ground shows at the corners the building leaves free
-		gr->calc_image();
-		grund_t::recalc_back_wall_dependants(k);
+		show_tile(k, m.hn, welt->get_water_hgt_nocheck(k));
 		return;
 	}
 
@@ -627,14 +649,22 @@ void terraformer_t::settle_tile(const move_t &m)
 	if(  !gr->hat_wege()  ) {
 		gr->obj_loesche_alle(NULL);
 	}
-	show_tile(k, water);
+	show_tile(k, m.hn, water);
 }
 
 
-void terraformer_t::show_tile(koord k, sint8 water)
+void terraformer_t::show_tile(koord k, const sint8 ground[HEX_N], sint8 water)
 {
-	const bool was_water = welt->lookup_kartenboden_nocheck(k)->is_water();
-	welt->set_water_over_ground_nocheck(k, water);
+	grund_t *gr = welt->lookup_kartenboden_nocheck(k);
+	if(  gr->get_typ() == grund_t::fundament  ) {
+		// the floor stays; the ground shows at the corners the building leaves free
+		gr->calc_image();
+		grund_t::recalc_back_wall_dependants(k);
+		return;
+	}
+
+	const bool was_water = gr->is_water();
+	welt->show_ground_nocheck(k, ground, water);
 
 	const bool recalc_climate = welt->get_settings().get_climate_generator() == settings_t::HEIGHT_BASED  ||
 		was_water != welt->lookup_kartenboden_nocheck(k)->is_water();

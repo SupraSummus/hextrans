@@ -76,7 +76,7 @@ canonicalises to `(q-1, H)`, one row past the tile grid.  Flat-top
 hex geometry shifts `+r` in the SW direction but never shifts `+q`,
 so only the south edge needs the extension.
 
-A save holds the visible and the natural array slot by slot,
+A save holds the array slot by slot,
 ahead of the tiles (`karte_t::rdwr_gamestate`),
 so a change to this layout needs a new hex save version (`simversion.h`).
 
@@ -134,6 +134,19 @@ the step between neighbouring corners anywhere on the grid;
 a wall fills the rest.
 A lowered free corner puts the lowest corner of the ground below the floor,
 so the ground is drawn lower than the tile stands (`grund_t::get_shown_yoff`).
+
+## Under a set slope
+
+`set_slope` gives one tile heights of its own and leaves the grid as it is,
+so the neighbours keep their ground and the tile stands as a cliff (#525).
+Nothing marks such a tile.
+For every tile, the ground above the water is what the tile shows,
+and the ground under the water is in the grid (`surface_t::get_ground_hgt`).
+So a set slope that was flooded and drained again falls back to the grid.
+
+Raising or lowering a vertex past the height of a set corner
+takes the corner along;
+stopping short of it moves only the ground beside the cliff.
 
 ## Under a river
 

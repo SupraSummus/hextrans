@@ -347,7 +347,7 @@ void karte_t::cleanup_grounds_loop( sint16 x_min, sint16 x_max, sint16 y_min, si
 			planquadrat_t *pl = access_nocheck(x,y);
 			koord k(x,y);
 			slope_t::type slope = calc_natural_slope(k);
-			sint8 height = min_hgt_nocheck(k);
+			sint8 height = min_grid_hgt_nocheck(k);
 			sint8 water_hgt = get_water_hgt_nocheck(k);
 
 			if(  height < water_hgt) {
@@ -355,7 +355,7 @@ void karte_t::cleanup_grounds_loop( sint16 x_min, sint16 x_max, sint16 y_min, si
 				height = water_hgt;
 			}
 
-			if(  max_hgt_nocheck(k) <= water_hgt  ) {
+			if(  max_grid_hgt_nocheck(k) <= water_hgt  ) {
 				// create water
 				pl->kartenboden_setzen( new wasser_t(koord3d( k, height)), true /* do not calc_image for water tiles */ );
 			}
@@ -363,7 +363,7 @@ void karte_t::cleanup_grounds_loop( sint16 x_min, sint16 x_max, sint16 y_min, si
 				// create ground
 				pl->kartenboden_setzen( new boden_t(koord3d( k, height), slope ) );
 				// a shore keeps the water it is shown over
-				if(  min_hgt_nocheck(k) >= water_hgt  ) {
+				if(  min_grid_hgt_nocheck(k) >= water_hgt  ) {
 					set_water_hgt_nocheck(k, groundwater-4);
 				}
 			}
@@ -485,9 +485,6 @@ void karte_t::destroy()
 	delete [] grid_hgts;
 	grid_hgts = NULL;
 
-	delete [] natural_grid_hgts;
-	natural_grid_hgts = NULL;
-
 	delete [] water_hgts;
 	water_hgts = NULL;
 
@@ -606,10 +603,8 @@ void karte_t::init_tiles()
 	// documentation/hex-vertex-storage.md.
 	const uint32 hgts_slots = vertex_slot_count(get_size().x, get_size().y);
 	grid_hgts = new sint8[hgts_slots];
-	natural_grid_hgts = new sint8[hgts_slots];
 	max_height = min_height = 0;
 	MEMZERON(grid_hgts, hgts_slots);
-	MEMZERON(natural_grid_hgts, hgts_slots);
 	water_hgts = new sint8[x * y];
 	MEMZERON(water_hgts, x * y);
 
@@ -1705,11 +1700,9 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 	// migration copy loop below all carry the doubled stride.
 	const uint32 new_hgts_slots = vertex_slot_count(new_size.x, new_size.y);
 	sint8 *new_grid_hgts         = new sint8        [new_hgts_slots];
-	sint8 *new_natural_grid_hgts = new sint8        [new_hgts_slots];
 	sint8 *new_water_hgts        = new sint8        [(uint32) new_size.x      * (uint32) new_size.y];
 
 	memset( new_grid_hgts,         groundwater, sizeof(sint8) * new_hgts_slots );
-	memset( new_natural_grid_hgts, groundwater, sizeof(sint8) * new_hgts_slots );
 	memset( new_water_hgts,        groundwater, sizeof(sint8) *  new_size.x      *  new_size.y );
 
 	settings.set_size_x(new_shape.w);
@@ -1749,7 +1742,6 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 			const uint32 nr  = vertex_slot_index( v, old_size.x );
 			const uint32 nnr = vertex_slot_index( v, new_size.x );
 			new_grid_hgts[nnr]         = grid_hgts[nr];
-			new_natural_grid_hgts[nnr] = natural_grid_hgts[nr];
 		});
 		max_display_progress = 16 + sets->get_city_count()*2 + cities.get_count()*4;
 	}
@@ -1762,8 +1754,6 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 	plan = new_plan;
 	delete [] grid_hgts;
 	grid_hgts = new_grid_hgts;
-	delete [] natural_grid_hgts;
-	natural_grid_hgts = new_natural_grid_hgts;
 	delete [] water_hgts;
 	water_hgts = new_water_hgts;
 
@@ -2307,14 +2297,11 @@ void karte_t::rotate_one_step()
 	// the groundwater default, as for a new map.
 	const uint32 new_slots = vertex_slot_count( new_grid_size.x, new_grid_size.y );
 	sint8 *new_hgts         = new sint8[new_slots];
-	sint8 *new_natural_hgts = new sint8[new_slots];
 	memset( new_hgts,         groundwater, new_slots );
-	memset( new_natural_hgts, groundwater, new_slots );
 	from.for_each_vertex([&](hex_vertex_t v) {
 		const uint32 nr     = vertex_slot_index( v, cached_grid_size.x );
 		const uint32 new_nr = vertex_slot_index( canonical_vertex( from.rotate_vertex( v ) ), new_grid_size.x );
 		new_hgts[new_nr]         = grid_hgts[nr];
-		new_natural_hgts[new_nr] = natural_grid_hgts[nr];
 	});
 
 	grund_t::finish_rotate_one_step();
@@ -2325,8 +2312,6 @@ void karte_t::rotate_one_step()
 	water_hgts = new_water;
 	delete [] grid_hgts;
 	grid_hgts = new_hgts;
-	delete [] natural_grid_hgts;
-	natural_grid_hgts = new_natural_hgts;
 
 	climate_map.rotate_one_step( from );
 	humidity_map.rotate_one_step( from );
@@ -4459,13 +4444,15 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 		old_blockmanager_t::rdwr(this, file);
 	}
 
-	// Every vertex height, visible and natural, ahead of the tiles:
-	// a tile holds only its own ground, not the sea floor under water
-	// nor the natural heights under the set-slope tool's overlays.
+	// The grid, ahead of the tiles, which hold only what they show.
+	// Older saves put a grid that set slopes were written into before the one kept here.
 	const uint32 slots = vertex_slot_count(get_size().x, get_size().y);
 	for(  uint32 i = 0;  i < slots;  i++  ) {
+		if(  file->is_hex_version_less(SAVE_VERSION_HEX_ONE_GRID)  ) {
+			sint8 dummy;
+			file->rdwr_byte(dummy);
+		}
 		file->rdwr_byte(grid_hgts[i]);
-		file->rdwr_byte(natural_grid_hgts[i]);
 	}
 
 	// rdwr tiles
@@ -4552,7 +4539,7 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 					koord k(x,y);
 					grund_t *gr = access_nocheck(x, y)->get_kartenboden();
 					if(  gr->get_typ()==grund_t::fundament  ) {
-						gr->set_hoehe( max_hgt_nocheck(k) );
+						gr->set_hoehe( max_grid_hgt_nocheck(k) );
 						gr->set_grund_hang( slope_t::flat );
 						// transfer object to on new grund
 						for(  int i=0;  i<gr->obj_count();  i++  ) {
@@ -5022,7 +5009,7 @@ void karte_t::calc_climate_map_region( sint16 xtop, sint16 ytop, sint16 xbottom,
 					if(  climate_map.at(x,y)==0x7F ) {
 						climate this_climate = arctic_climate; // fallthrough option
 
-						sint8 hgt = min_hgt_nocheck(koord(x,y)) - groundwater;
+						sint8 hgt = min_grid_hgt_nocheck(koord(x,y)) - groundwater;
 						sint8 temperature = groundwater_temperature - (hgt-groundwater) - simrand(2);
 						sint8 this_humidity = humidity_map.at(x,y) + simrand(5);
 
@@ -5133,7 +5120,7 @@ void karte_t::calc_climate_map_region( sint16 xtop, sint16 ytop, sint16 xbottom,
 					if(  skip  &&  skip->contains(x, y)  ) {
 						continue;
 					}
-					sint8 hgt = min_hgt_nocheck(koord(x, y));
+					sint8 hgt = min_grid_hgt_nocheck(koord(x, y));
 					if( hgt < groundwater ) {
 						climate_map.at( x, y ) = water_climate;
 					}
@@ -5158,7 +5145,7 @@ void karte_t::calc_climate_map_region( sint16 xtop, sint16 ytop, sint16 xbottom,
 						if( climate_map.at( x, y ) > arctic_climate ) {
 							// not assigned yet => start with a random allowed climate
 							allowed.clear();
-							sint8 hgt = min_hgt_nocheck(koord(x, y));
+							sint8 hgt = min_grid_hgt_nocheck(koord(x, y));
 							for( int cl=1;  cl<MAX_CLIMATES;  cl++ ) {
 								if(  hgt >= settings.get_climate_borders( cl, 0 )  &&  hgt < settings.get_climate_borders( cl, 1 )  ) {
 									allowed.append(cl);
@@ -5178,7 +5165,7 @@ void karte_t::calc_climate_map_region( sint16 xtop, sint16 ytop, sint16 xbottom,
 									const sint16 px = x+dq;
 									const sint16 py = y+dr;
 									if(  px>=xtop  &&  px<xbottom  &&  py>=ytop  &&  py<ybottom  &&  climate_map.at( px, py )>arctic_climate  &&  patch.contains( dq, dr )  ) {
-										hgt = min_hgt_nocheck(koord(px, py));
+										hgt = min_grid_hgt_nocheck(koord(px, py));
 										// find out if the climate is still allowed here
 										if(  hgt >= settings.get_climate_borders( cl, 0 )  &&  hgt <= settings.get_climate_borders( cl, 1 )  ) 	{
 											climate_map.at( px, py ) = cl;
@@ -5204,7 +5191,7 @@ void karte_t::calc_climate_map_region( sint16 xtop, sint16 ytop, sint16 xbottom,
 					if(  skip  &&  skip->contains(x, y)  ) {
 						continue;
 					}
-					sint8 hgt = min_hgt_nocheck(koord(x, y));
+					sint8 hgt = min_grid_hgt_nocheck(koord(x, y));
 					if( hgt < groundwater ) {
 						climate_map.at( x, y ) = water_climate;
 					}

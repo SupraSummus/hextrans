@@ -415,6 +415,7 @@ static SQInteger aitest_flatten_tile(HSQUIRRELVM vm)
  * does not show its ground, lifted to the water where it lies under it,
  * and water that would run onto a neighbour: across an edge below it,
  * onto a neighbour whose lowest corner and water are both below it.
+ * A slope set by hand is listed too, as a tile that does not show its ground.
  */
 static SQInteger aitest_terrain_faults(HSQUIRRELVM vm)
 {
@@ -453,7 +454,7 @@ static SQInteger aitest_terrain_faults(HSQUIRRELVM vm)
 				if (!welt->is_within_limits(n) || edge >= water) {
 					continue;
 				}
-				if (max(welt->min_hgt_nocheck(n), welt->get_water_hgt(n)) < water) {
+				if (max(welt->min_hgt(n), welt->get_water_hgt(n)) < water) {
 					koord nsq = n;
 					coordinate_transform_t::koord_w2sq(nsq);
 					out.printf(" (%d,%d): water %d runs onto (%d,%d);", sq.x, sq.y, water, nsq.x, nsq.y);

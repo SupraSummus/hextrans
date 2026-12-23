@@ -155,7 +155,7 @@ bool surface_t::is_water(koord pos, const footprint_t &fp) const
 {
 	for(  koord d : fp  ) {
 		const koord k = pos + d;
-		if(  !is_within_limits(k)  ||  max_hgt_nocheck(k) > get_water_hgt_nocheck(k)  ) {
+		if(  !is_within_limits(k)  ||  max_hgt(k) > get_water_hgt_nocheck(k)  ) {
 			return false;
 		}
 	}
@@ -235,11 +235,35 @@ bool surface_t::disc_is_free(koord centre, sint16 radius, climate_bits cl) const
 }
 
 
+sint8 surface_t::get_ground_hgt(koord k, hex_corner_t::type c) const
+{
+	const grund_t *gr = lookup_kartenboden_nocheck(k);
+	const sint8 grid = lookup_hgt_nocheck(k, c);
+	if(  gr->get_typ() == grund_t::fundament  ) {
+		// it shows its floor, not its ground
+		return grid;
+	}
+	const sint8 water = get_water_hgt_nocheck(k);
+	const sint8 shown = gr->get_hoehe(c);
+	return shown > water ? shown : min(grid, water);
+}
+
+
 void surface_t::set_water_over_ground_nocheck(koord k, sint8 hgt)
+{
+	sint8 ground[hex_corner_t::count];
+	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+		ground[c] = get_ground_hgt(k, (hex_corner_t::type)c);
+	}
+	show_ground_nocheck(k, ground, hgt);
+}
+
+
+void surface_t::show_ground_nocheck(koord k, const sint8 ground[hex_corner_t::count], sint8 water)
 {
 	sint8 hn[hex_corner_t::count];
 	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-		hn[c] = max(lookup_hgt_nocheck(k, (hex_corner_t::type)c), hgt);
+		hn[c] = max(ground[c], water);
 	}
 	sint8 hneu;
 	const slope_t::type sneu = slope_t::from_corners(hn, hneu);
@@ -247,13 +271,13 @@ void surface_t::set_water_over_ground_nocheck(koord k, sint8 hgt)
 	gr->set_hoehe(hneu);
 	gr->set_grund_hang(sneu);
 
-	set_water_hgt_nocheck(k, hgt);
+	set_water_hgt_nocheck(k, water);
 	access_nocheck(k)->correct_water();
 	minimap_t::get_instance()->calc_map_pixel(k);
 }
 
 
-sint8 surface_t::min_hgt_nocheck(const koord k) const
+sint8 surface_t::min_grid_hgt_nocheck(const koord k) const
 {
 	// Minimum over the 6 hex corners of tile k.  Reads via the
 	// per-vertex accessor; canonicalisation + index lookup are
@@ -269,9 +293,9 @@ sint8 surface_t::min_hgt_nocheck(const koord k) const
 }
 
 
-sint8 surface_t::max_hgt_nocheck(const koord k) const
+sint8 surface_t::max_grid_hgt_nocheck(const koord k) const
 {
-	// Maximum over the 6 hex corners of tile k — see min_hgt_nocheck.
+	// Maximum over the 6 hex corners of tile k — see min_grid_hgt_nocheck.
 	const int hE  = lookup_hgt_nocheck(k, hex_corner_t::E);
 	const int hSE = lookup_hgt_nocheck(k, hex_corner_t::SE);
 	const int hSW = lookup_hgt_nocheck(k, hex_corner_t::SW);
@@ -284,12 +308,14 @@ sint8 surface_t::max_hgt_nocheck(const koord k) const
 
 sint8 surface_t::min_hgt(const koord k) const
 {
-	// Same as min_hgt_nocheck but bounds-checks the tile.  6 hex
-	// corners of tile k.
 	if( !is_within_limits(k) ) {
 		return groundwater;
 	}
-	return min_hgt_nocheck(k);
+	sint8 h = get_ground_hgt(k, hex_corner_t::E);
+	for(  uint8 c = 1;  c < hex_corner_t::count;  c++  ) {
+		h = min(h, get_ground_hgt(k, (hex_corner_t::type)c));
+	}
+	return h;
 }
 
 
@@ -298,13 +324,11 @@ sint8 surface_t::max_hgt(const koord k) const
 	if( !is_within_limits(k) ) {
 		return groundwater;
 	}
-	const int hE  = lookup_hgt_nocheck(k, hex_corner_t::E);
-	const int hSE = lookup_hgt_nocheck(k, hex_corner_t::SE);
-	const int hSW = lookup_hgt_nocheck(k, hex_corner_t::SW);
-	const int hW  = lookup_hgt_nocheck(k, hex_corner_t::W);
-	const int hNW = lookup_hgt_nocheck(k, hex_corner_t::NW);
-	const int hNE = lookup_hgt_nocheck(k, hex_corner_t::NE);
-	return max( max( max(hE, hSE), max(hSW, hW) ), max(hNW, hNE) );
+	sint8 h = get_ground_hgt(k, hex_corner_t::E);
+	for(  uint8 c = 1;  c < hex_corner_t::count;  c++  ) {
+		h = max(h, get_ground_hgt(k, (hex_corner_t::type)c));
+	}
+	return h;
 }
 
 
@@ -321,29 +345,6 @@ void surface_t::get_height_slope_from_grid(koord k, sint8 &hgt, slope_t::type &s
 		const int hW  = lookup_hgt_nocheck(k, hex_corner_t::W);
 		const int hNW = lookup_hgt_nocheck(k, hex_corner_t::NW);
 		const int hNE = lookup_hgt_nocheck(k, hex_corner_t::NE);
-
-		hgt = (sint8)min( min( min(hE, hSE), min(hSW, hW) ),
-		                  min(hNW, hNE) );
-
-		slope  = slope_t::raised_E  * min(hE  - hgt, 3);
-		slope |= slope_t::raised_SE * min(hSE - hgt, 3);
-		slope |= slope_t::raised_SW * min(hSW - hgt, 3);
-		slope |= slope_t::raised_W  * min(hW  - hgt, 3);
-		slope |= slope_t::raised_NW * min(hNW - hgt, 3);
-		slope |= slope_t::raised_NE * min(hNE - hgt, 3);
-	}
-}
-
-
-void surface_t::get_natural_height_slope_from_grid(koord k, sint8 &hgt, slope_t::type &slope) const
-{
-	if(  (k.x | k.y | (cached_grid_size.x - k.x-1) | (cached_grid_size.y - k.y-1)) >= 0  ) {
-		const int hE  = lookup_natural_hgt_nocheck(k, hex_corner_t::E);
-		const int hSE = lookup_natural_hgt_nocheck(k, hex_corner_t::SE);
-		const int hSW = lookup_natural_hgt_nocheck(k, hex_corner_t::SW);
-		const int hW  = lookup_natural_hgt_nocheck(k, hex_corner_t::W);
-		const int hNW = lookup_natural_hgt_nocheck(k, hex_corner_t::NW);
-		const int hNE = lookup_natural_hgt_nocheck(k, hex_corner_t::NE);
 
 		hgt = (sint8)min( min( min(hE, hSE), min(hSW, hW) ),
 		                  min(hNW, hNE) );
@@ -445,7 +446,11 @@ bool surface_t::is_corner_movable(koord k, hex_corner_t::type c, sint8 h) const
 {
 	sint8 hn[hex_corner_t::count];
 	for(  uint8 i = 0;  i < hex_corner_t::count;  i++  ) {
-		hn[i] = lookup_hgt_nocheck(k, (hex_corner_t::type)i);
+		hn[i] = get_ground_hgt(k, (hex_corner_t::type)i);
+	}
+	if(  hn[c] >= h  ) {
+		// nothing moves, so nothing on the tile is in the way
+		return true;
 	}
 	hn[c] = h;
 	return are_corners_movable(k, hn);
@@ -465,7 +470,7 @@ int surface_t::grid_raise(const player_t *player, koord k, hex_corner_t::type co
 		const sint16 y = gr->get_pos().y;
 		// the ground there, lifted to the water where it lies under it:
 		// what the tile shows, unless the floor of a foundation hides it
-		const sint8 hgt = max(lookup_hgt_nocheck(k, corner), get_water_hgt_nocheck(k));
+		const sint8 hgt = max(get_ground_hgt(k, corner), get_water_hgt_nocheck(k));
 
 		// All 6 corners track the same target height: the picked corner
 		// rises by `f`, the others may stay anywhere `≥ hgt - o`.  The
@@ -515,7 +520,7 @@ int surface_t::grid_lower(const player_t *player, koord k, hex_corner_t::type co
 
 		const sint16 x = gr->get_pos().x;
 		const sint16 y = gr->get_pos().y;
-		const sint8 hgt = max(lookup_hgt_nocheck(k, corner), get_water_hgt_nocheck(k));
+		const sint8 hgt = max(get_ground_hgt(k, corner), get_water_hgt_nocheck(k));
 
 		// Mirror of grid_raise.
 		const sint8 f = ground_desc_t::double_grounds ?  2 : 1;
@@ -542,8 +547,8 @@ int surface_t::grid_lower(const player_t *player, koord k, hex_corner_t::type co
 		// force world full redraw, or background could be dirty.
 		world()->set_dirty();
 
-		if(  min_height > min_hgt_nocheck( koord(x,y) )  ) {
-			min_height = min_hgt_nocheck( koord(x,y) );
+		if(  min_height > min_hgt(k)  ) {
+			min_height = min_hgt(k);
 		}
 	}
 	return (n+3)>>2;
@@ -576,9 +581,7 @@ void surface_t::raise_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 
 		const uint32 slot = vertex_slot_index(cv, cached_grid_size.x);
 		if (grid_hgts[slot] >= hh) continue;
 		if (fixed.contains_vertex(cv)) continue;
-		// Map-gen / lake-creation natural writer — both channels move together.
 		grid_hgts[slot] = hh;
-		natural_grid_hgts[slot] = hh;
 		if (hh <= h_min) continue; // neighbour h would be out of range
 
 		const sint8 hh1 = hh - 1;
@@ -608,7 +611,6 @@ void surface_t::lower_vertex_to(sint16 q, sint16 r, hex_corner_t::type c, sint8 
 		if (grid_hgts[slot] <= hh) continue;
 		if (fixed.contains_vertex(cv)) continue;
 		grid_hgts[slot] = hh;
-		natural_grid_hgts[slot] = hh;
 		if (hh >= h_max) continue;
 
 		const sint8 hh1 = hh + 1;
@@ -694,16 +696,11 @@ slope_t::type surface_t::recalc_natural_slope( const koord k, sint8 &new_height 
 		return slope_t::flat;
 	}
 
-	// Read from the natural channel so artificial overlays at shared
-	// vertices (set-slope tool, foundation placement) don't bias what
-	// we report as the natural slope.  Per-vertex storage on the
-	// natural channel is canonical-by-construction, so neighbour
-	// views agree without averaging.  The extra logic this function
-	// keeps is rejecting the candidate when it would collide with
+	// Rejects the ground of the grid where it would collide with
 	// ground stacked above or below the tile.
 	slope_t::type new_slope;
 	sint8 candidate_height = 0;
-	get_natural_height_slope_from_grid(k, candidate_height, new_slope);
+	get_height_slope_from_grid(k, candidate_height, new_slope);
 
 	const sint8 max_hdiff = ground_desc_t::double_grounds ? 2 : 1;
 	const sint8 old_height = gr->get_hoehe();

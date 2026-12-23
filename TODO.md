@@ -106,27 +106,6 @@ Next move: give the theme six images each in `compass-iso.png` and `compass-map.
 the needle on the edge that was N at rotation 0,
 listed in `sim-symbols.dat` and `files_large`.
 
-## Terrain, water and ramps on the hex vertex grid (#378)
-
-### `set_slope` leaves its neighbours behind
-
-`tool_setslope_t` writes the corners of its tile into the shared vertex grid
-but sets the slope of that tile alone.
-After `set_slope(south_narrow)` on a flat tile,
-`aitest_terrain_faults` lists the three tiles along its north edge,
-whose corners show 0 over a grid height of 1.
-`test_world_rotate_roundtrip` raises its bridge ramps with the grid tools
-for this reason.
-A later raise or lower that moves another corner of such a neighbour
-shows it from the grid, so it jumps to the height it was left behind.
-Giving the neighbours the slope the grid holds would end the faults,
-but also the walled cliffs the tool builds, as upstream
-(`test_back_wall_set_slope`),
-and the tool would refuse a tile beside a road or a house.
-Whether the neighbours follow or stay as cliffs is decision #525.
-Next move for cliffs: keep the neighbours' heights in the grid
-and let the set tile alone differ from it, as a foundation does.
-
 ## Playability: what a player meets on the hex map, outside the geometry port (#449)
 
 ### Relief legibility

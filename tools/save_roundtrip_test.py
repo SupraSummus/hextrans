@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SIZE = 64
 SEED = 1  # a 64x64 map with both sea and land
 
-SUMMARY = re.compile(r"roundtrip: (\d+) corners off their natural height, (\d+) fields, (\d+) mismatches")
+SUMMARY = re.compile(r"roundtrip: (\d+) corners off the grid, (\d+) fields, (\d+) mismatches")
 TURN = re.compile(r"roundtrip: (\d+) height slots changed by a full turn")
 WATER = re.compile(r"mapstats: climate water (\d+)")
 
@@ -70,10 +70,10 @@ class SaveRoundtrip(unittest.TestCase):
         if not summary or not water:
             sys.stderr.write(out[-3000:])
         self.assertTrue(summary and water, "no roundtrip summary")
-        off_natural, fields, mismatches = map(int, summary.groups())
+        off_grid, fields, mismatches = map(int, summary.groups())
         # the check rests on these
         self.assertGreater(int(water.group(1)), 0, "map without water")
-        self.assertGreater(off_natural, 0, "no corner off its natural height")
+        self.assertGreater(off_grid, 0, "no corner off the grid")
         self.assertGreater(fields, 0)
         self.assertEqual(mismatches, 0, "\n".join(
             line for line in out.splitlines() if line.startswith("roundtrip: mismatch")))

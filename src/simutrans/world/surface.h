@@ -113,21 +113,6 @@ protected:
 	sint8 *grid_hgts = NULL;
 
 	/**
-	 * Per-vertex *natural* height array.
-	 *
-	 * Same layout and indexing as @c grid_hgts (one byte per canonical
-	 * world vertex, `vertex_slot_count(W, H)` slots).  Mirrors
-	 * @c grid_hgts for natural-terrain writers — perlin gen,
-	 * heightfield import, terraformer, water creation, terraform
-	 * tool, save load — but stays unchanged when an *artificial*
-	 * writer (set-slope tool, foundation placement) overlays a height
-	 * onto @c grid_hgts.  `recalc_natural_slope` reads from this
-	 * array so neighbour-driven natural-slope reconstruction is not
-	 * contaminated by player-applied overlays at shared vertices.
-	 */
-	sint8 *natural_grid_hgts = NULL;
-
-	/**
 	 * Array representing the height of water on each point of the grid.
 	 * @see cached_grid_size
 	 */
@@ -353,40 +338,21 @@ public:
 	// — see `documentation/hex-vertex-storage.md`.  The three owners
 	// of a shared world vertex all resolve to the same storage slot,
 	// so terraforming stays consistent across tile boundaries.
-	//
-	// The writer updates *both* the visible (`grid_hgts`) and natural
-	// (`natural_grid_hgts`) channels; the natural channel exists so
-	// `recalc_natural_slope` can read pristine ground heights even
-	// after a player applies an artificial overlay (set-slope tool).
-	// Map gen, terraformer, water creation, rdwr load — all natural
-	// writers — use this default form.  Artificial overlay sites
-	// (the set-slope tool's 6-corner grid-height correction) call
-	// `set_grid_hgt_visible_only` instead.
 	inline sint8 lookup_hgt_nocheck(koord tile, hex_corner_t::type c) const {
 		return grid_hgts[vertex_slot_index(canonical_vertex({tile, c}), cached_grid_size.x)];
 	}
 
 	inline void set_grid_hgt_nocheck(koord tile, hex_corner_t::type c, sint8 hgt) {
-		const uint32 slot = vertex_slot_index(canonical_vertex({tile, c}), cached_grid_size.x);
-		grid_hgts[slot] = hgt;
-		natural_grid_hgts[slot] = hgt;
-	}
-
-	// Natural-channel reader.  Same canonical `(tile, corner)` slot
-	// indexing as `lookup_hgt_nocheck` but routes to
-	// `natural_grid_hgts`.  Used by `recalc_natural_slope` and the
-	// foundation-removal land-restore path.
-	inline sint8 lookup_natural_hgt_nocheck(koord tile, hex_corner_t::type c) const {
-		return natural_grid_hgts[vertex_slot_index(canonical_vertex({tile, c}), cached_grid_size.x)];
-	}
-
-	// Artificial-overlay writer: touches only the visible channel,
-	// leaving the natural channel as the pre-overlay baseline so
-	// `recalc_natural_slope` can still recover it.  Only the
-	// set-slope tool's 6-corner grid-height correction calls this.
-	inline void set_grid_hgt_visible_only(koord tile, hex_corner_t::type c, sint8 hgt) {
 		grid_hgts[vertex_slot_index(canonical_vertex({tile, c}), cached_grid_size.x)] = hgt;
 	}
+
+	/**
+	 * Height of the ground of tile @p k at corner @p c.
+	 * Above the water the tile shows it, under the water the grid holds it.
+	 * The grid holds it above the water too,
+	 * unless the set-slope tool gave the tile heights of its own.
+	 */
+	sint8 get_ground_hgt(koord k, hex_corner_t::type c) const;
 
 public:
 	/// @return water height - versions without checks for speed
@@ -418,6 +384,9 @@ public:
 	/// (documentation/hex-vertex-storage.md, "Under water").
 	void set_water_over_ground_nocheck(koord k, sint8 hgt);
 
+	/// Shows the tile with its corners at @p ground, lifted to @p water where they lie under it.
+	void show_ground_nocheck(koord k, const sint8 ground[hex_corner_t::count], sint8 water);
+
 public:
 	/**
 	 * Returns the current waterline height.
@@ -445,28 +414,22 @@ public:
 	/// first tile has base height @p platz_base_h and maximum height @p platz_max_h.
 	bool tile_is_free(koord k, sint16 platz_base_h, sint16 platz_max_h, climate_bits cl) const;
 
-	/// @returns Minimum height of the planquadrat (tile) at @p k.
+	/// @returns Minimum height of the grid at the corners of the tile at @p k.
 	/// For speed no checks performed that coordinates are valid
-	sint8 min_hgt_nocheck(koord k) const;
+	sint8 min_grid_hgt_nocheck(koord k) const;
 
-	/// @return Maximum height of the planquadrats (tile) at @p k.
+	/// @return Maximum height of the grid at the corners of the tile at @p k.
 	/// For speed no checks performed that coordinates are valid
-	sint8 max_hgt_nocheck(koord k) const;
+	sint8 max_grid_hgt_nocheck(koord k) const;
 
-	/// @return Minimum height of the planquadrat (tile) at @p k.
+	/// @return Minimum height of the ground (get_ground_hgt) of the tile at @p k.
 	sint8 min_hgt(koord k) const;
 
-	/// @return Maximum height of the planquadrat (tile) at @p k.
+	/// @return Maximum height of the ground (get_ground_hgt) of the tile at @p k.
 	sint8 max_hgt(koord k) const;
 
 public:
 	void get_height_slope_from_grid(koord k, sint8 &hgt, slope_t::type &slope) const;
-
-	// Same shape as `get_height_slope_from_grid` but reads from the
-	// natural channel.  Used by `recalc_natural_slope` so an artificial
-	// overlay at a shared vertex does not contaminate a neighbour's
-	// natural-slope reconstruction.
-	void get_natural_height_slope_from_grid(koord k, sint8 &hgt, slope_t::type &slope) const;
 
 	//
 	// Terraforming related

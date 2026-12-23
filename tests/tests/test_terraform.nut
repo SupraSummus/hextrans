@@ -165,9 +165,8 @@ function check_water_block_raise(cases)
 			}
 		}
 
-		// set_slope(flat) below only overlays the visible grid; undo the
-		// raise itself so the natural height a later building removal
-		// restores is flat as well
+		// set_slope(flat) below leaves the grid as it is; undo the raise
+		// itself so the ground a later building removal restores is flat
 		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, c.tile, c.corner), null)
 	}
 
@@ -697,5 +696,89 @@ function test_terraform_raise_lower_water_level()
 		raise_hex_tile_pair_S(pl, 6, 6, -1)
 	}
 
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// The heights the tile at (q, r) shows, in hex_corner order.
+function shown_corners(q, r)
+{
+	local tile = square_x(q, r).get_ground_tile()
+	local h = ""
+	for (local c = 0; c < 6; c++) {
+		h += " " + (tile.z + slope_corner(tile.get_slope(), c))
+	}
+	return h
+}
+
+
+// Raises and lowers the corner of (6, 5), the N neighbour of (6, 6), that is
+// farthest from it: no other corner around follows, and all of it is undone.
+function check_far_corner_moves_alone(raised)
+{
+	local pl     = player_x(0)
+	local before = terrain_at(4, 4, 8, 8)
+	local corner = coord3d(6, 5, 0)
+
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, corner, hex_corner.NW), null)
+	ASSERT_EQUAL(shown_corners(6, 5), raised)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, corner, hex_corner.NW), null)
+	ASSERT_EQUAL(terrain_at(4, 4, 8, 8), before)
+}
+
+
+// A slope set by hand is a cliff: the tiles beside it keep their ground,
+// also when they are terraformed.
+function test_terraform_beside_set_slope()
+{
+	local pl     = player_x(0)
+	local before = terrain_at(4, 4, 8, 8)
+
+	foreach (sl in [slope.south_narrow, slope.all_up_slope, slope.all_down_slope]) {
+		ASSERT_EQUAL(command_x.set_slope(pl, coord3d(6, 6, 0), sl), null)
+		check_far_corner_moves_alone(" 0 0 0 0 1 0")
+		ASSERT_EQUAL(command_x(tool_restoreslope).work(pl, square_x(6, 6).get_ground_tile()), null)
+		ASSERT_EQUAL(terrain_at(4, 4, 8, 8), before)
+	}
+
+	// a shared corner, raised from beside the cliff: the ground meets the set tile, which stays
+	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(6, 6, 0), slope.all_up_slope), null)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6, 5, 0), hex_corner.SE), null)
+	ASSERT_EQUAL(shown_corners(6, 6), " 1 1 1 1 1 1")
+	ASSERT_EQUAL(shown_corners(6, 5), " 0 1 0 0 0 0")
+	// raised from the set tile, it takes the ground along
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6, 6, 1), hex_corner.NE), null)
+	ASSERT_EQUAL(shown_corners(6, 6), " 1 1 1 1 1 2")
+	ASSERT_EQUAL(shown_corners(6, 5), " 1 2 1 0 0 0")
+
+	// clean up
+	for (local r = 4; r <= 8; r++) {
+		for (local q = 4; q <= 8; q++) {
+			ASSERT_TRUE(aitest_flatten_tile(coord(q, r), 0))
+		}
+	}
+	ASSERT_EQUAL(aitest_terrain_faults(coord(3, 3), coord(9, 9)), "")
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// A shore tile flattened to its water has the ground of its neighbours above the water.
+function test_terraform_beside_flattened_shore()
+{
+	local pl  = player_x(0)
+	local dry = aitest_get_water_hgt(coord(6, 6))
+
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6, 6, 0), hex_corner.NW), null)
+	aitest_set_water_hgt(coord(6, 6), 0)
+	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(6, 6, 0), slope.flat), null)
+	ASSERT_TRUE(square_x(6, 6).get_ground_tile().is_water())
+	check_far_corner_moves_alone(" 0 0 1 0 1 0")
+
+	// clean up
+	ASSERT_EQUAL(command_x(tool_set_climate).work(player_x(1), coord3d(6, 6, 0), coord3d(6, 6, 0), "" + cl_mediterran), null)
+	ASSERT_EQUAL(shown_corners(6, 6), " 0 0 0 0 0 0")
+	aitest_set_water_hgt(coord(6, 6), dry)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(6, 5, 0), hex_corner.SW), null)
+	ASSERT_EQUAL(aitest_terrain_faults(coord(3, 3), coord(9, 9)), "")
 	RESET_ALL_PLAYER_FUNDS()
 }
