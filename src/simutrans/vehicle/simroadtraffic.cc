@@ -357,7 +357,7 @@ sync_result private_car_t::sync_step(uint32 delta_t)
 		weg_next = 0;
 	}
 	else {
-		weg_next += current_speed*delta_t;
+		weg_next += speed_to_yards(current_speed, delta_t);
 		const uint32 distance = do_drive( weg_next );
 		// hop_check could have set weg_next to zero, check for possible underflow here
 		if (weg_next > distance) {

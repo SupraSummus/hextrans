@@ -830,25 +830,11 @@ public:
 
 	void set_ticks_per_world_month_shift(uint32 bits) {ticks_per_world_month_shift = bits; ticks_per_world_month = (1 << ticks_per_world_month_shift); }
 
-	/**
-	 * Converts speed (yards per tick) into tiles per month
-	 *       * A derived quantity:
-	 * speed * ticks_per_world_month / yards_per_tile
-	 * == speed << ticks_per_world_month_shift  (pak-set dependent, 18 in old games)
-	 *          >> yards_per_tile_shift (which is 12 + 8 = 20, see above)
-	 * This is hard to do with full generality, because shift operators
-	 * take positive numbers!
-	 */
+	/// Converts internal speed into tiles per month, rounded to nearest
 	uint32 speed_to_tiles_per_month(uint32 speed) const
 	{
-		const int left_shift = ticks_per_world_month_shift - YARDS_PER_TILE_SHIFT;
-		if (left_shift >= 0) {
-			return speed << left_shift;
-		} else {
-			const int right_shift = -left_shift;
-			// round to nearest
-			return (speed + (1<<(right_shift -1)) ) >> right_shift;
-		}
+		const sint64 half_tile = 1 << (YARDS_PER_TILE_SHIFT - 1);
+		return (uint32)((speed_to_yards(speed, ticks_per_world_month) + half_tile) >> YARDS_PER_TILE_SHIFT);
 	}
 
 	/**

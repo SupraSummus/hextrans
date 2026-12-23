@@ -276,7 +276,7 @@ void movingobj_t::cleanup(player_t *player)
 
 sync_result movingobj_t::sync_step(uint32 delta_t)
 {
-	weg_next += get_desc()->get_speed() * delta_t;
+	weg_next += speed_to_yards(get_desc()->get_speed(), delta_t);
 	weg_next -= do_drive( weg_next );
 	return SYNC_OK;
 }

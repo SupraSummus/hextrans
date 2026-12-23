@@ -914,7 +914,7 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 				// ok, so we will accelerate
 				akt_speed_soll = max( akt_speed_soll, kmh_to_speed(30) );
 				calc_acceleration(delta_t);
-				sp_soll += (akt_speed*delta_t);
+				sp_soll += speed_to_yards(akt_speed, delta_t);
 
 				// now actually move the units
 				while(sp_soll>>12) {
@@ -963,7 +963,7 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 				calc_acceleration(delta_t);
 
 				// now actually move the units
-				sp_soll += (akt_speed*delta_t);
+				sp_soll += speed_to_yards(akt_speed, delta_t);
 				uint32 sp_hat = fahr[0]->do_drive(sp_soll);
 				// stop when depot reached ...
 				if(state==INITIAL) {

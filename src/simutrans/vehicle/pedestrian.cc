@@ -244,7 +244,7 @@ sync_result pedestrian_t::sync_step(uint32 delta_t)
 	time_to_life -= delta_t;
 
 	if (time_to_life>0) {
-		weg_next += 128*delta_t;
+		weg_next += speed_to_yards(128, delta_t);
 		weg_next -= do_drive( weg_next );
 		return time_to_life>0 ? SYNC_OK : SYNC_DELETE;
 	}
