@@ -589,35 +589,35 @@ function test_factory_on_cells()
 }
 
 // The images of TEST_FREE_CORNER_FACTORY at (5,5) leave corners E and SE of
-// its tile uncovered: the ground moves there, beside a foundation that keeps
-// its floor, and stays at the other four.  The free corners turn with the
-// factory through the six steps of the map.
+// its tile uncovered.  Its foundation follows the ground there, and keeps its
+// floor at the other four, with a wall or fence to ground that moves away.
+// The free corners turn with the factory through the six steps of the map.
 function test_factory_free_corners()
 {
 	local pl = player_x(0)
 	local public_pl = player_x(1)
+	local count_back_edges = function() {
+		local n = 0
+		foreach (d in hex_disc(2)) {
+			local tile = square_x(5 + d.x, 5 + d.y).get_ground_tile()
+			for (local edge = 0; edge < 3; edge++) {
+				n += tile.get_back_edge(edge) != 0 ? 1 : 0
+			}
+		}
+		return n
+	}
 
 	ASSERT_EQUAL(build_factory(pl, coord3d(5, 5, 0), 1, 0, 1024, "TEST_FREE_CORNER_FACTORY"), null)
 
 	for (local i = 0; i < 6; i++) {
-		// corner E of (5,5) is NW of (6,5)
-		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(5, 5, 0), hex_corner.E), null)
-		ASSERT_EQUAL(tile_x(5, 5, 0).get_slope(), slope.flat)
-		ASSERT_TRUE(tile_x(5, 5, 0).find_object(mo_building) != null)
-		ASSERT_EQUAL(tile_x(6, 5, 0).get_slope(), slope.raised_NW)
-		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(5, 5, 0), hex_corner.E), null)
-		ASSERT_EQUAL(tile_x(6, 5, 0).get_slope(), slope.flat)
-
-		// corner SE of (5,5) is NE of (5,6)
-		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(5, 5, 0), hex_corner.SE), null)
-		ASSERT_EQUAL(tile_x(5, 5, 0).get_slope(), slope.flat)
-		ASSERT_EQUAL(square_x(5, 6).get_ground_tile().z, -1)
-		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(5, 5, 0), hex_corner.SE), null)
-		ASSERT_EQUAL(tile_x(5, 6, 0).get_slope(), slope.flat)
-
-		foreach (c in [hex_corner.SW, hex_corner.W, hex_corner.NW, hex_corner.NE]) {
-			ASSERT_TRUE(command_x.grid_raise_at_corner(pl, coord3d(5, 5, 0), c) != null)
-			ASSERT_TRUE(command_x.grid_lower_at_corner(pl, coord3d(5, 5, 0), c) != null)
+		// (6,5) touches corners E and SE, (4,5) the covered W and NW
+		foreach (beside in [coord(6, 5), coord(4, 5)]) {
+			foreach (h in [-1, 1]) {
+				ASSERT_TRUE(aitest_flatten_tile(beside, h))
+				ASSERT_EQUAL(count_back_edges() == 0, beside.x == 6)
+			}
+			ASSERT_TRUE(aitest_flatten_tile(beside, 0))
+			ASSERT_EQUAL(count_back_edges(), 0)
 		}
 
 		ASSERT_TRUE(debug.rotate_map(1))

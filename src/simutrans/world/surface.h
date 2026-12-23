@@ -481,10 +481,7 @@ public:
 	/**
 	 * Whether the corners of tile @p k may move to the heights @p hn,
 	 * in hex_corner_t order:
-	 * anywhere where is_plan_height_changeable;
-	 * under a foundation towards its floor,
-	 * and anywhere at a corner its building leaves free
-	 * (building_tile_desc_t::get_free_corners);
+	 * anywhere where is_plan_height_changeable, and under a foundation;
 	 * under a river or canal where the water stays as it is;
 	 * nowhere else.
 	 */
