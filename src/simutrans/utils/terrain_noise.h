@@ -67,13 +67,14 @@ inline double terrain_noise_octave(uint32 lattice, double x, double y)
 
 /**
  * Six octaves, each half as wide as the one before and @p persistence
- * times as high.  @p x and @p y are in units of the hex side length.
+ * times as high.  @p x and @p y are in units of the hex side length,
+ * of which a tile is sqrt(3) wide.
  */
 inline double terrain_noise(uint32 map_number, double x, double y, double persistence)
 {
 	// Fitted to the width and variance (1/27) of an octave of upstream's
-	// noise, so mountain height and roughness mean the same.
-	double scale = 1.0 / 82.6;
+	// noise, in tiles, so mountain height and roughness mean the same.
+	double scale = 1.0 / (82.6 * 1.7320508075688772);
 	double amplitude = 0.2315;
 
 	double total = 0.0;
