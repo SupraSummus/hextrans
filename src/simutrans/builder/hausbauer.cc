@@ -406,12 +406,9 @@ void hausbauer_t::remove( player_t *player, gebaeude_t *gb )
 			const koord newk = pos.get_2d();
 			sint8 new_hgt;
 			slope_t::type new_slope;
-			// Read from the natural channel — same intent as the
-			// `recalc_natural_slope` call below, just an earlier guess
-			// used to pick wasser_t vs boden_t for the post-removal
-			// tile.  The visible channel can be polluted by a
-			// neighbour's set-slope at a shared vertex.
-			welt->get_natural_height_slope_from_grid(newk, new_hgt, new_slope);
+			// an earlier guess of what recalc_natural_slope finds below,
+			// to pick wasser_t or boden_t for the tile
+			welt->get_height_slope_from_grid(newk, new_hgt, new_slope);
 
 			// test for ground at new height
 			const grund_t *gr2 = welt->lookup(koord3d(newk,new_hgt));
@@ -460,10 +457,6 @@ void hausbauer_t::remove( player_t *player, gebaeude_t *gb )
 
 		// there might be walls from foundations left => thus some tiles may need to be redrawn
 		grund_t::recalc_back_wall_dependants(newk);
-		for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
-			const hex_corner_t::type corner = (hex_corner_t::type)c;
-			welt->set_grid_hgt_nocheck(newk, corner, new_hgt + corner_height(new_slope, corner));
-		}
 	}
 
 }

@@ -944,7 +944,7 @@ static void mapstats_dump(const karte_t *welt)
 
 
 // -saveroundtrip: the terrain of the world as "x,y field value" lines,
-// one per corner height (visible and natural), water height and ground field.
+// one per corner height of the grid, water height and ground field.
 static std::vector<std::string> terrain_lines(const karte_t *welt)
 {
 	static const char *const corner_names[] = { "E", "SE", "SW", "W", "NW", "NE" };
@@ -960,7 +960,6 @@ static std::vector<std::string> terrain_lines(const karte_t *welt)
 			for(  int c = 0;  c < 6;  c++  ) {
 				const hex_corner_t::type corner = (hex_corner_t::type)c;
 				lines.push_back( at + corner_names[c] + " " + std::to_string( welt->lookup_hgt_nocheck( k, corner ) ) );
-				lines.push_back( at + corner_names[c] + "-natural " + std::to_string( welt->lookup_natural_hgt_nocheck( k, corner ) ) );
 			}
 			lines.push_back( at + "water " + std::to_string( welt->get_water_hgt_nocheck( x, y ) ) );
 			lines.push_back( at + "z " + std::to_string( gr->get_hoehe() ) );
@@ -974,7 +973,7 @@ static std::vector<std::string> terrain_lines(const karte_t *welt)
 }
 
 
-// -saveroundtrip: every height slot of the vertex grid, visible and natural,
+// -saveroundtrip: every height slot of the vertex grid,
 // those of vertices no tile has included.
 static std::vector<sint8> vertex_slots(const karte_t *welt)
 {
@@ -983,7 +982,6 @@ static std::vector<sint8> vertex_slots(const karte_t *welt)
 		for(  sint16 q = -1;  q < welt->get_size().x;  q++  ) {
 			for(  hex_corner_t::type c : { hex_corner_t::E, hex_corner_t::SE }  ) {
 				slots.push_back( welt->lookup_hgt_nocheck( koord( q, r ), c ) );
-				slots.push_back( welt->lookup_natural_hgt_nocheck( koord( q, r ), c ) );
 			}
 		}
 	}
@@ -992,7 +990,7 @@ static std::vector<sint8> vertex_slots(const karte_t *welt)
 
 
 // -saveroundtrip: raises one corner of some land tiles with the set-slope
-// tool, so the natural heights differ from the visible ones there, saves
+// tool, so these tiles stand off the grid there, saves
 // the world to roundtrip.sve, loads it back and compares its terrain.
 // One "roundtrip: mismatch" line per field that changed (the first 20),
 // then a summary line, for tools/save_roundtrip_test.py.
@@ -1010,8 +1008,8 @@ static void save_roundtrip(karte_t *welt)
 		}
 	}
 
-	// the corners the check of the natural heights rests on
-	int off_natural = 0;
+	// the corners the check of the set slopes rests on
+	int off_grid = 0;
 	for(  sint16 y = 0;  y < welt->get_size().y;  y++  ) {
 		for(  sint16 x = 0;  x < welt->get_size().x;  x++  ) {
 			if(  !welt->lookup_kartenboden( x, y )  ) {
@@ -1019,7 +1017,7 @@ static void save_roundtrip(karte_t *welt)
 			}
 			for(  int c = 0;  c < 6;  c++  ) {
 				const hex_corner_t::type corner = (hex_corner_t::type)c;
-				off_natural += welt->lookup_hgt_nocheck( koord( x, y ), corner ) != welt->lookup_natural_hgt_nocheck( koord( x, y ), corner );
+				off_grid += welt->lookup_hgt_nocheck( koord( x, y ), corner ) != welt->get_ground_hgt( koord( x, y ), corner );
 			}
 		}
 	}
@@ -1046,8 +1044,8 @@ static void save_roundtrip(karte_t *welt)
 			}
 		}
 	}
-	fprintf( stderr, "roundtrip: %d corners off their natural height, %u fields, %u mismatches\n",
-		off_natural, (unsigned)before.size(), (unsigned)mismatches );
+	fprintf( stderr, "roundtrip: %d corners off the grid, %u fields, %u mismatches\n",
+		off_grid, (unsigned)before.size(), (unsigned)mismatches );
 
 	const std::vector<sint8> unturned = vertex_slots( welt );
 	welt->rotate( 6 );

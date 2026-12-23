@@ -29,6 +29,8 @@ not_over_the_network <- [
 	test_sign_trafficlight_ne_sw_art_left,
 	test_terraform_flatten_beside_water,
 	test_terraform_lower_beside_lake,
+	test_terraform_beside_set_slope,
+	test_terraform_beside_flattened_shore,
 	test_way_bridge_preview_height,
 	test_way_tunnel_mouth_height_clearance,
 	test_way_tunnel_planner_rotated_map,

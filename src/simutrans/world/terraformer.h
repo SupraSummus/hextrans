@@ -43,6 +43,14 @@ public:
 	};
 
 private:
+	/// The heights a node moves: the ground of its tile (surface_t::get_ground_hgt),
+	/// and the grid under it, which a set slope does not follow.
+	enum heights_t
+	{
+		of_tile,
+		of_grid
+	};
+
 	/// Structure to save terraforming operations
 	struct node_t
 	{
@@ -67,7 +75,8 @@ private:
 		uint8 changed;
 	};
 
-	/// The corners of a node's tile before and after it moves them.
+	/// The corners of a node's tile before and after it moves them,
+	/// either of the tile's ground or of the grid under it (heights_t).
 	struct move_t
 	{
 		koord k;
@@ -132,15 +141,20 @@ private:
 	/// Add a target for one world vertex, mirrored to all in-map owner tiles.
 	void add_vertex_node(koord tile, hex_corner_t::type corner, sint8 h);
 
+	sint8 get_hgt(heights_t heights, koord k, hex_corner_t::type c) const;
+
+	/// Whether @p target lies beyond @p h in the direction of the operation.
+	bool is_beyond(sint8 target, sint8 h) const { return op == raise ? target > h : target < h; }
+
 	/// The corners of @p node's tile now (@p h0) and once the node is
 	/// applied (@p hn).  @returns whether any corner moves.
-	bool node_corners(const node_t &node, sint8 h0[hex_corner_t::count], sint8 hn[hex_corner_t::count]) const;
+	bool node_corners(const node_t &node, heights_t heights, sint8 h0[hex_corner_t::count], sint8 hn[hex_corner_t::count]) const;
 
 	/// Propagate the corners this node moves along the hex vertex graph.
 	void prepare_node(const node_t node);
 
-	/// The nodes that move a corner, in the order of the list.
-	void collect_moves(vector_tpl<move_t> &moves) const;
+	/// The nodes that move a corner of @p heights, in the order of the list.
+	void collect_moves(heights_t heights, vector_tpl<move_t> &moves) const;
 
 	/**
 	 * Checks whether the heights of the corners of the tile at (@p x, @p y) can be raised.
@@ -166,12 +180,14 @@ private:
 	/**
 	 * Once the ground in the grid has moved:
 	 * sets the water of the tile, clears it and shows it.
-	 * A foundation shows its floor, not the grid, so it stays as it is.
 	 */
 	void settle_tile(const move_t &m);
 
-	/// Shows the tile from the grid under @p water, with its climate and images.
-	void show_tile(koord k, sint8 water);
+	/**
+	 * Shows the tile with its corners at @p ground under @p water, with its climate and images.
+	 * A foundation shows its floor, not the ground, so it stays as it is.
+	 */
+	void show_tile(koord k, const sint8 ground[hex_corner_t::count], sint8 water);
 
 	/// The water of a lowered tile with no ground left under its water.
 	sint8 lowered_water_table(const move_t &m, sint8 water_hgt) const;

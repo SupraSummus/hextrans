@@ -315,6 +315,8 @@ all_tests <- [
 	test_terraform_raise_water_at_e_w_corner,
 	test_terraform_shore_keeps_floor,
 	test_terraform_lower_beside_lake,
+	test_terraform_beside_set_slope,
+	test_terraform_beside_flattened_shore,
 	test_transport_generate_pax_invalid_pos,
 	test_transport_generate_pax_walked,
 	test_transport_generate_pax_no_route,

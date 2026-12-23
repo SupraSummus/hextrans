@@ -1665,21 +1665,8 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 						gr->calc_image();
 					}
 				}
-				// correct the grid height — write all 6 hex corners on
-				// the visible channel so derived slopes round-trip
-				// through `gr1->get_grund_hang()`.  Artificial overlay:
-				// the natural channel keeps the pre-tool baseline so
-				// `recalc_natural_slope` can recover it.  Water tiles
-				// are flat at the clamped grid_hgt (min_hgt is always
-				// water_hgt for a flat water tile).
-				const slope_t::type grid_slope = gr1->is_water() ? (slope_t::type)slope_t::flat : gr1->get_grund_hang();
-				const sint8 grid_base = gr1->is_water() ? min(water_hgt, welt->min_hgt(k)) : gr1->get_hoehe();
-				welt->set_grid_hgt_visible_only(k, hex_corner_t::E,  grid_base + corner_e (grid_slope));
-				welt->set_grid_hgt_visible_only(k, hex_corner_t::SE, grid_base + corner_se(grid_slope));
-				welt->set_grid_hgt_visible_only(k, hex_corner_t::SW, grid_base + corner_sw(grid_slope));
-				welt->set_grid_hgt_visible_only(k, hex_corner_t::W,  grid_base + corner_w (grid_slope));
-				welt->set_grid_hgt_visible_only(k, hex_corner_t::NW, grid_base + corner_nw(grid_slope));
-				welt->set_grid_hgt_visible_only(k, hex_corner_t::NE, grid_base + corner_ne(grid_slope));
+				// The grid stays as it is: the neighbours keep their ground,
+				// and this tile alone stands off it (surface_t::get_ground_hgt).
 				minimap_t::get_instance()->calc_map_pixel(k);
 
 				welt->calc_climate( k, true );
@@ -2156,13 +2143,10 @@ const char *tool_set_climate_t::do_work( player_t *player, const koord3d &start,
 			if(  cl != water_climate  ) {
 				bool ok = true;
 				if(  gr->is_water()  ) {
-					// HEX-PORT: min_hgt is the tile's lowest hex corner =
-					// the water surface elevation for a fully-submerged
-					// tile.  Replaces the old shim's NW-corner-via-grid
-					// read.  Neighbour check is "neighbour's lowest
-					// corner is at or above the water surface".
-					const sint8 hgt = welt->min_hgt(k);
-					ok = welt->get_water_hgt(k) == hgt  &&  welt->is_plan_height_changeable( k.x, k.y );
+					// the mirror of turning land into water below:
+					// the tile keeps its height, and no neighbour lies lower
+					const sint8 hgt = welt->get_water_hgt(k);
+					ok = welt->is_plan_height_changeable( k.x, k.y );
 					for(  size_t i = 0 ;  i < lengthof(koord::neighbours) && ok ;  i++  ) {
 						koord k_neighbour(k + koord::neighbours[i]);
 						if(  welt->is_within_limits(k_neighbour)  ) {
