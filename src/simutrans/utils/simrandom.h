@@ -17,7 +17,7 @@ class loadsave_t;
 
 uint32 get_random_seed();
 
-uint32 setsimrand(uint32 seed, uint32 noise_seed);
+void setsimrand(uint32 seed);
 
 /* generates a random number on [0,max-1]-interval
  * without affecting the game state
@@ -34,8 +34,6 @@ uint32 simrand_plain();
 /// reads/writes the sate of the random number generator
 void simrand_rdwr(loadsave_t *file);
 
-double perlin_noise_2D(const double x, const double y, const double persistence);
-
 // for network debugging, i.e. finding hidden simrands in wrong places
 enum {
 	INTERACTIVE_RANDOM = 1 << 0,
@@ -49,10 +47,6 @@ enum {
 void set_random_mode( uint16 );
 void clear_random_mode( uint16 );
 uint16 get_random_mode();
-
-// just more speed with those (generate a precalculated map, which needs only smoothing)
-void init_perlin_map( sint32 w, sint32 h );
-void exit_perlin_map();
 
 /* Randomly select an entry from the given array. */
 template<typename T, size_t N> T const& pick_any(T const (&array)[N])

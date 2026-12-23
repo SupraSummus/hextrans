@@ -22,8 +22,6 @@
 
 #include "../display/simgraph.h"
 
-#include "../utils/simrandom.h"
-
 
 enlarge_map_frame_t::enlarge_map_frame_t() :
 	gui_frame_t( translator::translate("enlarge map") ),
@@ -173,9 +171,6 @@ void enlarge_map_frame_t::draw(scr_coord pos, scr_size size)
  */
 void enlarge_map_frame_t::update_preview()
 {
-	// reset noise seed
-	setsimrand(0xFFFFFFFF, welt->get_settings().get_map_number());
-
 	// "welt" still knows the old shape. The new one is saved in "sets".
 	const map_shape_t old_shape = welt->get_map_shape();
 	const map_shape_t new_shape = sets->get_map_shape();

@@ -2065,7 +2065,7 @@ int simu_main(int argc, char** argv)
 	dr_chdir(env_t::user_dir);
 
 	// reset random counter to true randomness
-	setsimrand(dr_time(), dr_time());
+	setsimrand(dr_time());
 	clear_random_mode( 7 ); // allow all
 
 	scenario_t *scen = NULL;
@@ -2213,7 +2213,7 @@ int simu_main(int argc, char** argv)
 			// the map number seeds the terrain noise only; the generator
 			// behind city and industry placement and the game itself is
 			// seeded from the clock above, so pin it too
-			setsimrand(sets.get_map_number(), sets.get_map_number());
+			setsimrand(sets.get_map_number());
 		}
 		// Test hook: -mapstats SIZE [SEED [GEN]] generates a SIZE x SIZE
 		// map with the normal terrain, lakes and rivers but no cities,
@@ -2242,7 +2242,7 @@ int simu_main(int argc, char** argv)
 			}
 			// the map number seeds the terrain noise only; pin the
 			// generator behind rivers, climates and trees too
-			setsimrand(sets.get_map_number(), sets.get_map_number());
+			setsimrand(sets.get_map_number());
 		}
 		if(  heightfield  ) {
 			welt->load_heightfield(&sets);
@@ -2477,7 +2477,7 @@ int simu_main(int argc, char** argv)
 		welt->get_message()->get_message_flags(&env_t::message_flags[0], &env_t::message_flags[1], &env_t::message_flags[2], &env_t::message_flags[3]);
 		welt->set_fast_forward(false);
 		welt->set_pause(false);
-		setsimrand(dr_time(), dr_time());
+		setsimrand(dr_time());
 
 		dbg->message("simu_main()", "World finished ..." );
 	}

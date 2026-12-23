@@ -4,7 +4,6 @@
  */
 
 #include <assert.h>
-#include <math.h>
 #include <time.h>
 #include "simrandom.h"
 #include "../sys/simsys.h"
@@ -156,154 +155,11 @@ uint32 sim_async_rand( uint32 max )
 }
 
 
-static uint32 noise_seed = 0;
-
-uint32 setsimrand(uint32 seed,uint32 ns)
+void setsimrand(uint32 seed)
 {
-	uint32 old_noise_seed = noise_seed;
-
-	if(seed!=0xFFFFFFFF) {
-		init_genrand( seed );
-		async_rand_seed = seed + dr_time(); // dr_time() ok here. re comment ^^^. setsimrand not called immediately on program startup.
-		random_origin = 0;
-	}
-	if(noise_seed!=0xFFFFFFFF) {
-		noise_seed = ns*15731;
-	}
-	return old_noise_seed;
-}
-
-
-static double int_noise(const sint32 x, const sint32 y)
-{
-	uint32 n = (uint32)x + (uint32)y*101U + noise_seed;
-
-	n = (n<<13) ^ n;
-	return 1.0 - (double)((n * (n * n * 15731U + 789221U) + 1376312589U) & 0x7fffffff) / 1073741824.0;
-}
-
-
-static float *map = 0;
-static sint32 map_w=0;
-static sint32 map_h=0;
-
-void init_perlin_map( sint32 w, sint32 h )
-{
-	map_w = w+2;
-	map_h = h+2;
-	map = new float[map_w*map_h];
-	for(  sint32 y=0;  y<map_h;  y++ ) {
-		for(  sint32 x=0;  x<map_w;  x++ ) {
-			map[x+(y*map_w)] = (float)int_noise( x-1, y-1 );
-		}
-	}
-}
-
-
-void exit_perlin_map()
-{
-	map_w = 0;
-	map_h = 0;
-	delete [] map;
-	map = 0;
-}
-
-
-#define map_noise(x,y) (0+map[(x)+1+((y)+1)*map_w])
-
-static double smoothed_noise(const int x, const int y)
-{
-	// Cache covers x in [-1, map_w-2], y in [-1, map_h-2]; smoothed_noise
-	// reads neighbours at (x±1, y±1) so the all-9-in-cache window is
-	// [0, map_w-3] x [0, map_h-3].  The caller (init_perlin_map's
-	// args) sizes the cache to the hex sampling extents — the only
-	// remaining fall-throughs are the q=-1 / r=-1 border vertices
-	// whose integer index dips to -2, which is graceful.
-	if(map  &&  x >= 0  &&  x <= map_w - 3  &&  y >= 0  &&  y <= map_h - 3) {
-		const double corners =
-			map_noise(x-1, y-1)+map_noise(x+1, y-1)+map_noise(x-1, y+1)+map_noise(x+1, y+1);
-
-		const double sides =
-			map_noise(x-1, y) + map_noise(x+1, y) + map_noise(x, y-1) + map_noise(x, y+1);
-
-		const double center = map_noise(x, y);
-
-		return (corners + sides+sides + center*4.0) / 16.0;
-	}
-	else {
-		const double corners =
-			int_noise(x-1, y-1)+int_noise(x+1, y-1)+int_noise(x-1, y+1)+int_noise(x+1, y+1);
-
-		const double sides =
-			int_noise(x-1, y) + int_noise(x+1, y) + int_noise(x, y-1) + int_noise(x, y+1);
-
-		const double center = int_noise(x,y);
-
-		return (corners + sides+sides + center*4.0) / 16.0;
-	}
-
-
-/* a hilly world
-	const double sides   = ( int_noise(x-1, y) + int_noise(x+1, y) +
-							 int_noise(x, y-1) + int_noise(x, y+1) );
-
-	const double center  =  int_noise(x, y);
-
-	return (sides+sides + center*4) / 8.0;
-*/
-
-// this gives very hilly world
-//   return int_noise(x,y);
-}
-
-
-static double linear_interpolate(const double a, const double b, const double x)
-{
-//    return  a*(1.0-x) + b*x;
-//    return  a - a*x + b*x;
-	return  a + x*(b-a);
-}
-
-
-static double interpolated_noise(const double x, const double y)
-{
-	// The function floor is needed because (int) rounds always towards zero,
-	// but we need integer_x be the biggest integer not bigger than x.
-	// So  (int)      -1.5  = -1.0
-	// But (int)floor(-1.5) = -2.0
-
-	const int    integer_X    = (int)floor(x);
-	const int    integer_Y    = (int)floor(y);
-
-	const double fractional_X = x - (double)integer_X;
-	const double fractional_Y = y - (double)integer_Y;
-
-	const double v1 = smoothed_noise(integer_X,     integer_Y);
-	const double v2 = smoothed_noise(integer_X + 1, integer_Y);
-	const double v3 = smoothed_noise(integer_X,     integer_Y + 1);
-	const double v4 = smoothed_noise(integer_X + 1, integer_Y + 1);
-
-	const double i1 = linear_interpolate(v1 , v2 , fractional_X);
-	const double i2 = linear_interpolate(v3 , v4 , fractional_X);
-
-	return linear_interpolate(i1 , i2 , fractional_Y);
-}
-
-
-/**
- * x,y Point coordinates
- * p   Persistence
- */
-double perlin_noise_2D(const double x, const double y, const double p)
-{
-	double total = 0.0;
-	for(  int  i=0;  i<6;  i++  ) {
-		const double frequency = (double)(1 << i);
-		const double amplitude = pow(p, (double)i);
-		total += interpolated_noise( (x * frequency) / 64.0, (y * frequency) / 64.0) * amplitude;
-	}
-
-	return total;
+	init_genrand( seed );
+	async_rand_seed = seed + dr_time(); // dr_time() ok here. re comment ^^^. setsimrand not called immediately on program startup.
+	random_origin = 0;
 }
 
 

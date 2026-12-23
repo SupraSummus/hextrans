@@ -79,8 +79,9 @@ jobs:
       # dataobj/mapgen_shape.h and physical_dot_x2 in dataobj/koord.h:
       # the climate smoothing weights add up to their divisor, and the
       # climate patch, the obtuse-angle test of the intercity roads and
-      # the free city site are round in the physical plane, and the wind
-      # of the humidity climates blows alike from all six edges.  ~1 second.
+      # the free city site are round in the physical plane, the wind of
+      # the humidity climates blows alike from all six edges, and the
+      # terrain noise neither repeats nor creases.  ~2 seconds.
       run: make -C tools/hex_mapgen_test run
     - name: Neighbourhood helper self-test
       # footprint_t in dataobj/koord.h against brute force:

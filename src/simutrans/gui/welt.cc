@@ -582,8 +582,6 @@ void welt_gui_t::update_preview(bool load_heightfield)
 
 	resize_preview();
 
-	setsimrand( 0xFFFFFFFF, sets->get_map_number() );
-
 	// the shape perlin_hoehe_loop passes, so a new world turned by the
 	// settings of a loaded turned game previews what it generates
 	const map_shape_t shape = sets->get_map_shape();

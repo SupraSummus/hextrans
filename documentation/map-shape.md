@@ -248,8 +248,6 @@ for the noise, the relief import, the smoothing, enlarging and rotation.
 The slots of other vertices stay at the water level:
 `raise_vertex_to` and `lower_vertex_to` stop at the map's edge,
 so nothing off the map shapes the terrain on it.
-`init_perlin_map` sizes its cache from `map_shape_t::get_vertex_pos_bound()`,
-the largest coordinates of a vertex.
 Cities, factories, rivers and trees pick candidates through `koord_random`
 and edge margins, so they follow the predicate.
 New worlds default to 150×150×150 (67 051 tiles, about the old 256×256);
@@ -442,8 +440,7 @@ and small `contains` hunks inside upstream loops.
    Test: `tools/hex_heightfield_test` pins the offset frame
    (corner offsets in thirds and halves, ties rounded up);
    `tools/hex_map_shape_test` pins the image frame against enumeration,
-   the walk over the vertices and the noise cache bound,
-   and the density scale at D = 1 and for 150×150×150;
+   the walk over the vertices and the density scale at D = 1 and for 150×150×150;
    `tools/heightfield_import_test.py` imports a relief at D = 1,
    into a 9×7×5 world (13×13 pixels, the six corner tiles must differ)
    and a regular hexagon, and compares every tile and the off-map cells
