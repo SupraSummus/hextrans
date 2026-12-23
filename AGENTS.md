@@ -465,6 +465,7 @@ In `documentation/`:
   - `city-anisotropy.md` — measured shape of hex city growth.
   - `moving-object-art.md` — how vehicle, car, pedestrian and animal images are drawn.
   - `hex-city-frontage.md` — how town houses and streets can look on hexes.
+  - `balance.md` — how far the hex grid moves upstream's difficulty, and where to correct it.
   - `perf-testing.md` — what an upstream patch costs in speed,
     and where hextrans spends its time.
   - `agent-sessions.md` — how a session runs parallel agents.
@@ -522,6 +523,7 @@ These run by hand:
   - `tools/city_streets.py` — streets of grown towns, with a picture.
   - `tools/mapgen_metrics.py` — climate shares of generated maps.
   - `tools/bench_pak.py` — pakset load time.
+  - `tools/balance/run.py` — proportions of generated worlds against upstream's.
   - `tools/bench_upstream/run.py` — speed of an upstream patch on a heavy pak64 world.
 
 Most of them run `build-headless/` when it exists,
