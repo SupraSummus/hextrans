@@ -524,6 +524,11 @@ These run by hand:
   - `tools/bench_pak.py` — pakset load time.
   - `tools/bench_upstream/run.py` — speed of an upstream patch on a heavy pak64 world.
 
+Most of them run `build-headless/` when it exists,
+so a stale one hides the change just built in `build/`.
+Two runs of `tools/ai_soak.py` at once
+must not share a seed, size and pakset: they share a user dir.
+
 The engine-side hooks they drive
 (`-flatmap`, `-heightfield`, `-mapstats`, `-saveroundtrip`, `-ai_soak`,
 `-rotationcheck`)

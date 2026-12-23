@@ -229,7 +229,7 @@ std::vector<std::string> describe(const karte_t *welt)
 std::vector<std::string> build(karte_t *welt, settings_t &sets, const rotation_scene_t &scene, int steps)
 {
 	// the same random numbers in every build
-	setsimrand( sets.get_map_number(), sets.get_map_number() );
+	setsimrand( sets.get_map_number() );
 	welt->init( &sets, NULL );
 	welt->rotate( (uint8)steps );
 	// as a script started now does

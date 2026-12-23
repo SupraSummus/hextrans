@@ -240,15 +240,6 @@ struct map_shape_t
 	}
 
 	/**
-	 * The largest x and y of hex_vertex_pos() over the vertices of the
-	 * map, which size the noise cache of init_perlin_map.
-	 */
-	hex_pos_t get_vertex_pos_bound() const
-	{
-		return { 1.5 * get_size_q() - 0.5, 1.7320508075688772 * (get_size_r() - 1 + 0.5 * (get_size_q() - get_cut_lo())) };
-	}
-
-	/**
 	 * The shape after one 60° rotation step, which takes SE to S and
 	 * S to SW: the sides permute (w, h, d) -> (d, w, h).
 	 */

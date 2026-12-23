@@ -9,9 +9,11 @@
 //
 // Covers karte_t::calc_climate_map_region (smoothing weights and rounding,
 // patch shape), karte_t::calc_humidity_map_region (wind),
-// karte_t::distribute_cities (obtuse-angle test) and
-// karte_t::find_free_discs (hex_disc region).
+// karte_t::distribute_cities (obtuse-angle test),
+// karte_t::find_free_discs (hex_disc region) and
+// karte_t::perlin_hoehe (terrain noise).
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +21,7 @@
 
 #include "simutrans/dataobj/koord.h"
 #include "simutrans/dataobj/mapgen_shape.h"
+#include "simutrans/utils/terrain_noise.h"
 
 
 static int failures = 0;
@@ -406,6 +409,79 @@ static void test_downwind_rise()
 }
 
 
+// Largest correlation of the node values with themselves shifted by up to
+// 105 nodes: near 1 where the noise repeats.
+template<class Node> static double largest_repeat(Node node)
+{
+	double largest = 0;
+	for (int dy = 0; dy <= 105; dy++) {
+		for (int dx = -105; dx <= 105; dx++) {
+			if (dy == 0 && dx <= 0) {
+				continue; // no shift, or one seen from the other end
+			}
+			double sum = 0;
+			for (int i = 0; i < 400; i++) {
+				const int x = i % 20 * 7, y = i / 20 * 7;
+				sum += node(x, y) * node(x + dx, y + dy);
+			}
+			largest = std::max(largest, std::fabs(sum / 400 * 3)); // the variance is 1/3
+		}
+	}
+	return largest;
+}
+
+
+// How much more the slope changes across one direction than another, over
+// a short step: a crease along an axis shows here and not in the heights.
+template<class Octave> static double crease_ratio(Octave octave)
+{
+	const double step = 0.05;
+	double most = 0, least = 1e9;
+	for (int k = 0; k < 12; k++) {
+		const double dx = step * std::cos(k * M_PI / 12), dy = step * std::sin(k * M_PI / 12);
+		double sum = 0;
+		for (int i = 0; i < 200000; i++) {
+			// a sequence that fills the plane evenly
+			const double x = std::fmod(i * 0.7548776662466927, 1.0) * 90 + 1;
+			const double y = std::fmod(i * 0.5698402909980532, 1.0) * 90 + 1;
+			const double bend = octave(x + dx, y + dy) + octave(x - dx, y - dy) - 2 * octave(x, y);
+			sum += bend * bend;
+		}
+		most = std::max(most, sum);
+		least = std::min(least, sum);
+	}
+	return most / least;
+}
+
+
+static void test_terrain_noise()
+{
+	const auto node = [](int i, int j) { return terrain_noise_node(1, i, j); };
+	const auto summed_node = [&](int i, int j) { return node(i + 101 * j, 0); };
+	CHECK(largest_repeat(node) < 0.3);
+	CHECK(largest_repeat(summed_node) > 0.9);
+
+	const auto octave = [](double x, double y) { return terrain_noise_octave(1, x, y); };
+	const auto bilinear = [&](double x, double y) {
+		const int i = (int)x, j = (int)y;
+		const double u = x - i, v = y - j;
+		return (node(i, j) * (1 - u) + node(i + 1, j) * u) * (1 - v)
+			+ (node(i, j + 1) * (1 - u) + node(i + 1, j + 1) * u) * v;
+	};
+	CHECK(crease_ratio(octave) < 1.1);
+	CHECK(crease_ratio(bilinear) > 1.2);
+
+	// the height scale: persistence 0 leaves one octave, of variance 1/27
+	double sum2 = 0;
+	const int side = 400;
+	for (int i = 0; i < side * side; i++) {
+		const double h = terrain_noise(1, i % side * 37.0, i / side * 37.0, 0.0);
+		sum2 += h * h;
+	}
+	CHECK(std::fabs(sum2 / (side * side) * 27 - 1) < 0.05);
+}
+
+
 int main()
 {
 	test_carry_downwind();
@@ -415,6 +491,7 @@ int main()
 	test_patch();
 	test_dot();
 	test_free_disc();
+	test_terrain_noise();
 
 	if (failures) {
 		std::fprintf(stderr, "hex_mapgen_test: %d check(s) failed\n", failures);

@@ -81,19 +81,20 @@ public:
 	enum { AUTO_GENERATED, SCENARIO_WORLD, NEW_WORLD, RESTORED_WORLD, CLIENT_WORLD, LOADED_WORLD } type_of_generation;
 
 	/**
-	 * Height at a world vertex via perlin noise.  Uses map roughness
-	 * and mountain height from @p sets.  Shared world vertices are
-	 * self-consistent across their 3 owners by construction — see
+	 * Height at a world vertex from terrain_noise.h (the name is
+	 * upstream's).  Uses map number, roughness and mountain height
+	 * from @p sets.  Shared world vertices are self-consistent
+	 * across their 3 owners by construction — see
 	 * `hex_vertex_pos` in `dataobj/koord.h`.  @p tile is a tile of
 	 * @p shape in the turned world, sampled where it lies when the
 	 * shape is turned back to rotation 0, shifted by the origin.
 	 */
 	static sint32 perlin_hoehe(settings_t const *sets, koord tile, hex_corner_t::type c, map_shape_t const &shape);
 
-	/// Sets the height of vertex @p v of @p shape from perlin noise (see perlin_hoehe).
+	/// Sets the height of vertex @p v of @p shape from the noise (see perlin_hoehe).
 	void set_vertex_height_from_perlin(hex_vertex_t v, map_shape_t const &shape);
 
-	/// Sets the heights of the vertices of the map from perlin noise,
+	/// Sets the heights of the vertices of the map from the noise,
 	/// one `world_xy_loop` y-strip at a time.
 	void perlin_hoehe_loop(sint16, sint16, sint16, sint16);
 

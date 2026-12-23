@@ -97,6 +97,7 @@
 #include "../utils/cbuffer.h"
 #include "../utils/simrandom.h"
 #include "../utils/simstring.h"
+#include "../utils/terrain_noise.h"
 
 #include "../network/memory_rw.h"
 
@@ -318,7 +319,7 @@ sint32 karte_t::perlin_hoehe(settings_t const* const sets, koord tile, hex_corne
 	v.tile = v.tile + koord(sets->get_origin_x(), sets->get_origin_y());
 
 	const hex_pos_t p = hex_vertex_pos(v);
-	return ((int)(perlin_noise_2D(p.x, p.y, sets->get_map_roughness()) * (double)sets->get_max_mountain_height())) / 16;
+	return ((int)(terrain_noise(sets->get_map_number(), p.x, p.y, sets->get_map_roughness()) * (double)sets->get_max_mountain_height())) / 16;
 }
 
 
@@ -1772,7 +1773,6 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 		min_height = groundwater;
 	}
 
-	setsimrand(0xFFFFFFFF, settings.get_map_number());
 	clear_random_mode( 0xFFFF );
 	set_random_mode( MAP_CREATE_RANDOM );
 
@@ -1793,18 +1793,6 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 		ls.set_progress(2);
 	}
 	else {
-		if(  sets->get_rotation()==0  &&  sets->get_origin_x()==0  &&  sets->get_origin_y()==0) {
-			// otherwise negative offsets may occur, so we cache only non-rotated maps
-			// HEX-PORT: at max freq=32 the perlin integer index is
-			// half the position of a vertex, plus
-			// interpolated_noise reads +1 and smoothed_noise reads
-			// ±1.  Size the cache to those extents rather than
-			// the legacy (W+2)×(H+2) square-tile range.
-			const hex_pos_t bound = new_shape.get_vertex_pos_bound();
-			const sint32 cache_w = 3 + (sint32)(0.5 * bound.x);
-			const sint32 cache_h = 3 + (sint32)(0.5 * bound.y);
-			init_perlin_map(cache_w, cache_h);
-		}
 		if (  old_size.x > 0  &&  old_size.y > 0  ) {
 			// HEX-PORT: generate the vertices that are not the old hexagon's,
 			// sampled in the frame of the old hexagon until the origin
@@ -1820,7 +1808,6 @@ void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 			world_xy_loop(&karte_t::perlin_hoehe_loop, GRIDS_FLAG);
 			ls.set_progress(2);
 		}
-		exit_perlin_map();
 	}
 
 	// smooth the new part, reassign slopes on new part
@@ -4297,7 +4284,7 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 			// To have games synchronized, transfer random counter too
 			// Superseded by simrand_rdwr in newer versions
 			if (file->is_version_less(122, 1)) {
-				setsimrand(settings.get_random_counter(), 0xFFFFFFFFu );
+				setsimrand(settings.get_random_counter());
 			}
 		}
 		// it will use the saved language of the game

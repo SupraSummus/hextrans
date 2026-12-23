@@ -772,6 +772,17 @@ find-replace.
 
 ## Outside any epic
 
+### Generated terrain has twice as much ground at level 0
+
+`karte_t::perlin_hoehe` cuts the height off towards zero, as upstream does,
+so level 0 takes the noise of two levels:
+about 31% of the ground, where levels -1 and 1 have 13% each.
+Next move: round to the nearest level instead
+(`lround` of the noise times the mountain height, over 16),
+and compare `tools/mapgen_metrics.py` before and after.
+It costs flat land to build on and adds water,
+so lower the default `groundwater` or drop the idea if the maps play worse.
+
 ### Climate corners are stored but only tested for zero
 
 `planquadrat_t` keeps six climate corner bits,

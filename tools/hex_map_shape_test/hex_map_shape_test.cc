@@ -432,21 +432,6 @@ static void test_for_each_vertex(const map_shape_t &s)
 }
 
 
-// get_vertex_pos_bound() is the largest x and y of any vertex.
-static void test_noise_bound(const map_shape_t &s)
-{
-	const hex_pos_t bound = s.get_vertex_pos_bound();
-	double max_x = 0.0, max_y = 0.0;
-	s.for_each_vertex([&](hex_vertex_t v) {
-		const hex_pos_t p = hex_vertex_pos(v);
-		max_x = std::max(max_x, p.x);
-		max_y = std::max(max_y, p.y);
-	});
-	CHECK(std::fabs(max_x - bound.x) <= 1e-9);
-	CHECK(std::fabs(max_y - bound.y) <= 1e-9);
-}
-
-
 // The density scale is the side of the square map with the same tiles.
 static void test_side_equivalent()
 {
@@ -593,7 +578,6 @@ int main()
 		test_rotate_one_step_forms(s);
 		test_image_frame(s);
 		test_for_each_vertex(s);
-		test_noise_bound(s);
 		test_hex_round(s);
 		test_centre(s);
 	}
