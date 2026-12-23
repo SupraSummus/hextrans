@@ -707,7 +707,9 @@ int factory_builder_t::build_chain_link(const fabrik_t* our_fab, const factory_d
 		if(  fab->get_output_stock(ware) > -1  ) {
 
 			const int distance = koord_distance(fab->get_pos(),our_fab->get_pos());
-			if(  distance > welt->get_settings().get_min_factory_spacing()  &&  distance <= DISTANCE  ) {
+			// Within half the area where a new supplier may be built, as upstream:
+			// there this distance bounds a diamond, and that area is the square round it.
+			if(  distance > welt->get_settings().get_min_factory_spacing()  &&  2 * distance * distance <= DISTANCE * DISTANCE  ) {
 				// ok, this would match but can she supply enough?
 
 				// now guess how much this factory can supply
