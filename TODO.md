@@ -476,6 +476,16 @@ Next move: a seed source that `tools/fuzz.sh` writes,
 one object per reader type with all the children
 its descriptor asks for through `get_child`.
 
+### A campaign cannot cut its corpus in one build of 64
+
+`afl-cmin` gives the harness a coverage map one byte too small,
+which only matters when the size is a multiple of 64.
+It then stops with "Unable to request new process from fork server",
+and the night fails without a finding and keeps its old corpus.
+Next move: in `afl_tool` of `tools/fuzz.sh`,
+hide the harness's own map size from `afl-cmin`,
+so that it uses the larger `AFL_MAP_SIZE` set there.
+
 ### fuzz_pak CMake source-list inheritance fragility
 
 `src/fuzz/CMakeLists.txt` builds `fuzz_pak`

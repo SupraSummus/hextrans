@@ -8,10 +8,9 @@
  *
  * Fuzz bytes go in via `fmemopen` and are handed to
  * `pakset_manager_t::load_pak_from_fp` — the same entry the in-game
- * loader uses per file after `dr_fopen`, and `resolve_xrefs` then runs
- * on whatever loaded, as it does after the last file of a pakset, even
- * if that file was broken.  The rest of `finish_loading` can run only
- * once per process, so it stays out.  Readers self-register at
+ * loader uses per file after `dr_fopen`.  `resolve_xrefs` follows even if
+ * the file was broken, as in the game; the rest of `finish_loading` can
+ * run only once per process.  Readers self-register at
  * static init via `OBJ_READER_DEF`, so the type table is populated
  * before `LLVMFuzzerTestOneInput` runs.
  *
@@ -48,8 +47,8 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 {
 	dbg = new log_t(NULL, false, false, false, NULL, NULL);
 	// image_reader_t calls gfx->register_image() on every IMG node;
-	// bind the null renderer so it doesn't NPE.
-	gfx = simgraph_select(SIMGRAPH_TYPE_NULL);
+	// the software renderer keeps them without a display.
+	gfx = simgraph_select(SIMGRAPH_TYPE_SOFTWARE);
 	log_t::set_fatal_hook(fuzz_fatal_hook);
 	// Descriptor tracking is compiled in via TRACK_DESCRIPTORS (always set on
 	// this target); obj_desc_t::operator new/delete record every node this
@@ -78,6 +77,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	// a fatal unwinding out of a reader) and drop the load registries, so
 	// LeakSanitizer at exit flags only a leak of the reader itself.
 	pakset_manager_t::free_all_descriptors();
+	gfx->free_all_images_above(0);
 
 	fclose(fp);
 	return 0;
