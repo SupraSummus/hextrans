@@ -3556,6 +3556,14 @@ void way_builder_t::build_river()
 		}
 	}
 
+	// a raised curve can leave its neighbour on a slope no river fits: give up as above
+	for(  uint32 i = start_n;  i < end_n;  i++  ) {
+		const grund_t *gr = welt->lookup_kartenboden(route[i].get_2d());
+		if(  !gr->is_water()  &&  !gr->hat_weg(water_wt)  &&  !slope_t::is_way(gr->get_grund_hang())  ) {
+			return;
+		}
+	}
+
 	// now build the river
 	uint32 last_common_water_tile = start_n;
 	for(  uint32 i=start_n;  i<end_n;  i++  ) {
