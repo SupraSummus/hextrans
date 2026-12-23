@@ -274,6 +274,7 @@ all_tests <- [
 	test_sign_signals_removed_with_bankrupt_company,
 	test_sign_signal_ne_sw,
 	test_sign_signal_ne_sw_art,
+	test_sign_signal_ne_sw_art_left,
 	test_sign_signal_tunnel_mouth_ne_sw,
 	test_sign_oneway_ne_sw,
 	test_sign_oneway_ne_sw_art,

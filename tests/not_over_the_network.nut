@@ -26,6 +26,7 @@ not_over_the_network <- [
 	test_map_shape_no_water_factory_off_map,
 	test_map_shape_enlarge_dialog,
 	test_sign_oneway_ne_sw_art_left,
+	test_sign_signal_ne_sw_art_left,
 	test_sign_trafficlight_ne_sw_art_left,
 	test_terraform_flatten_beside_water,
 	test_terraform_lower_beside_lake,

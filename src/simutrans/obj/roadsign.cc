@@ -236,10 +236,47 @@ void roadsign_t::info(cbuffer_t & buf) const
 }
 
 
-void roadsign_t::calc_dir_images(ribi_t::ribi dirs, uint16 state, bool left_offsets, bool left_variant, image_id &back_image, sint8 &xoff, sint8 &yoff)
+bool roadsign_t::is_traffic_left() const
 {
-	const sint16 XOFF = 2*desc->get_offset_left();
-	const sint16 YOFF = desc->get_offset_left();
+	switch(  desc->get_wtyp()  ) {
+		case road_wt: return welt->get_settings().is_drive_left();
+		case air_wt:  return false;
+		default:      return welt->get_settings().is_signals_left();
+	}
+}
+
+
+sint8 roadsign_t::get_edge_yoff(ribi_t::ribi dirs) const
+{
+	const grund_t *gr = welt->lookup(get_pos());
+	const weg_t *way = gr->get_weg(desc->get_wtyp()!=tram_wt ? desc->get_wtyp() : track_wt);
+	const slope_t::type hang = gr->get_weg_hang();
+	if(  way  &&  (hang == slope_t::flat  ||  slope_allows_flat_way_chord(hang, way->get_ribi_unmasked()))  ) {
+		return way->get_yoff();
+	}
+	return dirs & ribi_type(hang) ? -TILE_HEIGHT_STEP*slope_t::max_diff(hang) : 0;
+}
+
+
+void roadsign_t::calc_dir_images(ribi_t::ribi dirs, uint16 state, image_id &back_image, sint8 &xoff, sint8 &yoff)
+{
+	const grund_t *gr = welt->lookup(get_pos());
+	if(  gr->get_typ()==grund_t::tunnelboden  &&  gr->ist_karten_boden()  &&
+		(grund_t::underground_mode==grund_t::ugm_none  ||  (grund_t::underground_mode==grund_t::ugm_level  &&  gr->get_hoehe()<grund_t::underground_level))   ) {
+		// entering tunnel here: hide the image further in, the direction the slope climbs, if not undergroud/sliced
+		dirs &= ~ribi_type( gr->get_grund_hang() );
+	}
+
+	// on the left stand the images of the drive-on-left lists, or else the
+	// right-hand ones moved over by offset_left; without either, a sign stays
+	// on the right. Both sides live in the pak, because it is loaded before the
+	// savegame says which side its world drives on
+	const sint8 offset = is_traffic_left()  &&  !desc->has_left_images() ? desc->get_offset_left() : 0;
+	const bool left = is_traffic_left()  &&  (desc->has_left_images()  ||  offset);
+
+	// front images are drawn before the vehicles and the others behind them;
+	// only a sign showing a single direction has both layers free for that
+	const bool both_layers = ribi_t::is_single( dirs )  &&  desc->has_front_images( left );
 
 	// In the order the images are placed in. A sign stands to the right of its
 	// direction. For N, NE and SE, which lead to the right on the screen, that
@@ -247,7 +284,7 @@ void roadsign_t::calc_dir_images(ribi_t::ribi dirs, uint16 state, bool left_offs
 	// it is the upper side, behind them. Signs on the left are the other way
 	// around. A hard sign takes its layer, a soft one gives way when the layer
 	// has an image already. The move to the left side is ox and oy steps of
-	// XOFF and YOFF, to the left as seen from the direction of the sign: for
+	// 2*offset and offset, to the left as seen from the direction of the sign: for
 	// NE and SW, which lead along the screen, straight up and down.
 	static const struct {
 		ribi_t::ribi dir;
@@ -267,24 +304,22 @@ void roadsign_t::calc_dir_images(ribi_t::ribi dirs, uint16 state, bool left_offs
 		if(  !(dirs & place.dir)  ) {
 			continue;
 		}
-		const image_id img = desc->get_image_id( state, place.dir, left_variant );
-		bool to_front = place.front != left_offsets;
+		bool to_front = place.front != left;
 		if(  !place.hard  &&  (to_front ? foreground_image : back_image) != IMG_EMPTY  ) {
 			to_front = !to_front;
 		}
-		if(  to_front  ) {
-			foreground_image = img;
-			if(  left_offsets  ) {
-				after_xoffset += place.ox*XOFF;
-				after_yoffset += place.oy*YOFF;
-			}
+		const image_id img = desc->get_image_id( state, place.dir, left );
+		const sint8 x = place.ox*2*offset;
+		const sint8 y = place.oy*offset + get_edge_yoff( place.dir );
+		if(  to_front  ||  both_layers  ) {
+			foreground_image = both_layers ? desc->get_front_image_id( state, place.dir, left ) : img;
+			after_xoffset = x;
+			after_yoffset = y;
 		}
-		else {
+		if(  !to_front  ||  both_layers  ) {
 			back_image = img;
-			if(  left_offsets  ) {
-				xoff += place.ox*XOFF;
-				yoff += place.oy*YOFF;
-			}
+			xoff = x;
+			yoff = y;
 		}
 	}
 }
@@ -304,7 +339,6 @@ void roadsign_t::calc_image()
 {
 	set_flag(obj_t::dirty);
 
-	// vertical offset of the signal positions
 	const grund_t *gr=welt->lookup(get_pos());
 	if(gr==NULL  ||  desc==NULL) {
 		return;
@@ -313,56 +347,14 @@ void roadsign_t::calc_image()
 	after_xoffset = 0;
 	after_yoffset = 0;
 	sint8 xoff = 0, yoff = 0;
-	// image-on-the-left activated for this sign's waytype
-	const bool traffic_left =
-	    (     (desc->get_wtyp()==road_wt  &&  welt->get_settings().is_drive_left()  )
-	      ||  (desc->get_wtyp()!=air_wt  &&  desc->get_wtyp()!=road_wt  &&  welt->get_settings().is_signals_left())
-	    );
-	// left offsets defined, and image-on-the-left activated
-	const bool left_offsets = desc->get_offset_left()  &&  traffic_left;
-	// use the drive-on-left variant lists when the pak has them: both variants
-	// live in the pak, because a pak is loaded before the savegame says which
-	// side its world drives on
-	const bool left_variant = traffic_left  &&  desc->has_left_images();
-
-	const slope_t::type full_hang = gr->get_weg_hang();
-	const sint8 hang_diff = slope_t::max_diff(full_hang);
-	const ribi_t::ribi hang_dir = ribi_t::backward( ribi_type(full_hang) );
-	const weg_t *sign_way = gr->get_weg(desc->get_wtyp()!=tram_wt ? desc->get_wtyp() : track_wt);
-	const bool flat_way_body = sign_way && (full_hang == slope_t::flat  ||  slope_allows_flat_way_chord(full_hang, sign_way->get_ribi_unmasked()));
 
 	// private way have also closed/open states
 	if(  desc->is_private_way()  ) {
 		set_image( get_private_image() );
-		set_yoff( 0 );
-		if(  flat_way_body  ) {
-			set_yoff( sign_way->get_yoff() );
-		}
-		else if(  hang_diff  ) {
-				set_yoff( -(TILE_HEIGHT_STEP*hang_diff)/2 );
-		}
-		else {
-			set_yoff( -gr->get_weg_yoff() );
-		}
+		// in the middle, between the two ends of the way
+		set_yoff( (get_edge_yoff( ribi_t::lower_half ) + get_edge_yoff( ribi_t::upper_half )) / 2 );
 		foreground_image = IMG_EMPTY;
 		return;
-	}
-
-	if(  flat_way_body  ) {
-		yoff = sign_way->get_yoff();
-		after_yoffset = yoff;
-	}
-	else {
-		// since the places were switched
-		const ribi_t::ribi test_hang = left_offsets ? ribi_t::backward(hang_dir) : hang_dir;
-		if(test_hang==ribi_t::southeast ||  test_hang==ribi_t::north) {
-			yoff = -TILE_HEIGHT_STEP*hang_diff;
-			after_yoffset = 0;
-		}
-		else {
-			yoff = 0;
-			after_yoffset = -TILE_HEIGHT_STEP*hang_diff;
-		}
 	}
 
 	image_id tmp_image=IMG_EMPTY;
@@ -370,30 +362,14 @@ void roadsign_t::calc_image()
 		assert( state==0 );
 
 		foreground_image = IMG_EMPTY;
-		ribi_t::ribi temp_dir = dir;
-
-		if(  gr->get_typ()==grund_t::tunnelboden  &&  gr->ist_karten_boden()  &&
-			(grund_t::underground_mode==grund_t::ugm_none  ||  (grund_t::underground_mode==grund_t::ugm_level  &&  gr->get_hoehe()<grund_t::underground_level))   ) {
-			// entering tunnel here: hide the image further in, the direction the slope climbs, if not undergroud/sliced
-			temp_dir &= ~ribi_type( gr->get_grund_hang() );
-		}
-
-		// signs for left side need other offsets and other front/back order
-		calc_dir_images( temp_dir, 0, left_offsets, left_variant, tmp_image, xoff, yoff );
-
-		// a pak that defines front images wants image[] drawn behind the
-		// vehicles and frontimage[] before them, instead of the position
-		// heuristics above. Only a sign showing a single direction has both
-		// slots free for that; two-direction signs keep the pairing above
-		if(  ribi_t::is_single( temp_dir )  &&  desc->has_front_images(left_variant)  ) {
-			tmp_image        = desc->get_image_id( 0, temp_dir, left_variant );
-			foreground_image = desc->get_front_image_id( 0, temp_dir, left_variant );
-		}
+		calc_dir_images( dir, 0, tmp_image, xoff, yoff );
 
 		// some signs on roads must not have a background (but then they have only two rotations)
 		if(  desc->get_flags()&roadsign_desc_t::ONLY_BACKIMAGE  ) {
 			if(foreground_image!=IMG_EMPTY) {
 				tmp_image = foreground_image;
+				xoff = after_xoffset;
+				yoff = after_yoffset;
 			}
 			foreground_image = IMG_EMPTY;
 		}
@@ -401,10 +377,12 @@ void roadsign_t::calc_image()
 	else {
 		// traffic light
 		weg_t *str=gr->get_weg(road_wt);
+		after_yoffset = get_edge_yoff( ribi_t::lower_half );
+		yoff          = get_edge_yoff( ribi_t::upper_half );
 		if(  str  &&  desc->has_light_images()  ) {
 			const ribi_t::ribi arms = str->get_ribi_unmasked();
-			foreground_image = desc->get_light_image_id( state, arms & ribi_t::lower_half, left_variant );
-			tmp_image        = desc->get_light_image_id( state, arms & ribi_t::upper_half, left_variant );
+			foreground_image = desc->get_light_image_id( state, arms & ribi_t::lower_half, is_traffic_left() );
+			tmp_image        = desc->get_light_image_id( state, arms & ribi_t::upper_half, is_traffic_left() );
 		}
 		else if(str) {
 			// square-grid art of a node version up to 6: images of the N, S, SE and NW arms in the
@@ -427,7 +405,7 @@ void roadsign_t::calc_image()
 			const uint8 direction = desc->get_count()>16 ? dir_full : (dir_full & 1);
 
 			// other front/back images for left side ...
-			if(  left_offsets  ) {
+			if(  is_traffic_left()  &&  desc->get_offset_left()  ) {
 			const sint16 XOFF = 2*desc->get_offset_left();
 			const sint16 YOFF = desc->get_offset_left();
 
