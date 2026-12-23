@@ -6,6 +6,8 @@
 #ifndef SIMUNITS_H
 #define SIMUNITS_H
 
+#include "simtypes.h"
+
 
 /*
  * This file is designed to contain the unit conversion routines
@@ -46,9 +48,8 @@
  *      -- no meaning in-game
  *
  * SPEED units:
- * 1 -- "internal" speed -- yards per tick.
- *      -- this is multiplied by delta_t, which is in ticks (in convoi_t::sync_step)
- *      -- to get distance travelled in yards (passed to vehikel_t:fahre_basis)
+ * 1 -- "internal" speed -- yards per tick, times the scale of speed_to_yards(),
+ *      -- which gives the distance travelled in yards (passed to do_drive)
  * 2 -- km/h -- core setting here is VEHICLE_SPEED_FACTOR
  * 3 -- tiles per tick
  * 4 -- steps per tick
@@ -150,8 +151,24 @@ constexpr unsigned int carunits_to_tiles(unsigned int carunits)
  */
 #define kmh_to_speed(speed) (((speed) << 6) / VEHICLE_SPEED_FACTOR)
 
+/**
+ * Distance that anything moving at @p speed covers in @p ticks.
+ * It is 287/256 of upstream's: a hex route is paid that much less for its
+ * length, and so earns the same per month (documentation/balance.md).
+ */
+constexpr sint64 speed_to_yards(sint32 speed, uint32 ticks)
+{
+	return ((sint64)speed * ticks * 287) >> 8;
+}
+
+/// Inverse of speed_to_yards() for a whole number of tiles.
+constexpr uint32 tiles_to_ticks(uint32 tiles, sint32 speed)
+{
+	return (uint32)(((sint64)tiles << YARDS_PER_TILE_SHIFT) / speed_to_yards(speed, 1));
+}
+
 /*
- * Converts speed (yards per tick) into tiles per month
+ * Converts speed into tiles per month
  */
 // Done in world/simworld.h: speed_to_tiles_per_month
 
