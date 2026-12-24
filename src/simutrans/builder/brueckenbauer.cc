@@ -54,8 +54,8 @@ static stringhashtable_tpl<const bridge_desc_t *> desc_table;
 
 // True iff the slope-to-img_t mapping returned a real enum slot
 // rather than the `img_t_count` "no slot for this slope" sentinel.
-// Deliberately does NOT check whether the desc actually ships art
-// for the slot, see bridge_desc_t::has_double_ramp.
+// Whether the desc has images for ends two levels high is what
+// has_double_ramp() and has_double_start() say.
 static bool bridge_img_valid(bridge_desc_t::img_t img)
 {
 	return img >= bridge_desc_t::NS_Segment  &&  img < bridge_desc_t::img_t_count;
@@ -461,7 +461,6 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 // checks if we can build a bridge here
 const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start_pos, koord3d end_pos, sint8 &height, const bridge_desc_t* desc)
 {
-	const char* err = "A bridge must start on a way!";
 	minivec_tpl<sint8>heights;
 
 	koord delta = end_pos.get_2d() - start_pos.get_2d();
@@ -492,10 +491,6 @@ const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start
 	const sint8 max_ramp = 1 + desc->has_double_ramp(); // on flat tile
 	const sint8 clearance = welt->get_settings().get_way_height_clearance();
 
-	if (max(start_pos.z, end_pos.z)-min(start_pos.z, end_pos.z) > max_ramp) {
-		// too big height difference
-		return err;
-	}
 	slope_t::type start_sl = start->get_grund_hang();
 	if (start->get_typ() == grund_t::monorailboden) {
 		if (start->get_grund_hang()) {
@@ -969,7 +964,10 @@ const char* bridge_builder_t::renovate(player_t* player, koord3d pos_start, wayt
 	// Check whether we can replace the ends
 	for (grund_t *& gr : end_list) {
 		const slope_t::type slope = gr->get_grund_hang();
-		if (!bridge_img_valid(desc->get_end(slope, slope, gr->get_weg_hang()))) {
+		const bool too_steep = slope
+			? slope_t::max_diff(slope) == 2  &&  !desc->has_double_start()
+			: slope_t::max_diff(gr->get_weg_hang()) == 2  &&  !desc->has_double_ramp();
+		if (too_steep  ||  !bridge_img_valid(desc->get_end(slope, slope, gr->get_weg_hang()))) {
 			// wrong starting slope
 			return "bridge is too high for its type!";
 		}

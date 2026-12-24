@@ -11,8 +11,8 @@
 
 // Flat-ground N-S-axis bridge: build (3,5,0)→(3,2,0), verify, remove.
 // The three square-era "should fail" subcases (build over bridgehead,
-// slope under bridge, bridge crossing) now build a stacked bridge
-// with two-level ramps (`bridge_desc_t::has_double_ramp`); see
+// slope under bridge, bridge crossing) work with a bridge
+// that has two-level ramps (`bridge_desc_t::has_double_ramp`); see
 // `test_way_bridge_build_stacked` for the pinned behaviour.
 function test_way_bridge_build_ground()
 {
@@ -268,14 +268,20 @@ function test_way_bridge_build_stacked()
 {
 	local pl = player_x(0)
 	local bridge_desc = bridge_desc_x.get_available_bridges(wt_road)[0]
-	ASSERT_TRUE(bridge_desc != null)
+	local double_desc = bridge_desc_x("test_bridge_double_road")
+	ASSERT_FALSE(bridge_desc.has_double_ramp())
 
 	// Lower N-S bridge, span at z=1.
 	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 5, 0), bridge_desc), null)
 
 	// Crossing NW-SE bridge from flat ground; span lands at z=2 over the lower bridge.
-	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), bridge_desc), null)
+	// Only a bridge with images for it climbs that far.
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), bridge_desc), "")
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), double_desc), null)
 	ASSERT_TRUE(tile_x(3, 3, 2).find_object(mo_bridge) != null)
+
+	// nor can it replace one that does
+	ASSERT_EQUAL(command_x(tool_build_bridge).work(pl, coord3d(3, 3, 2), bridge_desc.get_name()), "bridge is too high for its type!")
 
 	// both bridges get a road stub behind each ramp, one or two levels high
 	local remover = command_x(tool_remove_way)
@@ -298,19 +304,19 @@ function test_way_bridge_cross_double_ramps()
 	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 5, 0), road_bridge), null)
 
 	foreach (c in [
-		{ bridge = wt_road,     way = wt_road,     st = st_flat,     err = null },
-		{ bridge = wt_power,    way = wt_power,    st = st_flat,     err = null },
-		{ bridge = wt_road,     way = wt_rail,     st = st_tram,     err = too_steep },
-		{ bridge = wt_monorail, way = wt_monorail, st = st_elevated, err = too_steep },
+		{ bridge = "road",     way = wt_road,     st = st_flat,     err = null },
+		{ bridge = "power",    way = wt_power,    st = st_flat,     err = null },
+		{ bridge = "road",     way = wt_rail,     st = st_tram,     err = too_steep },
+		{ bridge = "monorail", way = wt_monorail, st = st_elevated, err = too_steep },
 	]) {
-		local bridge = bridge_desc_x.get_available_bridges(c.bridge)[0]
+		local bridge = bridge_desc_x("test_bridge_double_" + c.bridge)
 		local way = way_desc_x.get_available_ways(c.way, c.st)[0]
 		ASSERT_FALSE(way.has_double_slopes())
 
 		ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), bridge), null)
 		ASSERT_TRUE(tile_x(3, 3, 2).find_object(mo_bridge) != null)
 		ASSERT_EQUAL(command_x.build_way(pl, coord3d(1, 3, 0), coord3d(5, 3, 0), way, true), c.err)
-		ASSERT_EQUAL(remover.work(pl, coord3d(1, 3, 0), coord3d(5, 3, 0), "" + c.bridge), null)
+		ASSERT_EQUAL(remover.work(pl, coord3d(1, 3, 0), coord3d(5, 3, 0), "" + bridge.get_waytype()), null)
 	}
 
 	ASSERT_EQUAL(remover.work(pl, coord3d(3, 1, 0), coord3d(3, 6, 0), "" + wt_road), null)
@@ -340,10 +346,12 @@ function test_way_bridge_build_flat_ground_nw_se()
 function test_way_bridge_build_at_planar_double_slope()
 {
 	local pl = player_x(0)
-	local bridge_desc = bridge_desc_x.get_available_bridges(wt_road)[0]
+	local bridge_desc = bridge_desc_x("test_bridge_double_start")
 	local setslope = command_x.set_slope
 
-	ASSERT_TRUE(bridge_desc != null)
+	// its flat end needs no ramp
+	ASSERT_TRUE(bridge_desc.has_double_start())
+	ASSERT_FALSE(bridge_desc.has_double_ramp())
 
 	local start = coord3d(4, 4, 0)
 	local middle = coord3d(5, 3, 2)
@@ -359,6 +367,7 @@ function test_way_bridge_build_at_planar_double_slope()
 	ASSERT_EQUAL(setslope(pl, end_base, slope.all_up_slope), null)
 	ASSERT_EQUAL(setslope(pl, end_base + coord3d(0, 0, 1), slope.all_up_slope), null)
 
+	ASSERT_EQUAL(command_x.build_bridge_at(pl, start, bridge_desc_x.get_available_bridges(wt_road)[0]), "")
 	ASSERT_EQUAL(command_x.build_bridge_at(pl, start, bridge_desc), null)
 	ASSERT_TRUE(tile_x(middle.x, middle.y, middle.z).find_object(mo_bridge) != null)
 
@@ -1050,7 +1059,7 @@ function test_way_bridge_build_at_no_end()
 function test_way_bridge_preview_height()
 {
 	local pl = player_x(0)
-	local bridge_desc = bridge_desc_x.get_available_bridges(wt_road)[0]
+	local bridge_desc = bridge_desc_x("test_bridge_double_road")
 	local road_desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
 	local taxiway = way_desc_x.get_available_ways(wt_air, st_flat)[0]
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(8, 0, 0), coord3d(8, 15, 0), taxiway, true), null)
