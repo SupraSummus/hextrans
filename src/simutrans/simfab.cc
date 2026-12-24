@@ -695,6 +695,20 @@ fabrik_t *fabrik_t::get_fab(const koord &pos)
 }
 
 
+fabrik_t *fabrik_t::resolve_fab(const koord &saved_pos)
+{
+	if(  fabrik_t *fab = get_fab(saved_pos)  ) {
+		return fab;
+	}
+	for(fabrik_t* const fab : welt->get_fab_list()) {
+		if(  fab->get_footprint().covers(saved_pos - fab->pos_origin.get_2d())  ) {
+			return fab;
+		}
+	}
+	return NULL;
+}
+
+
 void fabrik_t::link_halt(halthandle_t halt)
 {
 	welt->access(pos.get_2d())->add_to_haltlist(halt);
@@ -769,7 +783,7 @@ fabrik_t::fabrik_t(loadsave_t* file)
 	else {
 		build(rotate, false, false);
 		// now get rid of construction image
-		for(  koord d : desc->get_building()->get_footprint(rotate)  ) {
+		for(  koord d : get_footprint()  ) {
 			gebaeude_t *gb = welt->lookup_kartenboden( pos_origin.get_2d()+d )->find<gebaeude_t>();
 			if(  gb  ) {
 				gb->add_alter(10000);
@@ -1043,7 +1057,7 @@ bool fabrik_t::add_random_field(uint16 probability)
 	// we start closest to the factory, and check for valid tiles as we move out
 	uint8 radius = 1;
 	// the footprint of the layout it was built in
-	const footprint_t fp = get_desc()->get_building()->get_footprint(rotate);
+	const footprint_t fp = get_footprint();
 
 	// pick a coordinate to use - create a list of valid locations and choose a random one
 	vector_tpl<grund_t *> build_locations;
@@ -1057,7 +1071,7 @@ bool fabrik_t::add_random_field(uint16 probability)
 				}
 
 				// if we can build on this tile then add it to the list
-				const planquadrat_t *plan = welt->access(pos.get_2d() + koord(xoff, yoff));
+				const planquadrat_t *plan = welt->access(pos_origin.get_2d() + koord(xoff, yoff));
 				grund_t *kb = NULL;
 
 				if (plan && (kb = plan->get_kartenboden())!=NULL && this->can_build_field_on_ground(kb, plan->get_climate())) {
@@ -1603,7 +1617,7 @@ void fabrik_t::smoke()
 		const building_desc_t *bdesc = desc->get_building();
 		const uint8 images = bdesc->adjust_layout( rotate );
 		const koord tile = desc->get_smoketile( images );
-		grund_t *gr = welt->lookup_kartenboden( pos_origin.get_2d() + bdesc->get_footprint( rotate ).at( tile.x, tile.y ) );
+		grund_t *gr = welt->lookup_kartenboden( pos_origin.get_2d() + get_footprint().at( tile.x, tile.y ) );
 		const koord offset = ( desc->get_smokeoffset(images)*OBJECT_OFFSET_STEPS)/16;
 		wolke_t *smoke =  new wolke_t(gr->get_pos(), offset.x, 0, offset.y, desc->get_smokelifetime(), desc->get_smokeuplift(), rada->get_images() );
 		gr->obj_add(smoke);
@@ -3124,7 +3138,7 @@ void fabrik_t::finish_rd()
 	else {
 		// add as supplier to target(s)
 		for(uint32 i=0; i<consumer.get_count(); i++) {
-			fabrik_t * fab2 = fabrik_t::get_fab(consumer[i]);
+			fabrik_t * fab2 = fabrik_t::resolve_fab(consumer[i]);
 			if(fab2) {
 				fab2->add_supplier(pos.get_2d());
 				consumer[i] = fab2->get_pos().get_2d();

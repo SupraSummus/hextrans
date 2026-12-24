@@ -515,7 +515,15 @@ public:
 		return value;
 	}
 
+	/// The factory standing on tile @p pos.
 	static fabrik_t * get_fab(const koord &pos);
+
+	/**
+	 * The factory a save means by @p saved_pos, a tile it stood on.
+	 * If the pakset has since taken that tile out of the factory,
+	 * it is the first one whose dims cover the tile.
+	 */
+	static fabrik_t * resolve_fab(const koord &saved_pos);
 
 	/**
 	 * @return vehicle description object
@@ -526,7 +534,12 @@ public:
 
 	/// gets position of a building belonging to factory
 	koord3d get_pos() const { return pos; }
+
+	/// The tile get_footprint() counts from; the factory may leave it out.
 	koord3d get_pos_origin() const { return pos_origin; }
+
+	/// The tiles of the factory, as offsets from get_pos_origin(), not get_pos().
+	footprint_t get_footprint() const { return desc->get_building()->get_footprint(rotate); }
 
 	void rotate_one_step( const map_shape_t &from );
 

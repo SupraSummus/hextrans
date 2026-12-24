@@ -142,6 +142,7 @@ all_tests <- [
 	test_factory_fields_fill_hex_shells,
 	test_factory_fields_follow_rotated_footprint,
 	test_factory_on_cells,
+	test_factory_chain_on_cells,
 	test_factory_free_corners,
 	test_factory_smoke_in_six_layouts,
 	test_factory_build_climate,

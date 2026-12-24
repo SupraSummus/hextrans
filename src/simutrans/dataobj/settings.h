@@ -507,6 +507,7 @@ public:
 	sint16 get_special_building_distance() const { return special_building_distance; }
 
 	sint16 get_min_factory_spacing() const { return min_factory_spacing; }
+	void set_min_factory_spacing( sint16 n ) { min_factory_spacing = n; }
 	sint16 get_max_factory_spacing() const { return max_factory_spacing; }
 	sint16 get_max_factory_spacing_percent() const { return max_factory_spacing_percentage; }
 	sint16 get_crossconnect_factor() const { return crossconnect_factor; }

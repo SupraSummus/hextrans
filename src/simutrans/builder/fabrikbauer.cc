@@ -51,9 +51,9 @@ static sint32 fab_map_w=0;
  */
 static void add_factory_to_fab_map(karte_t const* const welt, fabrik_t const* const fab)
 {
-	koord        const  pos     = fab->get_pos().get_2d();
+	koord        const  pos     = fab->get_pos_origin().get_2d();
 	sint16       const  spacing = welt->get_settings().get_min_factory_spacing();
-	footprint_t  const  fp      = fab->get_desc()->get_building()->get_footprint(fab->get_rotate());
+	footprint_t  const  fp      = fab->get_footprint();
 	koord        const  lo      = pos + fp.min_offset() - koord(spacing, spacing);
 	koord        const  hi      = pos + fp.max_offset() + koord(spacing, spacing);
 	for (sint16 y = max(0, lo.y); y <= min(welt->get_size().y - 1, hi.y); ++y) {
@@ -531,7 +531,7 @@ fabrik_t* factory_builder_t::build_factory(koord3d* parent, const factory_desc_t
 
 			for(  unsigned h=0;  h<plan->get_haltlist_count();  h++  ) {
 				if (halt_list[h]->connect_factory(fab)) {
-					if (d != koord(0, 0)) {
+					if (pos.get_2d() + d != fab->get_pos().get_2d()) {
 						// factory halt list is already correct at pos
 						fab->link_halt(halt_list[h]);
 					}
@@ -641,6 +641,7 @@ int factory_builder_t::build_link(koord3d* parent, const factory_desc_t* info, s
 	INT_CHECK("fabrikbauer 594");
 
 	const fabrik_t *our_fab=build_factory(parent, info, initial_prod_base, rotate, *pos, player);
+	*pos = our_fab->get_pos();
 
 	INT_CHECK("fabrikbauer 596");
 

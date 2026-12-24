@@ -607,6 +607,13 @@ public:
 		return has(t.x, t.y);
 	}
 
+	/// Whether offset @p d is in the bounding parallelogram, left out or not.
+	bool covers(koord d) const
+	{
+		const koord t = tile_at(d);
+		return 0 <= t.x  &&  t.x < size.x  &&  0 <= t.y  &&  t.y < size.y;
+	}
+
 	/// Whether offset @p d is next to the footprint on its side towards
 	/// @p dir: one step that way from one of its tiles.
 	bool is_ahead(koord d, koord dir) const { return contains(d - dir)  &&  !contains(d); }

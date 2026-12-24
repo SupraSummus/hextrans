@@ -1274,8 +1274,8 @@ DBG_MESSAGE("ai_passenger_t::do_passenger_ki()","searching attraction");
 							// not a good object to go to ... we want more action ...
 							continue;
 						}
-						pos  = f->get_pos().get_2d();
-						fp = f->get_desc()->get_building()->get_footprint(f->get_rotate());
+						pos  = f->get_pos_origin().get_2d();
+						fp = f->get_footprint();
 					}
 					const stadt_t *next_town = welt->find_nearest_city(pos);
 					if(next_town==NULL  ||  start_stadt==next_town) {
