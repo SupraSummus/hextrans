@@ -894,7 +894,7 @@ const char* bridge_builder_t::renovate(player_t* player, koord3d pos_start, wayt
 		ribi_t::ribi dir = r & ribi_t::northeast;
 
 		grund_t* to;
-		if (from->get_neighbour(to, check_wegtyp, dir) && to->ist_bruecke()) {
+		if (ribi_t::is_single(dir) && from->get_neighbour(to, check_wegtyp, dir) && to->ist_bruecke()) {
 			if (to->ist_karten_boden()) {
 				end_list.append(to);
 				break;
@@ -915,7 +915,7 @@ const char* bridge_builder_t::renovate(player_t* player, koord3d pos_start, wayt
 		ribi_t::ribi dir = r & ribi_t::southwest;
 
 		grund_t* to;
-		if (from->get_neighbour(to, check_wegtyp, dir) && to->ist_bruecke()) {
+		if (ribi_t::is_single(dir) && from->get_neighbour(to, check_wegtyp, dir) && to->ist_bruecke()) {
 			if (to->ist_karten_boden()) {
 				end_list.append(to);
 				break;
