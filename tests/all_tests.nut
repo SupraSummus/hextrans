@@ -160,6 +160,7 @@ all_tests <- [
 	test_powerline_build_transformer,
 	test_powerline_build_over_transformer,
 	test_powerline_build_transformer_multiple,
+	test_powerline_build_tunnel_on_harbour,
 	test_powerline_remove_powerbridge,
 	test_powerline_ways,
 	test_reservation_clear_ground,
