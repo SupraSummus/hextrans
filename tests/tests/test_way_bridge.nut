@@ -12,7 +12,7 @@
 // Flat-ground N-S-axis bridge: build (3,5,0)→(3,2,0), verify, remove.
 // The three square-era "should fail" subcases (build over bridgehead,
 // slope under bridge, bridge crossing) now build a stacked bridge
-// under hex's art-permissive double-height policy; see
+// with two-level ramps (`bridge_desc_t::has_double_ramp`); see
 // `test_way_bridge_build_stacked` for the pinned behaviour.
 function test_way_bridge_build_ground()
 {

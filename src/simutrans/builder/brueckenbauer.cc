@@ -55,10 +55,7 @@ static stringhashtable_tpl<const bridge_desc_t *> desc_table;
 // True iff the slope-to-img_t mapping returned a real enum slot
 // rather than the `img_t_count` "no slot for this slope" sentinel.
 // Deliberately does NOT check whether the desc actually ships art
-// for the slot — missing Start2 / Ramp2 art under pak64 renders
-// empty or reuses the single-edge sprite at the wrong height, but
-// bridges still build.  See TODO.md "Bridge double-height policy:
-// art-permissive".
+// for the slot, see bridge_desc_t::has_double_ramp.
 static bool bridge_img_valid(bridge_desc_t::img_t img)
 {
 	return img >= bridge_desc_t::NS_Segment  &&  img < bridge_desc_t::img_t_count;

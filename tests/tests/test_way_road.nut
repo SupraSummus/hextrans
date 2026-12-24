@@ -273,10 +273,7 @@ function test_way_road_flat_chord_render_yoff()
 
 // (0,1) and (1,0) are direct NE-SW hex neighbours.  The straight-route
 // builder steps along all 3 hex axes, so this builds a single NE edge
-// rather than detouring through (1,1).  No pakset has NE-SW sprites
-// yet (see TODO → Way .dat migration to hex ribi keys), so the road
-// renders blank until that lands; connectivity bits round-trip
-// correctly regardless.
+// rather than detouring through (1,1).
 function test_way_road_build_ne_sw()
 {
 	local pl      = player_x(0)

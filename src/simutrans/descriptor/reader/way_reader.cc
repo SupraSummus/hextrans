@@ -67,7 +67,8 @@ obj_desc_t * way_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 	const uint16 version = node.size==0 ? 0 : decode_uint16(p)&0x7FFFu;
 
 	if (version == 9) {
-		// explicit has_double_slopes flag
+		// explicit has_double_slopes flag, and images keyed by hex ribi;
+		// the square images of older nodes land in the wrong slots
 		desc->price = decode_sint64(p);
 		desc->maintenance = decode_sint64(p);
 		desc->topspeed = decode_uint32(p);

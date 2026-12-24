@@ -81,12 +81,11 @@ bridge_desc_t::img_t bridge_desc_t::get_end(slope_t::type test_slope, slope_t::t
 
 
 /**
- * returns whether desc supports double-height ramps / starts.  During
- * the hex port the engine accepts double-height geometry whenever the
- * desc isn't explicitly capped via `max_height`, regardless of whether
- * the pakset ships matching art (single-edge art is reused; AGENTS.md
- * "Engine encoding leads the pakset").  Missing art renders empty /
- * wrong-height, but the engine builds rather than refuses.
+ * returns whether desc supports double-height ramps / starts.  Only
+ * `max_height` limits them.  Upstream asks for `*_Ramp2` / `*_Start2`
+ * art, but then pak64, which has none, could not bridge a way on flat
+ * ground where way_height_clearance is 2.  Without the art a bridge
+ * draws its single-height images, too low (`bruecke_t::calc_image`).
  */
 bool bridge_desc_t::has_double_ramp() const
 {
