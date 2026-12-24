@@ -1,0 +1,35 @@
+# Test-only bridges with ends two levels high, which pak64 has no images for.
+# An image on the N edge is what the engine reads the ability off.
+# Slow, so that nothing picks them unless a test names them.
+# Baked into test-pak.pak by tools/test.py::ensure_test_pak.
+obj=bridge
+name=test_bridge_double_road
+copyright=hextrans test
+waytype=road
+topspeed=1
+frontramp2[n]=icon.0.0
+icon=icon.0.0
+---
+obj=bridge
+name=test_bridge_double_power
+copyright=hextrans test
+waytype=power
+topspeed=1
+frontramp2[n]=icon.0.0
+icon=icon.0.0
+---
+obj=bridge
+name=test_bridge_double_monorail
+copyright=hextrans test
+waytype=monorail_track
+topspeed=1
+frontramp2[n]=icon.0.0
+icon=icon.0.0
+---
+obj=bridge
+name=test_bridge_double_start
+copyright=hextrans test
+waytype=road
+topspeed=1
+frontstart2[n]=icon.0.0
+icon=icon.0.0

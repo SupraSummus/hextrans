@@ -81,20 +81,19 @@ bridge_desc_t::img_t bridge_desc_t::get_end(slope_t::type test_slope, slope_t::t
 
 
 /**
- * returns whether desc supports double-height ramps / starts.  Only
- * `max_height` limits them.  Upstream asks for `*_Ramp2` / `*_Start2`
- * art, but then pak64, which has none, could not bridge a way on flat
- * ground where way_height_clearance is 2.  Without the art a bridge
- * draws its single-height images, too low (`bruecke_t::calc_image`).
+ * returns whether desc has double height images for ramps
+ *
+ * The images are the permission too, here and for starts: pak128 gives
+ * its railways and highways no `*_Ramp2`, as those are too steep for them.
  */
 bool bridge_desc_t::has_double_ramp() const
 {
-	return max_height == 0  ||  max_height >= 2;
+	return (get_background(bridge_desc_t::N_Ramp2, 0)!=IMG_EMPTY || get_foreground(bridge_desc_t::N_Ramp2, 0)!=IMG_EMPTY);
 }
 
 bool bridge_desc_t::has_double_start() const
 {
-	return max_height == 0  ||  max_height >= 2;
+	return (get_background(bridge_desc_t::N_Start2, 0) != IMG_EMPTY  ||  get_foreground(bridge_desc_t::N_Start2, 0) != IMG_EMPTY);
 }
 
 
