@@ -243,6 +243,7 @@ all_tests <- [
 	test_way_bridge_over_building,
 	test_way_bridge_over_fitting_stacked_building,
 	test_way_bridge_renovate_without_approaches,
+	test_way_bridge_renovate_beside_another_bridge,
 	test_way_elevated_over_building,
 	test_way_elevated_over_building_footprint,
 	test_way_bridge_maintenance_over_existing_way,

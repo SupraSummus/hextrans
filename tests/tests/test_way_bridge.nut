@@ -1149,3 +1149,47 @@ function test_way_bridge_renovate_without_approaches()
 	}
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// The ends of two bridges touch, on flat land and on the top of a ridge:
+// rebuilding one bridge from there leaves the other as it is.
+function test_way_bridge_renovate_beside_another_bridge()
+{
+	local pl       = player_x(0)
+	local bridges  = bridge_desc_x.get_available_bridges(wt_road)
+	local setslope = command_x.set_slope
+
+	foreach (ridge in [false, true]) {
+		if (ridge) {
+			foreach (y in [5, 8]) {
+				ASSERT_EQUAL(setslope(pl, coord3d(5, y, 0), slope.south), null)
+				ASSERT_EQUAL(setslope(pl, coord3d(5, y + 2, 0), slope.north), null)
+			}
+		}
+
+		foreach (clicked in [7, 8]) {
+			ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(5, 5, 0), coord3d(5, 7, 0), bridges[0]), null)
+			// the road the first bridge laid is in the way of the second
+			command_x(tool_remover).work(pl, coord3d(5, 8, 0))
+			ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(5, 8, 0), coord3d(5, 10, 0), bridges[0]), null)
+
+			ASSERT_EQUAL(command_x(tool_build_bridge).work(pl, coord3d(5, clicked, 0), bridges[1].get_name()), null)
+			for (local y = 5; y <= 10; y++) {
+				local bridge = tile_x(5, y, y % 3 == 0 ? 1 : 0).find_object(mo_bridge)
+				ASSERT_EQUAL(bridge.get_desc().get_name(), bridges[(y < 8) == (clicked < 8) ? 1 : 0].get_name())
+			}
+
+			foreach (y in [5, 8]) {
+				ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(5, y, 0), coord3d(5, y + 2, 0), "" + wt_road), null)
+			}
+			// on flat land each bridge laid a road beyond its outer end
+			foreach (y in [4, 11]) {
+				command_x(tool_remover).work(pl, coord3d(5, y, 0))
+			}
+		}
+	}
+	foreach (y in [5, 7, 8, 10]) {
+		ASSERT_EQUAL(setslope(pl, coord3d(5, y, 0), slope.flat), null)
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}
