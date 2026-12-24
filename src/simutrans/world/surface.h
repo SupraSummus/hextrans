@@ -19,6 +19,25 @@ class grund_t;
 class player_t;
 
 
+/**
+ * The heights at which one floor meets every tile of a building site:
+ * no lower than the lowest corner of a tile and no higher than its highest,
+ * so none is lifted or sunk whole.
+ * Comparing with the first tile, as upstream does,
+ * allows other sites when the map is turned.
+ */
+struct floor_range_t
+{
+	sint16 lowest = -128;
+	sint16 highest = 127;
+
+	/// Leaves the heights that meet the tile of @p gr too.
+	void meet(const grund_t *gr);
+
+	bool empty() const { return lowest > highest; }
+};
+
+
 /// Contains all in-game objects like terrain, buildings and vehicles.
 /// Provides low-level access to the in-game world (e.g. for terraforming or map height lookup)
 /// Most functions come in two variants: a normal one and a *_nocheck one.
@@ -403,16 +422,15 @@ public:
 	/// @return true, if every tile of @p fp with its origin at @p pos is water.
 	bool is_water(koord pos, const footprint_t &fp) const;
 
-	/// @return true, if every tile of @p fp with its origin at @p pos is constructible.
+	/// @return true, if every tile of @p fp with its origin at @p pos is constructible
+	/// and one floor meets them all (floor_range_t).
 	bool footprint_is_free(koord pos, const footprint_t &fp, climate_bits cl) const;
 
-	/// @return true, if all tiles within @p radius hex steps of @p centre are
-	/// constructible, as footprint_is_free tests them with @p centre as its first tile.
+	/// The same for the tiles within @p radius hex steps of @p centre.
 	bool disc_is_free(koord centre, sint16 radius, climate_bits cl) const;
 
-	/// @return true, if the tile at @p k can be built on as part of a site whose
-	/// first tile has base height @p platz_base_h and maximum height @p platz_max_h.
-	bool tile_is_free(koord k, sint16 platz_base_h, sint16 platz_max_h, climate_bits cl) const;
+	/// @return true, if the tile at @p k can be built on, whatever its height.
+	bool tile_is_free(koord k, climate_bits cl) const;
 
 	/// @returns Minimum height of the grid at the corners of the tile at @p k.
 	/// For speed no checks performed that coordinates are valid

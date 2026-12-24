@@ -303,6 +303,31 @@ function test_building_build_multi_tile_sloped()
 }
 
 
+// A site needs a height that every tile reaches: with one of its tiles a step
+// up and another not, there is none, though the tiles between slope from one to
+// the other.  With both a step up, there is.
+function test_building_site_needs_one_floor()
+{
+	local public_pl = player_x(1)
+	local builder = command_x(tool_build_house)
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
+
+	// the stadium stands on (3, 1) to (4, 3)
+	raise_hex_tile(public_pl, 4, 3, 0)
+	ASSERT_EQUAL(builder.work(public_pl, coord3d(3, 1, 0), "10STADIUM2"), "No suitable ground!")
+
+	raise_hex_tile(public_pl, 3, 1, 0)
+	ASSERT_EQUAL(builder.work(public_pl, coord3d(3, 1, 1), "10STADIUM2"), null)
+
+	// clean up
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(3, 1, 1)), null)
+	lower_hex_tile(public_pl, 3, 1, 0)
+	lower_hex_tile(public_pl, 4, 3, 0)
+	clear_townhall_and_roads(public_pl, 8, 8)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // The stadium's floor is below a corner of the ground under it.
 // Lowering that corner from outside the stadium leaves the stadium standing.
 function test_building_lower_under_multi_tile()
