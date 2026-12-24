@@ -165,7 +165,7 @@ void ware_t::update_factory_target()
 	if (to_factory) {
 		// assert that target coordinates are unique for cargo going to the same factory
 		// as new cargo will be generated with possibly new factory coordinates
-		fabrik_t *fab = fabrik_t::get_fab(target_pos );
+		fabrik_t *fab = fabrik_t::resolve_fab(target_pos);
 		if (fab) {
 			target_pos = fab->get_pos().get_2d();
 		}

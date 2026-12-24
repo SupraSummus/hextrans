@@ -11,6 +11,7 @@
 #include "../api_class.h"
 #include "../script.h"
 #include "../../../squirrel/sq_extensions.h"
+#include "../../builder/fabrikbauer.h"
 #include "../../tool/simtool.h"
 #include "../../tool/simtool-dialogs.h"
 #include "../../world/simworld.h"
@@ -60,6 +61,17 @@ namespace script_api {
 		}
 		welt->get_settings().set_way_height_clearance(clearance);
 		return true;
+	}
+
+	sint32 set_min_factory_spacing(sint32 spacing)
+	{
+		if (env_t::networkmode  ||  spacing < 0  ||  spacing > 0x7FFF) {
+			return -1;
+		}
+		const sint32 previous = welt->get_settings().get_min_factory_spacing();
+		welt->get_settings().set_min_factory_spacing(spacing);
+		factory_builder_t::new_world(); // marks the spacing round each factory
+		return previous;
 	}
 
 	bool set_sliced_view(bool on, sint8 level)
@@ -244,6 +256,15 @@ void export_control(HSQUIRRELVM vm)
 	 * @returns true when the clearance was set.
 	 */
 	STATIC register_method(vm, &set_way_height_clearance, "set_way_height_clearance", false, true);
+
+	/**
+	 * Sets min_factory_spacing, the tiles the game leaves free between factories
+	 * it finds a place for, which a game otherwise takes from the pakset.
+	 * Does not work in network games.
+	 * @param spacing 0 or more
+	 * @returns the spacing before, -1 if it was not set.
+	 */
+	STATIC register_method(vm, &set_min_factory_spacing, "set_min_factory_spacing", false, true);
 
 	/**
 	 * Checks the world against the pakset, as the command line option -savecheck

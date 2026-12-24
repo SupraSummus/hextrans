@@ -588,6 +588,29 @@ function test_factory_on_cells()
 	RESET_ALL_PLAYER_FUNDS()
 }
 
+// One supplier is enough for the chain.  The builder has to find it although
+// it may leave out the tile at its origin, or it goes on building more.
+// The supplier faces a random way, hence the repeats.
+function test_factory_chain_on_cells()
+{
+	local public_pl = player_x(1)
+	// the test map is too small for two factories at the usual spacing
+	local spacing = debug.set_min_factory_spacing(0)
+
+	for (local i = 0; i < 8; i++) {
+		ASSERT_EQUAL(command_x(tool_land_chain).work(public_pl, coord3d(7, 7, 0), "101024,TEST_CHAIN_CONSUMER"), null)
+		ASSERT_EQUAL(factory_list_x().get_count(), 2)
+
+		local consumer = factory_x(7, 7)
+		foreach (factory in [consumer.get_suppliers()[0], consumer]) {
+			ASSERT_EQUAL(command_x(tool_remover).work(public_pl, square_x(factory.x, factory.y).get_ground_tile()), null)
+		}
+	}
+
+	debug.set_min_factory_spacing(spacing)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
 // The images of TEST_FREE_CORNER_FACTORY at (5,5) leave corners E and SE of
 // its tile uncovered.  Its foundation follows the ground there, and keeps its
 // floor at the other four, with a wall or fence to ground that moves away.

@@ -429,9 +429,9 @@ bool ai_goods_t::suche_platz1_platz2(fabrik_t *qfab, fabrik_t *zfab, int length 
 	clean_marker(platz1,size1);
 	clean_marker(platz2,size2);
 
-	koord start( qfab->get_pos().get_2d() );
+	koord start( qfab->get_pos_origin().get_2d() );
 	koord start_size( length, 0 );
-	koord ziel( zfab->get_pos().get_2d() );
+	koord ziel( zfab->get_pos_origin().get_2d() );
 	koord ziel_size( length, 0 );
 
 	bool ok = false;
@@ -501,7 +501,7 @@ bool ai_goods_t::suche_platz1_platz2(fabrik_t *qfab, fabrik_t *zfab, int length 
 			}
 		}
 		if( !ok ) {
-			ok = suche_platz(start, start_size, ziel, qfab->get_desc()->get_building()->get_footprint(qfab->get_rotate()) );
+			ok = suche_platz(start, start_size, ziel, qfab->get_footprint() );
 		}
 	}
 	else {
@@ -511,7 +511,7 @@ bool ai_goods_t::suche_platz1_platz2(fabrik_t *qfab, fabrik_t *zfab, int length 
 
 	if( ok && !has_ziel ) {
 		// found a place, search for target
-		ok = suche_platz(ziel, ziel_size, start, zfab->get_desc()->get_building()->get_footprint(zfab->get_rotate()) );
+		ok = suche_platz(ziel, ziel_size, start, zfab->get_footprint() );
 	}
 
 	INT_CHECK("simplay 1729");

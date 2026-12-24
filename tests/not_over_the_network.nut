@@ -18,6 +18,7 @@ not_over_the_network <- [
 	test_city_road_joins_slope_across,
 	test_city_place_2x2_on_all_axes,
 	test_factory_on_cells,
+	test_factory_chain_on_cells,
 	test_factory_free_corners,
 	test_factory_smoke_in_six_layouts,
 	test_halt_build_harbour_line,
