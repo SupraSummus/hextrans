@@ -111,25 +111,20 @@ sint32 turns_between(ribi_t::ribi a, ribi_t::ribi b)
  */
 sint32 houses_in_the_way(const karte_t *welt, koord o, const footprint_t &fp)
 {
-	const grund_t *first = welt->lookup_kartenboden(o + fp.at(fp.first()));
-	if(  !first  ) {
-		return -1;
-	}
-	const sint16 base_h = first->get_hoehe();
-	const sint16 max_h = base_h + slope_t::max_diff(first->get_grund_hang());
+	floor_range_t floor;
 	sint32 houses = 0;
 	for(  koord d : fp  ) {
-		if(  welt->tile_is_free(o + d, base_h, max_h, ALL_CLIMATES)  ) {
-			continue;
-		}
 		const grund_t *gr = welt->lookup_kartenboden(o + d);
-		const gebaeude_t *gb = gr ? gr->find<gebaeude_t>() : NULL;
-		if(  !gb  ||  !gb->is_city_building()  ||  (gr->get_hoehe() != base_h  &&  gr->get_hoehe() != max_h)  ) {
-			return -1;
+		if(  !welt->tile_is_free(o + d, ALL_CLIMATES)  ) {
+			const gebaeude_t *gb = gr ? gr->find<gebaeude_t>() : NULL;
+			if(  !gb  ||  !gb->is_city_building()  ) {
+				return -1;
+			}
+			houses++;
 		}
-		houses++;
+		floor.meet( gr );
 	}
-	return houses;
+	return floor.empty() ? -1 : houses;
 }
 
 

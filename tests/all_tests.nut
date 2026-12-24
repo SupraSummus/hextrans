@@ -77,6 +77,7 @@ all_tests <- [
 	test_building_build_house_auto_rotation_attraction,
 	test_building_build_house_auto_rotation_citybuilding,
 	test_building_build_multi_tile_sloped,
+	test_building_site_needs_one_floor,
 	test_building_lower_under_multi_tile,
 	test_building_raise_under_multi_tile,
 	test_building_buy_house_invalid_param,

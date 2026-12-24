@@ -163,7 +163,7 @@ bool surface_t::is_water(koord pos, const footprint_t &fp) const
 }
 
 
-bool surface_t::tile_is_free(koord k_check, sint16 platz_base_h, sint16 platz_max_h, climate_bits cl) const
+bool surface_t::tile_is_free(koord k_check, climate_bits cl) const
 {
 	const grund_t *gr = lookup_kartenboden(k_check);
 	if(  !gr  ) {
@@ -171,9 +171,6 @@ bool surface_t::tile_is_free(koord k_check, sint16 platz_base_h, sint16 platz_ma
 		return false;
 	}
 
-	// we can built, if: max height all the same, everything removable and no buildings there
-	slope_t::type slope = gr->get_grund_hang();
-	sint8 max_height = gr->get_hoehe() + slope_t::max_diff(slope);
 	climate test_climate = get_climate(k_check);
 	if(  cl & (1 << water_climate)  &&  test_climate != water_climate  ) {
 		bool neighbour_water = false;
@@ -186,52 +183,51 @@ bool surface_t::tile_is_free(koord k_check, sint16 platz_base_h, sint16 platz_ma
 			test_climate = water_climate;
 		}
 	}
-	return !( (platz_max_h != max_height  &&  platz_base_h != gr->get_hoehe())  ||  !gr->ist_natur()  ||  gr->kann_alle_obj_entfernen(NULL) != NULL  ||
-	     (cl & (1 << test_climate)) == 0  ||  ( slope && (lookup( gr->get_pos()+koord3d(0,0,1) ) ||
-	     (slope_t::max_diff(slope)==2 && lookup( gr->get_pos()+koord3d(0,0,2) )) ))  );
+	if(  !gr->ist_natur()  ||  gr->kann_alle_obj_entfernen(NULL) != NULL  ||  (cl & (1 << test_climate)) == 0  ) {
+		return false;
+	}
+	// no other ground up to the top of the slope
+	for(  uint8 h = 1;  h <= slope_t::max_diff(gr->get_grund_hang());  h++  ) {
+		if(  lookup( gr->get_pos() + koord3d(0, 0, h) )  ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+
+void floor_range_t::meet(const grund_t *gr)
+{
+	lowest  = max( lowest,  gr->get_hoehe() );
+	highest = min( highest, gr->get_hoehe() + slope_t::max_diff( gr->get_grund_hang() ) );
+}
+
+
+/// Whether every tile of @p tiles, as steps from @p pos, is constructible
+/// and one floor meets them all.
+template<class tiles_t>
+static bool site_is_free(const surface_t *surface, koord pos, const tiles_t &tiles, climate_bits cl)
+{
+	floor_range_t floor;
+	for(  koord d : tiles  ) {
+		if(  !surface->tile_is_free(pos + d, cl)  ) {
+			return false;
+		}
+		floor.meet( surface->lookup_kartenboden(pos + d) );
+	}
+	return !floor.empty();
 }
 
 
 bool surface_t::footprint_is_free(koord pos, const footprint_t &fp, climate_bits cl) const
 {
-	grund_t *gr = lookup_kartenboden(pos + fp.at(fp.first()));
-	if(  !gr  ) {
-		// off the map, or an off-map cell of the W x H x D hexagon
-		return false;
-	}
-	const sint16 platz_base_h = gr->get_hoehe(); // remember the base height of the first tile
-	const sint16 platz_max_h = gr->get_hoehe() + slope_t::max_diff( gr->get_grund_hang() ); // remember the max height of the first tile
-
-	for(  koord d : fp  ) {
-		if(  !tile_is_free(pos + d, platz_base_h, platz_max_h, cl)  ) {
-			return false;
-		}
-	}
-	return true;
+	return site_is_free(this, pos, fp, cl);
 }
 
 
 bool surface_t::disc_is_free(koord centre, sint16 radius, climate_bits cl) const
 {
-	if(  !is_within_limits(centre)  ) {
-		return false;
-	}
-
-	grund_t *gr = lookup_kartenboden(centre);
-	if(  !gr  ) {
-		return false;
-	}
-	const sint16 platz_base_h = gr->get_hoehe(); // remember the base height of the centre tile
-	const sint16 platz_max_h = gr->get_hoehe() + slope_t::max_diff( gr->get_grund_hang() ); // remember the max height of the centre tile
-
-	for(  koord d : hex_disc(radius)  ) {
-		const koord k_check = centre + d;
-		if(  !is_within_limits(k_check)  ||  !tile_is_free(k_check, platz_base_h, platz_max_h, cl)  ) {
-			return false;
-		}
-	}
-
-	return true;
+	return site_is_free(this, centre, hex_disc(radius), cl);
 }
 
 
