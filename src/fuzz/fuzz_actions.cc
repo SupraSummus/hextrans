@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <string>
 
 #include "../simutrans/dataobj/koord.h"
@@ -83,7 +84,19 @@ bool is_world_lifecycle_tool(uint16_t tool_id)
 // names: an action builds a real way, stop or bridge.  Tools a client never
 // sends to a server are left out (tool_t::is_init_keeps_game_state and
 // neighbours), and so are the world-lifecycle ones above.
+// Sorted by before(): the engine lists the objects of a pakset in the order
+// the file system gave their files, which another machine does not repeat.
 vector_tpl<tool_t *> vocabulary;
+
+
+bool before(const tool_t *a, const tool_t *b)
+{
+	if (a->get_id() != b->get_id()) {
+		return a->get_id() < b->get_id();
+	}
+	const char *pa = a->get_default_param(), *pb = b->get_default_param();
+	return strcmp(pa ? pa : "", pb ? pb : "") < 0;
+}
 
 
 // A tool id names its tool, so the bytes of an action keep their meaning
@@ -134,6 +147,7 @@ void collect_vocabulary(bool (*leave_out)(uint16_t tool_id))
 			}
 		}
 	}
+	std::sort(vocabulary.begin(), vocabulary.end(), before);
 }
 
 
