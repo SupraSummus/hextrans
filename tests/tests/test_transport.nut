@@ -355,3 +355,51 @@ function test_transport_freight_valid_route()
 	ASSERT_EQUAL(command_x(tool_remove_way).work(player_x(0), coord3d(5, 7, 0), coord3d(4, 7, 0), "" + wt_road), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+// The bus drives on through the waypoint at (8,3) instead of turning back there.
+// Behind the waypoint a short road leads to the stop at (5,6),
+// ahead of it a long loop leads to the same stop.
+function test_transport_drive_through_waypoint()
+{
+	local pl = player_x(0)
+
+	ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(2, 3, 0), coord3d(12, 3, 0), "cobblestone_road"), null)
+	ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(12, 3, 0), coord3d(12, 9, 0), "cobblestone_road"), null)
+	ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(12, 9, 0), coord3d(5, 9, 0), "cobblestone_road"), null)
+	ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(5, 9, 0), coord3d(5, 3, 0), "cobblestone_road"), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(3, 3, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(5, 6, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x.build_depot(pl, coord3d(2, 3, 0), building_desc_x("CarDepot")), null)
+
+	local depot = depot_x(2, 3, 0)
+	depot.append_vehicle(pl, convoy_x(0), vehicle_desc_x("Buessig"))
+	local cnv = depot.get_convoy_list()[0]
+	cnv.change_schedule(pl, create_simple_schedule(wt_road, [ coord3d(3, 3, 0), coord3d(8, 3, 0), coord3d(5, 6, 0) ]))
+	depot.start_all_convoys(pl)
+
+	local on_loop = false
+	for (local i = 0; i < 1000; i++) {
+		local pos = cnv.get_pos()
+		if (pos.x == 12  ||  pos.y == 9) {
+			on_loop = true
+		}
+		if (pos.x == 5  &&  pos.y == 6) {
+			break
+		}
+		sleep()
+	}
+	ASSERT_TRUE(on_loop)
+
+	// clean up
+	cnv.destroy(pl)
+	sleep()
+	sleep() // make sure the convoy is destroyed
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(2, 3, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(3, 3, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, 6, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(2, 3, 0), coord3d(12, 3, 0), "" + wt_road), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(12, 3, 0), coord3d(12, 9, 0), "" + wt_road), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(12, 9, 0), coord3d(5, 9, 0), "" + wt_road), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(5, 9, 0), coord3d(5, 3, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}

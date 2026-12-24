@@ -255,6 +255,18 @@ bool convoi_t::is_waypoint( koord3d ziel ) const
 }
 
 
+ribi_t::ribi convoi_t::get_waypoint_arrival_dir( koord3d pos ) const
+{
+	// a vehicle drives on through a waypoint instead of turning back there
+	// (ships stop at their waypoints)
+	const uint32 count = route.get_count();
+	if(  count > 1  &&  route.back() == pos  &&  fahr[0]->get_waytype() != water_wt  &&  is_waypoint(pos)  ) {
+		return ribi_type( route.at(count-2), route.at(count-1) );
+	}
+	return ribi_t::none;
+}
+
+
 /**
  * unreserves the whole remaining route
  */
@@ -1059,7 +1071,7 @@ bool convoi_t::drive_to()
 			}
 		}
 
-		if(  !fahr[0]->calc_route( start, ziel, speed_to_kmh(min_top_speed), &route )  ) {
+		if(  !fahr[0]->calc_route( start, ziel, speed_to_kmh(min_top_speed), &route, get_waypoint_arrival_dir(start) )  ) {
 			if(  state != NO_ROUTE  ) {
 				state = NO_ROUTE;
 				get_owner()->report_vehicle_problem( self, ziel );
@@ -1096,7 +1108,7 @@ bool convoi_t::drive_to()
 					}
 
 					route_t next_segment;
-					if(  !fahr[0]->calc_route( start, ziel, speed_to_kmh(min_top_speed), &next_segment )  ) {
+					if(  !fahr[0]->calc_route( start, ziel, speed_to_kmh(min_top_speed), &next_segment, get_waypoint_arrival_dir(start) )  ) {
 						// do we still have a valid route to proceed => then go until there
 						if(  route.get_count()>1  ) {
 							break;
