@@ -383,6 +383,9 @@ public:
 	// true if this is a waypoint
 	bool is_waypoint( koord3d ) const;
 
+	// direction in which the route reaches @p pos, if it ends there on a waypoint
+	ribi_t::ribi get_waypoint_arrival_dir( koord3d pos ) const;
+
 	/* changes the state of a convoi via tool_t; mandatory for networkmode!
 	 * for list of commands and parameter see tool_t::tool_change_convoi_t
 	 */

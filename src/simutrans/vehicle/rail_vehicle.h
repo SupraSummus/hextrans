@@ -32,7 +32,7 @@ public:
 	waytype_t get_waytype() const OVERRIDE { return track_wt; }
 
 	// since we might need to un-reserve previously used blocks, we must do this before calculation a new route
-	bool calc_route(koord3d start, koord3d ziel, sint32 max_speed, route_t* route) OVERRIDE;
+	bool calc_route(koord3d start, koord3d ziel, sint32 max_speed, route_t* route, ribi_t::ribi arrival_dir = ribi_t::none) OVERRIDE;
 
 	// how expensive to go here (for way search)
 	int get_cost(const grund_t *gr, const weg_t *w, const sint32 max_speed, ribi_t::ribi from) const OVERRIDE;
