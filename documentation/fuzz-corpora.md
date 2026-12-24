@@ -79,6 +79,10 @@ named after the bug (`oom_image_len`, `remover_type_out_of_range`, …).
 One file per fixed bug, committed in the commit that fixes the bug.
 Each pins one defect, so the replay fails if it comes back;
 the git log of the file points at its fix.
+A reproducer of `fuzz_rotation` or `fuzz_command`
+names its tools by id and spells their parameters:
+a number that is no tool id counts through the tools of the pakset,
+and picks another one when the pakset or the engine adds a tool.
 
 Nothing else is committed.
 A file earns its place by pinning a regression
