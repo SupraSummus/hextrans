@@ -8825,7 +8825,7 @@ bool tool_change_depot_t::init( player_t *player )
 					while (nr < cnv->get_vehicle_count()) {
 						const vehicle_desc_t* info = cnv->get_vehicle(nr)->get_desc();
 						nr++;
-						if (info->get_trailer_count() == 1) {
+						if (nr < cnv->get_vehicle_count()  &&  info->get_trailer_count() == 1) {
 							vehicle_desc_t const* const veh = info->get_trailer(0);
 							if (veh == cnv->get_vehicle(nr)->get_desc()) {
 								// matching trailer here
