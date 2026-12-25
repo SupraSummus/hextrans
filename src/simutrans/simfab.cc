@@ -1188,17 +1188,18 @@ void fabrik_t::rdwr(loadsave_t *file)
 			pakset_manager_t::add_missing_paks( s, MISSING_FACTORY );
 		}
 	}
-	// A save holds the corner of the dims, which stays where it is
+	// A save holds the northmost corner of the dims, which stays where it is
 	// when the pakset takes tiles out of the factory.
+	const auto corner_offset = [&]() { return desc->get_building()->get_image_grid( rotate ).at( 0, 0 ); };
 	koord3d corner = pos_origin;
 	if(  file->is_saving()  ) {
-		corner += get_footprint().at( 0, 0 );
+		corner += corner_offset();
 	}
 	corner.rdwr(file);
 	// pos will be assigned after call to hausbauer_t::build
 	file->rdwr_byte(rotate);
 	if(  file->is_loading()  ) {
-		pos_origin = desc ? corner - get_footprint().at( 0, 0 ) : corner;
+		pos_origin = desc ? corner - corner_offset() : corner;
 	}
 
 	if (file->is_version_atleast(122, 1)) {
@@ -1626,7 +1627,7 @@ void fabrik_t::smoke()
 		const building_desc_t *bdesc = desc->get_building();
 		const uint8 images = bdesc->adjust_layout( rotate );
 		const koord tile = desc->get_smoketile( images );
-		grund_t *gr = welt->lookup_kartenboden( pos_origin.get_2d() + get_footprint().at( tile.x, tile.y ) );
+		grund_t *gr = welt->lookup_kartenboden( pos_origin.get_2d() + bdesc->get_image_grid( rotate ).at( tile.x, tile.y ) );
 		const koord offset = ( desc->get_smokeoffset(images)*OBJECT_OFFSET_STEPS)/16;
 		wolke_t *smoke =  new wolke_t(gr->get_pos(), offset.x, 0, offset.y, desc->get_smokelifetime(), desc->get_smokeuplift(), rada->get_images() );
 		gr->obj_add(smoke);
@@ -3206,10 +3207,7 @@ void fabrik_t::rotate_one_step( const map_shape_t &from )
 {
 	pos_origin.rotate_one_step( from );
 	pos.rotate_one_step( from );
-	// the old origin is another tile of the turned footprint (gebaeude_t::rotate_one_step)
-	const building_desc_t *bdesc = desc->get_building();
-	pos_origin -= bdesc->get_turned_offset( rotate, 1 );
-	rotate = bdesc->get_turned_layout( rotate, 1 );
+	rotate = desc->get_building()->get_turned_layout( rotate, 1 );
 
 	for(koord & i : consumer) {
 		i.rotate_one_step( from );

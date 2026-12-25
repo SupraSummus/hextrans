@@ -12,6 +12,7 @@ not_over_the_network <- [
 	// debug.*, aitest_*, citytest_* and sroute_* change the client's world alone, or refuse
 	test_back_wall_tunnel_mouth_sliced_view,
 	test_building_save_check_turns_layout_without_images,
+	test_building_rotate_in_place,
 	test_building_cells_townhall,
 	test_building_cells_town_grows,
 	test_building_cells_house,
@@ -28,6 +29,7 @@ not_over_the_network <- [
 	test_halt_build_harbour_line,
 	test_halt_through_stop_platform_sides,
 	test_halt_through_stop_turned,
+	test_halt_station_extension_two_layouts_six_sides,
 	test_map_shape_no_water_factory_off_map,
 	test_map_shape_enlarge_dialog,
 	test_sign_oneway_ne_sw_art_left,

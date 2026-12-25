@@ -2350,9 +2350,8 @@ void stadt_t::check_bau_spezial(bool new_town)
 
 			if (best_pos != koord::invalid) {
 				// then built it, facing either way on its footprint
-				const uint8 half_turned = desc->get_turned_layout(rotate, 3);
-				if (simrand(20) & 2  &&  desc->get_footprint(half_turned) == desc->get_footprint(rotate)) {
-					rotate = half_turned;
+				if (simrand(20) & 2) {
+					desc->turn_back_to_front(rotate, best_pos);
 				}
 				gebaeude_t* monument = hausbauer_t::build( owner, best_pos, rotate, desc );
 				add_gebaeude_to_stadt(monument);
@@ -2771,7 +2770,7 @@ bool update_city_street(koord pos)
 
 
 // calculates the "best" orientation of a citybuilding
-int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const city_site_t *site, uint8 steps, koord *origin)
+int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const city_site_t *site, koord *origin)
 {
 	/*******************************************************
 	* these are the layout possible for city buildings
@@ -2819,7 +2818,7 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const
 			}
 		};
 		if(  site == NULL  ) {
-			consider(h->get_origin(k, side, steps));
+			consider(k);
 		}
 		else {
 			for(  koord d : fp  ) {
@@ -2886,7 +2885,7 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 
 	gebaeude_t* org = NULL;
 	for (koord d : fp) {
-		const koord t = fp.tile_at(d);
+		const building_tile_desc_t* const tile = h->get_tile_at(rotation, d);
 		koord kpos = base_pos.get_2d() + d;
 		grund_t* gr = welt->lookup_kartenboden_nocheck(kpos);
 		if (gr->get_typ()==grund_t::fundament) {
@@ -2899,7 +2898,7 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 			}
 			// exchange building; try to face it to street in front
 			oldgb->mark_images_dirty();
-			oldgb->set_tile(h->get_tile(rotation, t.x, t.y), true);
+			oldgb->exchange_tile(tile, true);
 			update_gebaeude_from_stadt(oldgb);
 			org = oldgb;
 		}
@@ -2910,7 +2909,7 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 			}
 			koord3d new_pos = base_pos + d;
 			recalc_foundations |= new_pos.z != gr->get_pos().z;
-			gebaeude_t* gb = new gebaeude_t(new_pos, NULL, h->get_tile(rotation, t.x, t.y));
+			gebaeude_t* gb = new gebaeude_t(new_pos, NULL, tile);
 			gr->obj_loesche_alle(welt->get_public_player());
 			grund_t* gr2 = new fundament_t(new_pos, slope_t::flat);
 			welt->access(kpos)->boden_ersetzen(gr, gr2);
@@ -2963,8 +2962,7 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 		if (hr) {
 			// for now we just remove it to avoid half buildings left
 			exclude_desc->append(hr);
-			oldgb->set_tile(hr->get_tile(0), true);
-			gr->calc_image();
+			oldgb->exchange_tile(hr->get_tile_at(oldgb->get_layout(), koord(0, 0)), true);
 			update_gebaeude_from_stadt(oldgb);
 			switch (hr->get_type()) {
 				case building_desc_t::city_res: won += hr->get_level() * 10; break;
@@ -3045,7 +3043,7 @@ void stadt_t::build_city_building(koord k_org)
 void stadt_t::place_city_building(const city_site_t &site, const building_desc_t *h, uint32 cl, vector_tpl<const building_desc_t*> &exclude_desc)
 {
 	koord origin;
-	const int rotation = orient_city_building( site.pos, h, &site, 0, &origin );
+	const int rotation = orient_city_building( site.pos, h, &site, &origin );
 	assert(rotation >= 0);
 
 	build_city_house(koord3d(origin, site.z), h, rotation, cl, &exclude_desc);

@@ -159,6 +159,11 @@ public:
 
 	void set_tile( const building_tile_desc_t *t, bool start_with_construction );
 
+	/// set_tile for a building that changes in place: draws the ground again,
+	/// as the new tile may leave other corners free (fundament_t::get_shown_slope).
+	/// A map rotation needs only set_tile, as every image is calculated after it.
+	void exchange_tile( const building_tile_desc_t *t, bool start_with_construction );
+
 	const building_tile_desc_t *get_tile() const { return tile; }
 
 	ribi_t::ribi get_facing() const { return facing; }

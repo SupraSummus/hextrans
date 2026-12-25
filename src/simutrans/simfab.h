@@ -344,7 +344,7 @@ private:
 	/// Position of a building of the factory.
 	koord3d pos;
 
-	/// Position of the nw-corner tile of the factory.
+	/// Position of the tile the footprint counts from.
 	koord3d pos_origin;
 
 	/**
@@ -535,7 +535,7 @@ public:
 	/// gets position of a building belonging to factory
 	koord3d get_pos() const { return pos; }
 
-	/// The tile get_footprint() counts from; get_pos() stops being it when the map turns.
+	/// The tile get_footprint() counts from; get_pos() may be another.
 	koord3d get_pos_origin() const { return pos_origin; }
 
 	/// The tiles of the factory, as offsets from get_pos_origin(), not get_pos().
@@ -653,7 +653,8 @@ public:
 	void build(sint32 rotate, bool build_fields, bool force_initial_prodbase);
 
 	uint8 get_rotate() const { return rotate; }
-	void set_rotate( uint8 r ) { rotate = r; }
+	/// Turns the factory in place: @p origin is where the turned footprint counts from.
+	void set_rotate( uint8 r, koord3d origin ) { rotate = r; pos_origin = origin; }
 
 	/* field generation code
 	 * spawns a field for sure if probability>=1000

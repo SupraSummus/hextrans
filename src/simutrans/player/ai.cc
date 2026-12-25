@@ -275,8 +275,8 @@ bool ai_t::built_update_headquarter()
 				// remove old hq
 				grund_t *gr = welt->lookup_kartenboden(place);
 				gebaeude_t *prev_hq = gr->find<gebaeude_t>();
-				// other size?
-				if(  desc->get_footprint(0) != prev_hq->get_footprint()  ) {
+				// other size?  The tool upgrades it in the layout it stands in.
+				if(  desc->get_footprint(prev_hq->get_layout()) != prev_hq->get_footprint()  ) {
 					// needs new place
 					place = koord::invalid;
 				}

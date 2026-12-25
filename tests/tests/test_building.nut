@@ -101,8 +101,8 @@ function test_building_build_house_random()
 }
 
 
-// TEST_RES_2x2 ships layout 0 only.  Its images fit their tiles facing S
-// and, on the same footprint half turned, N; a random layout is one of these.
+// TEST_RES_2x2 ships layout 0 only.  Its images fit together facing S and N,
+// so a random layout is one of these, whichever has room.
 function test_building_build_house_random_layout()
 {
 	local public_pl = player_x(1)
@@ -116,6 +116,14 @@ function test_building_build_house_random_layout()
 	}
 	ASSERT_EQUAL(seen.map(@(s) s ? "x" : "-").reduce(@(a, b) a + b), "x-x---")
 
+	// at the south corner of the map only the one facing N has room
+	local corner = coord3d(15, 15, 0)
+	for (local i = 0; i < 8; i++) {
+		ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, corner, "1#TEST_RES_2x2"), null)
+		ASSERT_EQUAL(building_x(corner.x, corner.y, 0).get_layout(), 2)
+		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, corner), null)
+	}
+
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 8, 0)), null)
 	clear_seed_roads(public_pl, 8, 8)
 	RESET_ALL_PLAYER_FUNDS()
@@ -128,7 +136,7 @@ function test_building_save_check_turns_layout_without_images()
 {
 	local public_pl = player_x(1)
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
-	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(2, 2, 0), "13TEST_RES_2x2"), null)
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(3, 2, 0), "13TEST_RES_2x2"), null)
 
 	// the layout of the building on each tile of rows 2 and 3
 	local layouts = function() {
@@ -276,14 +284,14 @@ function test_building_build_multi_tile_sloped()
 	local building_desc = building_desc_x("STADIUM2") // 3x2 size
 
 	// NW vertex of (4, 2) is shared by 3 hex tiles, all inside the
-	// rotation-1 stadium footprint at (3, 1).
+	// footprint of the rotation-1 stadium, which stands on from (2, 2) to (5, 1).
 	ASSERT_EQUAL(command_x.grid_raise(public_pl, coord3d(4, 2, 0)), null)
 
 	// add the required city
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
 
 	{
-		ASSERT_EQUAL(builder.work(public_pl, coord3d(3, 1, 0), "11" + building_desc.get_name()), null)
+		ASSERT_EQUAL(builder.work(public_pl, coord3d(2, 2, 0), "11" + building_desc.get_name()), null)
 		ASSERT_EQUAL(remover.work(public_pl, coord3d(3, 1, 0)), null)
 
 		ASSERT_EQUAL(tile_x(4, 2, 0).get_slope(), slope.raised_NW)
@@ -337,7 +345,7 @@ function test_building_lower_under_multi_tile()
 
 	ASSERT_EQUAL(command_x.grid_raise(public_pl, coord3d(5, 2, 0)), null) // (4, 2).E
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
-	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(3, 1, 0), "11" + building_desc.get_name()), null)
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(2, 2, 0), "11" + building_desc.get_name()), null)
 
 	ASSERT_EQUAL(command_x.grid_lower(public_pl, coord3d(5, 2, 1)), null)
 	ASSERT_TRUE(tile_x(4, 2, 0).find_object(mo_building) != null)
@@ -363,7 +371,7 @@ function test_building_raise_under_multi_tile()
 
 	ASSERT_EQUAL(command_x.grid_lower(public_pl, coord3d(5, 2, 0)), null) // (4, 2).E
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
-	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(3, 1, 0), "11" + building_desc.get_name()), null)
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(2, 2, 0), "11" + building_desc.get_name()), null)
 
 	ASSERT_EQUAL(command_x.grid_raise(public_pl, coord3d(5, 2, -1)), null)
 	ASSERT_EQUAL(command_x.grid_raise(public_pl, coord3d(5, 2, 0)), null)
@@ -608,5 +616,46 @@ function test_building_rotate_factory()
 
 	// clean up
 	ASSERT_EQUAL(remover.work(public_pl, coord3d(3, 4, 0)), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// The tool turns a building of several tiles clockwise onto the next side
+// on which it has the same tiles, though its origin is another of them.
+function test_building_rotate_in_place()
+{
+	local public_pl = player_x(1)
+	local site = coord3d(3, 4, 0)
+	local remove = @() command_x(tool_remover).work(public_pl, site)
+	local tiles_of = @(name) tiles_of_building(name).map(@(t) t.x + "," + t.y)
+	local check = function(name, layout) {
+		local tiles = tiles_of(name)
+		ASSERT_EQUAL(command_x(tool_rotate_building).work(public_pl, site), null)
+		ASSERT_EQUAL(tile_x(site.x, site.y, 0).find_object(mo_building).get_layout(), layout)
+		ASSERT_SNAPSHOT_EQUAL(tiles_of(name), tiles)
+		assert_turns_with_map()
+	}
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(12, 12, 0), "0"), null)
+
+	// a parallelogram has its tiles again after a half turn
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, site, "10TEST_RES_3x2"), null)
+	check("TEST_RES_3x2", 2)
+	ASSERT_EQUAL(remove(), null)
+
+	// a triangle has them after two steps
+	local name = "TEST_TRIANGLE_FACTORY"
+	ASSERT_EQUAL(build_factory(public_pl, site, 1, 0, 1024, name), null)
+	check(name, 3)
+	// built again where it says it stands, the factory has the same tiles
+	local tiles = tiles_of(name)
+	local factory = tile_x(site.x, site.y, 0).find_object(mo_building).get_factory()
+	local origin = coord3d(factory.x, factory.y, 0)
+	ASSERT_EQUAL(remove(), null)
+	ASSERT_EQUAL(build_factory(public_pl, origin, 1, 3, 1024, name), null)
+	ASSERT_SNAPSHOT_EQUAL(tiles_of(name), tiles)
+	ASSERT_EQUAL(remove(), null)
+
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(12, 12, 0)), null)
+	clear_seed_roads(public_pl, 12, 12)
 	RESET_ALL_PLAYER_FUNDS()
 }

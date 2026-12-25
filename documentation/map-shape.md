@@ -350,8 +350,8 @@ labels, the viewport, messages, windows, the scenario and the script
 transform.
 Ribis and slopes take exact 60° steps,
 and so does a building:
-`building_desc_t::turn_tile` gives the layout of its turned facing
-and the tile of its turned footprint.
+`building_desc_t::turn_layout` gives the layout of its turned facing,
+and its tiles turn about its origin.
 What is measured on the tiles is measured again:
 a city's axial box from its buildings, a tree's place on its tile.
 Clouds go, and the passenger destination grid of a city is cleared.

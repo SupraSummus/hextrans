@@ -280,7 +280,7 @@ static uint8 rotation0_layout(const building_desc_t *desc, uint8 layout)
 
 /**
  * Whether @p fits holds for @p layout of @p desc, or, with @p try_others,
- * for the first layout of another footprint, which then goes to @p layout.
+ * for another layout it offers, which then goes to @p layout.
  */
 template<class F>
 static bool fit_layout(const building_desc_t *desc, int &layout, bool try_others, F fits)
@@ -288,11 +288,10 @@ static bool fit_layout(const building_desc_t *desc, int &layout, bool try_others
 	if(  fits((uint8)layout)  ) {
 		return true;
 	}
-	uint8 first[6];
-	const uint8 n = try_others ? desc->get_footprint_layouts(first) : 0;
+	const uint8 n = try_others ? desc->get_facing_layouts() : 0;
 	for(  uint8 i = 0;  i < n;  i++  ) {
-		const uint8 l = rotation0_layout(desc, first[i]);
-		if(  desc->get_footprint(l) != desc->get_footprint(layout)  &&  fits(l)  ) {
+		const uint8 l = rotation0_layout(desc, desc->get_facing_layout(i));
+		if(  fits(l)  ) {
 			layout = l;
 			return true;
 		}
@@ -4340,9 +4339,10 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 				bool ok = true;
 				uint8 layout = 0;
 				ribi_t::ribi layout_facing = desc->get_facing(0);
-				const koord t = desc->turn_tile(layout, layout_facing, fp0.tile_at(d0), steps + welt->get_settings().get_rotation());
-				const footprint_t fp = desc->get_footprint(layout, layout_facing);
-				koord offset = fp.at(t.x, t.y);
+				const uint8 turns = steps + welt->get_settings().get_rotation();
+				desc->turn_layout(layout, layout_facing, turns);
+				const footprint_t fp = desc->get_footprint_facing(layout_facing);
+				const koord offset = hex_axial_rotate(d0, turns);
 				if(welt->footprint_is_free(k-offset, fp, desc->get_allowed_climate_bits())) {
 					// first we must check over/under halt
 					halthandle_t last_halt;
@@ -4432,15 +4432,12 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 	else {
 		// rotation was pre-selected (get_desc); just search for stop now
 		const footprint_t fp = desc->get_footprint(rotation);
-		const koord origin = footprint_origin(k, desc, rotation);
-		offsets = k - origin;
-
-		if(  !welt->footprint_is_free(origin, fp, desc->get_allowed_climate_bits())  ) {
+		if(  !welt->footprint_is_free(k, fp, desc->get_allowed_climate_bits())  ) {
 			return NOTICE_TILE_FULL;
 		}
 		// check over/under halt
 		for(  koord d : fp  ) {
-			const planquadrat_t *pl = welt->access(origin+d);
+			const planquadrat_t *pl = welt->access(k+d);
 			for(  uint8 i=0;  i < pl->get_boden_count();  i++  ) {
 				halthandle_t test_halt = pl->get_boden_bei(i)->get_halt();
 				if(test_halt.is_bound()) {
@@ -4457,7 +4454,7 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 			}
 		}
 		if(!halt.is_bound()) {
-			halt = suche_nahe_haltestelle(new_owner, welt, welt->lookup_kartenboden(origin)->get_pos(), fp );
+			halt = suche_nahe_haltestelle(new_owner, welt, welt->lookup_kartenboden(k)->get_pos(), fp );
 			// is there no halt to connect?
 			if(  !halt.is_bound()  ) {
 				return "Post muss neben\nHaltestelle\nliegen!\n";
@@ -4490,7 +4487,6 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 	// first get the size
 	int len = desc->get_y()-1;
 	koord dx(hang); // uphill; the water lies the other way
-	koord last_k = k - dx*len;
 	// the dock faces the water, which lies downhill
 	const ribi_t::ribi water_dir = ribi_t::backward(ribi_type(hang));
 	halthandle_t halt;
@@ -4556,9 +4552,6 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 	// remove everything from tile
 	gr->obj_loesche_alle(player);
 
-	// the footprint starts at its northmost tile: the far end of a dock
-	// on water to the N, NE or NW
-	const koord bau_pos = (water_dir & ribi_t::upper_half) ? last_k : k;
 	const uint8 ends = hausbauer_t::join_platform(gr->get_pos(), desc, water_dir, true);
 	const int layout = desc->get_side_layout(water_dir, ends);
 
@@ -4574,7 +4567,7 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 		// ok, really new stop on this tile then
 		halt = haltestelle_t::create(k, player);
 	}
-	hausbauer_t::build(player, bau_pos, layout, desc, &halt, water_dir);
+	hausbauer_t::build(player, k, layout, desc, &halt, water_dir);
 	sint64 costs = -desc->get_price(welt);
 
 	for(  int i=0;  i<=len;  i++  ) {
@@ -4727,10 +4720,6 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 	}
 
 	const koord last_k = k + dx*len;
-	// the footprint starts at its northmost tile: the far end of a dock
-	// on water to the N, NE or NW
-	const koord bau_pos = (ribi_type(dx) & ribi_t::upper_half) ? last_k : k;
-
 	const uint8 ends = hausbauer_t::join_platform(gr->get_pos(), desc, ribi_type(dx), true);
 	layout = desc->get_side_layout(ribi_type(dx), ends);
 
@@ -4749,7 +4738,7 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 		halt = haltestelle_t::create(k, player);
 	}
 
-	hausbauer_t::build(player, bau_pos, layout, desc, &halt, ribi_type(dx));
+	hausbauer_t::build(player, k, layout, desc, &halt, ribi_type(dx));
 	sint64 costs = -desc->get_price(welt);
 
 	for(  int i=0;  i<=len;  i++  ) {
@@ -5092,18 +5081,8 @@ bool tool_build_station_t::init( player_t * )
 			cursor_centered = false;
 			cursor_offset = koord(0,0);
 			cursor_hex_radius = -1;
-			if(  bdsc->faces_side()  ) {
-				const ribi_t::ribi side = ribi_t::layout_to_ribi[rotation];
-				cursor_area = bdsc->get_footprint(bdsc->get_side_layout(side), side);
-				// a flat dock starts at its far end on water to the N, NE or NW
-				// (tool_station_flat_dock_aux)
-				if(  bdsc->get_type() == building_desc_t::flat_dock  &&  (side & ribi_t::upper_half)  ) {
-					cursor_offset = cursor_area.far_corner();
-				}
-			}
-			else {
-				cursor_area = bdsc->get_footprint(rotation);
-			}
+			// one that faces no side has a single tile
+			cursor_area = bdsc->get_footprint_facing(ribi_t::layout_to_ribi[rotation % 6]);
 		}
 		else {
 			goto set_area_cov;
@@ -5352,20 +5331,24 @@ const char *tool_rotate_building_t::work( player_t *player, koord3d pos )
 				return "Cannot rotate this building!";
 			}
 			int layout = gb->get_tile()->get_layout();
-			gb->set_tile( desc->get_tile( desc->with_platform_side(layout, 1-desc->get_platform_side(layout)), 0, 0 ), false );
+			gb->exchange_tile( desc->get_tile( desc->with_platform_side(layout, 1-desc->get_platform_side(layout)), 0, 0 ), false );
 		}
 		else {
 			// single and multitile buildings from here, include factories with holes etc.
-			// they turn in place, onto the next side with the same footprint
+			// they turn in place, onto the next side clockwise with the same footprint
 			const uint8 layout = gb->get_layout();
 			const footprint_t fp = gb->get_footprint();
 			uint8 newlayout = layout;
+			// from the origin of the building to that of the turned one
+			koord moved(0, 0);
 			bool shows_other = false;
 			for(  uint8 i = 1;  i < 6;  i++  ) {
-				const uint8 l = (layout + i) % 6;
-				if(  desc->get_footprint(l) == fp  ) {
+				const uint8 l = desc->get_turned_layout(layout, i);
+				koord origin;
+				if(  fp.is_moved(desc->get_footprint(l), origin)  ) {
 					if(  newlayout == layout  ) {
 						newlayout = l;
+						moved = origin;
 					}
 					shows_other |= desc->adjust_layout(l) != desc->adjust_layout(layout);
 				}
@@ -5384,18 +5367,15 @@ const char *tool_rotate_building_t::work( player_t *player, koord3d pos )
 				return "Cannot rotate this building!";
 			}
 
+			// ok, we can rotate it
+			const koord3d origin = gb->get_pos() - gb->get_offset() + moved;
 			if( fabrik_t* fab = gb->get_fabrik() ) {
-				fab->set_rotate( newlayout );
+				fab->set_rotate( newlayout, origin );
 			}
 
-			// ok, we can rotate it
-			const footprint_t new_fp = desc->get_footprint(newlayout);
-			const koord origin = gb->get_pos().get_2d() - gb->get_offset();
 			for(grund_t* gr : gb_tiles ) {
 				gebaeude_t* gb_part = gr->find<gebaeude_t>();
-				const koord t = new_fp.tile_at( gr->get_pos().get_2d() - origin );
-				const building_tile_desc_t* tile = desc->get_tile( newlayout, t.x, t.y );
-				gb_part->set_tile( tile, false );
+				gb_part->exchange_tile( desc->get_tile_at( newlayout, gr->get_pos().get_2d() - origin.get_2d() ), false );
 				gb_part->set_facing( desc->get_facing(newlayout) );
 			}
 		}
@@ -6158,7 +6138,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 	else if(  default_param[1]=='A'  ) {
 		if(  desc->get_type()!=building_desc_t::attraction_land  &&  desc->get_type()!=building_desc_t::attraction_city  ) {
 			// auto rotation only valid for city buildings
-			rotation = stadt_t::orient_city_building( k, desc, NULL, script_steps() );
+			rotation = stadt_t::orient_city_building( k, desc, NULL );
 			if(  rotation < 0 ) {
 				return NOTICE_UNSUITABLE_GROUND;
 			}
@@ -6180,14 +6160,13 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 		const bool any_layout = strempty(default_param)  ||  default_param[1]=='#'  ||  default_param[1]=='A';
 		const bool hat_platz = fit_layout(desc, rotation, any_layout, [&](uint8 layout) {
 			const footprint_t fp = desc->get_footprint(layout);
-			return welt->footprint_is_free( footprint_origin(k, desc, layout), fp, cl );
+			return welt->footprint_is_free( k, fp, cl );
 		});
 
 		// Place found...
 		if(hat_platz) {
-			const koord origin = footprint_origin(k, desc, rotation);
 			player_t *gb_player = desc->is_city_building() ? NULL : welt->get_public_player();
-			gebaeude_t *gb = hausbauer_t::build(gb_player, origin, rotation, desc, city);
+			gebaeude_t *gb = hausbauer_t::build(gb_player, k, rotation, desc, city);
 			if(gb) {
 				// building successful
 				if(  desc->get_type()==building_desc_t::monument  ) {
@@ -6279,14 +6258,12 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 	const bool any_layout = strempty(default_param)  ||  default_param[1]=='#';
 	const bool hat_platz = fit_layout(bdesc, rotation, any_layout, [&](uint8 layout) {
 		const footprint_t fp = bdesc->get_footprint(layout);
-		const koord origin = footprint_origin(pos.get_2d(), bdesc, layout);
-		return water ? welt->is_water( origin, fp ) : welt->footprint_is_free( origin, fp, cl );
+		return water ? welt->is_water( pos.get_2d(), fp ) : welt->footprint_is_free( pos.get_2d(), fp, cl );
 	});
 
 	if(hat_platz) {
-		const koord origin = footprint_origin(pos.get_2d(), bdesc, rotation);
 		// eventually adjust production
-		koord3d build_pos = welt->lookup_kartenboden(origin)->get_pos();
+		koord3d build_pos = gr->get_pos();
 		factory_desc_t::site_t placement = fab->get_placement();
 		// if climates are ignored, then special placements as well => either Land, water, or City
 		if (ignore_climates && placement >= factory_desc_t::City) {
@@ -6470,9 +6447,8 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 
 	const bool any_layout = strempty(default_param)  ||  default_param[1]=='#';
 	const bool hat_platz = fit_layout(fab->get_building(), rotation, any_layout, [&](uint8 layout) {
-		return can_build_factory_here(fab, footprint_origin(pos.get_2d(), fab->get_building(), layout), layout, cl);
+		return can_build_factory_here(fab, pos.get_2d(), layout, cl);
 	});
-	const koord origin = footprint_origin(pos.get_2d(), fab->get_building(), rotation);
 
 	if(hat_platz) {
 		// eventually adjust production
@@ -6481,7 +6457,7 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 			initial_prod = welt->inverse_scale_with_month_length( atol(default_param+2) );
 		}
 
-		fabrik_t *f = factory_builder_t::build_factory(NULL, fab, initial_prod, rotation, welt->lookup_kartenboden(origin)->get_pos(), welt->get_public_player());
+		fabrik_t *f = factory_builder_t::build_factory(NULL, fab, initial_prod, rotation, gr->get_pos(), welt->get_public_player());
 		if(f) {
 			// at least one factory has been built
 			// === removed on player request === welt->get_viewport()->change_world_position( pos );
@@ -6639,22 +6615,19 @@ DBG_MESSAGE("tool_headquarter()", "building headquarters at (%d,%d)", pos.x, pos
 					// check for same tile structure, tile by tile on the ground
 					ok = true;
 					for (koord d : fp) {
-						const koord t = fp.tile_at(d), prev_t = prev_fp.tile_at(d);
-						ok &= (prev_desc->get_tile(layout, prev_t.x, prev_t.y)==NULL)==(desc->get_tile(layout, t.x, t.y)==NULL);
+						ok &= (prev_desc->get_tile_at(layout, d)==NULL)==(desc->get_tile_at(layout, d)==NULL);
 					}
 					hq = gb;
 					if(  ok  ) {
 						// upgrade the tiles
 						koord k_hq = k - gb->get_offset();
 						for(  koord d : fp  ) {
-							const koord t = fp.tile_at(d);
-							if(  const building_tile_desc_t *tile = desc->get_tile(layout, t.x, t.y)  ) {
+							if(  const building_tile_desc_t *tile = desc->get_tile_at(layout, d)  ) {
 								if(  grund_t *gr2 = welt->lookup_kartenboden(k_hq + d)  ) {
 									if(  gebaeude_t *gb = gr2->find<gebaeude_t>()  ) {
 										if(  gb  &&  gb->get_owner() == player  &&  prev_desc == gb->get_tile()->get_desc()  ) {
 											player_t::add_maintenance( player, -prev_desc->get_maintenance(welt), prev_desc->get_finance_waytype() );
-											gb->set_tile( tile, true );
-											gb->calc_image();
+											gb->exchange_tile( tile, true );
 											player_t::add_maintenance( player, desc->get_maintenance(welt), desc->get_finance_waytype() );
 										}
 									}

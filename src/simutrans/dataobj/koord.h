@@ -12,6 +12,7 @@
 #include "../simtypes.h"
 
 #include <stdlib.h>
+#include <utility>
 
 class loadsave_t;
 struct map_shape_t;
@@ -524,19 +525,14 @@ public:
  * The tiles of a building in one layout, as offsets from its origin tile.
  *
  * size.y rows of size.x tiles: tile (x, y) lies at u*x + v*y from tile (0, 0),
- * where u and v are the southward directions of two hex axes (SE, S, SW, the
- * first three koord::neighbours).  They are a parallelogram with (0, 0) its
- * northmost tile.  The axial rectangle u = SE, v = S is one of the three
- * orientations a turn by 60° steps gives it (building_desc_t::get_footprint);
- * SE and SW are 120° apart, so that footprint has (0, 0) at an obtuse corner.
- *
- * The index y*size.x + x of tile (x, y) is the order of a layout's tiles
- * in the pak.
+ * where u and v are steps along two hex axes.  The axial rectangle u = SE,
+ * v = S is one of the six orientations a turn by 60° steps gives it
+ * (building_desc_t::get_footprint).  A turn takes u and v along and leaves the
+ * tiles their (x, y), so the origin stays the origin.
  *
  * With @p cells, one flag per index, the building stands only on the tiles
  * flagged, and the parallelogram is their bounding box.  The flags belong to
- * the caller, which keeps them as long as the footprint (a building_desc_t
- * holds those of its layouts).
+ * the caller, which keeps them as long as the footprint.
  *
  * The origin is the first tile the building stands on, not always (0, 0).
  *
@@ -544,6 +540,9 @@ public:
  */
 class footprint_t
 {
+	/// Whether hex step @p d is SE, S or SW.
+	static bool is_southward(koord d) { return d.y > 0  ||  (d.y == 0  &&  d.x > 0); }
+
 	koord origin_cell; ///< the (x, y) of the origin
 
 public:
@@ -571,6 +570,29 @@ public:
 		origin = hex_axial_rotate(koord(min(a.x, b.x), min(a.y, b.y)), steps);
 		return footprint_t(koord((sint16)(abs(a.x - b.x) + 1), (sint16)(abs(a.y - b.y) + 1)),
 			hex_axial_rotate(koord(1, 0), steps), hex_axial_rotate(koord(0, 1), steps));
+	}
+
+	/// The bounding parallelogram round the same origin, counted from its
+	/// northmost corner: along the same axes, but each towards the south.
+	/// With @p transposed it counts along v first.
+	footprint_t from_northmost(bool transposed) const
+	{
+		footprint_t grid(size, u, v);
+		grid.origin_cell = origin_cell;
+		if (!is_southward(u)) {
+			grid.u = koord(0, 0) - u;
+			grid.origin_cell.x = size.x - 1 - origin_cell.x;
+		}
+		if (!is_southward(v)) {
+			grid.v = koord(0, 0) - v;
+			grid.origin_cell.y = size.y - 1 - origin_cell.y;
+		}
+		if (transposed) {
+			std::swap(grid.u, grid.v);
+			std::swap(grid.size.x, grid.size.y);
+			std::swap(grid.origin_cell.x, grid.origin_cell.y);
+		}
+		return grid;
 	}
 
 	/// Number of tiles of the bounding parallelogram, the indices of a layout.
@@ -694,6 +716,19 @@ public:
 		return i;
 	}
 
+	/// Whether @p other has the same tiles, moved; @p origin gets the offset
+	/// its origin then stands at.
+	bool is_moved(const footprint_t &other, koord &origin) const
+	{
+		origin = min_offset() - other.min_offset();
+		for (koord d : other) {
+			if (!contains(origin + d)) {
+				return false;
+			}
+		}
+		return count() == other.count();
+	}
+
 	class iterator
 	{
 		const footprint_t *fp;
@@ -714,15 +749,8 @@ public:
 /// either of the other axes, and a transposed footprint along its axes swapped.
 static inline bool operator == (const footprint_t &a, const footprint_t &b)
 {
-	if (a.count() != b.count()) {
-		return false;
-	}
-	for (koord d : a) {
-		if (!b.contains(d)) {
-			return false;
-		}
-	}
-	return true;
+	koord origin;
+	return a.is_moved(b, origin)  &&  origin == koord(0, 0);
 }
 
 static inline bool operator != (const footprint_t &a, const footprint_t &b)

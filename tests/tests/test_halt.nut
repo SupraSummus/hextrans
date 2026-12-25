@@ -1645,6 +1645,41 @@ function test_halt_station_extension_four_layouts_six_sides()
 }
 
 
+// A station building of several tiles faces a side, not an axis, even with
+// only two layouts, as pak64's VictorianStation (2x1) has.
+function test_halt_station_extension_two_layouts_six_sides()
+{
+	local pl = player_x(0)
+	local road_desc = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local station_desc = building_desc_x.get_available_stations(building_desc_x.station, wt_road, {})[0]
+	local stationbuilder = command_x(tool_build_station)
+	local ext = coord3d(7, 5, 0)
+	// where layouts S, SE, N, NW, NE and SW have their second tile
+	local second = [dir.southeast, dir.northeast, dir.northwest, dir.southwest, dir.north, dir.south]
+
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(4, 7, 0), coord3d(6, 5, 0), road_desc, true), null)
+	ASSERT_EQUAL(stationbuilder.work(pl, coord3d(6, 5, 0), station_desc.get_name()), null)
+
+	foreach (l, d in second) {
+		if (d == dir.northwest) {
+			continue // the stop is there
+		}
+		ASSERT_EQUAL(stationbuilder.work(pl, ext, "VictorianStation," + l), null)
+		local other = ext + dir.to_coord(d)
+		foreach (t in [ext, other]) {
+			ASSERT_EQUAL(tile_x(t.x, t.y, 0).find_object(mo_building).get_layout(), l)
+		}
+		assert_turns_with_map()
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, ext), null)
+		ASSERT_TRUE(tile_x(other.x, other.y, 0).find_object(mo_building) == null)
+	}
+
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, 5, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(4, 7, 0), coord3d(6, 5, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // The 3x3 axial square around a stop holds two tiles that are not hex
 // neighbours: (1,1) and (-1,-1) are two steps away.  (1,-1) and (-1,1) are.
 function test_halt_stop_join_hex_neighbours_only()

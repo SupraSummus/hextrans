@@ -102,36 +102,6 @@ Next move: a CI job that starts pak64 under `xvfb-run` with `-a11y`,
 opens each main-menu tool and each window those open through `tools/a11y.py`,
 and fails on a `?` node or a crash.
 
-## Buildings on tiles other than a parallelogram (#404)
-
-### Footprints laid out per side
-
-A footprint is laid out per axis, so the two sides of an axis share its tiles
-and a 60° step makes another tile the origin:
-`building_desc_t::turn_tile` finds it,
-and `get_origin`, `get_turned_offset` and `fabrik_t::rotate_one_step` move the origin to it.
-Laying the footprint of each side out as the 60° turns of layout 0's
-about the origin tile would keep the origin and the tile index through a step,
-and those four would go.
-Next move: do that in `get_footprint`,
-with the odd layouts' transposed tile order mapped onto layout 0's,
-and let the rotate tool move the origin
-where it turns a building onto the other side of its axis.
-
-### A building that changes its free corners in place
-
-A foundation draws the ground at the corners its building leaves free
-(`fundament_t::get_shown_slope`),
-but `gebaeude_t::set_tile` does not redraw the ground
-when a renovated house or an upgraded station brings other free corners,
-so the old ground shows until something else redraws the tile.
-Next move: in the callers that swap a tile in place
-(`stadt_t::build_city_house`, the station tools),
-call `calc_image` on the ground and `grund_t::recalc_back_wall_dependants`
-when the free corners differ;
-not in `set_tile` itself, which a map rotation calls
-before every image is recalculated anyway.
-
 ## City frontage: house rows along axis and chord streets (#415)
 
 ### City street grid
@@ -661,16 +631,15 @@ from `documentation/claude-code-web-dev.md`.
 ### City houses facing sides their images do not fit
 
 `stadt_t::orient_city_building` weighs all six sides,
-so a multi-tile city building with fewer than six layouts
-can face a side whose tiles get images cut for another footprint,
-as the town hall did before `hausbauer_t::random_layout`
-kept to `building_desc_t::get_facing_layouts`.
-pak128's city houses are all one tile, so its towns do not show it;
-`test_city_place_2x2_on_all_axes` builds the one-layout `TEST_RES_2x2`
-on all three footprints.
-Next move: skip the sides `get_facing_layouts` leaves out,
-and give `TEST_RES_2x2` six layouts in `tests/test-pak/`
-so that the test keeps its three footprints.
+so a city building of several tiles with fewer than six layouts
+can face a side its images were not drawn for.
+It shows cut images there, and `-savecheck` reports it.
+pak128's city houses are all one tile, so its towns do not show it.
+Next move: weigh only the layouts `get_facing_layouts` counts,
+turned with the map as in `placefinder_t::find_place`,
+and compare grown towns with `tools/city_anisotropy.py` before and after.
+`TEST_RES_2x2` then needs six layouts in `tests/test-pak/`
+for `test_city_place_2x2_on_all_axes` to keep its three pairs of axes.
 
 ### Save check of factories, stops and depots
 
@@ -687,16 +656,6 @@ where its footprint, fields left out, is free.
 A stop or depot faces the way it stands on,
 so its check compares its layout with the one
 `hausbauer_t::get_facing_ribi` reads from its ways.
-
-### Town houses on a side without images
-
-A town turns a house to any of the six sides (`stadt_t::orient_city_building`),
-also one the pakset has no images for on its footprint,
-and `-savecheck` then reports the house as facing such a side.
-A house of several tiles shows cut images there.
-Next move: let `orient_city_building` take only the layouts
-`get_facing_layouts` counts, turned with the map as in `placefinder_t::find_place`,
-and compare grown towns with `tools/city_anisotropy.py` before and after.
 
 ### Save check of ways on slopes that forbid them
 

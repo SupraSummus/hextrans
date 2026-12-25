@@ -59,8 +59,7 @@ bool has_its_tiles(const karte_t *welt, const gebaeude_t *head)
 	const uint8 layout = head->get_layout();
 	const footprint_t fp = head->get_footprint();
 	for(  koord d : fp  ) {
-		const koord t = fp.tile_at(d);
-		const building_tile_desc_t *tile = desc->get_tile(layout, t.x, t.y);
+		const building_tile_desc_t *tile = desc->get_tile_at(layout, d);
 		const grund_t *gr = welt->lookup(head->get_pos() + d);
 		const gebaeude_t *gb = gr ? gr->find<gebaeude_t>() : NULL;
 		if(  gb  ?  gb->get_tile() != tile  ||  gb->get_facing() != head->get_facing()

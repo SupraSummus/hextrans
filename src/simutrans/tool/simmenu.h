@@ -295,16 +295,14 @@ public:
 
 	/// What a tool's parameter @p param names of @p desc: any of the six
 	/// sides where it faces one (building_desc_t::faces_side),
-	/// else one of its layouts.  A script names a layout, a footprint corner
-	/// and a slope as it sees the map (script_api::coordinate_transform_t);
-	/// these give the world's.
+	/// else one of its layouts.  A script names a layout and a slope as it
+	/// sees the map (script_api::coordinate_transform_t); these give the
+	/// world's.
 	uint8 world_layout(const building_desc_t *desc, int param) const;
 	int world_slope(int slope) const;
 	/// 60° steps the map has turned since rotation 0, in which a script
 	/// sees it; 0 for a player, who names tiles as the screen shows them
 	uint8 script_steps() const;
-	/// The origin of @p desc in world layout @p layout named by @p corner.
-	koord footprint_origin(koord corner, const building_desc_t *desc, uint8 layout) const;
 	/// The tiles a drag from @p start to @p end covers, the axial rectangle
 	/// between them as the caller sees the map (footprint_t::rectangle);
 	/// @p origin gets its tile (0, 0).

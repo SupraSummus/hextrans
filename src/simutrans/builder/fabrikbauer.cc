@@ -607,8 +607,6 @@ int factory_builder_t::build_link(koord3d* parent, const factory_desc_t* info, s
 		 */
 		uint8 layout = 0;
 		koord k = factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), bdesc, cl, &layout);
-		// facing either way on its footprint
-		rotate = simrand(2) ? bdesc->get_turned_layout(layout, 3) : layout;
 
 		INT_CHECK( "fabrikbauer 588" );
 
@@ -630,6 +628,10 @@ int factory_builder_t::build_link(koord3d* parent, const factory_desc_t* info, s
 #endif
 
 		if(k != koord::invalid) {
+			if(  simrand(2)  ) {
+				bdesc->turn_back_to_front(layout, k);
+			}
+			rotate = layout;
 			*pos = welt->lookup_kartenboden(k)->get_pos();
 		}
 		else {

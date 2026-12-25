@@ -155,8 +155,9 @@ void gebaeude_t::rotate_one_step()
 	const building_desc_t* const building_desc = tile->get_desc();
 	uint8 layout = tile->get_layout();
 	ribi_t::ribi turned_facing = facing;
-	const koord t = building_desc->turn_tile( layout, turned_facing, get_footprint().tile_at( get_offset() ) );
-	set_tile( building_desc->get_tile( layout, t.x, t.y ), false );
+	const koord turned_offset = hex_axial_rotate( get_offset(), 1 );
+	building_desc->turn_layout( layout, turned_facing );
+	set_tile( building_desc->get_tile_at( layout, turned_facing, turned_offset ), false );
 	insta_zeit = old_insta_zeit;
 	facing = turned_facing;
 }
@@ -176,13 +177,14 @@ uint8 gebaeude_t::get_layout() const
 
 footprint_t gebaeude_t::get_footprint() const
 {
-	return tile->get_desc()->get_footprint( tile->get_layout(), get_known_facing() );
+	return tile->get_desc()->get_footprint_facing( get_known_facing() );
 }
 
 
 koord gebaeude_t::get_offset() const
 {
-	return get_footprint().at( (uint32)(tile->get_index() % tile->get_desc()->get_area()) );
+	const building_desc_t *desc = tile->get_desc();
+	return desc->get_image_grid( tile->get_layout(), get_known_facing() ).at( (uint32)(tile->get_index() % desc->get_area()) );
 }
 
 
@@ -269,6 +271,14 @@ void gebaeude_t::set_tile( const building_tile_desc_t *new_tile, bool start_with
 	}
 	tile = new_tile;
 	set_flag(obj_t::dirty);
+}
+
+
+void gebaeude_t::exchange_tile( const building_tile_desc_t *new_tile, bool start_with_construction )
+{
+	set_tile( new_tile, start_with_construction );
+	welt->lookup( get_pos() )->calc_image();
+	grund_t::recalc_back_wall_dependants( get_pos().get_2d() );
 }
 
 
@@ -1025,6 +1035,10 @@ bool gebaeude_t::finish_rd()
 	if(  facing == ribi_t::none  ) {
 		// from a save that did not hold it
 		facing = hausbauer_t::get_facing_ribi(welt->lookup(get_pos()), tile);
+	}
+	else if(  tile->get_desc()->faces_side()  &&  !ribi_t::is_single(facing)  ) {
+		// a save may hold the axis of a station building of several tiles
+		facing &= ribi_t::lower_half;
 	}
 
 	// citybuilding, but no town?

@@ -75,7 +75,7 @@ void factory_desc_t::correct_smoke()
 	// the smoke of layout 0, turned with the building
 	uint8 layout = 0;
 	ribi_t::ribi facing = building->get_facing(layout);
-	koord tile = smoketile[0];
+	koord from_origin = building->get_image_grid(layout).at(smoketile[0].x, smoketile[0].y);
 	const koord offset = smokeoffset[0];
 	// points to the right on screen, 6 units long
 	koord right(2, -1);
@@ -83,7 +83,7 @@ void factory_desc_t::correct_smoke()
 	for(  uint8 step = 0;  step < 6;  step++  ) {
 		if(  layout < building->get_all_layouts()  ) {
 			if(  layout >= smokerotations  ) {
-				smoketile[layout] = tile;
+				smoketile[layout] = building->get_image_grid(layout, facing).tile_at(from_origin);
 				// Takes y for the height of the chimney, which does not turn.
 				// It also holds how far the chimney stands from the middle of
 				// the tile; where that shows, the pak has to name the layout.
@@ -92,7 +92,8 @@ void factory_desc_t::correct_smoke()
 			move_smoke_inside(layout);
 		}
 
-		tile = building->turn_tile(layout, facing, tile);
+		building->turn_layout(layout, facing);
+		from_origin = hex_axial_rotate(from_origin, 1);
 		right = hex_axial_rotate(right, 1);
 	}
 }
@@ -101,15 +102,16 @@ void factory_desc_t::correct_smoke()
 void factory_desc_t::move_smoke_inside(uint8 layout)
 {
 	const footprint_t fp = get_building()->get_footprint(layout);
+	const footprint_t grid = get_building()->get_image_grid(layout);
 	koord &tile = smoketile[layout];
-	if(  fp.has(tile.x, tile.y)  ) {
+	const koord from = grid.at(tile.x, tile.y);
+	if(  fp.contains(from)  ) {
 		return;
 	}
-	const koord from = fp.at(tile.x, tile.y);
 	const koord to = fp.nearest(from);
 	// the smoke stays where it is on screen
 	smokeoffset[layout] += koord( (sint16)hex_screen_dx(from.x - to.x, 64), (sint16)hex_screen_dy(from.x - to.x, from.y - to.y, 64) );
-	tile = fp.tile_at(to);
+	tile = grid.tile_at(to);
 
 	dbg->warning("factory_desc_t::move_smoke_inside()", "smoke of \"%s\" in layout %d is outside the building, changed to (%s) and offsets %d,%d", get_name(), layout, tile.get_str(), smokeoffset[layout].x, smokeoffset[layout].y);
 }
