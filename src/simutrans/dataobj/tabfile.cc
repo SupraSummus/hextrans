@@ -368,7 +368,7 @@ bool tabfile_t::read(tabfileobj_t &objinfo, FILE *fp)
 					int parameter_value[10][256];
 					int parameter_length[10];
 					int parameter_values[10]; // number of possible 'values' inside each [] field | e.g. [0-4]=5 / [n,s,w]=3
-					char parameter_name[256][6]; // non-numeric ribis strings for all parameter fields consecutively
+					char parameter_name[256][16]; // non-numeric ribis strings, up to "se_s_sw_nw_n_ne", for all parameter fields consecutively
 					bool parameter_ribi[10]; // true if parameters are ribi strings
 
 					int combinations=1;
