@@ -464,6 +464,41 @@ function test_powerline_build_transformer_multiple()
 }
 
 
+// The electric boost is the share of the consumer's demand the net delivers,
+// however little of the plant's output that takes.
+function test_powerline_electric_boost()
+{
+	local pl = player_x(0)
+	local public_pl = player_x(1)
+	local build_trafo = command_x(tool_build_transformer)
+	local remover = command_x(tool_remover)
+
+	ASSERT_EQUAL(build_factory(public_pl, coord3d(2, 4, 0), 1, 0, 100, "TEST_POWER_CONSUMER"), null)
+	ASSERT_EQUAL(build_trafo.work(pl, coord3d(2, 3, 0)), null)
+	local consumer = factory_x(2, 4)
+
+	// 1000 steps are about twice what the boost takes to climb to 100 %
+	local boost_from = function(production) {
+		ASSERT_EQUAL(build_factory(public_pl, coord3d(3, 0, 0), 1, 0, production, "Aufwindkraftwerk"), null)
+		ASSERT_EQUAL(build_trafo.work(pl, coord3d(3, 3, 0)), null)
+		ASSERT_TRUE(transformer_x(2, 3, 0).is_connected(transformer_x(3, 3, 0)))
+		for (local i = 0; i < 1000; ++i) {
+			sleep()
+		}
+		local boost = consumer.get_boost_electric()[0]
+		ASSERT_EQUAL(remover.work(public_pl, coord3d(3, 0, 0)), null)
+		return boost
+	}
+
+	ASSERT_EQUAL(boost_from(100 * 1024), 100)
+	local short = boost_from(1024)
+	ASSERT_TRUE(0 < short  &&  short < 100)
+
+	ASSERT_EQUAL(remover.work(public_pl, coord3d(2, 4, 0)), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_powerline_ways()
 {
 	local pl = player_x(0)
