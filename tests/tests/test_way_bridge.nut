@@ -1054,6 +1054,75 @@ function test_way_bridge_build_at_no_end()
 }
 
 
+// One click on a bridge rebuilds all of it, also from an end that no road leads on from.
+function test_way_bridge_renovate_without_approaches()
+{
+	local pl      = player_x(0)
+	local bridges = bridge_desc_x.get_available_bridges(wt_road)
+	local tiles   = [coord3d(5, 5, 0), coord3d(5, 6, 1), coord3d(5, 7, 0)]
+
+	foreach (clicked in tiles) {
+		ASSERT_EQUAL(command_x.build_bridge(pl, tiles[0], tiles[2], bridges[0]), null)
+		// building it laid a road beyond each end
+		foreach (y in [4, 8]) {
+			ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(5, y, 0)), null)
+		}
+
+		ASSERT_EQUAL(command_x(tool_build_bridge).work(pl, clicked, bridges[1].get_name()), null)
+		foreach (t in tiles) {
+			ASSERT_EQUAL(tile_x(t.x, t.y, t.z).find_object(mo_bridge).get_desc().get_name(), bridges[1].get_name())
+		}
+
+		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, tiles[0], tiles[2], "" + wt_road), null)
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// The tile decides whether a bridge has a pillar there,
+// not the end it is built from, a rebuild or another bridge over it.
+function test_way_bridge_pillars()
+{
+	local pl      = player_x(0)
+	local modern  = bridge_desc_x("ModernRoad") // a pillar on every other tile
+	local double  = bridge_desc_x("test_bridge_double_road")
+	local remover = command_x(tool_remove_way)
+	local check   = function(tiles) {
+		foreach (t in tiles.slice(1, -1)) {
+			local along = tiles[0].x == t.x ? t.y : t.x
+			ASSERT_EQUAL(tile_x(t.x, t.y, 0).find_object(mo_pillar) != null, along % 2 == 0)
+		}
+	}
+
+	foreach (d in [dir.southeast, dir.south, dir.southwest]) {
+		local step  = dir.to_coord(d)
+		local tiles = [coord3d(8, 6, 0)]
+		for (local i = 0; i < 5; i++) {
+			tiles.append(tiles.top() + step)
+		}
+		local first = tiles[0], last = tiles.top()
+
+		foreach (b in [[first, last, modern], [last, first, modern], [first, last, double]]) {
+			ASSERT_EQUAL(command_x.build_bridge(pl, b[0], b[1], b[2]), null)
+			if (b[2] != modern) {
+				ASSERT_EQUAL(command_x(tool_build_bridge).work(pl, last, modern.get_name()), null)
+			}
+			check(tiles)
+			// with the road it laid beyond each end
+			ASSERT_EQUAL(remover.work(pl, first - step, last + step, "" + wt_road), null)
+		}
+	}
+
+	local lower = [coord3d(3, 2, 0), coord3d(3, 3, 0), coord3d(3, 4, 0), coord3d(3, 5, 0)]
+	ASSERT_EQUAL(command_x.build_bridge(pl, lower[0], lower[3], modern), null)
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 4, 0), coord3d(4, 4, 0), double), null)
+	ASSERT_EQUAL(remover.work(pl, coord3d(1, 4, 0), coord3d(5, 4, 0), "" + wt_road), null)
+	check(lower)
+	ASSERT_EQUAL(remover.work(pl, coord3d(3, 1, 0), coord3d(3, 6, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // Both previews lay the deck at the height the bridge is built at,
 // the clearance over a taxiway: at 2 the ramps climb two levels.
 function test_way_bridge_preview_height()

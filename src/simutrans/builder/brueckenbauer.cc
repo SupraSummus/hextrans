@@ -659,6 +659,42 @@ bool bridge_builder_t::is_start_of_bridge( const grund_t *gr )
 }
 
 
+/// Puts the pillars on tile @p k that the decks over it need, and no others.
+/// A deck has one on every n-th tile along its axis, counted from the edge of
+/// the map as at rotation 0, whichever end it was built from.
+static void update_pillars(koord k)
+{
+	karte_ptr_t welt;
+	const planquadrat_t *plan = welt->access(k);
+	grund_t *ground = plan->get_kartenboden();
+	while(  obj_t *const p = ground->find<pillar_t>()  ) {
+		p->cleanup( p->get_owner() );
+		delete p;
+	}
+
+	const uint8 rotation = welt->get_settings().get_rotation();
+	const koord k0 = welt->get_map_shape().rotate_tile( k, -(int)rotation );
+	for(  uint8 i = 1;  i < plan->get_boden_count();  i++  ) {
+		const grund_t *deck = plan->get_boden_bei(i);
+		const bruecke_t *br = deck->find<bruecke_t>();
+		if(  !br  ||  br->get_desc()->get_pillar() == 0  ) {
+			continue;
+		}
+		const bridge_desc_t *desc = br->get_desc();
+		const koord step = hex_axial_rotate_inv( koord(ribi_t::straight_axis(br->get_ribi())), rotation );
+		if(  (step.x ? k0.x : k0.y) % desc->get_pillar() != 0  ) {
+			continue;
+		}
+		for(  sint16 height = deck->get_hoehe() - ground->get_hoehe();  height-- > 0;  ) {
+			if(  TILE_HEIGHT_STEP*height <= 127  ) {
+				// eventual more than one part needed, if it is too high ...
+				ground->obj_add( new pillar_t( ground->get_pos(), br->get_owner(), desc, desc->get_pillar(br->get_ribi()), TILE_HEIGHT_STEP*height ) );
+			}
+		}
+	}
+}
+
+
 void bridge_builder_t::build_bridge(player_t *player, const koord3d start, const koord3d end, koord zv, sint8 bridge_height, const bridge_desc_t *desc, const way_desc_t *way_desc)
 {
 	ribi_t::ribi ribi = ribi_type(zv);
@@ -705,19 +741,7 @@ void bridge_builder_t::build_bridge(player_t *player, const koord3d start, const
 		welt->max_height = pos.z;
 	}
 
-	// Pillar cadence: count steps along the bridge.  The legacy formula
-	// `(pos.x*zv.x + pos.y*zv.y) % pillar == 0` projects the world
-	// position onto `zv`, which under square cardinals (`zv⋅zv == 1`)
-	// advanced by 1 per step but on the hex NE-SW axis (`zv = (1,-1)`,
-	// `zv⋅zv == 2`) advances by 2 per step — so `pillar == 2` placed a
-	// pillar on every NE-SW bridge tile instead of every other one.
-	// A step counter is axis-agnostic and matches the pakset author's
-	// "every Nth tile" intent on all 3 hex axes.  Loses the cross-bridge
-	// world-grid phase alignment the dot product implicitly provided;
-	// not a feature anything depends on.
-	uint32 pillar_step = 0;
 	while(  pos.get_2d() != end.get_2d()  ) {
-		pillar_step++;
 		brueckenboden_t *bruecke = new brueckenboden_t( pos, slope_t::flat, slope_t::flat );
 		welt->access(pos.get_2d())->boden_hinzufuegen(bruecke);
 		if(  desc->get_waytype() != powerline_wt  ) {
@@ -737,16 +761,7 @@ void bridge_builder_t::build_bridge(player_t *player, const koord3d start, const
 		bruecke->obj_add(br);
 		bruecke->calc_image();
 		br->finish_rd();
-		if(desc->get_pillar()>0) {
-			if(desc->get_pillar()==1  ||  pillar_step % desc->get_pillar() == 0) {
-				while(height-->0) {
-					if( TILE_HEIGHT_STEP*height <= 127) {
-						// eventual more than one part needed, if it is too high ...
-						gr->obj_add( new pillar_t(gr->get_pos(),player,desc,desc->get_pillar(ribi), TILE_HEIGHT_STEP*height) );
-					}
-				}
-			}
-		}
+		update_pillars( pos.get_2d() );
 
 		pos = pos + zv;
 	}
@@ -925,7 +940,7 @@ const char* bridge_builder_t::renovate(player_t* player, koord3d pos_start, wayt
 		ribi_t::ribi dir = r & ribi_t::upper_half;
 
 		grund_t* to;
-		if (from->get_neighbour(to, check_wegtyp, dir) && to->ist_bruecke()) {
+		if (ribi_t::is_single(dir) && from->get_neighbour(to, check_wegtyp, dir) && to->ist_bruecke()) {
 			if (to->ist_karten_boden()) {
 				end_list.append(to);
 				break;
@@ -946,7 +961,7 @@ const char* bridge_builder_t::renovate(player_t* player, koord3d pos_start, wayt
 		ribi_t::ribi dir = r & ribi_t::lower_half;
 
 		grund_t* to;
-		if (from->get_neighbour(to, check_wegtyp, dir) && to->ist_bruecke()) {
+		if (ribi_t::is_single(dir) && from->get_neighbour(to, check_wegtyp, dir) && to->ist_bruecke()) {
 			if (to->ist_karten_boden()) {
 				end_list.append(to);
 				break;
@@ -991,12 +1006,6 @@ const char* bridge_builder_t::renovate(player_t* player, koord3d pos_start, wayt
 
 	part_list.append_list(end_list);
 	const way_desc_t* way_desc = way_builder_t::weg_search(desc->get_waytype(), desc->get_topspeed(), welt->get_timeline_year_month(), type_flat);
-	// Step counter for pillar cadence; see build_bridge for the
-	// rationale on why the legacy `pos⋅zv` formula was wrong on the
-	// hex NE-SW axis.  part_list is ordered along the bridge axis
-	// (lower-half end → upper-half end, ramps appended last).  We
-	// increment only on mid-tiles below, since ramps don't get pillars.
-	uint32 pillar_step = 0;
 	for(grund_t *&gr : part_list) {
 		bruecke_t *br = gr->find<bruecke_t>();
 		const bridge_desc_t *br_desc = br->get_desc();
@@ -1019,28 +1028,7 @@ const char* bridge_builder_t::renovate(player_t* player, koord3d pos_start, wayt
 		player_t::book_construction_costs(player, -desc->get_price(), br->get_pos().get_2d(), desc->get_waytype());
 		gr->calc_image();
 
-		// remove old pillars
-		grund_t* gr_bottom = welt->lookup_kartenboden(gr->get_pos().get_2d());
-		while (obj_t* const p = gr_bottom->find<pillar_t>()) {
-			p->cleanup(p->get_owner());
-			delete p;
-		}
-
-		// Now for new pillars
-		sint16 height = gr->get_hoehe() - gr_bottom->get_pos().z;
-		ribi_t::ribi ribi = gr->get_weg_ribi_unmasked(wegtyp);
-		if (desc->get_pillar() > 0 && !gr->ist_karten_boden()) {
-			pillar_step++;
-			if (desc->get_pillar() == 1  ||  pillar_step % desc->get_pillar() == 0) {
-				while (height-- > 0) {
-					if (TILE_HEIGHT_STEP * height <= 127) {
-						// eventual more than one part needed, if it is too high ...
-						gr_bottom->obj_add(new pillar_t(gr_bottom->get_pos(), player, desc, desc->get_pillar(ribi), TILE_HEIGHT_STEP * height));
-					}
-				}
-			}
-		}
-
+		update_pillars(gr->get_pos().get_2d());
 	}
 	welt->set_dirty();
 
@@ -1199,12 +1187,7 @@ const char *bridge_builder_t::remove(player_t *player, koord3d pos_start, waytyp
 		welt->access(pos.get_2d())->boden_entfernen(gr);
 		delete gr;
 
-		// finally delete all pillars (if there)
-		gr = welt->lookup_kartenboden(pos.get_2d());
-		while (obj_t* const p = gr->find<pillar_t>()) {
-			p->cleanup(p->get_owner());
-			delete p;
-		}
+		update_pillars(pos.get_2d());
 	}
 
 	// finally delete the bridge ends (all are kartenboden)

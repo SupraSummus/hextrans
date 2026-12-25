@@ -368,6 +368,8 @@ all_tests <- [
 	test_way_bridge_build_at_no_end,
 	test_way_bridge_over_building,
 	test_way_bridge_over_fitting_stacked_building,
+	test_way_bridge_renovate_without_approaches,
+	test_way_bridge_pillars,
 	test_way_bridge_preview_height,
 	test_way_elevated_over_building,
 	test_way_elevated_over_building_footprint,
