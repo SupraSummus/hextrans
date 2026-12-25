@@ -3143,10 +3143,9 @@ void tool_build_way_t::mark_tiles(player_t* player, const koord3d& start, const 
 			if (!gr->is_water()  &&  !kept) {
 				ribi_t::ribi zeige = gr->get_weg_ribi_unmasked(desc->get_wtyp()) | bauigel.get_route().get_ribi(j);
 				zeiger_t* way = new zeiger_t(pos, player);
-				const slope_t::type hang = gr->get_weg_hang();
-				const way_image_slot_t slot = way_image_slot_t::for_way(hang, zeige, false);
+				const way_image_slot_t slot = way_image_slot_t::for_way(gr, zeige, false);
 				way->set_image(slot.resolve(desc, false));
-				way->set_yoff(weg_t::calc_render_yoff(hang, slot));
+				way->set_yoff(weg_t::calc_render_yoff(gr->get_weg_hang(), slot));
 				gr->obj_add(way);
 				marked.insert(way);
 				way->mark_image_dirty(way->get_image(), 0);
@@ -3672,10 +3671,9 @@ void tool_build_tunnel_t::mark_tiles(  player_t *player, const koord3d &start, c
 			ribi_t::ribi zeige = gr->get_weg_ribi_unmasked(wb->get_wtyp()) | bauigel.get_route().get_ribi( j );
 
 			zeiger_t *way = new zeiger_t(pos, player );
-			const slope_t::type hang = gr->get_weg_hang();
-			const way_image_slot_t slot = way_image_slot_t::for_way(hang, zeige, false);
+			const way_image_slot_t slot = way_image_slot_t::for_way(gr, zeige, false);
 			way->set_image(slot.resolve(wb, false));
-			way->set_yoff(weg_t::calc_render_yoff(hang, slot));
+			way->set_yoff(weg_t::calc_render_yoff(gr->get_weg_hang(), slot));
 			gr->obj_add( way );
 			marked.insert( way );
 			way->mark_image_dirty( way->get_image(), 0 );
@@ -4171,7 +4169,7 @@ void tool_build_wayobj_t::mark_tiles( player_t* player, const koord3d &start, co
 			zeiger_t *way_obj = NULL;
 			if( build ) {
 				way_obj = new zeiger_t(pos, player );
-				const way_image_slot_t slot = way_image_slot_t::for_way(gr->get_weg_hang(), show, false);
+				const way_image_slot_t slot = way_image_slot_t::for_way(gr, show, false);
 				way_obj->set_foreground_image(slot.resolve(desc, true));
 				way_obj->set_image(slot.resolve(desc, false));
 				way_obj->set_yoff(weg_t::calc_render_yoff(gr->get_weg_hang(), slot));

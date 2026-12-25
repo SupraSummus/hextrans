@@ -182,6 +182,7 @@ all_tests <- [
 	test_halt_build_air,
 	test_halt_build_multi_tile,
 	test_halt_build_terminal_stop_all_directions,
+	test_halt_track_end_reaches_platform_end,
 	test_halt_terminal_stop_third_axis,
 	test_halt_terminal_stop_six_layouts,
 	test_halt_through_stop_twelve_layouts,

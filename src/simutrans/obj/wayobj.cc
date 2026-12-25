@@ -286,7 +286,7 @@ void wayobj_t::calc_cached_image()
 		set_xoff( 0 );
 		dir &= (w->get_ribi_unmasked() | sec_way_ribi_unmasked);
 
-		const way_image_slot_t slot = way_image_slot_t::for_way(gr->get_weg_hang(), (ribi_t::ribi)dir, false);
+		const way_image_slot_t slot = way_image_slot_t::for_way(gr, (ribi_t::ribi)dir, false);
 		img = slot.resolve(desc, false);
 		after_img = slot.resolve(desc, true);
 		set_flag(dirty);
