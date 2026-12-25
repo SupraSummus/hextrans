@@ -69,13 +69,29 @@ void gui_speedbar_t::draw(scr_coord offset)
 	}
 }
 
+scr_size gui_speedbar_fixed_length_t::get_min_size() const
+{
+	scr_size size = gui_speedbar_t::get_min_size();
+	for(info_t const& i : values) {
+		size.w = max(size.w, *i.value * fixed_width / base);
+	}
+	return size;
+}
+
+scr_size gui_speedbar_fixed_length_t::get_max_size() const
+{
+	scr_size size = get_min_size();
+	size.w = max(size.w, fixed_width);
+	return size;
+}
+
 void gui_speedbar_fixed_length_t::draw(scr_coord offset)
 {
 	offset += pos;
 
 	sint32 from = 0;
 	for (info_t const& i : values) {
-		sint32 const to = min(*i.value, base) * fixed_width / base;
+		sint32 const to = *i.value * fixed_width / base;
 		if (to > from) {
 			gfx->draw_rect_clipped(offset.x + from, offset.y, to - from, size.h, i.color, true CLIP_NUM_DEFAULT);
 			from = to + 1;
@@ -169,7 +185,7 @@ void gui_speedbar_t::a11y(a11y_tree_t &tree, scr_coord offset)
 {
 	cbuffer_t buf;
 	for(  info_t const &i : values  ) {
-		buf.printf( "%s%s %d%%", buf.len() ? ", " : "", a11y_colour_name( i.color ), (int)(min( *i.value, base ) * 100 / base) );
+		buf.printf( "%s%s %d%%", buf.len() ? ", " : "", a11y_colour_name( i.color ), (int)(get_shown( *i.value ) * 100 / base) );
 	}
 	tree.add( "bar", buf, scr_rect( offset + pos, size ) );
 }

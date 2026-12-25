@@ -621,6 +621,15 @@ find-replace.
 
 ## Outside any epic
 
+### Stray scroll arrows in a depot without a convoy
+
+With "New convoy" chosen, the depot window shows two scroll arrows
+at its left edge, where the pictures of the convoy would be;
+upstream has the same code.
+Next move: in `depot_frame_t::update_data`,
+let `scrolly_convoi` show its horizontal scrollbar
+only while the convoy has vehicles.
+
 ### Generated terrain has twice as much ground at level 0
 
 `karte_t::perlin_hoehe` cuts the height off towards zero, as upstream does,
