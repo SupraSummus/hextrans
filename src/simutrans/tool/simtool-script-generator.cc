@@ -96,7 +96,7 @@ static koord3d script_building(const script_frame_t& frame, const gebaeude_t* gb
 	const building_desc_t* desc = gb->get_tile()->get_desc();
 	const uint8 script_layout = coordinate_transform_t::layout_w2sq(desc, gb->get_layout(), gb->get_facing());
 	layout = script_layout;
-	return frame.offset(pos + desc->get_turned_offset(script_layout, koord(0, 0), coordinate_transform_t::get_rotation()));
+	return frame.offset(pos + desc->get_turned_offset(script_layout, coordinate_transform_t::get_rotation()));
 }
 
 

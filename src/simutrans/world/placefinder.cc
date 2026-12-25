@@ -13,7 +13,6 @@
 
 /*
  * Checks if all tiles are suitable for the building to be built
- * Includes boundary tiles around the building
  */
 bool placefinder_t::is_area_ok(koord pos, climate_bits cl) const
 {
@@ -26,17 +25,6 @@ bool placefinder_t::is_area_ok(koord pos, climate_bits cl) const
 		}
 	}
 	return true;
-}
-
-/*
- * Checks if the tile is part of the building or if it's a boundary tile
- * @return false, when tile is part of the building
- * @return true, when tile is the boundary tile of the building
- */
-bool placefinder_t::is_boundary_tile(koord d) const
-{
-	const koord t = fp.tile_at(d);
-	return t.x == 0 || t.x == fp.size.x - 1 || t.y == 0 || t.y == fp.size.y - 1;
 }
 
 /*
@@ -54,7 +42,7 @@ koord placefinder_t::find_place(koord start, const footprint_t *footprints, uint
 	sint16 radius = max_radius > 0 ? max_radius : (sint16)min(16000, welt->get_size().x + welt->get_size().y);
 
 	// each list starts with the places that contain start
-	pos_list_wh_t *lists[3];
+	pos_list_wh_t *lists[6];
 	assert(n <= lengthof(lists));
 	for(uint8 i = 0; i < n; i++) {
 		lists[i] = new pos_list_wh_t(radius, footprints[i]);
@@ -86,10 +74,12 @@ koord placefinder_t::find_place(koord start, const footprint_t *footprints, uint
 
 koord placefinder_t::find_place(koord start, const building_desc_t *desc, climate_bits cl, uint8 *layout)
 {
-	uint8 first[3];
-	footprint_t footprints[3];
+	uint8 first[6];
+	footprint_t footprints[6];
 	const uint8 n = desc->get_footprint_layouts(first);
 	for(uint8 i = 0; i < n; i++) {
+		// the pakset offers its layouts for the map as it was at rotation 0
+		first[i] = desc->get_turned_layout(first[i], welt->get_settings().get_rotation());
 		footprints[i] = desc->get_footprint(first[i]);
 	}
 	uint8 which = 0;

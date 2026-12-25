@@ -58,7 +58,7 @@ struct citytest_t
 		if(  !city->evaluate_size_res_com_ind(pos, ind, com, res, site, clusters, exclude)  ||  !site.fits(h)  ) {
 			return false;
 		}
-		city->place_city_building(site, h, world()->get_climate(pos), exclude);
+		city->place_city_building(site, h, world()->get_climate(site.pos), exclude);
 		return true;
 	}
 };

@@ -219,7 +219,7 @@ public:
 	{
 		fp = footprint;
 		for(uint8 n = 0; n < 6; n++) {
-			step[n] = fp.tile_at(koord::neighbours[n]);
+			step[n] = fp.tile_at(koord::neighbours[n]) - fp.tile_at(koord(0, 0));
 		}
 		restart();
 	}

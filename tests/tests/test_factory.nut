@@ -561,10 +561,11 @@ function test_factory_fields_follow_rotated_footprint()
 	RESET_ALL_PLAYER_FUNDS()
 }
 
-// A factory may leave out tiles of its dims.  TEST_TRIANGLE_FACTORY built
-// at (7,7) with layout 0 leaves that tile out: a road over it is kept when
-// the factory is built and removed, and the six steps of the map, which take
-// the triangle to its other layouts, keep the factory on the same tiles.
+// A factory may leave out tiles of its dims.  TEST_TRIANGLE_FACTORY stands on
+// the tile it is built at, (8,7), and with layout 0 leaves out (7,7), the
+// corner of its dims: a road over it is kept when the factory is built and
+// removed, and the six steps of the map, which take the triangle to its other
+// layouts, keep the factory on the same tiles.
 function test_factory_on_cells()
 {
 	local pl = player_x(0)
@@ -572,7 +573,8 @@ function test_factory_on_cells()
 	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
 
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(7, 6, 0), coord3d(7, 7, 0), road, true), null)
-	ASSERT_EQUAL(build_factory(pl, coord3d(7, 7, 0), 1, 0, 1024, "TEST_TRIANGLE_FACTORY"), null)
+	ASSERT_EQUAL(build_factory(pl, coord3d(8, 7, 0), 1, 0, 1024, "TEST_TRIANGLE_FACTORY"), null)
+	ASSERT_TRUE(tile_x(8, 7, 0).find_object(mo_building) != null)
 	ASSERT_EQUAL(factory_x(8, 8).get_tile_list().len(), 3)
 	ASSERT_TRUE(tile_x(7, 7, 0).find_object(mo_building) == null)
 
@@ -589,7 +591,7 @@ function test_factory_on_cells()
 }
 
 // One supplier is enough for the chain.  The builder has to find it although
-// it may leave out the tile at its origin, or it goes on building more.
+// it may leave out a corner of its dims, or it goes on building more.
 // The supplier faces a random way, hence the repeats.
 function test_factory_chain_on_cells()
 {

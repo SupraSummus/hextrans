@@ -287,6 +287,9 @@ public:
 
 	sint32 get_area() const { return size.x * size.y; }
 
+	/// Number of tiles the building stands on, the same in every layout.
+	sint32 get_tile_count() const { return (sint32)get_footprint(0).count(); }
+
 	/// The side @p layout faces (ribi_t::layout_to_ribi), or the axis a
 	/// through stop or depot lies on.  A layout the building lacks faces
 	/// its own side all the same: adjust_layout() folds only its images.
@@ -309,10 +312,11 @@ public:
 	void init_cells();
 
 	/// The first of the layouts get_facing_layouts counts on each footprint
-	/// into @p first; returns how many footprints, at most three.  Only for
-	/// a building whose layout names its side (layout_is_side): those of a
-	/// through building name two axes.
-	uint8 get_footprint_layouts(uint8 first[3]) const;
+	/// into @p first; returns how many footprints: one per axis, or per side
+	/// where a half turn changes the tiles.  Only for a building whose layout
+	/// names its side (layout_is_side): those of a through building name two
+	/// axes.
+	uint8 get_footprint_layouts(uint8 first[6]) const;
 
 	uint8 get_all_layouts() const { return layouts; }
 
@@ -474,9 +478,9 @@ public:
 	 */
 	koord turn_tile(uint8 &layout, ribi_t::ribi &facing, koord t, uint8 steps = 1) const;
 
-	/// Where tile @p t of this building in @p layout stands from the origin
-	/// of its footprint after @p steps 60° steps of the map.
-	koord get_turned_offset(uint8 layout, koord t, uint8 steps) const;
+	/// Where the origin tile of this building in @p layout stands from the
+	/// origin of its footprint after @p steps 60° steps of the map.
+	koord get_turned_offset(uint8 layout, uint8 steps) const;
 
 	/// The origin of this building in @p layout that a frame @p steps 60°
 	/// steps behind the map, such as a script's, names by @p corner.

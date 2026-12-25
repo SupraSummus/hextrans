@@ -42,7 +42,7 @@ zeiger_t::zeiger_t(koord3d pos, player_t *player) :
 
 void zeiger_t::mark_at( koord3d pos, bool marking ) const
 {
-	welt->mark_area( pos - area.at(offset.x, offset.y), area, marking );
+	welt->mark_area( pos - offset, area, marking );
 	if(  hex_radius >= 0  ) {
 		welt->mark_area_hex( pos, hex_radius, marking );
 	}
@@ -134,7 +134,7 @@ void zeiger_t::set_foreground_image( image_id b )
 void zeiger_t::set_area(const footprint_t &new_area, bool center, koord new_offset, sint16 new_hex_radius)
 {
 	if (center) {
-		new_offset = new_area.size/2;
+		new_offset = new_area.at((sint16)(new_area.size.x/2), (sint16)(new_area.size.y/2));
 	}
 
 	if(new_area==area  &&  new_offset==offset  &&  new_hex_radius==hex_radius) {

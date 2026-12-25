@@ -430,7 +430,7 @@ private:
 
 
 	// find out, what building matches best; false if nothing may be built on pos
-	bool evaluate_size_res_com_ind(const koord pos, int& ind_score, int& com_score, int& res_score, city_site_t& site, uint32& neighbor_building_clusters, vector_tpl<const building_desc_t*>& exclude);
+	bool evaluate_size_res_com_ind(koord pos, int& ind_score, int& com_score, int& res_score, city_site_t& site, uint32& neighbor_building_clusters, vector_tpl<const building_desc_t*>& exclude);
 
 	/**
 	 * Builds a city building at Planquadrat (tile) x,y

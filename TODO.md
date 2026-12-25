@@ -104,29 +104,11 @@ and fails on a `?` node or a crash.
 
 ## Buildings on tiles other than a parallelogram (#404)
 
-### Buildings on cells
-
-Buildings other than factories on cells.
-A factory may leave tiles of its dims out (`cell[l][y][x]=0` in the `.dat`,
-`building_desc_t::init_cells`);
-any other building that does fails at load,
-because its code still lays out the whole parallelogram:
-`stadt_t::build_city_house` walks every tile of it,
-the townhall shrinks, pads and lays its roads per side of the box,
-the monument pads the box for its road ring,
-station buildings try the box's corners,
-and the rotate tool refuses a building with holes.
-City growth already places a building by its cells (`city_site_t::fits`).
-Which tiles a building takes is up to the pak;
-the hex pak128 townhalls and coal mines would drop the yard tile of their rhombus.
-Next move, for the first pak that wants it:
-`build_city_house` walks the footprint's tiles,
-the townhall and the monument lay their roads round `footprint_ring`,
-and `init_cells` lets that type through.
+### Footprints laid out per side
 
 A footprint is laid out per axis, so the two sides of an axis share its tiles
-and a 60° step lands the origin on another corner:
-`building_desc_t::turn_tile` finds that corner,
+and a 60° step makes another tile the origin:
+`building_desc_t::turn_tile` finds it,
 and `get_origin`, `get_turned_offset` and `fabrik_t::rotate_one_step` move the origin to it.
 Laying the footprint of each side out as the 60° turns of layout 0's
 about the origin tile would keep the origin and the tile index through a step,
@@ -705,6 +687,16 @@ where its footprint, fields left out, is free.
 A stop or depot faces the way it stands on,
 so its check compares its layout with the one
 `hausbauer_t::get_facing_ribi` reads from its ways.
+
+### Town houses on a side without images
+
+A town turns a house to any of the six sides (`stadt_t::orient_city_building`),
+also one the pakset has no images for on its footprint,
+and `-savecheck` then reports the house as facing such a side.
+A house of several tiles shows cut images there.
+Next move: let `orient_city_building` take only the layouts
+`get_facing_layouts` counts, turned with the map as in `placefinder_t::find_place`,
+and compare grown towns with `tools/city_anisotropy.py` before and after.
 
 ### Save check of ways on slopes that forbid them
 
