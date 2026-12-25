@@ -266,7 +266,7 @@ public:
 	sint16 cursor_hex_radius;
 
 	
-	/// the tile of the marked area under the cursor (only effective if cursor_centered == false)
+	/// from the origin of the marked area to the cursor (only effective if cursor_centered == false)
 	koord cursor_offset;
 
 	/// z-offset of cursor, possible values: Z_PLAN and Z_GRID

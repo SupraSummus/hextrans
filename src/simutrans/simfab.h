@@ -535,7 +535,7 @@ public:
 	/// gets position of a building belonging to factory
 	koord3d get_pos() const { return pos; }
 
-	/// The tile get_footprint() counts from; the factory may leave it out.
+	/// The tile get_footprint() counts from; get_pos() stops being it when the map turns.
 	koord3d get_pos_origin() const { return pos_origin; }
 
 	/// The tiles of the factory, as offsets from get_pos_origin(), not get_pos().

@@ -486,8 +486,8 @@ void stadt_t::cityrules_rdwr(loadsave_t *file)
 }
 
 /**
- * Search a free place for a monument building and the margin round it,
- * which may hold roads and must hold one.
+ * Search a free place for a monument building with free tiles round it,
+ * which may hold roads and one of which must.
  */
 class monument_placefinder_t : public placefinder_t {
 	public:
@@ -498,19 +498,26 @@ class monument_placefinder_t : public placefinder_t {
 			if (!placefinder_t::is_area_ok(pos, cl)) {
 				return false;
 			}
-			// the monument stands inside the margin, one tile in
-			const footprint_t monument(fp.size - koord(2, 2), fp.u, fp.v);
-			for (koord d : footprint_ring(monument)) {
-				if (welt->lookup_kartenboden(pos + fp.at(1, 1) + d)->hat_weg(road_wt)) {
-					return true;
+			bool next_to_road = false;
+			for (koord d : footprint_ring(fp)) {
+				if (!is_free(pos + d, cl, true)) {
+					return false;
 				}
+				next_to_road |= welt->lookup_kartenboden(pos + d)->hat_weg(road_wt);
 			}
-			return false;
+			return next_to_road;
 		}
 
 		bool is_tile_ok(koord pos, koord d, climate_bits cl) const OVERRIDE
 		{
-			const planquadrat_t* plan = welt->access(pos + d);
+			return is_free(pos + d, cl, false);
+		}
+
+	private:
+		/// Whether @p k is flat and holds nothing, or with @p road_allowed a road.
+		bool is_free(koord k, climate_bits cl, bool road_allowed) const
+		{
+			const planquadrat_t* plan = welt->access(k);
 
 			// can't build here
 			if (plan == NULL) {
@@ -531,20 +538,11 @@ class monument_placefinder_t : public placefinder_t {
 				return false;
 			}
 
-			if (is_boundary_tile(d)) {
-				return
-					gr->get_grund_hang() == slope_t::flat &&     // Flat
-					gr->get_typ() == grund_t::boden &&           // Boden -> no building
-					(!gr->hat_wege() || gr->hat_weg(road_wt)) && // only roads
-					gr->kann_alle_obj_entfernen(NULL) == NULL;   // Irgendwas verbaut den Platz?
-			}
-			else {
-				return
-					gr->get_grund_hang() == slope_t::flat &&
-					gr->get_typ() == grund_t::boden &&
-					gr->ist_natur() &&                         // No way here
-					gr->kann_alle_obj_entfernen(NULL) == NULL; // Irgendwas verbaut den Platz?
-			}
+			return
+				gr->get_grund_hang() == slope_t::flat &&
+				gr->get_typ() == grund_t::boden &&           // Boden -> no building
+				(gr->ist_natur() || (road_allowed && gr->hat_weg(road_wt))) &&
+				gr->kann_alle_obj_entfernen(NULL) == NULL;   // Irgendwas verbaut den Platz?
 		}
 };
 
@@ -554,46 +552,50 @@ class monument_placefinder_t : public placefinder_t {
  */
 class townhall_placefinder_t : public placefinder_t {
 	public:
-		/// @p road_ is the side of the footprint that takes the road, (0,0) for none
+		/// @p road_ is the step to the side in front of which the road goes, (0,0) for none
 		townhall_placefinder_t(karte_t* welt, koord road_) : placefinder_t(welt), road(road_) {}
+
+		bool is_area_ok(koord pos, climate_bits cl) const OVERRIDE
+		{
+			if (!placefinder_t::is_area_ok(pos, cl)) {
+				return false;
+			}
+			for (koord d : footprint_ring(fp)) {
+				if (!fp.is_ahead(d, road)) {
+					continue;
+				}
+				// we want to build a road here:
+				const grund_t* gr = welt->lookup_kartenboden(pos + d);
+				if (!is_level(pos, gr, cl)  ||
+					gr->get_typ() != grund_t::boden  ||
+					(gr->hat_wege() && (!gr->hat_weg(road_wt) || gr->has_two_ways()))  || // build only on roads, no other ways
+					gr->is_halt()  ||
+					gr->kann_alle_obj_entfernen(NULL) != NULL) {
+					return false;
+				}
+			}
+			return true;
+		}
 
 		bool is_tile_ok(koord pos, koord d, climate_bits cl) const OVERRIDE
 		{
 			const grund_t* gr = welt->lookup_kartenboden(pos + d);
-			if (gr == NULL  ||  gr->get_grund_hang() != slope_t::flat) {
-				return false;
-			}
-
-			if(  ((1 << welt->get_climate( gr->get_pos().get_2d() )) & cl) == 0  ) {
-				return false;
-			}
-
-			if (d != koord(0, 0)) {
-				if (welt->lookup_kartenboden(pos)->get_hoehe() != gr->get_hoehe()) {
-					// height wrong!
-					return false;
-				}
-			}
-
-			const koord t = fp.tile_at(d);
-			if ( (road.y > 0  &&  t.y == fp.size.y - 1) ||
-				(road.x < 0  &&  t.x == 0) ||
-				(road.y < 0  &&  t.y == 0) ||
-				(road.x > 0  &&  t.x == fp.size.x - 1)) {
-				// we want to build a road here:
-				return
-					gr->get_typ() == grund_t::boden &&
-					(!gr->hat_wege() || (gr->hat_weg(road_wt) && !gr->has_two_ways())) && // build only on roads, no other ways
-					!gr->is_halt() &&
-					gr->kann_alle_obj_entfernen(NULL) == NULL;
-			} else {
-				// we want to build the townhall here: maybe replace existing buildings
-				return ((gr->get_typ()==grund_t::boden  &&  gr->ist_natur()) || gr->get_typ()==grund_t::fundament) &&
-					gr->kann_alle_obj_entfernen(NULL) == NULL;
-			}
+			// we want to build the townhall here: maybe replace existing buildings
+			return is_level(pos, gr, cl) &&
+				((gr->get_typ()==grund_t::boden  &&  gr->ist_natur()) || gr->get_typ()==grund_t::fundament) &&
+				gr->kann_alle_obj_entfernen(NULL) == NULL;
 		}
 private:
 	koord road;
+
+	/// Whether @p gr is flat, as high as the origin of the footprint at @p pos, and in the climate.
+	bool is_level(koord pos, const grund_t* gr, climate_bits cl) const
+	{
+		return gr != NULL  &&
+			gr->get_grund_hang() == slope_t::flat  &&
+			((1 << welt->get_climate( gr->get_pos().get_2d() )) & cl) != 0  &&
+			gr->get_hoehe() == welt->lookup_kartenboden(pos)->get_hoehe();
+	}
 };
 
 
@@ -2348,8 +2350,9 @@ void stadt_t::check_bau_spezial(bool new_town)
 
 			if (best_pos != koord::invalid) {
 				// then built it, facing either way on its footprint
-				if (simrand(20) & 2) {
-					rotate = desc->get_turned_layout(rotate, 3);
+				const uint8 half_turned = desc->get_turned_layout(rotate, 3);
+				if (simrand(20) & 2  &&  desc->get_footprint(half_turned) == desc->get_footprint(rotate)) {
+					rotate = half_turned;
 				}
 				gebaeude_t* monument = hausbauer_t::build( owner, best_pos, rotate, desc );
 				add_gebaeude_to_stadt(monument);
@@ -2357,7 +2360,7 @@ void stadt_t::check_bau_spezial(bool new_town)
 				if (!new_town) {
 					cbuffer_t buf;
 					buf.printf( translator::translate("To attract more tourists\n%s built\na %s\nwith the aid of\n%i tax payers."), get_name(), make_single_line_string(translator::translate(desc->get_name()), 2), get_einwohner());
-					welt->get_message()->add_message(buf, monument->get_pos(), message_t::city, CITY_KI, desc->get_tile(0)->get_background(0, 0, 0));
+					welt->get_message()->add_message(buf, monument->get_pos(), message_t::city, CITY_KI, monument->get_tile()->get_background(0, 0, 0));
 				}
 			}
 		}
@@ -2367,17 +2370,16 @@ void stadt_t::check_bau_spezial(bool new_town)
 		// Build a monument
 		desc = hausbauer_t::get_random_monument(welt->get_timeline_year_month());
 		if (desc) {
-			// The monument stands beside a road, in a margin that may hold roads.
+			// The monument stands beside a road, and only roads touch it.
 			// The square grid built a road all round it;
 			// on hexes that ring is a parallelogram of streets at 60 degrees,
 			// which the town's streets would carry on in its orientations.
-			const footprint_t fp = desc->get_footprint(0);
-			const footprint_t total(fp.size + koord(2, 2), fp.u, fp.v);
+			uint8 rotate = 0;
 			sint16 radius = area.radius() + 10;
-			koord best_pos(monument_placefinder_t(welt, radius).find_place(pos, total, desc->get_allowed_climate_bits()));
+			koord best_pos = monument_placefinder_t(welt, radius).find_place(pos, desc, desc->get_allowed_climate_bits(), &rotate);
 
 			if (best_pos != koord::invalid) {
-				const gebaeude_t* gb = hausbauer_t::build(owner, best_pos + total.at(1, 1), 0, desc);
+				const gebaeude_t* gb = hausbauer_t::build(owner, best_pos, rotate, desc);
 				hausbauer_t::monument_erected(desc);
 
 				add_gebaeude_to_stadt(gb);
@@ -2385,7 +2387,7 @@ void stadt_t::check_bau_spezial(bool new_town)
 				if (!new_town) {
 					cbuffer_t buf;
 					buf.printf( translator::translate("With a big festival\n%s built\na new monument.\n%i citicens rejoiced."), get_name(), get_einwohner() );
-					welt->get_message()->add_message(buf, gb->get_pos() + koord3d(1, 1, 0), message_t::city, CITY_KI, desc->get_tile(0)->get_background(0, 0, 0));
+					welt->get_message()->add_message(buf, gb->get_pos() + koord3d(1, 1, 0), message_t::city, CITY_KI, gb->get_tile()->get_background(0, 0, 0));
 				}
 			}
 		}
@@ -2406,7 +2408,6 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 		bool umziehen = !neugruendung;
 		koord alte_str(koord::invalid);
 		koord best_pos(pos);
-		koord k;
 		int old_layout = rotation;
 
 		DBG_MESSAGE("check_bau_townhall()", "bev=%d, new=%d name=%s", bev, neugruendung, name.c_str());
@@ -2420,41 +2421,29 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 			}
 			old_layout = gb->get_layout();
 			const sint8 old_z = gb->get_pos().z;
-			koord pos_alt = best_pos = gr->get_pos().get_2d() - gb->get_offset();
-			// the footprints of the old and the new townhall in old_layout lie on
-			// the same axes, so one holds the other if its rows and columns do
+			const koord pos_alt = best_pos = gr->get_pos().get_2d() - gb->get_offset();
 			const footprint_t fp_alt = desc_old->get_footprint(old_layout);
 			const footprint_t fp_new = desc->get_footprint(old_layout);
-			koord groesse_alt = fp_alt.size;
 
-			// do we need to move
-			if (fp_new.size.x <= groesse_alt.x  &&  fp_new.size.y <= groesse_alt.y) {
-				// no, the size is ok
-				// still need to check whether the existing townhall is not broken in some way
-				umziehen = false;
-				for (k.y = 0; !umziehen  &&  k.y < groesse_alt.y; k.y++) {
-					for (k.x = 0; !umziehen  &&  k.x < groesse_alt.x; k.x++) {
-						// for buildings with holes the hole could be on a different height ->gr==NULL
-						bool ok = false;
-						if (grund_t* gr = welt->lookup_kartenboden(fp_alt.at(k.x, k.y) + pos)) {
-							if (gebaeude_t* gb_part = gr->find<gebaeude_t>()) {
-								// there may be buildings with holes, so we only remove our building!
-								if (gb_part->get_tile() == desc_old->get_tile(old_layout, k.x, k.y)) {
-									ok = true;
-								}
-							}
-						}
-						umziehen |= !ok;
-					}
+			// The new townhall stays on the tiles of the old one if it fits there,
+			// with as many as possible of them on the side that faces the road.
+			const koord facing(desc->get_facing(old_layout));
+			sint32 best_front = -1;
+			for (koord o : fp_alt) {
+				sint32 front = 0;
+				bool fits = true;
+				for (koord e : fp_new) {
+					fits &= fp_alt.contains(o + e);
+					front += !fp_alt.contains(o + e + facing);
 				}
-				if (!umziehen) {
-					// correct position if new townhall is smaller than old:
-					// it keeps the side that faces the road
-					const koord shrink = groesse_alt - fp_new.size;
-					const koord facing = fp_new.tile_at(koord(desc->get_facing(old_layout)));
-					best_pos += fp_new.at(facing.x > 0 ? shrink.x : 0, facing.y > 0 ? shrink.y : 0);
+				if (fits  &&  front > best_front) {
+					best_front = front;
+					best_pos = pos_alt + o;
 				}
 			}
+			// do we need to move, or is the existing townhall broken in some way?
+			vector_tpl<grund_t*> tiles_alt;
+			umziehen = best_front < 0  ||  gb->get_tile_list(tiles_alt) < fp_alt.count();
 
 			if (umziehen) {
 				// we need to built a new road, thus we will use the old as a starting point (if found)
@@ -2481,16 +2470,14 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 
 			// replace old space by normal houses level 0 (must be 1x1!)
 			if (umziehen) {
-				for (k.x = 0; k.x < groesse_alt.x; k.x++) {
-					for (k.y = 0; k.y < groesse_alt.y; k.y++) {
-						// we iterate over all tiles, since the townhalls are allowed sizes bigger than 1x1
-						const koord pos = pos_alt + fp_alt.at(k.x, k.y);
-						gr = welt->lookup_kartenboden(pos);
-						if (gr && gr->ist_natur() && gr->kann_alle_obj_entfernen(NULL) == NULL &&
-							(gr->get_grund_hang() == slope_t::flat || welt->lookup(koord3d(k, welt->max_hgt(k))) == NULL)) {
-							DBG_MESSAGE("stadt_t::check_bau_townhall()", "fill empty spot at (%s)", pos.get_str());
-							build_city_building(pos);
-						}
+				// we iterate over all tiles, since the townhalls are allowed sizes bigger than 1x1
+				for (koord d : fp_alt) {
+					const koord k = pos_alt + d;
+					gr = welt->lookup_kartenboden(k);
+					if (gr && gr->ist_natur() && gr->kann_alle_obj_entfernen(NULL) == NULL &&
+						(gr->get_grund_hang() == slope_t::flat || welt->lookup(koord3d(k, welt->max_hgt(k))) == NULL)) {
+						DBG_MESSAGE("stadt_t::check_bau_townhall()", "fill empty spot at (%s)", k.get_str());
+						build_city_building(k);
 					}
 				}
 			}
@@ -2518,80 +2505,62 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 			// A 1x1 townhall reserves no road strip (the loop below seeds the
 			// road on a neighbour), so place it on the clicked tile with no
 			// padding/offset -- founding stays put whatever layout is drawn.
-			// Multi-tile reserves the row or column its facing side looks at;
-			// that side is always along one of the footprint's axes.
-			const koord road = is_single ? koord(0, 0) : fp.tile_at(koord(desc->get_facing(layout)));
-			const footprint_t padded(fp.size + koord(abs(road.x), abs(road.y)), fp.u, fp.v);
-			best_pos = townhall_placefinder_t(welt, road).find_place(pos, padded, desc->get_allowed_climate_bits());
+			// Multi-tile reserves the tiles in front of its facing side.
+			const koord road = is_single ? koord(0, 0) : koord(desc->get_facing(layout));
+			best_pos = townhall_placefinder_t(welt, road).find_place(pos, fp, desc->get_allowed_climate_bits());
 			// check, if the was something found
 			if (best_pos == koord::invalid) {
 				dbg->error("stadt_t::check_bau_townhall", "no better position found!");
 				return;
 			}
-			// a road strip on the near side comes first in the padded footprint
-			best_pos -= fp.at(min(road.x, 0), min(road.y, 0));
 		}
-		// this is always tile 0,0
 		gebaeude_t const* const new_gb = hausbauer_t::build(owner, best_pos, layout, desc);
-		best_pos = new_gb->get_pos().get_2d();
 		DBG_MESSAGE("new townhall", "use layout=%i", layout);
 		add_gebaeude_to_stadt(new_gb);
 		// sets has_townhall to true
-		DBG_MESSAGE("stadt_t::check_bau_townhall()", "add townhall (bev=%i, ptr=%p)", buildings.get_sum_weight(),welt->lookup_kartenboden(best_pos)->first_no_way_obj());
+		DBG_MESSAGE("stadt_t::check_bau_townhall()", "add townhall (bev=%i, ptr=%p)", buildings.get_sum_weight(),new_gb);
 
 		// if not during initialization
 		if (umziehen) {
 			cbuffer_t buf;
 			buf.printf(translator::translate("%s wasted\nyour money with a\nnew townhall\nwhen it reached\n%i inhabitants."), name.c_str(), get_einwohner());
-			welt->get_message()->add_message(buf, new_gb->get_pos(), message_t::city, CITY_KI, desc->get_tile(layout, 0, 0)->get_background(0, 0, 0));
+			welt->get_message()->add_message(buf, new_gb->get_pos(), message_t::city, CITY_KI, new_gb->get_tile()->get_background(0, 0, 0));
 		}
 
-		koord offset = koord(0,0);
 		if (neugruendung || umziehen) {
-			// place name closest to the player
-			offset += fp.far_corner();
-
-			koord origin = new_gb->get_pos().get_2d();
 			townhall_road = koord::invalid;
 
 			// Seed the road on the orientation's face, falling through the
-			// rest if blocked: on the tiles in front of that side, if they
-			// run straight, and one tile past either end when founding.
-			for (sint8 i = 0; i < 6; i++) {
+			// rest if blocked: on the tiles in front of that side, and one tile
+			// past either end when founding.
+			for (sint8 i = 0; i < 6  &&  townhall_road == koord::invalid; i++) {
 				const koord dir(ribi_t::layout_to_ribi[(layout + i) % 6]);
+				// Each line of tiles along dir has one tile in front.  In the order
+				// of the lines these are neighbours, as the footprint is convex.
 				vector_tpl<koord> front;
 				for (koord d : footprint_ring(fp)) {
 					if (fp.is_ahead(d, dir)) {
-						front.append(d);
+						front.insert_ordered(d, [dir](const koord &a, const koord &b) { return a.x*dir.y - a.y*dir.x < b.x*dir.y - b.y*dir.x; });
 					}
 				}
-				// the two tiles furthest apart are the ends of a straight front
-				koord road0 = front[0], road1 = front[0];
-				for (koord a : front) {
-					for (koord b : front) {
-						if (koord_distance(a, b) > koord_distance(road0, road1)) {
-							road0 = a;
-							road1 = b;
-						}
+				if (neugruendung  &&  front.get_count() > 1) {
+					const koord before = front[0] - (front[1] - front[0]);
+					const koord after = front.back() + (front.back() - front[front.get_count() - 2]);
+					front.insert_at(0, before);
+					front.append(after);
+				}
+				// build the road in front of the townhall, if possible, from bend to bend
+				uint32 start = 0;
+				for (uint32 n = 0; n < front.get_count(); n++) {
+					if (n + 1 < front.get_count()  &&  (n == 0  ||  front[n + 1] - front[n] == front[n] - front[n - 1])) {
+						continue;
 					}
-				}
-				const uint32 length = koord_distance(road0, road1);
-				if (length + 1 != front.get_count()  ||  (length > 0  &&  ribi_type(road1 - road0) == ribi_t::none)) {
-					// a corner between two sides
-					continue;
-				}
-				if (neugruendung  &&  length > 0) {
-					const koord step = (road1 - road0) / (sint16)length;
-					road0 -= step;
-					road1 += step;
-				}
-				// build the road in front of the townhall, if possible
-				if (test_and_build_cityroad(origin + road0, origin + road1)) {
-					townhall_road = origin + road0;
-					break;
+					if (test_and_build_cityroad(best_pos + front[start], best_pos + front[n])  &&  townhall_road == koord::invalid) {
+						townhall_road = best_pos + front[start];
+					}
+					start = n;
 				}
 			}
-
 		}
 		if (umziehen  &&  alte_str != koord::invalid  &&  townhall_road != koord::invalid) {
 			// Strasse vom ehemaligen Rathaus zum neuen verlegen.
@@ -2600,7 +2569,8 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 			bauer.calc_route(welt->lookup_kartenboden(alte_str)->get_pos(), welt->lookup_kartenboden(townhall_road)->get_pos());
 			bauer.build();
 		}
-		const koord new_pos = best_pos + offset;
+		// place name closest to the player
+		const koord new_pos = best_pos + fp.far_corner();
 		if(  pos!=new_pos  ) {
 			// update position (where the name is)
 			welt->lookup_kartenboden(pos)->set_text( NULL );
@@ -2633,7 +2603,7 @@ void stadt_t::check_bau_factory(bool new_town)
 
 
 // find out, what building matches best, returns also cluster and size and exclusion list
-bool stadt_t::evaluate_size_res_com_ind(const koord pos, int &ind_score, int &com_score, int &res_score, city_site_t &site, uint32& neighbor_building_clusters, vector_tpl<const building_desc_t*>& exclude)
+bool stadt_t::evaluate_size_res_com_ind(koord pos, int &ind_score, int &com_score, int &res_score, city_site_t &site, uint32& neighbor_building_clusters, vector_tpl<const building_desc_t*>& exclude)
 {
 	ind_score = ind_start_score;
 	com_score = com_start_score;
@@ -2651,7 +2621,7 @@ bool stadt_t::evaluate_size_res_com_ind(const koord pos, int &ind_score, int &co
 	if (const grund_t* gr = welt->lookup_kartenboden(pos)) {
 		zpos = gr->get_pos().z + slope_t::max_diff(gr->get_grund_hang());
 		if (gr->get_typ() == grund_t::fundament) {
-			if (gebaeude_t const* const gb = gr->find<gebaeude_t>()) {
+			if (gebaeude_t* const gb = gr->find<gebaeude_t>()) {
 				if (!gb->is_city_building() || gb->get_stadt() != this || gb->get_owner()) {
 					// cannot build here
 					return false;
@@ -2663,6 +2633,7 @@ bool stadt_t::evaluate_size_res_com_ind(const koord pos, int &ind_score, int &co
 				}
 				exclude.append(desc);
 				own = gb->get_footprint();
+				pos = gb->get_first_tile()->get_pos().get_2d();
 			}
 		}
 		else if (!gr->ist_natur()) {
@@ -2914,49 +2885,47 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 	}
 
 	gebaeude_t* org = NULL;
-	for (int x = 0; x < fp.size.x; x++) {
-		for (int y = 0; y < fp.size.y; y++) {
-			const koord d = fp.at(x, y);
-			koord kpos = base_pos.get_2d() + d;
-			grund_t* gr = welt->lookup_kartenboden_nocheck(kpos);
-			if (gr->get_typ()==grund_t::fundament) {
-				gebaeude_t* oldgb = gr->find<gebaeude_t>();
-				switch (oldgb->get_tile()->get_desc()->get_type()) {
-					case building_desc_t::city_res: won -= oldgb->get_tile()->get_desc()->get_level() * 10; break;
-					case building_desc_t::city_com: arb -= oldgb->get_tile()->get_desc()->get_level() * 20; break;
-					case building_desc_t::city_ind: arb -= oldgb->get_tile()->get_desc()->get_level() * 20; break;
-					default: assert(false); break;
-				}
-				// exchange building; try to face it to street in front
-				oldgb->mark_images_dirty();
-				oldgb->set_tile(h->get_tile(rotation, x, y), true);
-				update_gebaeude_from_stadt(oldgb);
-				org = oldgb;
-			}
-			else {
-				// nature here
-				if (gr->hat_wege()) {
-					dbg->error("stadt_t::build_city_house", "Has way on tile (%s)", gr->get_pos().get_str());
-				}
-				koord3d new_pos = base_pos + d;
-				recalc_foundations = new_pos.z != gr->get_pos().z;
-				gebaeude_t* gb = new gebaeude_t(new_pos, NULL, h->get_tile(rotation, x, y));
-				gr->obj_loesche_alle(welt->get_public_player());
-				grund_t* gr2 = new fundament_t(new_pos, slope_t::flat);
-				welt->access(kpos)->boden_ersetzen(gr, gr2);
-				gb->set_stadt(this);
-				buildings.append(gb, gb->get_tile()->get_desc()->get_level() + 1);
-				gr2->obj_add(gb);
-				org = gb;
-			}
-			org->set_facing(facing);
-			welt->lookup_kartenboden(kpos)->calc_image();
-			switch (h->get_type()) {
-				case building_desc_t::city_res: won += h->get_level() * 10; break;
-				case building_desc_t::city_com: arb += h->get_level() * 20; break;
-				case building_desc_t::city_ind: arb += h->get_level() * 20; break;
+	for (koord d : fp) {
+		const koord t = fp.tile_at(d);
+		koord kpos = base_pos.get_2d() + d;
+		grund_t* gr = welt->lookup_kartenboden_nocheck(kpos);
+		if (gr->get_typ()==grund_t::fundament) {
+			gebaeude_t* oldgb = gr->find<gebaeude_t>();
+			switch (oldgb->get_tile()->get_desc()->get_type()) {
+				case building_desc_t::city_res: won -= oldgb->get_tile()->get_desc()->get_level() * 10; break;
+				case building_desc_t::city_com: arb -= oldgb->get_tile()->get_desc()->get_level() * 20; break;
+				case building_desc_t::city_ind: arb -= oldgb->get_tile()->get_desc()->get_level() * 20; break;
 				default: assert(false); break;
 			}
+			// exchange building; try to face it to street in front
+			oldgb->mark_images_dirty();
+			oldgb->set_tile(h->get_tile(rotation, t.x, t.y), true);
+			update_gebaeude_from_stadt(oldgb);
+			org = oldgb;
+		}
+		else {
+			// nature here
+			if (gr->hat_wege()) {
+				dbg->error("stadt_t::build_city_house", "Has way on tile (%s)", gr->get_pos().get_str());
+			}
+			koord3d new_pos = base_pos + d;
+			recalc_foundations |= new_pos.z != gr->get_pos().z;
+			gebaeude_t* gb = new gebaeude_t(new_pos, NULL, h->get_tile(rotation, t.x, t.y));
+			gr->obj_loesche_alle(welt->get_public_player());
+			grund_t* gr2 = new fundament_t(new_pos, slope_t::flat);
+			welt->access(kpos)->boden_ersetzen(gr, gr2);
+			gb->set_stadt(this);
+			buildings.append(gb, gb->get_tile()->get_desc()->get_level() + 1);
+			gr2->obj_add(gb);
+			org = gb;
+		}
+		org->set_facing(facing);
+		welt->lookup_kartenboden(kpos)->calc_image();
+		switch (h->get_type()) {
+			case building_desc_t::city_res: won += h->get_level() * 10; break;
+			case building_desc_t::city_com: arb += h->get_level() * 20; break;
+			case building_desc_t::city_ind: arb += h->get_level() * 20; break;
+			default: assert(false); break;
 		}
 	}
 	// we may need to recalculate vertical walls
@@ -3026,15 +2995,6 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 
 void stadt_t::build_city_building(koord k_org)
 {
-	if (grund_t* gr = welt->lookup_kartenboden(k_org)) {
-		if (gebaeude_t* gb = gr->find<gebaeude_t>()) {
-			k_org = gb->get_first_tile()->get_pos().get_2d();
-		}
-	}
-	else {
-		return;
-	}
-
 	// Divide unemployed by 4, because it counts towards commercial and industrial,
 	// and both of those count 'double' for population relative to residential.
 	int employment_wanted = get_unemployed() / 4;
@@ -3056,7 +3016,7 @@ void stadt_t::build_city_building(koord k_org)
 
 	// does the timeline allow this building?
 	const uint16 current_month = welt->get_timeline_year_month();
-	const climate cl = welt->get_climate(k_org);
+	const climate cl = welt->get_climate(site.pos);
 
 	// Find a house to build, of any size that fits
 	const sint16 max_area = hausbauer_t::get_largest_city_building_area();

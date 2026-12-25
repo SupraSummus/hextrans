@@ -313,8 +313,8 @@ static void for_each_footprint_with_cells(void (*check)(const footprint_t &))
 
 
 // Each tile once, in index order and only those flagged; tile_at inverts at;
-// the origin of the parallelogram is its northmost tile (screen height
-// q/2 + r).
+// the origin is the first of them, which in a whole parallelogram is the
+// northmost tile (screen height q/2 + r), and far_corner the last.
 static void check_tiles(const footprint_t &fp)
 {
 	std::set<std::pair<int, int>> seen;
@@ -327,7 +327,8 @@ static void check_tiles(const footprint_t &fp)
 		CHECK(d == fp.at((uint32)index));
 		CHECK(fp.has(t.x, t.y));
 		CHECK(fp.contains(d));
-		CHECK(d == koord(0, 0)  ||  d.x + 2 * d.y > 0);
+		CHECK((d == koord(0, 0)) == seen.empty());
+		CHECK(fp.cells  ||  d == koord(0, 0)  ||  d.x + 2 * d.y > 0);
 		seen.insert(std::make_pair(d.x, d.y));
 	}
 	uint32 flagged = 0;
@@ -336,7 +337,7 @@ static void check_tiles(const footprint_t &fp)
 	}
 	CHECK(seen.size() == flagged);
 	CHECK(fp.count() == flagged);
-	CHECK(fp.far_corner() == fp.at(fp.area() - 1));
+	CHECK(fp.far_corner() == fp.at((uint32)last));
 	CHECK(fp.is_convex());
 }
 

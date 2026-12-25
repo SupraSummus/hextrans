@@ -13,6 +13,7 @@ include("tests/test_ai_site")
 include("tests/test_air")
 include("tests/test_back_wall")
 include("tests/test_building")
+include("tests/test_building_cells")
 include("tests/test_city")
 include("tests/test_climate")
 include("tests/test_convoy_state")
@@ -87,6 +88,10 @@ all_tests <- [
 	test_building_rotate_harbour,
 	test_building_rotate_station,
 	test_building_rotate_factory,
+	test_building_cells_townhall,
+	test_building_cells_town_grows,
+	test_building_cells_house,
+	test_building_cells_station_extension,
 	test_city_add_invalid,
 	test_city_add_cannot_afford,
 	test_city_add_by_public_player,

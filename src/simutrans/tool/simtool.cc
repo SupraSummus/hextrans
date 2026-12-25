@@ -288,7 +288,7 @@ static bool fit_layout(const building_desc_t *desc, int &layout, bool try_others
 	if(  fits((uint8)layout)  ) {
 		return true;
 	}
-	uint8 first[3];
+	uint8 first[6];
 	const uint8 n = try_others ? desc->get_footprint_layouts(first) : 0;
 	for(  uint8 i = 0;  i < n;  i++  ) {
 		const uint8 l = rotation0_layout(desc, first[i]);
@@ -4332,18 +4332,17 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 		int any_halt = 0;
 
 		// find valid rotations: layout 0 in each of the six facings a turn of the map
-		// gives it, with any corner of its footprint at k, in the order the map had at rotation 0
+		// gives it, with any of its tiles at k, in the order the map had at rotation 0
 		bool any_ok = false;
-		const koord testsize = desc->get_footprint(0).size;
+		const footprint_t fp0 = desc->get_footprint(0);
 		for(  uint8 steps=0;  steps<6;  steps++  ) {
-			for(  sint8 j=3;  j>=0;  j-- ) {
+			for(  koord d0 : fp0  ) {
 				bool ok = true;
 				uint8 layout = 0;
 				ribi_t::ribi layout_facing = desc->get_facing(0);
-				const koord corner = desc->turn_tile(layout, layout_facing, koord((sint16)(((j&1)^1)*(testsize.x-1)), (sint16)(((j>>1)&1)*(testsize.y-1))), steps + welt->get_settings().get_rotation());
+				const koord t = desc->turn_tile(layout, layout_facing, fp0.tile_at(d0), steps + welt->get_settings().get_rotation());
 				const footprint_t fp = desc->get_footprint(layout, layout_facing);
-				// the corner of the footprint at k
-				koord offset = fp.at(corner.x, corner.y);
+				koord offset = fp.at(t.x, t.y);
 				if(welt->footprint_is_free(k-offset, fp, desc->get_allowed_climate_bits())) {
 					// first we must check over/under halt
 					halthandle_t last_halt;
@@ -4468,8 +4467,7 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 
 	hausbauer_t::build(player, pos.get_2d()-offsets, rotation, desc, &halt, facing);
 
-	sint32     const  factor = desc->get_x() * desc->get_y();
-	sint64     cost = -desc->get_price(welt) * factor;
+	sint64     cost = -desc->get_price(welt) * desc->get_tile_count();
 
 	// difficult to distinguish correctly most suitable waytype
 	player_t::book_construction_costs(player,  cost, k, desc->get_finance_waytype());
@@ -5100,7 +5098,7 @@ bool tool_build_station_t::init( player_t * )
 				// a flat dock starts at its far end on water to the N, NE or NW
 				// (tool_station_flat_dock_aux)
 				if(  bdsc->get_type() == building_desc_t::flat_dock  &&  (side & ribi_t::upper_half)  ) {
-					cursor_offset = cursor_area.size - koord(1,1);
+					cursor_offset = cursor_area.far_corner();
 				}
 			}
 			else {
@@ -6195,7 +6193,7 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 				if(  desc->get_type()==building_desc_t::monument  ) {
 					city->add_gebaeude_to_stadt(gb);
 				}
-				player_t::book_construction_costs(player, -desc->get_price(welt) * desc->get_area(), k, gb->get_waytype());
+				player_t::book_construction_costs(player, -desc->get_price(welt) * desc->get_tile_count(), k, gb->get_waytype());
 				return NULL;
 			}
 		}
@@ -6570,7 +6568,7 @@ const char* tool_headquarter_t::get_tooltip(const player_t *player) const
 		tstrncpy(old_toolstr, tool_t::toolstr, 1024);
 		settings_t  const& s      = welt->get_settings();
 		char const* const  tip    = player->get_headquarter_level() == 0 ? "build HQ" : "upgrade HQ";
-		sint64      const  factor = desc->get_x() * desc->get_y();
+		sint64      const  factor = desc->get_tile_count();
 
 		strcpy( my_toolstr, tooltip_with_price_maintenance(welt, tip, -factor * desc->get_price(welt), factor * desc->get_level() * s.maint_building) );
 		tstrncpy(tool_t::toolstr, old_toolstr, 1024);
@@ -6614,7 +6612,7 @@ DBG_MESSAGE("tool_headquarter()", "building headquarters at (%d,%d)", pos.x, pos
 	}
 
 	// check funds
-	sint64 const cost = -desc->get_price(welt) * desc->get_area();
+	sint64 const cost = -desc->get_price(welt) * desc->get_tile_count();
 	if(  !player->can_afford(cost)  ) {
 		return NOTICE_INSUFFICIENT_FUNDS;
 	}

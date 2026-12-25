@@ -24,9 +24,6 @@ protected:
 	/// Whether the tile at offset @p d of the footprint at @p pos is suitable.
 	virtual bool is_tile_ok(koord pos, koord d, climate_bits cl) const;
 
-	/// Whether offset @p d is on the edge of the footprint.
-	bool is_boundary_tile(koord d) const;
-
 	placefinder_t(karte_t *welt, sint16 _max_radius = - 1) : welt(welt), max_radius(_max_radius) {}
 	virtual ~placefinder_t() {}
 

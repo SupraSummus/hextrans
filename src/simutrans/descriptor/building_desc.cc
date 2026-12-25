@@ -146,10 +146,9 @@ void building_desc_t::init_cells()
 		free_corners |= get_tile((uint16)i)->get_free_corners() != 0;
 	}
 	if(  left_out > 0  ) {
-		// the rest still lay out the whole parallelogram (TODO.md, "Buildings
-		// other than factories on cells")
-		if(  !is_factory()  ) {
-			dbg->fatal("building_desc_t::init_cells()", "%s: only a factory may leave out tiles of its dims", get_name());
+		// stops, depots and docks are laid out along a way or a shore
+		if(  is_transport_building()  &&  type != generic_extension  ) {
+			dbg->fatal("building_desc_t::init_cells()", "%s: a stop, depot or dock may not leave out tiles of its dims", get_name());
 		}
 		cells = new uint8[n];
 		for(  uint32 i = 0;  i < n;  i++  ) {
@@ -193,7 +192,7 @@ bool building_desc_t::tiles_take_steps() const
 }
 
 
-uint8 building_desc_t::get_footprint_layouts(uint8 first[3]) const
+uint8 building_desc_t::get_footprint_layouts(uint8 first[6]) const
 {
 	uint8 n = 0;
 	for(  uint8 j = 0;  j < get_facing_layouts();  j++  ) {
@@ -388,9 +387,9 @@ koord building_desc_t::turn_tile(uint8 &layout, ribi_t::ribi &facing, koord t, u
 		facing = ribi_t::rotate60(facing);
 		const footprint_t turned = get_footprint(layout, facing);
 		// the offsets turn with the map; the corner that lands lowest in the
-		// tiles of the turned footprint is its origin
+		// tiles of the turned footprint is its tile (0, 0)
 		koord lo = turned.tile_at(hex_axial_rotate(fp.at(0, 0), 1));
-		for(  koord c : { fp.at((sint16)(fp.size.x - 1), 0), fp.at(0, (sint16)(fp.size.y - 1)), fp.far_corner() }  ) {
+		for(  koord c : { fp.at((sint16)(fp.size.x - 1), 0), fp.at(0, (sint16)(fp.size.y - 1)), fp.at(fp.area() - 1) }  ) {
 			const koord tc = turned.tile_at(hex_axial_rotate(c, 1));
 			lo = koord(min(lo.x, tc.x), min(lo.y, tc.y));
 		}
@@ -400,10 +399,10 @@ koord building_desc_t::turn_tile(uint8 &layout, ribi_t::ribi &facing, koord t, u
 }
 
 
-koord building_desc_t::get_turned_offset(uint8 layout, koord t, uint8 steps) const
+koord building_desc_t::get_turned_offset(uint8 layout, uint8 steps) const
 {
 	ribi_t::ribi facing = get_facing(layout);
-	t = turn_tile(layout, facing, t, steps);
+	const koord t = turn_tile(layout, facing, get_footprint(layout, facing).tile_at(koord(0, 0)), steps);
 	return get_footprint(layout, facing).at(t.x, t.y);
 }
 
@@ -412,7 +411,7 @@ koord building_desc_t::get_origin(koord corner, uint8 layout, uint8 steps) const
 {
 	// the frame's layout, on round to six steps, has its origin at the corner
 	steps %= 6;
-	return corner - get_turned_offset(get_turned_layout(layout, (6 - steps) % 6), koord(0, 0), steps);
+	return corner - get_turned_offset(get_turned_layout(layout, (6 - steps) % 6), steps);
 }
 
 

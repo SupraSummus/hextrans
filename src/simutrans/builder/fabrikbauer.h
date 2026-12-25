@@ -111,8 +111,6 @@ public:
 	 * @p pos is suitable for factory construction and number of chains
 	 * is the maximum number of good types for which suppliers chains are built
 	 * (meaning there are no unfinished factory chains).
-	 * @param[in,out] pos the origin of the site, then the position of the factory,
-	 *   which differ where the factory leaves its origin tile out
 	 * @returns number of factories built
 	 */
 	static int build_link(koord3d* parent, const factory_desc_t* info, sint32 initial_prod_base, int rotate, koord3d* pos, player_t* player, int number_of_chains, bool ignore_climates, factory_desc_t::site_t placement);

@@ -212,7 +212,7 @@ bool tool_exec_script_t::init(player_t* player)
 	// from the same corner, so the offset names the same tile
 	const int steps = world()->get_settings().get_rotation();
 	cursor_area = footprint_t(get_cursor_area(), hex_axial_rotate(koord(1,0), steps), hex_axial_rotate(koord(0,1), steps));
-	cursor_offset = get_cursor_offset();
+	cursor_offset = cursor_area.at(get_cursor_offset().x, get_cursor_offset().y);
 	return init_vm(player)  &&  call_function(script_vm_t::FORCE, "init", player, res)== NULL  &&  res;
 }
 

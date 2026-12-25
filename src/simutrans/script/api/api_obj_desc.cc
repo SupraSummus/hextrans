@@ -177,7 +177,7 @@ const vector_tpl<const building_desc_t*>& get_available_stations(building_desc_t
 
 sint64 building_get_cost(const building_desc_t* desc)
 {
-	return desc->get_price(welt) * desc->get_x() * desc->get_y();
+	return desc->get_price(welt) * desc->get_tile_count();
 }
 
 bool building_is_terminus(const building_desc_t *desc)

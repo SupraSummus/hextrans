@@ -1264,7 +1264,7 @@ DBG_MESSAGE("ai_passenger_t::do_passenger_ki()","searching attraction");
 							// not a good object to go to ...
 							continue;
 						}
-						pos  = a->get_pos().get_2d();
+						pos  = a->get_pos().get_2d() - a->get_offset();
 						fp = a->get_footprint();
 					}
 					else {

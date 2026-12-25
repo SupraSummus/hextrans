@@ -21,7 +21,7 @@ class zeiger_t : public obj_no_info_t
 {
 private:
 	footprint_t area;
-	koord offset; ///< the tile of area under the cursor
+	koord offset; ///< of the tile of area under the cursor
 	/// if >= 0, additionally mark the hex disc of this radius around the
 	/// cursor (station coverage preview)
 	sint16 hex_radius;
@@ -55,7 +55,7 @@ public:
 	 * Set area to be marked around cursor
 	 * @param area the footprint of the marked area
 	 * @param center true if cursor is centered within marked area
-	 * @param offset if center==false then cursor is at tile @p offset of the area
+	 * @param offset if center==false then cursor is at @p offset from the origin of the area
 	 * @param hex_radius if >= 0 the hex disc of this radius is marked as well
 	 */
 	void set_area( const footprint_t &area, bool center, koord offset = koord(0,0), sint16 hex_radius = -1 );

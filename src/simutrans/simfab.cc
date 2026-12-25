@@ -1188,9 +1188,18 @@ void fabrik_t::rdwr(loadsave_t *file)
 			pakset_manager_t::add_missing_paks( s, MISSING_FACTORY );
 		}
 	}
-	pos_origin.rdwr(file);
+	// A save holds the corner of the dims, which stays where it is
+	// when the pakset takes tiles out of the factory.
+	koord3d corner = pos_origin;
+	if(  file->is_saving()  ) {
+		corner += get_footprint().at( 0, 0 );
+	}
+	corner.rdwr(file);
 	// pos will be assigned after call to hausbauer_t::build
 	file->rdwr_byte(rotate);
+	if(  file->is_loading()  ) {
+		pos_origin = desc ? corner - get_footprint().at( 0, 0 ) : corner;
+	}
 
 	if (file->is_version_atleast(122, 1)) {
 		file->rdwr_long(delta_t_sum);
@@ -3199,7 +3208,7 @@ void fabrik_t::rotate_one_step( const map_shape_t &from )
 	pos.rotate_one_step( from );
 	// the old origin is another tile of the turned footprint (gebaeude_t::rotate_one_step)
 	const building_desc_t *bdesc = desc->get_building();
-	pos_origin -= bdesc->get_turned_offset( rotate, koord(0, 0), 1 );
+	pos_origin -= bdesc->get_turned_offset( rotate, 1 );
 	rotate = bdesc->get_turned_layout( rotate, 1 );
 
 	for(koord & i : consumer) {

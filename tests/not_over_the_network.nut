@@ -12,6 +12,10 @@ not_over_the_network <- [
 	// debug.*, aitest_*, citytest_* and sroute_* change the client's world alone, or refuse
 	test_back_wall_tunnel_mouth_sliced_view,
 	test_building_save_check_turns_layout_without_images,
+	test_building_cells_townhall,
+	test_building_cells_town_grows,
+	test_building_cells_house,
+	test_building_cells_station_extension,
 	test_city_road_beside_terminal_stored_side,
 	test_city_cityroad_along_all_axes,
 	test_city_road_chord_on_valley_tile,

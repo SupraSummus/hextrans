@@ -523,13 +523,12 @@ public:
 /**
  * The tiles of a building in one layout, as offsets from its origin tile.
  *
- * size.y rows of size.x tiles: tile (x, y) lies at u*x + v*y, where u and v
- * are the southward directions of two hex axes (SE, S, SW, the first three
- * koord::neighbours).  The cells are a parallelogram, and its origin is its
+ * size.y rows of size.x tiles: tile (x, y) lies at u*x + v*y from tile (0, 0),
+ * where u and v are the southward directions of two hex axes (SE, S, SW, the
+ * first three koord::neighbours).  They are a parallelogram with (0, 0) its
  * northmost tile.  The axial rectangle u = SE, v = S is one of the three
  * orientations a turn by 60° steps gives it (building_desc_t::get_footprint);
- * SE and SW are 120° apart, so that footprint has its origin at an obtuse
- * corner.
+ * SE and SW are 120° apart, so that footprint has (0, 0) at an obtuse corner.
  *
  * The index y*size.x + x of tile (x, y) is the order of a layout's tiles
  * in the pak.
@@ -539,17 +538,27 @@ public:
  * the caller, which keeps them as long as the footprint (a building_desc_t
  * holds those of its layouts).
  *
+ * The origin is the first tile the building stands on, not always (0, 0).
+ *
  *   for (koord d : footprint) { ... origin + d ... }
  */
 class footprint_t
 {
+	koord origin_cell; ///< the (x, y) of the origin
+
 public:
 	koord u, v;
 	koord size;
 	const uint8 *cells;
 
 	explicit footprint_t(koord size_ = koord(1, 1), koord u_ = koord(1, 0), koord v_ = koord(0, 1), const uint8 *cells_ = NULL) :
-		u(u_), v(v_), size(size_), cells(cells_) {}
+		u(u_), v(v_), size(size_), cells(cells_)
+	{
+		const uint32 i = first();
+		if (i < area()) {
+			origin_cell = koord((sint16)(i % size.x), (sint16)(i / size.x));
+		}
+	}
 
 	/// The axial rectangle with corners @p a and @p b in the frame turned
 	/// back by @p steps 60° steps, turned with the map: the tiles a drag
@@ -585,12 +594,19 @@ public:
 		return 0 <= x  &&  x < size.x  &&  0 <= y  &&  y < size.y  &&  has((uint32)(y * size.x + x));
 	}
 
-	koord at(sint16 x, sint16 y) const { return u * x + v * y; }
+	koord at(sint16 x, sint16 y) const { return u * (sint16)(x - origin_cell.x) + v * (sint16)(y - origin_cell.y); }
 
 	koord at(uint32 index) const { return at((sint16)(index % size.x), (sint16)(index / size.x)); }
 
-	/// The tile opposite the origin, the corner of the bounding parallelogram.
-	koord far_corner() const { return at((sint16)(size.x - 1), (sint16)(size.y - 1)); }
+	/// The last tile of the footprint, as the origin is the first.
+	koord far_corner() const
+	{
+		uint32 i = area() - 1;
+		while (i > 0  &&  !has(i)) {
+			i--;
+		}
+		return at(i);
+	}
 
 	/// The tile (x, y) at offset @p d, which may lie outside the footprint.
 	koord tile_at(koord d) const
@@ -598,7 +614,7 @@ public:
 		// u and v are two hex steps on different axes, a basis of the lattice
 		// with determinant +-1, so the inverse is integral
 		const sint16 det = u.x * v.y - u.y * v.x;
-		return koord((sint16)((d.x * v.y - d.y * v.x) / det), (sint16)((u.x * d.y - u.y * d.x) / det));
+		return origin_cell + koord((sint16)((d.x * v.y - d.y * v.x) / det), (sint16)((u.x * d.y - u.y * d.x) / det));
 	}
 
 	bool contains(koord d) const
@@ -621,7 +637,7 @@ public:
 	/// The offset of the tile nearest to offset @p d.
 	koord nearest(koord d) const
 	{
-		koord best = at(first());
+		koord best(0, 0);
 		for (koord c : *this) {
 			if (koord_distance(d, c) < koord_distance(d, best)) {
 				best = c;
@@ -636,7 +652,7 @@ public:
 	/// The axial bounding rectangle: lowest and highest q and r of a tile.
 	koord min_offset() const
 	{
-		koord lo = at(first());
+		koord lo(0, 0);
 		for (koord c : *this) {
 			lo = koord(min(lo.x, c.x), min(lo.y, c.y));
 		}
@@ -645,7 +661,7 @@ public:
 
 	koord max_offset() const
 	{
-		koord hi = at(first());
+		koord hi(0, 0);
 		for (koord c : *this) {
 			hi = koord(max(hi.x, c.x), max(hi.y, c.y));
 		}
@@ -656,7 +672,7 @@ public:
 	/// (hex_hull_t), which pos_list_wh_t needs.  A parallelogram is.
 	bool is_convex() const
 	{
-		hex_hull_t hull(at(first()));
+		hex_hull_t hull(koord(0, 0));
 		for (koord d : *this) {
 			hull.include(d);
 		}

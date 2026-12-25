@@ -134,12 +134,10 @@ namespace script_api {
 	koord coordinate_transform_t::factory_tile(const fabrik_t *fab)
 	{
 		const building_desc_t *desc = fab->get_desc()->get_building();
-		// the first tile the factory stands on in the script's layout, turned
-		// with the map to the world's
+		// the origin of its footprint in the script's layout, turned with the
+		// map to the world's
 		const uint8 layout = layout_w2sq(desc, fab->get_rotate(), desc->get_facing(fab->get_rotate()));
-		const footprint_t fp = desc->get_footprint(layout);
-		const koord first = fp.tile_at(fp.at(fp.first()));
-		return fab->get_pos_origin().get_2d() + desc->get_turned_offset(layout, first, get_rotation());
+		return fab->get_pos_origin().get_2d() + desc->get_turned_offset(layout, get_rotation());
 	}
 
 	// a factory as the script names it
