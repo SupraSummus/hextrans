@@ -16,19 +16,31 @@
 #include "skin_writer.h"
 
 
+// The .dat key of a place, and that of the place whose image it takes if it has none
+struct place_key_t {
+	std::string key;
+	std::string otherwise;
+};
+
+
 // a .dat names the places of a row of the image list, roadsign_desc_t::place:
-// the six edges of a sign, or the three axes of a private way sign's gate
-static std::vector<std::string> place_keys(bool private_way)
+// the six edges of a sign, each between the bends that turn clockwise and
+// counter-clockwise to it, or the three axes of a private way sign's gate
+static std::vector<place_key_t> place_keys(bool private_way)
 {
-	std::vector<std::string> keys;
+	std::vector<place_key_t> keys;
 	if(  private_way  ) {
 		for(  int axis = 0;  axis < way_image_keys::AXES;  axis++  ) {
-			keys.push_back( way_image_keys::axis_key(axis) );
+			const std::string key = way_image_keys::axis_key(axis);
+			keys.push_back( { key, key } );
 		}
 	}
 	else {
 		for(  uint8 edge = 0;  edge < 6;  edge++  ) {
-			keys.push_back( way_image_keys::ribi_key(1 << edge) );
+			const std::string key = way_image_keys::ribi_key(1 << edge);
+			for(  const char *lean : { "_cw", "", "_ccw" }  ) {
+				keys.push_back( { key + lean, key } );
+			}
 		}
 	}
 	return keys;
@@ -37,14 +49,17 @@ static std::vector<std::string> place_keys(bool private_way)
 
 // parse "<name>[<place>][<state>]" for the states up to the first that has none
 // of its keys, or @p states; a state that has one has all
-static void parse_rows(slist_tpl<std::string>& list, tabfileobj_t& obj, const std::vector<std::string>& places, const char* name, uint8 states)
+static void parse_rows(slist_tpl<std::string>& list, tabfileobj_t& obj, const std::vector<place_key_t>& places, const char* name, uint8 states)
 {
 	for(  uint8 state = 0;  state < states;  state++  ) {
 		std::vector<std::string> row;
 		bool any = false;
-		for(  const std::string &place : places  ) {
+		for(  const place_key_t &place : places  ) {
 			char buf[64];
-			sprintf(buf, "%s[%s][%i]", name, place.c_str(), state);
+			sprintf(buf, "%s[%s][%i]", name, place.key.c_str(), state);
+			if(  !*obj.get(buf)  ) {
+				sprintf(buf, "%s[%s][%i]", name, place.otherwise.c_str(), state);
+			}
 			row.push_back(buf);
 			any |= *obj.get(buf) != 0;
 		}
@@ -126,7 +141,7 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 
 	obj_node_t node(this, 28, &parent);
 
-	node.write_version(fp, 7);
+	node.write_version(fp, 8);
 	node.write_uint16(fp, min_speed);
 	node.write_sint64(fp, price);
 	node.write_sint64(fp, maintenance);
@@ -165,7 +180,7 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 
 	// only a signal and a gate have more than one state
 	const uint8 states = signal  ||  private_way ? 8 : 1;
-	const std::vector<std::string> places = place_keys(private_way);
+	const std::vector<place_key_t> places = place_keys(private_way);
 	if(  states == 1  &&  *obj.get("image[n][1]")  ) {
 		dbg->fatal("roadsign_writer", "image[n][1]: drive-on-left images are image_left[<edge>][0] and frontimage_left[<edge>][0]");
 	}
@@ -182,7 +197,7 @@ void roadsign_writer_t::write_obj(FILE* fp, obj_node_t& parent, tabfileobj_t& ob
 		parse_light_images(optional[roadsign_desc_t::LIST_LIGHT_LEFT], obj, "lightimage_left");
 	}
 	else if(  keys.empty()  ) {
-		dbg->fatal("roadsign_writer", "image[%s][0] is missing!", places[0].c_str());
+		dbg->fatal("roadsign_writer", "image[%s][0] is missing!", places[0].otherwise.c_str());
 	}
 
 	if(  !optional[roadsign_desc_t::LIST_LEFT_FRONT].empty()  &&  optional[roadsign_desc_t::LIST_LEFT].empty()  ) {

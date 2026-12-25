@@ -28,6 +28,7 @@
 #include "../gui/trafficlight_info.h"
 #include "../gui/privatesign_info.h"
 #include "../gui/tool_selector.h"
+#include "../vehicle/screen_chord.h"
 
 #include "../tpl/stringhashtable_tpl.h"
 
@@ -278,41 +279,45 @@ void roadsign_t::calc_dir_images(ribi_t::ribi dirs, uint16 state, image_id &back
 	// only a sign showing a single direction has both layers free for that
 	const bool both_layers = ribi_t::is_single( dirs )  &&  desc->has_front_images( left );
 
-	// In the order the images are placed in. A sign stands to the right of its
-	// direction. For N, NE and SE, which lead to the right on the screen, that
-	// is the lower side of the way, in front of the vehicles; for S, SW and NW
-	// it is the upper side, behind them. Signs on the left are the other way
-	// around. A hard sign takes its layer, a soft one gives way when the layer
-	// has an image already. The move to the left side is ox and oy steps of
-	// 2*offset and offset, to the left as seen from the direction of the sign: for
-	// NE and SW, which lead along the screen, straight up and down.
+	// In the order the images are placed in. A hard sign takes its layer, a
+	// soft one gives way when the layer has an image already.
 	static const struct {
 		ribi_t::ribi dir;
-		bool         front;
 		bool         hard;
-		sint8        ox, oy;
 	} places[6] = {
-		{ ribi_t::southeast, true,  true,   1, -1 },
-		{ ribi_t::north,     true,  false, -1, -1 },
-		{ ribi_t::northeast, true,  false,  0, -1 },
-		{ ribi_t::northwest, false, true,  -1,  1 },
-		{ ribi_t::south,     false, false,  1,  1 },
-		{ ribi_t::southwest, false, false,  0,  1 }
+		{ ribi_t::southeast, true },
+		{ ribi_t::north,     false },
+		{ ribi_t::northeast, false },
+		{ ribi_t::northwest, true },
+		{ ribi_t::south,     false },
+		{ ribi_t::southwest, false }
 	};
+
+	const weg_t *way = gr->get_weg(desc->get_wtyp()!=tram_wt ? desc->get_wtyp() : track_wt);
+	const ribi_t::ribi way_ribi = way ? way->get_ribi_unmasked() : (ribi_t::ribi)ribi_t::none;
 
 	for(  const auto &place : places  ) {
 		if(  !(dirs & place.dir)  ) {
 			continue;
 		}
-		bool to_front = place.front != left;
+		const sint8 lean = roadsign_desc_t::get_lean( place.dir, way_ribi );
+		const ribi_t::ribi beside = lean < 0 ? ribi_t::rotate60l(place.dir) : lean > 0 ? ribi_t::rotate60(place.dir) : place.dir;
+		const koord heading = chord_screen_step( koord(place.dir) + koord(beside) );
+
+		// A sign stands to the right of its traffic. Where that heads to the
+		// right on the screen, or straight up, this is in front of the
+		// vehicles, else behind them. Signs on the left are the other way around.
+		bool to_front = (heading.x > 0  ||  (heading.x == 0  &&  heading.y < 0)) != left;
 		if(  !place.hard  &&  (to_front ? foreground_image : back_image) != IMG_EMPTY  ) {
 			to_front = !to_front;
 		}
-		const image_id img = desc->get_image_id( state, place.dir, left );
-		const sint8 x = place.ox*2*offset;
-		const sint8 y = place.oy*offset + get_edge_yoff( place.dir );
+		const image_id img = desc->get_image_id( state, place.dir, lean, left );
+		// offset_left is in sixteenths of a tile edge
+		const koord shift = chord_left_offset( heading, offset*STEPS_PER_TILE_EDGE/CARUNITS_PER_TILE_EDGE, 4*OBJECT_OFFSET_STEPS );
+		const sint8 x = shift.x;
+		const sint8 y = shift.y + get_edge_yoff( place.dir );
 		if(  to_front  ||  both_layers  ) {
-			foreground_image = both_layers ? desc->get_front_image_id( state, place.dir, left ) : img;
+			foreground_image = both_layers ? desc->get_front_image_id( state, place.dir, lean, left ) : img;
 			after_xoffset = x;
 			after_yoffset = y;
 		}
@@ -330,7 +335,7 @@ image_id roadsign_t::get_private_image() const
 	// a gate closes an axis; off a straight way it shows the N-S one
 	const ribi_t::ribi axis = ribi_t::straight_axis( dir );
 	const bool open = ((1<<welt->get_active_player_nr()) & get_player_mask()) != 0;
-	return desc->get_image_id( open, axis != ribi_t::none ? axis : (ribi_t::ribi)ribi_t::north, false );
+	return desc->get_image_id( open, axis != ribi_t::none ? axis : (ribi_t::ribi)ribi_t::north, 0, false );
 }
 
 

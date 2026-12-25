@@ -97,3 +97,15 @@ waytype=road
 single_way=1
 image[n,ne,s,sw,nw,se][0]=icon.0.0
 image_left[n,ne,s,sw,nw,se][0]=icon.0.0
+---
+# A signal with images for bends.  Nothing is drawn on a straight way; on a
+# bend that turns clockwise to its edge there is an image for n and s, on one
+# that turns counter-clockwise for se.  The other bends take the straight image.
+obj=roadsign
+name=test_signal_bend
+copyright=hextrans test
+cursor=icon.0.0
+waytype=track
+is_signal=1
+image[n,ne,s,sw,nw,se][0-1]=-
+image[n_cw,s_cw,se_ccw][0]=icon.0.0
