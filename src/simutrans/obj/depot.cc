@@ -65,7 +65,7 @@ depot_t::depot_t(koord3d pos, player_t *player, const building_tile_desc_t *t) :
 	selected_sort_by = SORT_BY_DEFAULT;
 	last_selected_line = linehandle_t();
 	command_pending = false;
-	if (depotlist_frame_t* f = (depotlist_frame_t*)win_get_magic(magic_depotlist + player->get_player_nr())) {
+	if (depotlist_frame_t* f = (depotlist_frame_t*)win_get_magic(magic_depotlist + get_owner_nr())) {
 		f->fill_list();
 	}
 }
@@ -527,6 +527,10 @@ void depot_t::rdwr_vehikel(slist_tpl<vehicle_t *> &list, loadsave_t *file)
 	file->rdwr_long(count);
 
 	if(file->is_loading()) {
+
+		if(  !get_owner()  ) {
+			dbg->fatal( "depot_t::rdwr_vehikel()", "saved depot without an owner" );
+		}
 
 		// no house definition for this => use a normal hut ...
 		if(  this->get_tile()==NULL  ) {
