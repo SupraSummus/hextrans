@@ -91,25 +91,20 @@ public:
 	uint64 get_demand() const;
 
 	/**
-	 * Return the normalized value of demand in the network.
-	 * Will have a logical value between 0 (no demand) and 1 (all supply consumed).
-	 * Will have a logical value of 0 when no supply is present.
+	 * Return the share of the supply that the demand uses up.
+	 * Will have a logical value between 0 (no demand) and 1 (all supply consumed, or no supply).
 	 * Return value is fixed point with FRACTION_PRECISION fractional bits.
 	 */
 	sint32 get_normal_demand() const { return norm_demand; }
 
 	/**
-	 * Return the percentage of how much of the demand was fulfilled in the network.
-	 * Will have a logical value between 0.0 (no demand) and 100.0 (all supply consumed).
-	 * Will have a logical value of 0.0 when no supply is present.
-	 * Return value is percent as a double
+	 * get_normal_demand() in percent.
 	 */
 	double get_usage_percent() const { return (100.0 * norm_demand) / (double)(1 << FRACTION_PRECISION); }
 
 	/**
-	 * Return the normalized value of supply in the network.
-	 * Will have a logical value between 0 (no supply) and 1 (all demand supplied).
-	 * Will have a logical value of 0 when no demand is present.
+	 * Return the share of the demand that the supply covers.
+	 * Will have a logical value between 0 (no supply) and 1 (all demand supplied, or no demand).
 	 * Return value is fixed point with FRACTION_PRECISION fractional bits.
 	 */
 	sint32 get_normal_supply() const { return norm_supply; }

@@ -1720,7 +1720,7 @@ sint32 fabrik_t::get_power_satisfaction() const
 	if( transformers.empty() ) {
 		return 0;
 	}
-	return transformers.front()->get_net()->get_normal_demand();
+	return transformers.front()->get_net()->get_normal_supply();
 }
 
 sint64 fabrik_t::get_power() const
@@ -3086,8 +3086,7 @@ void fabrik_t::info_power(cbuffer_t& buf) const
 		buf.printf(translator::translate("Net ID: %p"), net);
 		buf.append("\n");
 		sint64 used_power = get_power();
-		double usage = 100.0 * (double)used_power / (double)generation;
-		buf.printf(translator::translate("Usage: %.0f %%"), usage);
+		buf.printf(translator::translate("Usage: %.0f %%"), net->get_usage_percent());
 		buf.printf(" (%.0f MW)", (double)convert_power(used_power));
 	}
 	else {

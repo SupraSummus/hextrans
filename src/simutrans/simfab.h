@@ -453,7 +453,7 @@ private:
 	uint32 get_power_supply() const;
 
 	/**
-	 * Convenience method that deals with casting.
+	 * The share of its supply that the net takes from a producer.
 	 */
 	sint32 get_power_consumption() const;
 
@@ -468,7 +468,7 @@ private:
 	uint32 get_power_demand() const;
 
 	/**
-	 * Convenience method that deals with casting.
+	 * The share of its demand that the net delivers to a consumer.
 	 */
 	sint32 get_power_satisfaction() const;
 

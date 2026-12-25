@@ -1,0 +1,16 @@
+# Test-only consumer of electricity, baked by tools/test.py::ensure_test_pak.
+# It handles no goods, so no full or empty store ever stops it drawing power.
+
+obj=factory
+name=TEST_POWER_CONSUMER
+copyright=hextrans test
+location=Land
+distributionweight=0
+productivity=100
+range=0
+mapcolor=1
+electricity_producer=0
+electricity_demand=1000
+electricity_boost=1000
+dims=1,1,1
+backimage[0][0][0][0][0][0]=icon.0.0
