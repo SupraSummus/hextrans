@@ -8,11 +8,18 @@
 #include "../../descriptor/way_desc.h"
 #include "../../descriptor/way_obj_desc.h"
 #include "../../descriptor/way_image_keys.h"
+#include "../../ground/grund.h"
 #include "../../utils/cbuffer.h"
+#include "../gebaeude.h"
 
 
-way_image_slot_t way_image_slot_t::for_way(slope_t::type hang, ribi_t::ribi ribi, bool snow)
+way_image_slot_t way_image_slot_t::for_way(const grund_t* gr, ribi_t::ribi ribi, bool snow)
 {
+	// a terminal stop faces the way's one exit, a through stop both ends of its axis
+	if (const gebaeude_t* stop = gr->find<gebaeude_t>()) {
+		ribi |= stop->get_facing();
+	}
+	const slope_t::type hang = gr->get_weg_hang();
 	if (hang == slope_t::flat || slope_allows_flat_way_chord(hang, ribi)) {
 		return for_flat(ribi, snow);
 	}

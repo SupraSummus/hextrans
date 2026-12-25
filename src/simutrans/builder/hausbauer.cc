@@ -433,6 +433,10 @@ void hausbauer_t::remove( player_t *player, gebaeude_t *gb )
 		else if (wasser_t* sea = dynamic_cast<wasser_t*>(gr)) {
 			sea->recalc_water_neighbours();
 		}
+		else {
+			// the way was drawn for the stop (way_image_slot_t::for_way)
+			gr->calc_image();
+		}
 	}
 
 	for(boden_t * gr : recalc_boden) {

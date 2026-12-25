@@ -676,11 +676,49 @@ function test_halt_build_terminal_stop_all_directions()
 	foreach (d in dir.nsew) {
 		local tip = centre + dir.to_coord(d)
 		ASSERT_EQUAL(command_x.build_way(pl, centre, tip, road_desc, true), null)
+		local road = tile_x(tip.x, tip.y, tip.z).get_way(wt_road)
+		local dead_end = road.get_image_slot_id()
 		ASSERT_EQUAL(command_x(tool_build_station).work(pl, tip, "CarStop"), null)
+		ASSERT_EQUAL(road.get_image_slot_id(), dead_end)
 		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, centre, tip, "" + wt_road), null)
 	}
 
 	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// A track that ends at a through stop, and the way object over it, look like
+// the through track before it, and like a dead end again without the stop.
+function test_halt_track_end_reaches_platform_end()
+{
+	local pl = player_x(0)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	local station = building_desc_x.get_available_stations(building_desc_x.station, wt_rail, good_desc_x.passenger)[0]
+	local centre = coord3d(5, 5, 0)
+	// the slot too, as pak64 has no image of its own for every one
+	local look = function(k) {
+		local t = tile_x(k.x, k.y, k.z)
+		local track = t.get_way(wt_rail)
+		return track.get_image_slot_id() + "/" + track.get_image() + "/" + t.find_object(mo_wayobj).get_image()
+	}
+
+	foreach (d in dir.nsew) {
+		local from = centre + dir.to_coord(dir.backward(d))
+		local tip = centre + dir.to_coord(d)
+		ASSERT_EQUAL(command_x.build_way(pl, from, tip, rail, true), null)
+		ASSERT_EQUAL(command_x.build_wayobj(pl, from, tip, wayobj_desc_x("test_wayobj_hex")), null)
+		local dead_end = look(tip)
+		ASSERT_TRUE(dead_end != look(centre))
+
+		ASSERT_EQUAL(command_x(tool_build_station).work(pl, tip, station.get_name()), null)
+		ASSERT_EQUAL(look(tip), look(centre))
+
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, tip), null)
+		ASSERT_EQUAL(look(tip), dead_end)
+		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, from, tip, "" + wt_rail), null)
+	}
+
 	RESET_ALL_PLAYER_FUNDS()
 }
 

@@ -423,7 +423,7 @@ way_image_slot_t weg_t::pick_image_slot() const
 		return way_image_slot_t::for_none();
 	}
 
-	return way_image_slot_t::for_way(from->get_weg_hang(), ribi, is_snow());
+	return way_image_slot_t::for_way(from, ribi, is_snow());
 }
 
 
