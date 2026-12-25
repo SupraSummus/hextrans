@@ -233,7 +233,8 @@ void depot_frame_t::init(depot_t *dep)
 	cont_convoi.add_component(&convoi);
 	convoi.set_max_rows(1);
 
-	sb_convoi_length.set_base( depot->get_max_convoi_length() * DEFAULT_CARUNITS - 1);
+	// all in carunits, so only vehicles of default length end under their pictures
+	sb_convoi_length.set_base( depot->get_max_convoi_length() * DEFAULT_CARUNITS );
 	convoi_length_ok_sb = 0;
 	convoi_length_slower_sb = 0;
 	convoi_length_too_slow_sb = 0;
@@ -702,8 +703,6 @@ void depot_frame_t::update_data()
 
 	const vehicle_desc_t *veh = NULL;
 
-	scr_size old_convoi_size = convoi.get_min_size();
-
 	clear_ptr_vector( convoi_pics );
 	if(  cnv.is_bound()  &&  cnv->get_vehicle_count() > 0  ) {
 		for(  unsigned i=0;  i < cnv->get_vehicle_count();  i++  ) {
@@ -970,8 +969,8 @@ void depot_frame_t::update_data()
 				min_kmh =   speed_to_kmh(convoi_t::calc_max_speed(total_power, total_max_weight,   cnv->get_min_top_speed()));
 			}
 
-			const sint32 convoi_length = cnv->get_vehicle_count() * DEFAULT_CARUNITS - 1;
-			convoi_tile_length_sb = convoi_length + (tiles_to_carunits(cnv->get_tile_length()) - cnv->get_length());
+			const sint32 convoi_length = cnv->get_length();
+			convoi_tile_length_sb = tiles_to_carunits(cnv->get_tile_length());
 
 			cbuffer_t& txt_convoi_count = labels[LB_CNV_COUNT]->buf();
 			if(  cnv->get_vehicle_count()>1  ) {
@@ -1068,10 +1067,8 @@ void depot_frame_t::update_data()
 	for(uint32 i=0; i<LB_CNV_ALL; i++) {
 		labels[i]->update();
 	}
-	// update window if convoi container size changed
-	if (old_convoi_size.w != convoi.get_min_size().w) {
-		resize(scr_size(0,0));
-	}
+	// lay out again, the pictures and the bar of the convoi have new widths
+	resize(scr_size(0,0));
 }
 
 

@@ -25,6 +25,9 @@ protected:
 	sint32 base;
 	bool vertical;
 
+	/// @returns how much of @p value the bar has room for
+	virtual sint32 get_shown(sint32 value) const { return min(value, base); }
+
 public:
 	gui_speedbar_t() { base = 100; vertical = false; }
 
@@ -46,12 +49,16 @@ public:
 	scr_size get_max_size() const OVERRIDE;
 };
 
+/// A bar drawn to scale: base is fixed_width wide, and a value over base makes the bar longer.
 class gui_speedbar_fixed_length_t : public gui_speedbar_t
 {
 	scr_coord_val fixed_width;
+protected:
+	sint32 get_shown(sint32 value) const OVERRIDE { return value; }
 public:
 	gui_speedbar_fixed_length_t() : gui_speedbar_t(), fixed_width(10) { set_vertical(false); }
-	scr_size get_max_size() const OVERRIDE { return scr_size(fixed_width, gui_speedbar_t::get_min_size().h); }
+	scr_size get_min_size() const OVERRIDE;
+	scr_size get_max_size() const OVERRIDE;
 	void set_width(scr_coord_val w) { fixed_width = w; }
 	void draw(scr_coord offset) OVERRIDE;
 };
