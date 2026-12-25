@@ -432,35 +432,35 @@ static void test_footprint_equality()
 }
 
 
-// A turn by 60 degrees steps takes the cells of the (SE, S) footprint onto
-// one of the three pairs of southward axes, up to a shift.
+// Turning u and v turns each tile about the origin and leaves its (x, y);
+// from_northmost counts the same parallelogram along southward axes.
+// A parallelogram has its tiles again after a half turn, a triangle after
+// every second step.
 static void test_footprint_turns()
 {
-	const koord size(3, 2);
-	const footprint_t base(size);
-	for (int steps = 0; steps < 6; steps++) {
-		// the turned cells, moved so that the northmost one is at the origin
-		std::set<std::pair<int, int>> turned;
-		koord north(0, 0);
-		bool first = true;
-		for (koord d : base) {
-			const koord t = hex_axial_rotate(d, steps);
-			if (first  ||  t.x + 2 * t.y < north.x + 2 * north.y) {
-				north = t;
-				first = false;
+	static const uint8 triangle[4] = { 0, 1, 1, 1 };
+	for (const uint8 *cells : { (const uint8 *)NULL, triangle }) {
+		const koord size(cells ? 2 : 3, 2);
+		const footprint_t base(size, koord(1, 0), koord(0, 1), cells);
+		for (int steps = 0; steps < 6; steps++) {
+			const footprint_t turned(size, hex_axial_rotate(base.u, steps), hex_axial_rotate(base.v, steps), cells);
+			for (uint32 i = 0; i < base.area(); i++) {
+				CHECK(turned.at(i) == hex_axial_rotate(base.at(i), steps));
 			}
+
+			for (bool transposed : { false, true }) {
+				const footprint_t grid = turned.from_northmost(transposed);
+				CHECK(grid.size == (transposed ? koord(size.y, size.x) : size));
+				CHECK(grid.u.x + 2 * grid.u.y > 0  &&  grid.v.x + 2 * grid.v.y > 0);
+				for (uint32 i = 0; i < grid.area(); i++) {
+					CHECK(turned.covers(grid.at(i)));
+				}
+			}
+
+			koord origin;
+			CHECK(base.is_moved(turned, origin) == (steps % (cells ? 2 : 3) == 0));
+			CHECK(cells  ||  steps != 3  ||  origin == base.far_corner());
 		}
-		for (koord d : base) {
-			const koord t = hex_axial_rotate(d, steps) - north;
-			turned.insert(std::make_pair(t.x, t.y));
-		}
-		// size.x along the k-th southward direction, size.y along the next
-		const int k = steps % 3;
-		std::set<std::pair<int, int>> expected;
-		for (koord d : footprint_t(size, south[k], south[(k + 1) % 3])) {
-			expected.insert(std::make_pair(d.x, d.y));
-		}
-		CHECK(turned == expected);
 	}
 }
 

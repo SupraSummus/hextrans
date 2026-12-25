@@ -584,15 +584,11 @@ namespace script_api {
 		static void slope_sq2w(slope_t::type &s);
 
 		/// The world layout of a building the script names by @p layout,
-		/// turned with the map (building_desc_t::turn_tile).
+		/// turned with the map (building_desc_t::turn_layout).
 		static uint8 layout_sq2w(const building_desc_t *desc, uint8 layout);
 		/// The layout the script sees of a building in @p layout facing
 		/// @p facing (gebaeude_t::get_layout, gebaeude_t::get_facing).
 		static uint8 layout_w2sq(const building_desc_t *desc, uint8 layout, ribi_t::ribi facing);
-
-		/// world tile the script names @p fab by: the first tile it stands
-		/// on, in the script's own frame
-		static koord factory_tile(const fabrik_t *fab);
 
 		/// the shape of the map as the script sees it, at its rotation 0
 		static map_shape_t map_shape();

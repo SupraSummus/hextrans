@@ -578,11 +578,7 @@ function test_factory_on_cells()
 	ASSERT_EQUAL(factory_x(8, 8).get_tile_list().len(), 3)
 	ASSERT_TRUE(tile_x(7, 7, 0).find_object(mo_building) == null)
 
-	local before = rotate_snapshot()
-	for (local i = 0; i < 6; i++) {
-		ASSERT_TRUE(debug.rotate_map(1))
-		ASSERT_SNAPSHOT_EQUAL(rotate_snapshot(), before)
-	}
+	assert_turns_with_map()
 
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(8, 8, 0)), null)
 	ASSERT_TRUE(tile_x(7, 7, 0).get_way(wt_road) != null)
@@ -647,6 +643,18 @@ function test_factory_free_corners()
 
 		ASSERT_TRUE(debug.rotate_map(1))
 	}
+
+	// turned in place, the factory covers other corners, and the ground there
+	// is drawn again at once, as a step of the map would draw it
+	ASSERT_TRUE(aitest_flatten_tile(coord(6, 5), -1))
+	ASSERT_EQUAL(count_back_edges(), 0)
+	ASSERT_EQUAL(command_x(tool_rotate_building).work(public_pl, coord3d(5, 5, 0)), null)
+	local edges = count_back_edges()
+	ASSERT_TRUE(edges > 0)
+	ASSERT_TRUE(debug.rotate_map(3))
+	ASSERT_TRUE(debug.rotate_map(3))
+	ASSERT_EQUAL(count_back_edges(), edges)
+	ASSERT_TRUE(aitest_flatten_tile(coord(6, 5), 0))
 
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(5, 5, 0)), null)
 	RESET_ALL_PLAYER_FUNDS()

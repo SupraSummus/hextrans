@@ -127,23 +127,14 @@ namespace script_api {
 	uint8 coordinate_transform_t::layout_w2sq(const building_desc_t *desc, uint8 layout, ribi_t::ribi facing)
 	{
 		// on round to six steps
-		desc->turn_tile(layout, facing, koord(0, 0), (6 - get_rotation()) % 6);
+		desc->turn_layout(layout, facing, (6 - get_rotation()) % 6);
 		return layout;
-	}
-
-	koord coordinate_transform_t::factory_tile(const fabrik_t *fab)
-	{
-		const building_desc_t *desc = fab->get_desc()->get_building();
-		// the origin of its footprint in the script's layout, turned with the
-		// map to the world's
-		const uint8 layout = layout_w2sq(desc, fab->get_rotate(), desc->get_facing(fab->get_rotate()));
-		return fab->get_pos_origin().get_2d() + desc->get_turned_offset(layout, get_rotation());
 	}
 
 	// a factory as the script names it
 	static koord3d factory_pos_w2sq(const fabrik_t *fab)
 	{
-		koord k = coordinate_transform_t::factory_tile(fab);
+		koord k = fab->get_pos_origin().get_2d();
 		coordinate_transform_t::koord_w2sq(k);
 		return koord3d(k, fab->get_pos().z);
 	}

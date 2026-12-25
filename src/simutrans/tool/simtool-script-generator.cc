@@ -88,15 +88,12 @@ void tool_generate_script_t::mark_tiles(player_t*, const koord3d& start, const k
 
 
 /// The tile and layout a script names building @p gb by, which stands with
-/// its origin tile on @p pos: its layout and the origin of its footprint in
-/// that layout, both as the script sees the map (tool_t::footprint_origin
-/// turns them back).
+/// its origin on @p pos, both as the script sees the map.
 static koord3d script_building(const script_frame_t& frame, const gebaeude_t* gb, koord3d pos, sint16& layout)
 {
 	const building_desc_t* desc = gb->get_tile()->get_desc();
-	const uint8 script_layout = coordinate_transform_t::layout_w2sq(desc, gb->get_layout(), gb->get_facing());
-	layout = script_layout;
-	return frame.offset(pos + desc->get_turned_offset(script_layout, coordinate_transform_t::get_rotation()));
+	layout = coordinate_transform_t::layout_w2sq(desc, gb->get_layout(), gb->get_facing());
+	return frame.offset(pos);
 }
 
 

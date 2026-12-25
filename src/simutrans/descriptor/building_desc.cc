@@ -121,18 +121,29 @@ ribi_t::ribi building_desc_t::get_facing(uint8 layout) const
 }
 
 
-footprint_t building_desc_t::get_footprint(uint8 layout, ribi_t::ribi facing) const
+footprint_t building_desc_t::get_footprint_facing(ribi_t::ribi facing) const
 {
-	layout = adjust_layout(layout);
+	// a through building has one tile, so either end of its axis will do
 	uint8 edge = 0;
 	while(  !(facing & (1 << edge))  ) {
 		edge++;
 	}
-	// koord::neighbours runs SE, S, SW and on round, one edge per bit
-	const koord along = koord::neighbours[edge % 3], across = koord::neighbours[(edge + 2) % 3];
-	const uint8 *layout_cells = cells ? cells + layout * get_area() : NULL;
+	// layout 0 faces S, with its columns next to each other towards SE
+	return footprint_t(size, koord::neighbours[(edge + 5) % 6], koord::neighbours[edge], cells);
+}
+
+
+footprint_t building_desc_t::get_image_grid(uint8 layout, ribi_t::ribi facing) const
+{
 	// makeobj stores the tiles of an odd layout as a transposed grid
-	return layout & 1 ? footprint_t(get_size(layout), along, across, layout_cells) : footprint_t(get_size(layout), across, along, layout_cells);
+	return get_footprint_facing(facing).from_northmost(adjust_layout(layout) & 1);
+}
+
+
+const building_tile_desc_t *building_desc_t::get_tile_at(uint8 layout, ribi_t::ribi facing, koord d) const
+{
+	const koord t = get_image_grid(layout, facing).tile_at(d);
+	return get_tile(layout, t.x, t.y);
 }
 
 
@@ -150,15 +161,14 @@ void building_desc_t::init_cells()
 		if(  is_transport_building()  &&  type != generic_extension  ) {
 			dbg->fatal("building_desc_t::init_cells()", "%s: a stop, depot or dock may not leave out tiles of its dims", get_name());
 		}
-		cells = new uint8[n];
-		for(  uint32 i = 0;  i < n;  i++  ) {
+		// the tiles of layout 0 come first, in the order of its footprint
+		cells = new uint8[get_area()];
+		for(  sint32 i = 0;  i < get_area();  i++  ) {
 			cells[i] = get_tile((uint16)i)->is_in_footprint();
 		}
-		for(  uint8 l = 0;  l < layouts;  l++  ) {
-			const footprint_t fp = get_footprint(l);
-			if(  fp.count() == 0  ||  !fp.is_convex()  ) {
-				dbg->fatal("building_desc_t::init_cells()", "%s: the tiles of layout %d are not a convex set", get_name(), l);
-			}
+		const footprint_t fp = get_footprint(0);
+		if(  fp.count() == 0  ||  !fp.is_convex()  ) {
+			dbg->fatal("building_desc_t::init_cells()", "%s: its tiles are not a convex set", get_name());
 		}
 	}
 	if(  (left_out > 0  ||  free_corners)  &&  !tiles_take_steps()  ) {
@@ -169,21 +179,18 @@ void building_desc_t::init_cells()
 
 bool building_desc_t::tiles_take_steps() const
 {
-	for(  uint8 l = 0;  l < 6;  l++  ) {
-		const footprint_t fp = get_footprint(l);
-		for(  uint32 i = 0;  i < fp.area();  i++  ) {
-			uint8 layout = l;
-			ribi_t::ribi facing = get_facing(l);
-			koord t((sint16)(i % fp.size.x), (sint16)(i / fp.size.x));
-			t = turn_tile(layout, facing, t);
-			if(  fp.has(i) != get_footprint(layout, facing).has(t.x, t.y)  ) {
-				return false;
-			}
-			if(  !fp.has(i)  ) {
-				continue;
-			}
-			const uint8 corners = get_tile((uint16)(adjust_layout(l) * get_area() + i))->get_free_corners();
-			if(  hex_corner_t::rotate60(corners) != get_tile(layout, t.x, t.y)->get_free_corners()  ) {
+	const footprint_t fp = get_footprint(0);
+	for(  uint32 i = 0;  i < fp.area();  i++  ) {
+		uint8 layout = 0;
+		ribi_t::ribi facing = get_facing(0);
+		uint8 corners = get_tile((uint16)i)->get_free_corners();
+		koord d = fp.at(i);
+		for(  uint8 step = 0;  step < 5;  step++  ) {
+			turn_layout(layout, facing);
+			corners = hex_corner_t::rotate60(corners);
+			d = hex_axial_rotate(d, 1);
+			const building_tile_desc_t *tile = get_tile_at(layout, facing, d);
+			if(  tile->is_in_footprint() != fp.has(i)  ||  (fp.has(i)  &&  tile->get_free_corners() != corners)  ) {
 				return false;
 			}
 		}
@@ -198,7 +205,8 @@ uint8 building_desc_t::get_footprint_layouts(uint8 first[6]) const
 	for(  uint8 j = 0;  j < get_facing_layouts();  j++  ) {
 		const uint8 layout = get_facing_layout(j);
 		uint8 i = 0;
-		while(  i < n  &&  get_footprint(first[i]) != get_footprint(layout)  ) {
+		koord origin;
+		while(  i < n  &&  !get_footprint(first[i]).is_moved(get_footprint(layout), origin)  ) {
 			i++;
 		}
 		if(  i == n  ) {
@@ -317,16 +325,10 @@ bool building_desc_t::offers_layout(uint8 layout) const
 	if(  !faces_side()  ) {
 		return layout < min(layouts, 4);
 	}
+	// the images of several tiles fit together only along the axes they were drawn for
 	const ribi_t::ribi side = ribi_t::layout_to_ribi[layout];
-	layout = get_side_layout(side);
-	const footprint_t fp = get_footprint(layout, side);
-	const footprint_t drawn = get_footprint(adjust_layout(layout));
-	for(  uint32 i = 0;  i < fp.area();  i++  ) {
-		if(  fp.at(i) != drawn.at(i)  ) {
-			return false;
-		}
-	}
-	return true;
+	const ribi_t::ribi drawn = get_facing(adjust_layout(get_side_layout(side)));
+	return get_area() == 1  ||  ribi_t::doubles(drawn) == ribi_t::doubles(side);
 }
 
 
@@ -353,8 +355,21 @@ uint8 building_desc_t::get_facing_layout(uint8 i) const
 uint8 building_desc_t::get_turned_layout(uint8 layout, uint8 steps) const
 {
 	ribi_t::ribi facing = get_facing(layout);
-	turn_tile(layout, facing, koord(0, 0), steps);
+	turn_layout(layout, facing, steps);
 	return layout;
+}
+
+
+bool building_desc_t::turn_back_to_front(uint8 &layout, koord &origin) const
+{
+	const uint8 turned = get_turned_layout(layout, 3);
+	koord d;
+	if(  !get_footprint(layout).is_moved(get_footprint(turned), d)  ) {
+		return false;
+	}
+	layout = turned;
+	origin += d;
+	return true;
 }
 
 
@@ -379,39 +394,12 @@ uint8 building_desc_t::get_step_turned_layout(uint8 layout, ribi_t::ribi facing)
 }
 
 
-koord building_desc_t::turn_tile(uint8 &layout, ribi_t::ribi &facing, koord t, uint8 steps) const
+void building_desc_t::turn_layout(uint8 &layout, ribi_t::ribi &facing, uint8 steps) const
 {
 	for(  uint8 s = 0;  s < steps;  s++  ) {
-		const footprint_t fp = get_footprint(layout, facing);
 		layout = get_step_turned_layout(layout, facing);
 		facing = ribi_t::rotate60(facing);
-		const footprint_t turned = get_footprint(layout, facing);
-		// the offsets turn with the map; the corner that lands lowest in the
-		// tiles of the turned footprint is its tile (0, 0)
-		koord lo = turned.tile_at(hex_axial_rotate(fp.at(0, 0), 1));
-		for(  koord c : { fp.at((sint16)(fp.size.x - 1), 0), fp.at(0, (sint16)(fp.size.y - 1)), fp.at(fp.area() - 1) }  ) {
-			const koord tc = turned.tile_at(hex_axial_rotate(c, 1));
-			lo = koord(min(lo.x, tc.x), min(lo.y, tc.y));
-		}
-		t = turned.tile_at(hex_axial_rotate(fp.at(t.x, t.y), 1)) - lo;
 	}
-	return t;
-}
-
-
-koord building_desc_t::get_turned_offset(uint8 layout, uint8 steps) const
-{
-	ribi_t::ribi facing = get_facing(layout);
-	const koord t = turn_tile(layout, facing, get_footprint(layout, facing).tile_at(koord(0, 0)), steps);
-	return get_footprint(layout, facing).at(t.x, t.y);
-}
-
-
-koord building_desc_t::get_origin(koord corner, uint8 layout, uint8 steps) const
-{
-	// the frame's layout, on round to six steps, has its origin at the corner
-	steps %= 6;
-	return corner - get_turned_offset(get_turned_layout(layout, (6 - steps) % 6), steps);
 }
 
 

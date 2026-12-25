@@ -128,7 +128,7 @@ static vector_tpl<koord> const& factory_tiles(vector_tpl<koord> const& positions
 	list.clear();
 	for(koord k : positions) {
 		if(  const fabrik_t *f = fabrik_t::get_fab(k)  ) {
-			list.append(coordinate_transform_t::factory_tile(f));
+			list.append(f->get_pos_origin().get_2d());
 		}
 	}
 	return list;

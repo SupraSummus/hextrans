@@ -508,10 +508,9 @@ public:
 
 	// calculated the "best" orietation of city buildings, also used by editor, thus public
 	/// @param site where city growth may build round @p k, NULL to place the
-	/// building as @p k names it, in a frame @p steps 60° steps behind the map
-	/// (building_desc_t::get_origin)
+	/// building with its origin on @p k
 	/// @param origin gets the origin of the building in the layout returned
-	static int orient_city_building(const koord k, const building_desc_t *h, const city_site_t *site, uint8 steps = 0, koord *origin = NULL);
+	static int orient_city_building(const koord k, const building_desc_t *h, const city_site_t *site, koord *origin = NULL);
 
 	// this function removes houses from the city house list
 	// (called when removed by player, or by town)

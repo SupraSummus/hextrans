@@ -470,7 +470,7 @@ function test_way_bridge_over_building()
 	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 5, 0), bridge_desc), null)
 	ASSERT_EQUAL(remover.work(pl, coord3d(3, 2, 0), coord3d(3, 5, 0), "" + wt_road), null)
 
-	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(3, 3, 0), "1#Theatre"), null)
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(3, 3, 0), "10Theatre"), null)
 	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 5, 0), bridge_desc), "")
 	// no deck may have been left over the building at any height
 	ASSERT_TRUE(square_x(3, 3).get_tile_at_height(1) == null)

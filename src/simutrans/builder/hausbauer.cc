@@ -474,13 +474,10 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 {
 	gebaeude_t* first_building = NULL;
 
-	// the building faces the side org_layout names, with the images of the
-	// layout it folds onto: tile (x, y) of that layout stands at pos + fp.at(x, y)
-	const uint8 layout = desc->adjust_layout(org_layout);
 	if(  facing == ribi_t::none  ) {
 		facing = desc->get_facing(org_layout);
 	}
-	const footprint_t fp = desc->get_footprint(org_layout, facing);
+	const footprint_t fp = desc->get_footprint_facing(facing);
 	bool needs_ground_recalc = false;
 
 	if (desc->is_city_building()) {
@@ -524,8 +521,9 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 	// now we must raise all grounds to base_h during construction
 
 	for(koord d : fp) {
-		const koord k = fp.tile_at(d);
-		const building_tile_desc_t *tile = desc->get_tile(layout, k.x, k.y);
+		// the building faces the side org_layout names,
+		// with the images of the layout it folds onto
+		const building_tile_desc_t *tile = desc->get_tile_at(org_layout, facing, d);
 
 		// skip empty tiles
 		if (tile == NULL || (
@@ -534,7 +532,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 					tile->get_foreground(0, 0)    == IMG_EMPTY
 				)) {
 					// may have a rotation that is not recoverable
-					DBG_MESSAGE("hausbauer_t::build()","get_tile() empty at %i,%i",k.x,k.y);
+					DBG_MESSAGE("hausbauer_t::build()","get_tile() empty at %i,%i",d.x,d.y);
 			continue;
 		}
 		gebaeude_t *gb = new gebaeude_t(koord3d(pos + d,base_h), player, tile);
@@ -713,8 +711,7 @@ uint8 hausbauer_t::join_platform(koord3d pos, const building_desc_t *desc, ribi_
 		if(  nd->has_platform_ends()  ) {
 			const uint8 layout = gb->get_tile()->get_layout();
 			const uint8 ends = join ? nd->get_platform_ends( layout ) & ~theirs : nd->get_platform_ends( layout ) | theirs;
-			const koord xy = gb->get_offset();
-			gb->set_tile( nd->get_tile( nd->with_platform_ends( layout, ends ), xy.x, xy.y ), false );
+			gb->exchange_tile( nd->get_tile_at( nd->with_platform_ends( layout, ends ), gb->get_facing(), gb->get_offset() ), false );
 		}
 	}
 	return open;

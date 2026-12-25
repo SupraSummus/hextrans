@@ -257,14 +257,22 @@ private:
 
 	tool_t *builder;
 
-	/// One flag per tile index, whether the building stands on that tile;
+	/// One flag per tile of layout 0, whether the building stands on it;
 	/// NULL when it stands on all of them.
 	uint8 *cells = NULL;
 
-	/// Whether every tile of each layout lands on a tile of its turned
-	/// layout after a 60° step of the map (turn_tile),
-	/// with its free corners turned onto those of that tile.
+	/// Whether the tiles and free corners of each layout are those of
+	/// layout 0 turned with the map (turn_layout).
 	bool tiles_take_steps() const;
+
+	/**
+	 * The layout of a building in @p layout and facing @p facing
+	 * (gebaeude_t::get_facing) after one 60° step of the map: the turned
+	 * side, or for a through stop the turned axis.  A through stop keeps
+	 * its platform ends and side; they are counted from its end towards S,
+	 * SE or SW, so they swap when that end is SW and turns into NW.
+	 */
+	uint8 get_step_turned_layout(uint8 layout, ribi_t::ribi facing) const;
 
 	/// Whether get_facing_layouts counts @p layout.
 	bool offers_layout(uint8 layout) const;
@@ -296,15 +304,27 @@ public:
 	ribi_t::ribi get_facing(uint8 layout) const;
 
 	/**
-	 * The tiles of this building in @p layout, facing @p facing: size.y deep
-	 * along the axis it faces along and size.x wide along the next axis
-	 * counterclockwise, so each of the three axes has its footprint and the
-	 * half turn keeps it.  The tiles are numbered as makeobj stores those of
-	 * the folded layout (adjust_layout), whose images they show.
+	 * The tiles of this building facing @p facing: those of layout 0, which
+	 * are size.x wide towards SE and size.y deep towards S, turned with the
+	 * map about the origin.  The images have their own numbering of the
+	 * tiles (get_image_grid).
 	 */
-	footprint_t get_footprint(uint8 layout, ribi_t::ribi facing) const;
+	footprint_t get_footprint_facing(ribi_t::ribi facing) const;
 
-	footprint_t get_footprint(uint8 layout) const { return get_footprint(layout, get_facing(layout)); }
+	footprint_t get_footprint(uint8 layout) const { return get_footprint_facing(get_facing(layout)); }
+
+	/// The tiles as the pak numbers the images of @p layout, round the origin
+	/// of this building facing @p facing: tile (x, y) of it shows
+	/// get_tile(layout, x, y).  It counts from the northmost corner of the
+	/// dims, whatever the facing.
+	footprint_t get_image_grid(uint8 layout, ribi_t::ribi facing) const;
+
+	footprint_t get_image_grid(uint8 layout) const { return get_image_grid(layout, get_facing(layout)); }
+
+	/// The tile at offset @p d from the origin.
+	const building_tile_desc_t *get_tile_at(uint8 layout, ribi_t::ribi facing, koord d) const;
+
+	const building_tile_desc_t *get_tile_at(uint8 layout, koord d) const { return get_tile_at(layout, get_facing(layout), d); }
 
 	/// Collects which tiles the building stands on from its tiles, and
 	/// fails on a set the engine cannot place (hausbauer_t::register_desc)
@@ -313,9 +333,9 @@ public:
 
 	/// The first of the layouts get_facing_layouts counts on each footprint
 	/// into @p first; returns how many footprints: one per axis, or per side
-	/// where a half turn changes the tiles.  Only for a building whose layout
-	/// names its side (layout_is_side): those of a through building name two
-	/// axes.
+	/// where a half turn changes more than the origin.
+	/// Only for a building whose layout names its side (layout_is_side):
+	/// those of a through building name two axes.
 	uint8 get_footprint_layouts(uint8 first[6]) const;
 
 	uint8 get_all_layouts() const { return layouts; }
@@ -364,9 +384,11 @@ public:
 	/// with NE and SW folded onto N and S where there are only 4.
 	bool is_terminal() const { return layouts == 4  ||  layouts == 6; }
 	/// Whether the building faces a side, as any but a through stop or depot
-	/// does: those lie on an axis.  Tools name the side as a layout names it
-	/// (ribi_t::layout_to_ribi), and get_side_layout() draws it.
-	bool faces_side() const { return !is_transport_building()  ||  is_terminal()  ||  type == dock  ||  type == flat_dock; }
+	/// does: those lie on an axis, both ways alike, which a building of
+	/// several tiles with its origin at one of them does not.
+	/// Tools name the side as a layout names it (ribi_t::layout_to_ribi),
+	/// and get_side_layout() draws it.
+	bool faces_side() const { return !is_transport_building()  ||  get_area() > 1  ||  is_terminal()  ||  type == dock  ||  type == flat_dock; }
 	/// Whether the layout names that side:
 	/// not for a dock with has_dock_layouts(), whose layouts name images.
 	bool layout_is_side() const { return faces_side()  &&  !has_dock_layouts(); }
@@ -458,33 +480,17 @@ public:
 
 	/**
 	 * The layout of this building in @p layout after @p steps 60° steps of
-	 * the map (turn_tile).  Three steps face it the other way on the same
-	 * footprint.
+	 * the map (turn_layout).
 	 */
 	uint8 get_turned_layout(uint8 layout, uint8 steps) const;
 
-	/**
-	 * The layout of a building in @p layout and facing @p facing
-	 * (gebaeude_t::get_facing) after one 60° step of the map: the turned
-	 * side, or for a through stop the turned axis.  A through stop keeps
-	 * its platform ends and side; they are counted from its end towards S,
-	 * SE or SW, so they swap when that end is SW and turns into NW.
-	 */
-	uint8 get_step_turned_layout(uint8 layout, ribi_t::ribi facing) const;
+	/// Faces this building in @p layout at @p origin the other way on the
+	/// same tiles, or returns false if a half turn has others.
+	bool turn_back_to_front(uint8 &layout, koord &origin) const;
 
-	/**
-	 * Turns @p layout and @p facing by @p steps 60° steps of the map and
-	 * returns where tile @p t of the building lands in the turned footprint.
-	 */
-	koord turn_tile(uint8 &layout, ribi_t::ribi &facing, koord t, uint8 steps = 1) const;
-
-	/// Where the origin tile of this building in @p layout stands from the
-	/// origin of its footprint after @p steps 60° steps of the map.
-	koord get_turned_offset(uint8 layout, uint8 steps) const;
-
-	/// The origin of this building in @p layout that a frame @p steps 60°
-	/// steps behind the map, such as a script's, names by @p corner.
-	koord get_origin(koord corner, uint8 layout, uint8 steps) const;
+	/// Turns @p layout and @p facing by @p steps 60° steps of the map.
+	/// The origin stays the origin, and the offsets from it turn along.
+	void turn_layout(uint8 &layout, ribi_t::ribi &facing, uint8 steps = 1) const;
 
 	/// Layout of a through building on the straight way @p x
 	/// (ribi_t::axis_to_layout, or the axis with has_axis_layouts()).

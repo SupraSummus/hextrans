@@ -489,8 +489,7 @@ function test_city_building_faces_road()
 
 
 // stadt_t::orient_city_building turns a multi-tile building to face the
-// roads round its footprint.  TEST_RES_3x2 has layouts 0 and 2 on 3x2
-// tiles and 1 and 3 on 2x3.  The building is placed at `site` with the
+// roads round its footprint.  The building is placed at `site` with the
 // automatic orientation, beside the road tiles in `roads`, each
 // [x, y, spur_x, spur_y] relative to `site`: the tile that is to vote,
 // and a tile further out that keeps the way a way.
@@ -528,25 +527,26 @@ function check_city_building_3x2_picks(roads, layout)
 
 
 // A road counts for a layout only on a tile one step from its footprint
-// in the direction it faces.  Layouts 0 and 2 (S and N) cover
-// (0..2, 0..1); layouts 1 and 3 (SE and NW) cover the 2x3 parallelogram
-// (0,0) (1,0) (-1,1) (0,1) (-2,2) (-1,2) that runs SE and SW.  Each case
+// in the direction it faces.  Layout 0 (S) covers (0..2, 0..1), and each
+// other side the tiles that a turn about (0, 0) takes these to.  Each case
 // has a road in front of one layout only; the road at (3, 2) in the last
-// case is two steps from both footprints and has no say.
+// case is two steps from the nearest footprint and has no say.
 function test_city_building_3x2_faces_road()
 {
-	check_city_building_3x2_picks([[2, 0, 2, 1]], 1)
-	check_city_building_3x2_picks([[-2, 1, -3, 1]], 3)
-	check_city_building_3x2_picks([[2, -1, 3, -1]], 2)
-	check_city_building_3x2_picks([[2, 2, 3, 2]], 0)
-	check_city_building_3x2_picks([[-2, 1, -3, 1], [3, 2, 4, 2]], 3)
+	check_city_building_3x2_picks([[1, 2, 1, 3]], 0)
+	check_city_building_3x2_picks([[3, -1, 4, -1]], 1)
+	check_city_building_3x2_picks([[-1, -2, -1, -3]], 2)
+	check_city_building_3x2_picks([[-3, 1, -4, 1]], 3)
+	check_city_building_3x2_picks([[2, -3, 3, -3]], 4)
+	check_city_building_3x2_picks([[-2, 3, -3, 3]], 5)
+	check_city_building_3x2_picks([[-3, 1, -4, 1], [3, 2, 4, 2]], 3)
 
 	RESET_ALL_PLAYER_FUNDS()
 }
 
 
 // TEST_RES_3x2 has no NE and SW layouts but faces those sides all the
-// same, 3 wide along S and 2 deep along the NE-SW axis.
+// same, 3 wide along S and 2 deep along the NE-SW axis, both from `site`.
 function test_city_building_3x2_faces_ne_sw()
 {
 	local public_pl = player_x(1)
@@ -554,14 +554,15 @@ function test_city_building_3x2_faces_ne_sw()
 
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(3, 3, 0), "0"), null)
 	foreach (layout in [4, 5]) {
+		local sw = layout == 5 ? 1 : -1
 		ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, site, "1" + layout + "TEST_RES_3x2"), null)
 		foreach (d in [[0, 0], [0, 1], [0, 2], [-1, 1], [-1, 2], [-1, 3]]) {
-			local house = tile_x(site.x + d[0], site.y + d[1], site.z).find_object(mo_building)
+			local house = tile_x(site.x + sw * d[0], site.y + sw * d[1], site.z).find_object(mo_building)
 			ASSERT_TRUE(house != null)
 			ASSERT_EQUAL(house.get_layout(), layout)
 		}
 		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, site), null)
-		ASSERT_EQUAL(tile_x(site.x - 1, site.y + 3, site.z).find_object(mo_building), null)
+		ASSERT_EQUAL(tile_x(site.x - sw, site.y + 3 * sw, site.z).find_object(mo_building), null)
 	}
 	clear_townhall_and_roads(public_pl, 3, 3)
 
