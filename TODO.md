@@ -450,19 +450,6 @@ from `tunnel_builder_t::build_tunnel_portal`;
 Next move: a scenario test with the portal a night's input builds,
 then the slope check of the portal before it builds.
 
-### Assertions of the bridge and tunnel tools
-
-`fuzz_rotation` finds two, and upstream has the same code.
-A click with the bridge tool on the end of a bridge no way leads to
-makes `bridge_builder_t::renovate` ask `grund_t::get_neighbour`
-for the neighbour in no direction.
-Next move: stop each of its two walks where the direction is `ribi_t::none`.
-A power line tunnel started on the slope a harbour stands on
-replaces the ground of a halt (`planquadrat_t::boden_ersetzen`),
-as `tunnel_builder_t::build` tests `is_halt` only for the other waytypes.
-Next move: test it for power lines too.
-Each fix goes to upstream as a patch, with its reproducer.
-
 ### Savegame loader findings of the nightly campaign
 
 A save is read from a server by every client that joins,

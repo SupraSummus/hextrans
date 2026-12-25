@@ -39,6 +39,9 @@ public:
 	void set_desc(const bridge_desc_t *b) { desc = b; }
 	const bridge_desc_t *get_desc() const { return desc; }
 
+	/// the axis of a deck, the low edge of an end
+	ribi_t::ribi get_ribi() const { return bridge_desc_t::get_ribi(img); }
+
 	virtual bool is_clipping_below_needed() const OVERRIDE;
 
 	// we will always replace first way image
