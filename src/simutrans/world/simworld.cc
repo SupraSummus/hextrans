@@ -4353,8 +4353,8 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 		}
 
 
-		// old game might have wrong month
-		last_month %= 12;
+		// old game might have wrong month, a damaged one even a negative
+		last_month = (uint32)last_month % 12;
 		// set the current month count
 		set_ticks_per_world_month_shift(settings.get_bits_per_month());
 		current_month = last_month + (last_year*12);
