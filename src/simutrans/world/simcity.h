@@ -109,17 +109,17 @@ static const uint8 pax_dest_status_colors[5] = {
 class city_site_t
 {
 	const stadt_t *city;
-	/// The house on pos, as offsets from pos, its origin.
-	footprint_t own;
+	/// The house on pos, if any.
+	const gebaeude_t *old;
 
 public:
 	koord pos;
 	/// The height a building stands at, that of pos.
 	sint8 z;
 
-	city_site_t() : city(NULL), own(koord(0, 0)), pos(koord::invalid), z(0) {}
-	city_site_t(const stadt_t *city_, koord pos_, sint8 z_, const footprint_t &own_) :
-		city(city_), own(own_), pos(pos_), z(z_) {}
+	city_site_t() : city(NULL), old(NULL), pos(koord::invalid), z(0) {}
+	city_site_t(const stadt_t *city_, koord pos_, sint8 z_, const gebaeude_t *old_) :
+		city(city_), old(old_), pos(pos_), z(z_) {}
 
 	/// How tall a building on tile @p k may be, -1 if none may stand there.
 	sint16 room(koord k) const;

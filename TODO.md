@@ -402,20 +402,6 @@ from `tunnel_builder_t::build_tunnel_portal`;
 Next move: a scenario test with the portal a night's input builds,
 then the slope check of the portal before it builds.
 
-### Savegame loader findings of the nightly campaign
-
-A save is read from a server by every client that joins,
-and `fuzz_savegame` finds two faults in the loader.
-`stadt_t::remove_gebaeude_from_stadt` asserts
-that the city lists each building it is asked to remove,
-and a save can name a city for a building the city does not list.
-Next move: with a night's input, minimized, find who removes the building,
-and check the pair where the save gives the building its city.
-`depot_t::depot_t` asks the owner of a saved depot for its number,
-and a save can name a player that is not there.
-Next move: a fatal for a depot without an owner in `depot_t`'s loading,
-with its reproducer.
-
 ### Network tool handlers: attacker default_param / pos hardening
 
 With `fuzz_command` now reaching real handlers
