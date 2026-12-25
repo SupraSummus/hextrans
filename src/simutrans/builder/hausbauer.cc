@@ -721,10 +721,9 @@ uint8 hausbauer_t::join_platform(koord3d pos, const building_desc_t *desc, ribi_
 }
 
 
-gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d pos, int built_layout, const building_desc_t *desc, void *param)
+gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d pos, int built_layout, ribi_t::ribi facing, const building_desc_t *desc, void *param)
 {
 	uint8 corner_layout = 6; // assume single building (for platform ends)
-	const ribi_t::ribi facing = get_facing_ribi(welt->lookup(pos), desc->get_tile(desc->adjust_layout(built_layout) % desc->get_all_layouts(), 0, 0));
 
 	if(desc->is_transport_building()  &&  desc->get_all_layouts()>1) {
 		corner_layout = join_platform(pos, desc, facing, true);

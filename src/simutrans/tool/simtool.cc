@@ -5004,7 +5004,8 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 		}
 		halt = haltestelle_t::create(k, player);
 	}
-	hausbauer_t::build_station_extension_depot(player, bd->get_pos(), layout, desc, &halt);
+	const ribi_t::ribi facing = hausbauer_t::get_facing_ribi(bd, desc->get_tile(layout, 0, 0));
+	hausbauer_t::build_station_extension_depot(player, bd->get_pos(), layout, facing, desc, &halt);
 	halt->recalc_station_type();
 	halt->recalc_basis_pos();
 
@@ -5932,8 +5933,8 @@ const char* tool_build_depot_t::tool_depot_aux(player_t* player, koord3d pos, co
 
 	ribi_t::ribi ribi;
 	if (bd->is_water()) {
-		// assume one orientation with water
-		ribi = ribi_t::south;
+		// assume one orientation with water, south at rotation 0
+		ribi = rotation0_edge(1);
 	}
 	else {
 		ribi = bd->get_weg_ribi_unmasked(wegtype);
@@ -5945,6 +5946,7 @@ const char* tool_build_depot_t::tool_depot_aux(player_t* player, koord3d pos, co
 	}
 
 	int layout = 0;
+	ribi_t::ribi facing;
 	if (bd->get_weg_hang() != slope_t::flat) {
 		return "Depots must be built on flat dead-end way tiles!";
 	}
@@ -5954,6 +5956,7 @@ const char* tool_build_depot_t::tool_depot_aux(player_t* player, koord3d pos, co
 			return "Depots must be built on flat dead-end way tiles!";
 		}
 		layout = ribi_t::ribi_to_layout(ribi);
+		facing = ribi;
 	}
 	else if (desc->get_all_layouts() == 2  ||  desc->has_axis_layouts()) {
 		// through depot, along its way
@@ -5963,12 +5966,14 @@ const char* tool_build_depot_t::tool_depot_aux(player_t* player, koord3d pos, co
 		// A 2-layout depot has no NE-SW image: adjust_layout folds that
 		// axis onto one of the two.
 		layout = desc->get_through_layout(ribi);
+		facing = ribi_t::doubles(ribi);
 	}
 	else {
 		dbg->warning("tool_build_depot_t::tool_depot_aux()", "Broken depot name \"%s\"", desc->get_name());
+		facing = hausbauer_t::get_facing_ribi(bd, desc->get_tile(0, 0, 0));
 	}
 
-	hausbauer_t::build_station_extension_depot(player, bd->get_pos(), layout, desc );
+	hausbauer_t::build_station_extension_depot(player, bd->get_pos(), layout, facing, desc);
 	player_t::book_construction_costs(player, -desc->get_price(welt), pos.get_2d(), desc->get_finance_waytype());
 
 	if(can_use_gui()  &&  player == welt->get_active_player()) {

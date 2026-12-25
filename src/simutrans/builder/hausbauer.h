@@ -175,10 +175,11 @@ public:
 	 * @param player
 	 * @param pos
 	 * @param layout
+	 * @param facing gebaeude_t::get_facing, which may have no layout of its own
 	 * @param desc
 	 * @param param if building a stop, pointer to the halt handle
 	 */
-	static gebaeude_t* build_station_extension_depot(player_t* player, koord3d pos, int layout, const building_desc_t* desc, void* param = NULL);
+	static gebaeude_t* build_station_extension_depot(player_t* player, koord3d pos, int layout, ribi_t::ribi facing, const building_desc_t* desc, void* param = NULL);
 
 	/**
 	 * Joins the platform of a stop of @p desc facing @p facing at @p pos
