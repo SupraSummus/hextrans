@@ -603,6 +603,7 @@ void settings_t::rdwr(loadsave_t *file)
 				server_frames_ahead = env_t::server_frames_ahead;
 			}
 			file->rdwr_short( used_vehicle_reduction );
+			used_vehicle_reduction = clamp<sint16>(used_vehicle_reduction, 0, 1000);
 		}
 
 		if(  file->is_version_atleast(110, 1)  ) {
