@@ -4573,6 +4573,10 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 				for(  sint16 x = 0;  x < get_size().x;  x++  ) {
 					if(  is_within_limits(x, y)  ) {
 						file->rdwr_byte( climate_map.at(x,y) );
+						if( climate_map.at( x, y ) > arctic_climate ) {
+							dbg->warning( "karte_t::rdwr_gamestate()", "Wrong climate %i at (%i,%i) set to temperate", climate_map.at( x, y ), x, y );
+							climate_map.at( x, y ) = temperate_climate;
+						}
 					}
 				}
 			}
@@ -4585,10 +4589,6 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 			for(  sint16 y = 0;  y < get_size().y;  y++  ) {
 				for(  sint16 x = 0;  x < get_size().x;  x++  ) {
 					climate_map.at(x,y) = access(x,y)->get_climate();
-					if( climate_map.at( x, y ) > arctic_climate ) {
-						dbg->warning( "karte_t::rdwr_gamestate()", "Wrong climate %i at (%i%i) set to temperate", climate_map.at( x, y ), x, y );
-						climate_map.at( x, y ) = temperate_climate;
-					}
 				}
 			}
 		}
