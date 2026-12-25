@@ -639,3 +639,50 @@ function test_sign_signal_tunnel_mouth_ne_sw()
 
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// A signal on a bend is drawn from image[<edge>_cw] or image[<edge>_ccw], by
+// the turn that leads to its edge, and in the layer its track leans to: on
+// clockwise bends N is behind the vehicles and S before them, the other way
+// around than on a straight track.
+function test_sign_signal_bend_art()
+{
+	TURN_TO_WORLD_FRAME()
+	local pl = player_x(0)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	local signal = sign_desc_x("test_signal_bend")
+	local at = coord3d(6, 6, 0)
+
+	// the two edges, and whether an image is behind and before the vehicles
+	local bends = [
+		// 60 degree bends
+		[dir.north,     dir.southeast, true,  true],
+		[dir.south,     dir.northeast, false, false],
+		[dir.north,     dir.southwest, false, false],
+		[dir.south,     dir.northwest, false, true],
+		[dir.southeast, dir.southwest, false, false],
+		[dir.northwest, dir.northeast, false, false],
+		// 120 degree bends
+		[dir.north,     dir.northeast, true,  false],
+		[dir.south,     dir.southwest, false, true],
+		[dir.southeast, dir.northeast, false, true],
+		[dir.south,     dir.southeast, false, false],
+		[dir.north,     dir.northwest, false, false],
+		[dir.northwest, dir.southwest, false, false],
+	]
+	foreach (b in bends) {
+		local ends = [at + dir.to_coord(b[0]), at + dir.to_coord(b[1])]
+		foreach (e in ends) {
+			ASSERT_EQUAL(command_x.build_way(pl, at, e, rail, true), null)
+		}
+		ASSERT_EQUAL(command_x.build_sign_at(pl, at, signal), null)
+		ASSERT_SIGN_DRAWN(at, b[2], b[3])
+
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, at), null)
+		foreach (e in ends) {
+			ASSERT_EQUAL(command_x(tool_remove_way).work(pl, at, e, "" + wt_rail), null)
+		}
+	}
+
+	RESET_ALL_PLAYER_FUNDS()
+}

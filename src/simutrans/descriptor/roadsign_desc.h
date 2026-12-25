@@ -56,6 +56,9 @@ private:
 	// see place()
 	bool square = false;
 
+	// places of an edge, one per lean; before node version 8 only the straight one
+	uint8 leans = 3;
+
 public:
 	enum types {
 		NONE                  = 0,
@@ -77,11 +80,27 @@ public:
 		return image != NULL ? image->get_id() : IMG_EMPTY;
 	}
 
+	/**
+	 * How far clockwise, in steps of 30 degrees, a way with the edges @p way
+	 * heads off the axis of its single edge @p dir where it leaves over it:
+	 * -1 on a bend that turns clockwise to the edge, 1 on a counter-clockwise
+	 * one. A sharp bend is drawn with the same line at the edge as a wide one.
+	 */
+	static sint8 get_lean(ribi_t::ribi dir, ribi_t::ribi way)
+	{
+		if(  !ribi_t::is_bend(way)  ) {
+			return 0;
+		}
+		const ribi_t::ribi next = ribi_t::rotate60(dir);
+		return way & (next | ribi_t::rotate60(next)) ? -1 : 1;
+	}
+
 	/*
 	 * The image list has a row of places for every state: the six edges a
-	 * sign can face, in ribi bit order, or for a private way sign the three
-	 * axes its gate can close, in way_image_keys::axis_index order. The front
-	 * and drive-on-left lists repeat that layout.
+	 * sign can face, in ribi bit order, each with its three leans, or for a
+	 * private way sign the three axes its gate can close, in
+	 * way_image_keys::axis_index order. The front and drive-on-left lists
+	 * repeat that layout.
 	 *
 	 * Node versions up to 6 have the square grid's four directions, or a
 	 * gate's two axes, instead; see place().
@@ -91,14 +110,14 @@ public:
 		if(  is_private_way()  ) {
 			return square ? 2 : 3;
 		}
-		return square ? 4 : 6;
+		return square ? 4 : 6*leans;
 	}
 
 	uint16 get_states() const { return get_count() / get_places(); }
 
 private:
-	/// the place of the single edge or the straight axis @p dir in a row
-	uint8 place(ribi_t::ribi dir) const
+	/// the place of the single edge @p dir with @p lean, or of the straight axis @p dir, in a row
+	uint8 place(ribi_t::ribi dir, sint8 lean) const
 	{
 		if(  is_private_way()  ) {
 			// SE-NW as W-E, S-N and SW-NE as N-S
@@ -112,7 +131,10 @@ private:
 		while(  edge < 5  &&  !((dir >> edge) & 1)  ) {
 			edge++;
 		}
-		return square ? square_edge[edge] : edge;
+		if(  square  ) {
+			return square_edge[edge];
+		}
+		return leans == 1 ? edge : leans*edge + 1 + lean;
 	}
 
 	/// a gap in front of a later list is written as an empty one
@@ -132,17 +154,17 @@ private:
 public:
 	bool has_left_images() const { return has_list(LIST_LEFT); }
 
-	/// image of the single edge or axis @p dir in @p state
-	image_id get_image_id(uint16 state, ribi_t::ribi dir, bool left) const
+	/// image of the single edge @p dir with @p lean, or of the axis @p dir, in @p state
+	image_id get_image_id(uint16 state, ribi_t::ribi dir, sint8 lean, bool left) const
 	{
-		const uint16 index = state * get_places() + place( dir );
+		const uint16 index = state * get_places() + place( dir, lean );
 		return left  &&  has_left_images() ? list_image( LIST_LEFT, index ) : get_image_id( index );
 	}
 
 	/// as get_image_id, for the front list: when a pak provides it, the image list is drawn behind the vehicles and this one before them
-	image_id get_front_image_id(uint16 state, ribi_t::ribi dir, bool left) const
+	image_id get_front_image_id(uint16 state, ribi_t::ribi dir, sint8 lean, bool left) const
 	{
-		return list_image( front_list(left), state * get_places() + place( dir ) );
+		return list_image( front_list(left), state * get_places() + place( dir, lean ) );
 	}
 
 	bool has_front_images(bool left) const { return has_list( front_list(left) ); }
