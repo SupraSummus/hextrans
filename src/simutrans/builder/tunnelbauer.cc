@@ -368,7 +368,7 @@ const char *tunnel_builder_t::build( player_t *player, koord pos, const tunnel_d
 	}
 	else {
 		leitung_t *lt = gr->find<leitung_t>();
-		if(  gr->get_typ() != grund_t::boden  ||  gr->hat_wege()  ) {
+		if(  gr->get_typ() != grund_t::boden  ||  gr->is_halt()  ||  gr->hat_wege()  ) {
 			return "Tunnel must start on single way!";
 		}
 		if(  lt  &&  (lt->get_ribi() & ~ribi_t::backward( ribi_type(slope) ))  ) {

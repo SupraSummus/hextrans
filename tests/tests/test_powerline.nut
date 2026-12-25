@@ -560,6 +560,31 @@ function test_powerline_crossing_axis()
 }
 
 
+function test_powerline_build_tunnel_on_harbour()
+{
+	local pl = player_x(0)
+	local harbour = building_desc_x.get_available_stations(building_desc_x.harbour, wt_water, good_desc_x.passenger)[0]
+	local power_tunnel = tunnel_desc_x.get_available_tunnels(wt_power)[0]
+	local setclimate = command_x(tool_set_climate)
+	local shore = coord3d(4, 2, 0)
+	local water = coord3d(4, 3, 0)
+
+	ASSERT_EQUAL(command_x.set_slope(pl, shore, slope.south_narrow), null)
+	ASSERT_EQUAL(setclimate.work(pl, water, water, "" + cl_water), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, shore, harbour.get_name()), null)
+
+	local digger = command_x(tool_build_tunnel)
+	digger.set_flags(2) // ctrl: only the tunnel mouth
+	ASSERT_EQUAL(digger.work(pl, shore, power_tunnel.get_name()), "Tunnel must start on single way!")
+
+	// clean up
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, shore), null)
+	ASSERT_EQUAL(setclimate.work(pl, water, water, "" + cl_mediterran), null)
+	ASSERT_EQUAL(command_x.set_slope(pl, shore, slope.flat), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_powerline_remove_powerbridge()
 {
 	local pl = player_x(0)
