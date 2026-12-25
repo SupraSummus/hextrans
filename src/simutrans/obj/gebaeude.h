@@ -195,7 +195,8 @@ public:
 	bool finish_rd() OVERRIDE;
 
 	/**
-	 * @returns pointer to first tile of a multi-tile building.
+	 * @returns pointer to first tile of a multi-tile building that is there:
+	 * a changed pakset may have taken any tile, even the one at the origin.
 	 */
 	gebaeude_t* get_first_tile();
 

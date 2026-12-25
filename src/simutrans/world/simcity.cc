@@ -2612,8 +2612,8 @@ bool stadt_t::evaluate_size_res_com_ind(koord pos, int &ind_score, int &com_scor
 	exclude.clear();
 	neighbor_building_clusters = 0;
 
-	// the tiles of the house on pos, which the new building replaces
-	footprint_t own(koord(0, 0));
+	// the house on pos, which the new building replaces
+	const gebaeude_t* old = NULL;
 
 	// first check what is allowed and if we have to continue at all and get zero height
 	sint8 zpos = -128;
@@ -2631,8 +2631,8 @@ bool stadt_t::evaluate_size_res_com_ind(koord pos, int &ind_score, int &com_scor
 					return false;
 				}
 				exclude.append(desc);
-				own = gb->get_footprint();
-				pos = gb->get_first_tile()->get_pos().get_2d();
+				old = gb->get_first_tile();
+				pos = old->get_pos().get_2d();
 			}
 		}
 		else if (!gr->ist_natur()) {
@@ -2645,13 +2645,10 @@ bool stadt_t::evaluate_size_res_com_ind(koord pos, int &ind_score, int &com_scor
 
 	// the town's buildings round pos
 	for (koord d : hex_disc(2)) {
-		if (own.contains(d)) {
-			continue;
-		}
 		if (const grund_t* gr = welt->lookup_kartenboden(pos + d)) {
 			if (gr->get_typ() == grund_t::fundament) {
 				if (gebaeude_t const* const gb = gr->find<gebaeude_t>()) {
-					if (gb->is_city_building() && gb->get_stadt() == this) {
+					if (gb->is_city_building() && gb->get_stadt() == this && !gb->is_same_building(old)) {
 						const building_desc_t* desc = gb->get_tile()->get_desc();
 						int t = desc->get_type() - building_desc_t::city_res;
 						ind_score += ind_neighbour_score[t];
@@ -2665,7 +2662,7 @@ bool stadt_t::evaluate_size_res_com_ind(koord pos, int &ind_score, int &com_scor
 		}
 	}
 
-	site = city_site_t(this, pos, zpos, own);
+	site = city_site_t(this, pos, zpos, old);
 	return true;
 }
 
@@ -2676,20 +2673,19 @@ sint16 city_site_t::room(koord k) const
 	if (gr == NULL) {
 		return -1;
 	}
-	if (!own.contains(k - pos)) {
-		bool tile_ok = false;
-		if (gr->get_typ() == grund_t::fundament) {
-			if (gebaeude_t const* const gb = gr->find<gebaeude_t>()) {
-				const building_desc_t* desc = gb->get_tile()->get_desc();
-				tile_ok = gb->is_city_building()  &&  gb->get_stadt() == city  &&  desc->get_area() == 1  &&  gb->get_pos().z == z  &&  !gb->get_owner()  &&  desc->no_renovation_month() >= world()->get_timeline_year_month();
-			}
+	bool tile_ok = false;
+	if (gr->get_typ() == grund_t::fundament) {
+		if (gebaeude_t const* const gb = gr->find<gebaeude_t>()) {
+			const building_desc_t* desc = gb->get_tile()->get_desc();
+			tile_ok = gb->is_same_building(old)  ||
+				(gb->is_city_building()  &&  gb->get_stadt() == city  &&  desc->get_area() == 1  &&  gb->get_pos().z == z  &&  !gb->get_owner()  &&  desc->no_renovation_month() >= world()->get_timeline_year_month());
 		}
-		else {
-			tile_ok = gr->ist_natur() && gr->get_pos().z + slope_t::max_diff(gr->get_grund_hang()) == z && (gr->get_pos().z == z || !world()->lookup(koord3d(k, z)));
-		}
-		if (!tile_ok) {
-			return -1;
-		}
+	}
+	else {
+		tile_ok = gr->ist_natur() && gr->get_pos().z + slope_t::max_diff(gr->get_grund_hang()) == z && (gr->get_pos().z == z || !world()->lookup(koord3d(k, z)));
+	}
+	if (!tile_ok) {
+		return -1;
 	}
 	// a way or bridge deck overhead limits the height: a building the player
 	// could not have built the way over cannot grow here either
@@ -2869,15 +2865,16 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 	// those, only the one city growth replaces may be larger than a tile
 	// (city_site_t), so they are all of one house, at its level.
 	vector_tpl<koord> left_over;
+	vector_tpl<grund_t*> old_tiles;
 	sint16 level = 1;
 	for (koord d : fp) {
 		if (gebaeude_t* old = welt->lookup_kartenboden_nocheck(base_pos.get_2d() + d)->find<gebaeude_t>()) {
-			const gebaeude_t* first = old->get_first_tile();
-			for (koord e : first->get_footprint()) {
-				const koord t = first->get_pos().get_2d() + e;
+			old->get_tile_list(old_tiles);
+			for (grund_t* gr : old_tiles) {
+				const koord t = gr->get_pos().get_2d();
 				if (!fp.contains(t - base_pos.get_2d())) {
 					left_over.append_unique(t);
-					level = first->get_tile()->get_desc()->get_level();
+					level = old->get_tile()->get_desc()->get_level();
 				}
 			}
 		}
@@ -3056,7 +3053,7 @@ void stadt_t::place_city_building(const city_site_t &site, const building_desc_t
 
 bool stadt_t::renovate_city_building(gebaeude_t *gb)
 {
-	if(  !gb->is_city_building()  ||  gb->get_first_tile() != gb) {
+	if(  !gb->is_city_building()  ) {
 		return false; // only renovate res, com, ind
 	}
 	const building_desc_t::btype alt_typ = gb->get_tile()->get_desc()->get_type();
@@ -3070,8 +3067,6 @@ bool stadt_t::renovate_city_building(gebaeude_t *gb)
 		return false;
 	}
 
-	const koord3d base_pos = gb->get_pos();
-
 	// Divide unemployed by 4, because it counts towards commercial and industrial,
 	// and both of those count 'double' for population relative to residential.
 	const int employment_wanted  = get_unemployed() / 4;
@@ -3083,7 +3078,7 @@ bool stadt_t::renovate_city_building(gebaeude_t *gb)
 	uint32 neighbor_building_clusters = 0;
 	city_site_t site;
 
-	if (!evaluate_size_res_com_ind(base_pos.get_2d(), industrial_suitability, commercial_suitability, residential_suitability, site, neighbor_building_clusters, exclude_desc)) {
+	if (!evaluate_size_res_com_ind(gb->get_pos().get_2d(), industrial_suitability, commercial_suitability, residential_suitability, site, neighbor_building_clusters, exclude_desc)) {
 		return false;
 	}
 
@@ -3093,7 +3088,7 @@ bool stadt_t::renovate_city_building(gebaeude_t *gb)
 
 	// does the timeline allow this building?
 	const uint16 current_month = welt->get_timeline_year_month();
-	const climate cl = welt->get_climate( base_pos.get_2d() );
+	const climate cl = welt->get_climate( site.pos );
 
 	building_desc_t::btype want_to_have = building_desc_t::unknown;
 	int sum = 0;
@@ -3773,11 +3768,6 @@ void stadt_t::build()
 		for (uint8 i = 0; i < 4; i++) {
 			gebaeude_t* gb = pick_any(buildings);
 			if (gb->get_owner()==NULL) {
-				if (gb->get_offset() != koord(0, 0)) {
-					// go to tile origin to make sure we replace all tiles of a multitle building
-					grund_t* gr = welt->lookup_kartenboden(gb->get_pos().get_2d() - gb->get_offset());
-					gb = gr->find<gebaeude_t>();
-				}
 				if (renovate_city_building(gb)) {
 					INT_CHECK("simcity 876");
 					return;

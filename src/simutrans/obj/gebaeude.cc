@@ -722,7 +722,9 @@ bool gebaeude_t::is_same_building(const gebaeude_t* other) const
 		// same descriptor and house tile
 		if (get_tile()->get_desc() == otile->get_desc()  &&  get_tile()->get_layout() == otile->get_layout()
 			// same position of (0,0) tile
-			&&  (get_pos() - get_offset()  == other->get_pos() - other->get_offset())) {
+			&&  (get_pos() - get_offset()  == other->get_pos() - other->get_offset())
+			// a layout may serve two sides, and the footprint turns with the side
+			&&  get_known_facing() == other->get_known_facing()) {
 			return true;
 		}
 	}
@@ -737,7 +739,7 @@ gebaeude_t* gebaeude_t::get_first_tile()
 	// add all tiles
 	for( koord d : get_footprint() ) {
 		if( grund_t* gr = welt->lookup( pos0+d ) ) {
-			if( gebaeude_t* const add_gb = obj_cast<gebaeude_t>(gr->first_no_way_obj()) ) {
+			if( gebaeude_t* const add_gb = gr->find<gebaeude_t>() ) {
 				if( is_same_building( add_gb ) ) {
 					return add_gb;
 				}
@@ -1042,7 +1044,7 @@ bool gebaeude_t::finish_rd()
 	}
 
 	// citybuilding, but no town?
-	if(  get_offset()==koord(0,0)  ) {
+	if(  get_first_tile()==this  ) {
 		if(  tile->get_desc()->is_connected_with_town()  ) {
 			stadt_t *city = (ptr.stadt==NULL) ? welt->find_nearest_city( get_pos().get_2d() ) : ptr.stadt;
 			if(city) {
