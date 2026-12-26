@@ -605,7 +605,7 @@ function test_powerline_build_tunnel_on_harbour()
 	local water = coord3d(4, 3, 0)
 
 	ASSERT_EQUAL(command_x.set_slope(pl, shore, slope.south_narrow), null)
-	ASSERT_EQUAL(setclimate.work(pl, water, water, "" + cl_water), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), water, water, "" + cl_water), null)
 	ASSERT_EQUAL(command_x(tool_build_station).work(pl, shore, harbour.get_name()), null)
 
 	local digger = command_x(tool_build_tunnel)
@@ -614,7 +614,7 @@ function test_powerline_build_tunnel_on_harbour()
 
 	// clean up
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, shore), null)
-	ASSERT_EQUAL(setclimate.work(pl, water, water, "" + cl_mediterran), null)
+	ASSERT_EQUAL(setclimate.work(player_x(1), water, water, "" + cl_mediterran), null)
 	ASSERT_EQUAL(command_x.set_slope(pl, shore, slope.flat), null)
 	RESET_ALL_PLAYER_FUNDS()
 }

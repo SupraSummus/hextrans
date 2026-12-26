@@ -456,7 +456,8 @@ and leave the rest in `unsupplied_city_growth` for the next `stadt_t::step`.
 ### Network play: the whole suite, and actions in any order
 
 CI plays part of the suite with `tools/test.py --net`;
-all of it takes some 20 minutes.
+all of it takes some 20 minutes,
+or 4 as eight parts at once, since it mostly waits.
 The suite also plays one client,
 and only sequences of actions somebody thought of.
 Next move: a job in `fuzz-campaign.yml` that plays the whole suite at night.

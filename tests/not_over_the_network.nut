@@ -43,6 +43,7 @@ not_over_the_network <- [
 	test_way_bridge_preview_height,
 	test_way_tunnel_mouth_height_clearance,
 	test_way_tunnel_planner_rotated_map,
+	test_way_tunnel_end_moves_start,
 	test_schedule_route_rotate,
 	test_ai_site_harbour_all_faces,
 	test_ai_site_harbour_search_window_is_a_disc,
