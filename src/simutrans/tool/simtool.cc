@@ -1602,6 +1602,8 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 				if(  !welt->flatten_tile( player, k, water_hgt, false, true )  ) {
 					return NOTICE_TILE_FULL;
 				}
+				// flatten_tile may have replaced the ground
+				gr1 = welt->lookup_kartenboden(k);
 				gr1->obj_loesche_alle(player);
 				welt->access(k)->kartenboden_setzen( new boden_t(new_pos,new_slope) );
 				gr1 = welt->lookup_kartenboden(k);

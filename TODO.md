@@ -441,22 +441,6 @@ for a number `waytype_t` cannot hold;
 `get_desc` and `tool_build_wayobj_t::init` already refuse `ignore_wt`,
 and `tool_wayremover_t::is_valid_pos` needs the same check.
 
-### Slope tool on water uses a replaced ground
-
-The south-slope tool of the pak64 menu (`36 #southslope`), with Shift,
-on a water tile
-makes `tool_setslope_t::tool_set_slope_work`
-call `welt->flatten_tile` to build an underwater hill,
-which can replace the ground of the tile,
-and then call `obj_loesche_alle` on the `gr1` it looked up before;
-UBSAN reports an invalid vptr there.
-The trees of that ground are then recalculated
-on a tile that no longer holds it,
-and `baum_t::recalc_off` finds no ground at their position.
-`fuzz_command` found it; upstream has the same code.
-Fix: look `gr1` up again after `flatten_tile`,
-with a scenario test that sets the slope on water.
-
 ### Network play: the whole suite, and actions in any order
 
 CI plays part of the suite with `tools/test.py --net`;
