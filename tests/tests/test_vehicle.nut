@@ -255,3 +255,147 @@ function test_vehicle_buses_meet_on_bend()
 		}
 	}
 }
+
+
+// Sends a convoy of the vehicles `names` out of the depot at `pos`.
+function vehicle_send(pos, names, wt, entries)
+{
+	local pl = player_x(0)
+	local depot = depot_x(pos.x, pos.y, pos.z)
+	depot.append_vehicle(pl, convoy_x(0), vehicle_desc_x(names[0]))
+	local cnv = depot.get_convoy_list()[0]
+	foreach (name in names.slice(1)) {
+		depot.append_vehicle(pl, cnv, vehicle_desc_x(name))
+	}
+	cnv.change_schedule(pl, schedule_x(wt, entries))
+	depot.start_all_convoys(pl)
+	return cnv
+}
+
+
+function vehicle_destroy(cnv)
+{
+	cnv.destroy(player_x(0))
+	while (cnv.is_valid()) {
+		sleep()
+	}
+}
+
+
+function vehicle_train(cars)
+{
+	return ["BR85"].extend(array(cars, "PrPersonenwagen"))
+}
+
+
+// Convoys go between two stops on a chord: they stop there, go on and turn
+// back.  A train draws up to the far end of a platform, whichever way it comes.
+function test_vehicle_bend_stop_both_ways()
+{
+	local pl = player_x(0)
+	local cases = [
+		// first and second stop, and where the front halts at the first
+		{ wt = wt_road, stop = "TEST_STOP_9L",  names = ["Buessig"],      a = [6],          b = [10],        fronts = [6] },
+		{ wt = wt_rail, stop = "TEST_STOP_72L", names = vehicle_train(7), a = [4, 5, 6, 7], b = [9, 10, 11], fronts = [4, 7] },
+	]
+
+	foreach (c in cases) {
+		for (local i = 0; i < 6; i++) {
+			local tiles = chord_tiles(coord3d(8, 8, 0), i, 6)
+			local stops = c.a.map(@(k) tiles[k]).extend(c.b.map(@(k) tiles[k]))
+			build_way_along(tiles, way_desc_x.get_available_ways(c.wt, st_flat)[0])
+			ASSERT_EQUAL(command_x.build_depot(pl, tiles[0], get_depot_by_wt(c.wt)), null)
+			build_stops(stops, c.stop)
+
+			// waiting for a full load keeps it at each stop long enough to be seen
+			local cnv = vehicle_send(tiles[0], c.names, c.wt, [
+				schedule_entry_x(tiles[c.a[0]], 100, 200), schedule_entry_x(tiles[c.b[0]], 100, 200) ])
+			local fronts = []
+			for (local step = 0; step < 10000  &&  fronts.len() < c.fronts.len(); step++) {
+				sleep()
+				local pos = cnv.get_pos()
+				foreach (k in c.a) {
+					if (cnv.is_loading()  &&  tiles[k].x == pos.x  &&  tiles[k].y == pos.y  &&  fronts.find(k) == null) {
+						fronts.append(k)
+					}
+				}
+			}
+			fronts.sort()
+			vehicle_destroy(cnv)
+
+			remove_from(stops)
+			remove_from([tiles[0]])
+			remove_way_along(tiles, c.wt)
+			ASSERT_EQUAL(fronts.len(), c.fronts.len())
+			foreach (n, k in c.fronts) {
+				ASSERT_EQUAL(fronts[n], k)
+			}
+		}
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// The first convoy halts where it is sent, a choose signal leads the second to
+// the far end of the platform beside it.  A tile of a chord is shorter than one
+// of an axis: a train that fits on three of those needs four of these, and waits.
+function test_vehicle_bend_stop_choose()
+{
+	local pl = player_x(0)
+	local cases = [
+		{ wt = wt_road, stop = "TEST_STOP_9L",  names = ["Buessig"],      platform = [6],       fits = true },
+		{ wt = wt_rail, stop = "TEST_STOP_72L", names = vehicle_train(3), platform = [6, 7, 8], fits = true },
+		{ wt = wt_rail, stop = "TEST_STOP_72L", names = vehicle_train(10), platform = [6, 7, 8], fits = false },
+	]
+
+	foreach (c in cases) {
+		local way = way_desc_x.get_available_ways(c.wt, st_flat)[0]
+		local sign = sign_desc_x.get_available_signs(c.wt).filter(@(idx, s) s.is_choose_sign())[0]
+
+		for (local i = 0; i < 6; i++) {
+			local main = chord_tiles(coord3d(8, 8, 0), i, 6)
+			// the track beside it, which branches off behind the signal
+			local side = main.map(@(k) k + dir.to_coord(hex_edges[(i + 2) % 6]))
+			local branch = [main[4]].extend(side.slice(5, 10))
+			local stops = c.platform.map(@(k) main[k]).extend(c.platform.map(@(k) side[k]))
+
+			build_way_along(main, way)
+			build_way_along(branch, way)
+			ASSERT_EQUAL(command_x.build_depot(pl, main[0], get_depot_by_wt(c.wt)), null)
+			build_stops(stops, c.stop)
+
+			// turn the signal until it is for the way from the depot only: a road sign
+			// names the edge a car leaves by, a rail signal the one a train comes in by
+			local wanted = hex_edges[c.wt == wt_road ? i : (i + 4) % 6]
+			local type = c.wt == wt_road ? mo_roadsign : mo_signal
+			do {
+				ASSERT_EQUAL(command_x.build_sign_at(pl, main[2], sign), null)
+			} while (tile_x(main[2].x, main[2].y, 0).find_object(type).get_dirs() != wanted)
+
+			local convoys = []
+			foreach (track, halts in [true, c.fits]) {
+				local cnv = vehicle_send(main[0], c.names, c.wt, [
+					schedule_entry_x(main[c.platform[0]], 100, 0), schedule_entry_x(main[0], 0, 0) ])
+				convoys.append(cnv)
+				for (local step = 0; step < 2000  &&  !cnv.is_loading(); step++) {
+					sleep()
+				}
+				ASSERT_EQUAL(cnv.is_loading(), halts)
+				if (halts) {
+					local front = [main, side][track][c.platform.top()]
+					ASSERT_EQUAL(cnv.get_pos().x, front.x)
+					ASSERT_EQUAL(cnv.get_pos().y, front.y)
+				}
+			}
+
+			foreach (cnv in convoys) {
+				vehicle_destroy(cnv)
+			}
+			remove_from(stops)
+			remove_from([main[2], main[0]])
+			remove_way_along(branch, c.wt)
+			remove_way_along(main, c.wt)
+		}
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}

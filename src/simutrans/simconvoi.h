@@ -769,6 +769,10 @@ public:
 	// returns station tiles needed for this convoi
 	uint16 get_tile_length() const;
 
+	/// The tiles at the end of the route @p r this convoi stands on when it
+	/// has arrived: more than get_tile_length() where they are bends.
+	uint32 get_tiles_at_end(const route_t &r) const;
+
 	bool has_obsolete_vehicles() const { return has_obsolete; }
 
 	bool get_withdraw() const { return withdraw; }

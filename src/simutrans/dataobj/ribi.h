@@ -604,6 +604,37 @@ public:
 		return a == none ? (ribi)0 : (ribi)(a | backward(a));
 	}
 
+	/// The nine lines on which a way can run straight through a tile, by their
+	/// two ends: the three axes, and the chords of the six 60 degree bends.
+	/// A platform names its ends and sides after the first end, and a through
+	/// building with a layout per line has them in this order.  The first end
+	/// of an axis is its S, SE or SW one; that of a chord is the one with the
+	/// tile's centre to its left.
+	static const uint8 LINES = 9;
+	static const ribi lines[LINES][2];
+
+	/// Index in lines[] of the line a way with the edges @p x follows, a
+	/// single edge standing for its axis, or LINES if it follows none.
+	static uint8 get_line(ribi x);
+
+	/// Both ends of that line, or none.
+	static ribi through_line(ribi x);
+
+	/// Its first end, or none.
+	static ribi line_start(ribi x);
+
+	/// Whether two lines, each run from its first end, go opposite ways
+	/// (more than 90 degrees apart).
+	static bool lines_oppose(ribi a, ribi b);
+
+	/// The heading in which one that comes onto a tile heading @p heading
+	/// leaves it on a way with the edges @p way: by the other edge of two,
+	/// else straight on.
+	static ribi follow_way(ribi way, ribi heading) {
+		const ribi entry = backward(heading);
+		return is_twoway(way) && (way & entry) ? (ribi)(way & ~entry) : heading;
+	}
+
 	/// Alias for `backward`.  Under the old 4-bit layout this was a
 	/// bit-rotation fast path for single-direction ribis (while
 	/// `backward` went through a lookup table); under hex the two

@@ -3330,7 +3330,7 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 							// single way => only one dir allowed
 							continue;
 						}
-						else if (gb->get_tile()->get_desc()->get_all_layouts()  &&  ribi_t::doubles(ribi_t::nesw[r]) != ribi_t::doubles(facing)) {
+						else if (gb->get_tile()->get_desc()->get_all_layouts()  &&  !(ribi_t::through_line(facing) & ribi_t::backward(ribi_t::nesw[r]))) {
 							// wrong direction of through way
 							continue;
 						}

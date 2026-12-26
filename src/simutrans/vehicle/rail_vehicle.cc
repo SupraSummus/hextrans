@@ -139,8 +139,8 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 	}
 	cnv->set_next_reservation_index( 0 ); // nothing to reserve
 	target_halt = halthandle_t(); // no block reserved
-	// use length 8888 tiles to advance to the end of all stations
-	const uint16 convoy_length = world()->get_settings().get_stop_halt_as_scheduled() ? cnv->get_tile_length() : 8888;
+	// use the longest length to advance to the end of all stations
+	const sint32 convoy_length = world()->get_settings().get_stop_halt_as_scheduled() ? cnv->get_length_in_steps() : INT32_MAX;
 	return route->calc_route(welt, start, ziel, this, max_speed, convoy_length );
 }
 
@@ -240,7 +240,7 @@ bool rail_vehicle_t::is_target(const grund_t* gr, const grund_t* prev_gr) const
 				}
 				// make sure that we are at the end of the platform or usable area
 				grund_t* to;
-				if (gr->get_neighbour(to, get_waytype(), ribi)) {
+				if (gr->get_neighbour(to, get_waytype(), ribi_t::follow_way(gr->get_weg_ribi_unmasked(get_waytype()), ribi))) {
 					weg_t* w = to->get_weg(get_waytype());
 					if (to->get_halt() == target_halt) {
 						// not end of platform yet
@@ -254,23 +254,25 @@ bool rail_vehicle_t::is_target(const grund_t* gr, const grund_t* prev_gr) const
 				}
 				// check for electrifiction needed? (we have checked this tile on route already)
 				// end of stop: Is it long enough?
-				sint16 tiles = cnv->get_tile_length();
+				sint32 steps = cnv->get_length_in_steps();
+				ribi_t::ribi back = ribi_t::backward(ribi);
 				while (true) {
+					steps -= get_tile_steps(gr->get_weg_ribi_unmasked(get_waytype()));
 					schiene_t* w = dynamic_cast<schiene_t*>(gr->get_weg(get_waytype()));
 
 					// check electrification or illegal tracks (i.e. city walls with speed equals zero)
 					if (w->get_max_speed() == 0 || (needs_electric && !w->is_electrified())) {
-						return (tiles <= 1);
+						return (steps <= 0);
 					}
 					if (w->is_reserved()) {
 						// only one train per platform (unless there are signals)
 						return false;
 					}
-					if (!gr->get_neighbour(to, get_waytype(), ribi_t::backward(ribi)) || to->get_halt() != target_halt) {
-						return (tiles <= 1);
+					if (!gr->get_neighbour(to, get_waytype(), back) || to->get_halt() != target_halt) {
+						return (steps <= 0);
 					}
 					gr = to;
-					tiles--;
+					back = ribi_t::follow_way(gr->get_weg_ribi_unmasked(get_waytype()), back);
 				}
 				return true;
 			}
@@ -321,7 +323,7 @@ bool rail_vehicle_t::is_longblock_signal_clear(signal_t *sig, route_t::index_t n
 	while(  schedule_index != cnv->get_schedule()->get_current_stop()  ) {
 
 		// now search search for route of next segment
-		if (  !target_rt.calc_route(welt, cur_pos, cnv->get_schedule()->entries[schedule_index].pos, this, speed_to_kmh(cnv->get_min_top_speed()), 8888 /*cnv->get_tile_length()*/)) {
+		if (  !target_rt.calc_route(welt, cur_pos, cnv->get_schedule()->entries[schedule_index].pos, this, speed_to_kmh(cnv->get_min_top_speed()), INT32_MAX /*cnv->get_length_in_steps()*/)) {
 			// broken route => no meaning to continue
 			// but we go on to make sure that the convoi drives as far as possible
 			break;

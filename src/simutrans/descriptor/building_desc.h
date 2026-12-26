@@ -394,15 +394,21 @@ public:
 	bool layout_is_side() const { return faces_side()  &&  !has_dock_layouts(); }
 	/// A through stop with 8 or 16 layouts has images for the ends of a
 	/// platform, picked by bits 1 and 2 of the layout.
-	bool has_platform_ends() const { return layouts >= 8; }
+	bool has_platform_ends() const { return layouts >= 8  &&  layouts != 9; }
 	/// A through depot with 3 layouts or a through stop with 12 or 24 has
 	/// them per hex axis: along the way from S, SE and SW lie layouts 0, 1, 2
 	/// of the depot and 0, 4, 8 of the stop, plus its platform ends, plus
 	/// 12 for a platform on the other side of the way.
-	bool has_axis_layouts() const { return layouts == 3  ||  layouts == 12  ||  layouts == 24; }
-	/// A through stop with 16 or 24 layouts has its platform on one side of
-	/// the way, picked by get_platform_side().
-	bool has_platform_sides() const { return layouts == 16  ||  layouts == 24; }
+	bool has_axis_layouts() const { return layouts == 3  ||  layouts == 12  ||  layouts == 24  ||  has_bend_layouts(); }
+	/// A through stop with 9, 36 or 72 layouts can stand on a 60 degree bend,
+	/// where the way crosses the tile off its centre, along the chord between
+	/// two edges.  The chords follow the axes in the order of ribi_t::lines:
+	/// layouts 3 to 8 of 9, or 12, 16, ... 32 of 36, plus the platform ends,
+	/// plus 36 for the other side.
+	bool has_bend_layouts() const { return layouts == 9  ||  layouts == 36  ||  layouts == 72; }
+	/// A through stop with 16, 24 or 72 layouts has its platform on one side
+	/// of the way, picked by get_platform_side().
+	bool has_platform_sides() const { return layouts == 16  ||  layouts == 24  ||  layouts == 72; }
 	/// A dock faces the water.  With 16 layouts its images are those of a
 	/// through stop drawn for S, SE, N and NW water (get_side_layout), and
 	/// its facing keeps the side they fold from.
@@ -492,11 +498,15 @@ public:
 	/// The origin stays the origin, and the offsets from it turn along.
 	void turn_layout(uint8 &layout, ribi_t::ribi &facing, uint8 steps = 1) const;
 
-	/// Layout of a through building on the straight way @p x
-	/// (ribi_t::axis_to_layout, or the axis with has_axis_layouts()).
+	/// The line, both ends, on which a through building stands on a way with
+	/// the edges @p way, or none if it can't: a bend needs has_bend_layouts().
+	ribi_t::ribi get_through_line(ribi_t::ribi way) const;
+
+	/// Layout of a through building on the line @p x (ribi_t::axis_to_layout,
+	/// or with has_axis_layouts() the place of the axis or bend).
 	uint8 get_through_layout(ribi_t::ribi x) const;
 
-	/// The axis of a through building's @p layout, both ends.
+	/// The axis or bend of a through building's @p layout, both ends.
 	ribi_t::ribi get_through_axis(uint8 layout) const;
 
 	/// The layout of a building facing @p side (faces_side), with the open
@@ -507,7 +517,8 @@ public:
 
 	/// The end, 2 or 4, of the platform of a stop facing @p facing
 	/// that lies across its @p edge, or 0 for none.
-	/// A stop's platform runs along its way, 2 towards S, SE or SW.
+	/// A stop's platform runs along its way, 2 at the line's first end
+	/// (ribi_t::lines).
 	/// A dock's runs along the shore, which may leave it by either edge
 	/// on each side of the water, 4 clockwise of it.
 	uint8 get_platform_end(ribi_t::ribi facing, ribi_t::ribi edge) const;
@@ -520,9 +531,10 @@ public:
 	uint8 with_platform_ends(uint8 layout, uint8 ends) const;
 
 	/// The side of the way a one-sided platform stands on, 0 or 1.  With 16
-	/// layouts 0 is the far side on screen, 1 the near one; with 24, 0 is
-	/// left of the way looking from its S, SE or SW end and 1 right of it,
-	/// so a half turn swaps them.
+	/// layouts 0 is the far side on screen, 1 the near one; with 24 or 72, 0
+	/// is left of the way looking from its platform end 2 and 1 right of it,
+	/// so a half turn swaps them on an axis.  On a bend 0 is the side of the
+	/// tile's centre and 1 the inside, a quarter of a tile wide.
 	uint8 get_platform_side(uint8 layout) const;
 
 	/// @p layout with its platform on @p side.

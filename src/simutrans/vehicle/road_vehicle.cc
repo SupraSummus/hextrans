@@ -94,7 +94,7 @@ bool road_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 		target_halt->unreserve_position( NULL, cnv->self );
 	}
 	target_halt = halthandle_t(); // no block reserved
-	route_t::route_result_t r = route->calc_route(welt, start, ziel, this, max_speed, cnv->get_tile_length() );
+	route_t::route_result_t r = route->calc_route(welt, start, ziel, this, max_speed, cnv->get_length_in_steps() );
 	if(  r == route_t::valid_route_halt_too_short  ) {
 		cbuffer_t buf;
 		buf.printf( translator::translate("Vehicle %s cannot choose because stop too short!"), cnv->get_name());
@@ -169,15 +169,18 @@ bool road_vehicle_t::is_target(const grund_t *gr, const grund_t *prev_gr) const
 				return false;
 			}
 			grund_t *to;
-			if(  !gr->get_neighbour(to,road_wt,ribi)  ||  !(to->get_halt()==target_halt)  ||  (gr->get_weg(get_waytype())->get_ribi_maske() & ribi_type(dir))!=0  ||  !target_halt->is_reservable(to,cnv->self)  ) {
+			const ribi_t::ribi ahead = ribi_t::follow_way( gr->get_weg_ribi_unmasked(road_wt), ribi );
+			if(  !gr->get_neighbour(to,road_wt,ahead)  ||  !(to->get_halt()==target_halt)  ||  (gr->get_weg(get_waytype())->get_ribi_maske() & ahead)!=0  ||  !target_halt->is_reservable(to,cnv->self)  ) {
 				// end of stop: Is it long enough?
-				uint16 tiles = cnv->get_tile_length();
-				while(  tiles>1  ) {
-					if(  !gr->get_neighbour(to,get_waytype(),ribi_t::backward(ribi))  ||  !(to->get_halt()==target_halt)  ||  !target_halt->is_reservable(to,cnv->self)  ) {
+				ribi_t::ribi back = ribi_t::backward(ribi);
+				sint32 steps = cnv->get_length_in_steps() - get_tile_steps( gr->get_weg_ribi_unmasked(road_wt) );
+				while(  steps>0  ) {
+					if(  !gr->get_neighbour(to,get_waytype(),back)  ||  !(to->get_halt()==target_halt)  ||  !target_halt->is_reservable(to,cnv->self)  ) {
 						return false;
 					}
 					gr = to;
-					tiles --;
+					back = ribi_t::follow_way( gr->get_weg_ribi_unmasked(road_wt), back );
+					steps -= get_tile_steps( gr->get_weg_ribi_unmasked(road_wt) );
 				}
 				return true;
 			}
@@ -227,7 +230,8 @@ bool road_vehicle_t::choose_route(sint32 &restart_speed, ribi_t::ribi start_dire
 		// since convois can long than one tile, check is more difficult
 		bool can_go_there = true;
 		bool original_route = (rt->back() == cnv->get_schedule()->get_current_entry().pos);
-		for(  uint32 length=0;  can_go_there  &&  length<cnv->get_tile_length()  &&  length+1<rt->get_count();  length++  ) {
+		const uint32 tiles = cnv->get_tiles_at_end( *rt );
+		for(  uint32 length=0;  can_go_there  &&  length<tiles  &&  length+1<rt->get_count();  length++  ) {
 			if(  grund_t *gr = welt->lookup( rt->at( rt->get_count()-length-1) )  ) {
 				if (gr->get_halt().is_bound()) {
 					can_go_there &= target_halt->is_reservable( gr, cnv->self );
@@ -240,7 +244,7 @@ bool road_vehicle_t::choose_route(sint32 &restart_speed, ribi_t::ribi start_dire
 		}
 		if(  can_go_there  ) {
 			// then reserve it ...
-			for(  uint32 length=0;  length<cnv->get_tile_length()  &&  length+1<rt->get_count();  length++  ) {
+			for(  uint32 length=0;  length<tiles  &&  length+1<rt->get_count();  length++  ) {
 				target_halt->reserve_position( welt->lookup( rt->at( rt->get_count()-length-1) ), cnv->self );
 			}
 		}
@@ -273,7 +277,8 @@ bool road_vehicle_t::choose_route(sint32 &restart_speed, ribi_t::ribi start_dire
 			}
 
 			// now reserve our choice (beware: might be longer than one tile!)
-			for(  uint32 length=0;  length<cnv->get_tile_length()  &&  length+1<target_rt.get_count();  length++  ) {
+			const uint32 target_tiles = cnv->get_tiles_at_end( target_rt );
+			for(  uint32 length=0;  length<target_tiles  &&  length+1<target_rt.get_count();  length++  ) {
 				target_halt->reserve_position( welt->lookup( target_rt.at( target_rt.get_count()-length-1) ), cnv->self );
 			}
 			rt->remove_koord_from( index );
@@ -526,7 +531,8 @@ void road_vehicle_t::set_convoi(convoi_t *c)
 			const route_t *rt = cnv->get_route();
 			target_halt = haltestelle_t::get_halt( rt->back(), get_owner(), false );
 			if(  target_halt.is_bound()  ) {
-				for(  uint32 i=0;  i<c->get_tile_length()  &&  i+1<rt->get_count();  i++  ) {
+				const uint32 tiles = c->get_tiles_at_end( *rt );
+				for(  uint32 i=0;  i<tiles  &&  i+1<rt->get_count();  i++  ) {
 					target_halt->reserve_position( welt->lookup( rt->at(rt->get_count()-i-1) ), cnv->self );
 				}
 			}
@@ -534,10 +540,7 @@ void road_vehicle_t::set_convoi(convoi_t *c)
 	}
 	else {
 		if(  cnv  &&  leading  &&  target_halt.is_bound()  ) {
-			// now reserve our choice (beware: might be longer than one tile!)
-			for(  uint32 length=0;  length<cnv->get_tile_length()  &&  length+1<cnv->get_route()->get_count();  length++  ) {
-				target_halt->unreserve_position( welt->lookup( cnv->get_route()->at( cnv->get_route()->get_count()-length-1) ), cnv->self );
-			}
+			target_halt->unreserve_position( NULL, cnv->self );
 			target_halt = halthandle_t();
 		}
 		cnv = NULL;

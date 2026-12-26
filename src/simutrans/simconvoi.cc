@@ -2052,7 +2052,8 @@ bool convoi_t::can_go_alte_richtung()
 
 				// check direction
 				// (same chord as the vehicle's own direction, see calc_set_direction)
-				const koord3d& pos_before = route.at(max(idx-1,0));
+				// a route that starts here has no tile before, the vehicle came in by its entry edge
+				const koord3d pos_before = idx > 0 ? route.at(idx-1) : v->get_pos() + koord(v->get_entry_edge());
 				uint8 richtung = v->get_direction();
 				uint8 neu_richtung = v->calc_direction( pos_before, v->get_pos_next());
 				// the route bends here, unless it goes on in the same step
@@ -3675,6 +3676,17 @@ uint16 convoi_t::get_tile_length() const
 }
 
 
+uint32 convoi_t::get_tiles_at_end(const route_t &r) const
+{
+	uint32 tiles = 0;
+	for(  sint32 steps = get_length_in_steps();  steps > 0  &&  tiles < r.get_count();  tiles++  ) {
+		const grund_t *gr = welt->lookup( r.at( r.get_count() - 1 - tiles ) );
+		steps -= vehicle_base_t::get_tile_steps( gr ? gr->get_weg_ribi_unmasked( front()->get_waytype() ) : (ribi_t::ribi)ribi_t::none );
+	}
+	return tiles;
+}
+
+
 // if withdraw and empty, then self destruct
 void convoi_t::set_withdraw(bool new_withdraw)
 {
@@ -3715,7 +3727,7 @@ bool convoi_t::can_overtake(overtaker_t *other_overtaker, sint32 other_speed, si
 
 	if(  other_speed == 0  ) {
 		/* overtaking a loading convoi
-		 * => we can do a lazy check, since halts are always straight
+		 * => we can do a lazy check, since the line through a halt is always straight
 		 */
 		grund_t *gr = welt->lookup(get_pos());
 		if(  gr==NULL  ) {

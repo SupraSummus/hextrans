@@ -15,7 +15,7 @@
 
 way_image_slot_t way_image_slot_t::for_way(const grund_t* gr, ribi_t::ribi ribi, bool snow)
 {
-	// a terminal stop faces the way's one exit, a through stop both ends of its axis
+	// a terminal stop faces the way's one exit, a through stop both ends of its axis or bend
 	if (const gebaeude_t* stop = gr->find<gebaeude_t>()) {
 		ribi |= stop->get_facing();
 	}

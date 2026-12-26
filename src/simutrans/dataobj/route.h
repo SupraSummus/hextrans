@@ -159,8 +159,12 @@ public:
 
 	/**
 	 * Calculates the route from @p start to @p target
+	 *
+	 * @param convoy_steps length of the convoy in vehicle steps: a route to a
+	 * stop goes on along its platform until that much of it lies in the stop;
+	 * 0 to end at @p target
 	 */
-	route_result_t calc_route(karte_t *welt, koord3d start, koord3d target, test_driver_t *tdriver, const sint32 max_speed_kmh, sint32 max_tile_len );
+	route_result_t calc_route(karte_t *welt, koord3d start, koord3d target, test_driver_t *tdriver, const sint32 max_speed_kmh, sint32 convoy_steps );
 
 	/**
 	 * Load/Save of the route.
