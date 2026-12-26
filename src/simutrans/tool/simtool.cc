@@ -6086,6 +6086,12 @@ static bool is_building_param_valid(const char *param)
 	return false;
 }
 
+// The layout whose tiles the cursor shows: the first where the letter is '#'.
+static int cursor_layout(const char *param)
+{
+	return param[1] == '#' ? 0 : param[1]-'0';
+}
+
 
 /**
  * builds (random) tourist attraction and maybe adds it to the next city
@@ -6105,7 +6111,7 @@ bool tool_build_house_t::init( player_t * )
 		const char *c = default_param+2;
 		const building_tile_desc_t *tile = hausbauer_t::find_tile(c,0);
 		if(tile!=NULL) {
-			const int rotation = world_layout(tile->get_desc(), default_param[1]-'0');
+			const int rotation = world_layout(tile->get_desc(), cursor_layout(default_param));
 			cursor_area = tile->get_desc()->get_footprint(rotation);
 		}
 	}
@@ -6206,7 +6212,7 @@ bool tool_build_land_chain_t::init( player_t * )
 			// wrong tool!
 			return false;
 		}
-		int rotation = world_layout(fab->get_building(), default_param[1]-'0');
+		int rotation = world_layout(fab->get_building(), cursor_layout(default_param));
 		cursor_area = fab->get_building()->get_footprint(rotation);
 	}
 	return true;
@@ -6314,7 +6320,7 @@ bool tool_city_chain_t::init( player_t * )
 			// wrong tool!
 			return false;
 		}
-		int rotation = world_layout(fab->get_building(), default_param[1]-'0');
+		int rotation = world_layout(fab->get_building(), cursor_layout(default_param));
 		cursor_area = fab->get_building()->get_footprint(rotation);
 	}
 	return true;
@@ -6395,7 +6401,7 @@ bool tool_build_factory_t::init( player_t * )
 			// wrong tool!
 			return false;
 		}
-		int rotation = world_layout(fab->get_building(), default_param[1]-'0');
+		int rotation = world_layout(fab->get_building(), cursor_layout(default_param));
 		cursor_area = fab->get_building()->get_footprint(rotation);
 		return true;
 	}
