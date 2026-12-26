@@ -27,6 +27,7 @@
 #include "../simutrans/display/simgraph.h"
 #include "../simutrans/sys/simsys.h"
 
+#include "../simutrans/gui/gui_theme.h"
 #include "../simutrans/simdebug.h"
 #include "../simutrans/utils/log.h"
 
@@ -108,6 +109,8 @@ void fuzz_standup_engine()
 	skinverwaltung_t::restore_all_skins();
 	pakset_manager_t::load_pakset(false);
 	skinverwaltung_t::save_all_skins();
+	// a tool of the local player opens windows, laid out by the theme
+	gui_theme_t::init_gui_defaults();
 
 	if (!tool_t::read_menu(env_t::pak_dir + "config" + PATH_SEPARATOR + "menuconf.tab")) {
 		dbg->fatal("fuzz_standup_engine", "no menuconf.tab under '%s'; %s", env_t::pak_dir.c_str(), HINT);
