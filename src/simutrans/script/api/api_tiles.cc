@@ -226,7 +226,7 @@ void export_tiles(HSQUIRRELVM vm)
 
 	/**
 	 * Queries tile type.
-	 * @returns true if tile is empty (no ways, buildings, powerlines, halts, not water tile)
+	 * @returns true if tile is empty (no ways, buildings, halts, not water tile); a powerline does not count
 	 */
 	register_method(vm, &grund_t::ist_natur, "is_empty");
 

@@ -174,10 +174,7 @@ public:
 	grund_t *find_base_for_elevated(const koord3d &upper_pos) const;
 
 private:
-	// Post-pathfinding pass that rejects routes whose final per-tile
-	// ribi can't be carried by the tile's slope.  See implementation
-	// for details.
-	bool validate_route_slopes() const;
+	const char *get_tile_fault(const grund_t *gr, ribi_t::ribi ribi, bool any_slope) const;
 
 	bool has_neighbour_with_way(koord3d pos, waytype_t wt) const;
 
@@ -256,8 +253,9 @@ public:
 	/// returns the amount needed to build this way
 	sint64 calc_costs();
 
-	bool check_crossing(const koord zv, const grund_t *bd, const way_desc_t *desc, const player_t *player) const;
-	bool check_powerline(const koord zv, const grund_t *bd) const;
+	bool check_crossing(ribi_t::ribi ribi, const grund_t *bd, const way_desc_t *desc, const player_t *player) const;
+	bool check_powerline(ribi_t::ribi ribi, const grund_t *bd) const;
+	bool check_ways_below(ribi_t::ribi ribi, const grund_t *bd) const;
 	// allowed owner?
 	bool check_owner( const player_t *player1, const player_t *player2 ) const;
 	// checks whether buildings on the tile allow to leave in direction dir
