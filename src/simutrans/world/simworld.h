@@ -369,7 +369,10 @@ private:
 	/// Real-world time when the last display() finished, indexed by @ref last_frame_idx
 	uint32 last_frame_ms[32];
 
-	/// Time when the last step started, indexed by @ref steps counter (modulo array size)
+	/// Game time at @ref last_frame_ms
+	uint32 last_frame_ticks[32];
+
+	/// Game time when the last step started in normal mode, indexed by @ref steps counter (modulo array size)
 	uint32 last_step_nr[32];
 
 	/**
@@ -383,6 +386,14 @@ private:
 	* To calculate the fps and the simloops.
 	*/
 	uint32 next_step_time;
+
+	/// Ticks between two steps in fast forward.
+	/// Normal time (T=1) is one tick per ms.
+	static const uint32 FAST_FORWARD_STEP_TICKS = 100;
+
+	/// What the whole ms of @ref next_step_time leave over in fast forward,
+	/// in 1/env_t::max_acceleration ms.
+	uint32 fast_forward_carry;
 
 	/**
 	* ms, when the next check if we need to start next song
@@ -869,7 +880,9 @@ public:
 		}
 	}
 
-	sint32 get_time_multiplier() const;
+	/// Speed of normal mode in 1/16.
+	/// Fast forward has its own, env_t::max_acceleration.
+	sint32 get_time_multiplier() const { return time_multiplier; }
 	void change_time_multiplier( sint32 delta );
 
 	/**
@@ -910,6 +923,9 @@ public:
 	 * Number of simulation loops in the last second. Can be very inaccurate!
 	 */
 	uint32 get_simloops() const { return simloops; }
+
+	/// Measured speed of fast forward, in the unit of env_t::max_acceleration
+	double get_fast_forward_speed() const { return simloops * FAST_FORWARD_STEP_TICKS / 10000.0; }
 
 	/**
 	 * Returns the current snowline height.

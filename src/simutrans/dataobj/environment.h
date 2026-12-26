@@ -455,7 +455,7 @@ public:
 	static const uint32 min_fps = 5;  ///< minimum target fps (actual fps may be lower for large zoom out on slow machines)
 	static const uint32 max_fps = 100;
 
-	/// maximum acceleration with fast forward
+	/// speed of fast forward, as a multiple of normal time (T=1)
 	static sint16 max_acceleration;
 
 	/// number of threads to use (if MULTI_THREAD defined)

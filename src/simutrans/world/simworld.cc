@@ -2656,6 +2656,7 @@ void karte_t::update_frame_sleep_time()
 	// get average frame time
 	uint32 frame_end_time = dr_time();
 	last_frame_ms[last_frame_idx] = frame_end_time;
+	last_frame_ticks[last_frame_idx] = ticks;
 	last_frame_idx = (last_frame_idx+1) % 32;
 	sint32 ms_diff = (sint32)( frame_end_time - last_frame_ms[last_frame_idx] );
 	if(ms_diff > 0) {
@@ -2679,7 +2680,7 @@ void karte_t::update_frame_sleep_time()
 		// calculate simloops
 		uint16 last_step = (steps+31)%32;
 		if(last_step_nr[last_step]>last_step_nr[steps%32]) {
-			simloops = (10000*32l)/(last_step_nr[last_step]-last_step_nr[steps%32]);
+			simloops = (10000*31l)/(last_step_nr[last_step]-last_step_nr[steps%32]);
 		}
 		// (de-)activate faster redraw
 		env_t::simple_drawing = (env_t::simple_drawing_normal >= gfx->get_tile_raster_width());
@@ -2755,13 +2756,11 @@ void karte_t::update_frame_sleep_time()
 	else  {
 		assert(step_mode == FAST_FORWARD);
 
-		// try to get 10 fps or lower rate (if set)
-		const uint32 frame_intervall = 1000/env_t::ff_fps;
-		if(get_frame_time()>frame_intervall) {
-			reduce_frame_time();
-		}
-		else {
-			increase_frame_time();
+		// the setting may have changed since reset_timer()
+		set_frame_time( 1000/env_t::ff_fps );
+		// Averaged over frames: 32 steps can be shorter than one redraw.
+		if(  ms_diff > 0  ) {
+			simloops = (uint64)(ticks - last_frame_ticks[last_frame_idx]) * 10000 / (FAST_FORWARD_STEP_TICKS * ms_diff);
 		}
 		// (de-)activate faster redraw
 		env_t::simple_drawing = env_t::simple_drawing_fast_forward  ||  (env_t::simple_drawing_normal >= gfx->get_tile_raster_width());
@@ -3099,32 +3098,15 @@ void karte_t::step()
 		next_step_time = step_start_time + (3200/get_time_multiplier());
 	}
 	else if(  step_mode==FAST_FORWARD  ) {
-		// fast forward first: get average simloops (i.e. calculate acceleration)
-		last_step_nr[steps%32] = step_start_time;
-		int last_5_simloops = simloops;
-		if(  last_step_nr[(steps+32-5)%32] < last_step_nr[steps%32]  ) {
-			// since 5 steps=1s
-			last_5_simloops = (1000) / (last_step_nr[steps%32]-last_step_nr[(steps+32-5)%32]);
+		// Count from when this step was due, not from when it started:
+		// a late one, after a sleep or a redraw, is then caught up.
+		fast_forward_carry += FAST_FORWARD_STEP_TICKS;
+		next_step_time += fast_forward_carry / env_t::max_acceleration;
+		fast_forward_carry %= env_t::max_acceleration;
+		if(  (sint32)(step_start_time - next_step_time) > (sint32)get_frame_time()  ) {
+			// the computer cannot keep up: do not pile up steps for later
+			next_step_time = step_start_time;
 		}
-		if(  last_step_nr[(steps+1)%32] < last_step_nr[steps%32]  ) {
-			simloops = (10000*32) / (last_step_nr[steps%32]-last_step_nr[(steps+1)%32]);
-		}
-		// now try to approach the target speed
-		if(last_5_simloops<env_t::max_acceleration) {
-			if(idle_time>0) {
-				idle_time --;
-			}
-		}
-		else if(simloops>8u*env_t::max_acceleration) {
-			if(idle_time + 10u < get_frame_time()) {
-				idle_time ++;
-			}
-		}
-		// cap it ...
-		if( idle_time + 10u >= get_frame_time()) {
-			idle_time = get_frame_time()-10;
-		}
-		next_step_time = step_start_time+idle_time;
 	}
 	else {
 		// network mode
@@ -5360,23 +5342,26 @@ void karte_t::reset_timer()
 	last_interaction = last_tick_sync;
 	last_step_ticks = ticks;
 
-	// reinit simloop counter
+	// restart the averages
 	for(  int i=0;  i<32;  i++  ) {
 		last_step_nr[i] = steps;
+		last_frame_ms[i] = last_tick_sync;
+		last_frame_ticks[i] = ticks;
 	}
+	last_frame_idx = 0;
 
 	if(  step_mode&PAUSE_FLAG  ) {
 		intr_disable();
 	}
 	else if(step_mode==FAST_FORWARD) {
 		next_step_time = last_tick_sync+1;
+		fast_forward_carry = 0;
 		idle_time = 0;
 		set_frame_time( 1000 / env_t::ff_fps );
 		time_multiplier = 16;
 		intr_enable();
 	}
 	else if(step_mode==FIX_RATIO) {
-		last_frame_idx = 0;
 		fix_ratio_frame_time = 1000 / clamp(settings.get_frames_per_second(), env_t::min_fps, env_t::max_fps);
 		next_step_time = last_tick_sync + fix_ratio_frame_time;
 		set_frame_time( fix_ratio_frame_time );
@@ -5387,11 +5372,6 @@ void karte_t::reset_timer()
 		pending_snowline_change = 1;
 	}
 	else {
-		// make timer loop invalid
-		for( int i=0;  i<32;  i++ ) {
-			last_frame_ms[i] = dr_time();
-		}
-		last_frame_idx = 0;
 		simloops = 60;
 
 		set_frame_time( 1000/env_t::fps );
@@ -5451,18 +5431,10 @@ void karte_t::step_month( sint16 months )
 }
 
 
-sint32 karte_t::get_time_multiplier() const
-{
-	return step_mode==FAST_FORWARD ? env_t::max_acceleration : time_multiplier;
-}
-
-
 void karte_t::change_time_multiplier(sint32 delta)
 {
 	if(  step_mode == FAST_FORWARD  ) {
-		if(  env_t::max_acceleration+delta > 2  ) {
-			env_t::max_acceleration += delta;
-		}
+		env_t::max_acceleration = clamp( env_t::max_acceleration+delta, 1, 0x7FFF );
 	}
 	else {
 		time_multiplier += delta;
@@ -6185,7 +6157,7 @@ static void heavy_rotate_saves(const char *prefix, uint32 sync_steps, uint32 num
 void karte_t::step_unattended()
 {
 	step_schedule_route();
-	sync_step( 100 );
+	sync_step( FAST_FORWARD_STEP_TICKS );
 	set_random_mode( STEP_RANDOM );
 	step();
 	clear_random_mode( STEP_RANDOM );
@@ -6343,13 +6315,7 @@ bool karte_t::interactive(uint32 quit_month)
 				next_step_time = time + fix_ratio_frame_time;
 			}
 			else {
-				if(  step_mode==FAST_FORWARD  ) {
-					sync_step( 100 );
-					set_random_mode( STEP_RANDOM );
-					step();
-					clear_random_mode( STEP_RANDOM );
-				}
-				else if(  step_mode==FIX_RATIO  ) {
+				if(  step_mode==FIX_RATIO  ) {
 					if(  env_t::server  ) {
 						next_step_time += fix_ratio_frame_time;
 					}
@@ -6450,7 +6416,10 @@ bool karte_t::interactive(uint32 quit_month)
 					}
 				}
 				else {
-					// normal ratio
+					// in normal mode INT_CHECK moves the time on
+					if(  step_mode==FAST_FORWARD  ) {
+						sync_step( FAST_FORWARD_STEP_TICKS );
+					}
 					INT_CHECK( "karte_t::interactive()" );
 					set_random_mode( STEP_RANDOM );
 					step();
