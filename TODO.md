@@ -393,15 +393,6 @@ in builds with ASAN (`__SANITIZE_ADDRESS__`, or `__has_feature` on clang),
 then run the scenario suite and the AI soaks under it
 and fix the use-after-free they turn up.
 
-### A tunnel portal on a slope its way cannot climb
-
-`tool_build_tunnel_t` reaches the assertion of `grund_t::neuen_weg_bauen`
-that a way's slope is one a way can climb,
-from `tunnel_builder_t::build_tunnel_portal`;
-`fuzz_command` found it, and a client's command makes it a server crash.
-Next move: a scenario test with the portal a night's input builds,
-then the slope check of the portal before it builds.
-
 ### Network tool handlers: attacker default_param / pos hardening
 
 With `fuzz_command` now reaching real handlers

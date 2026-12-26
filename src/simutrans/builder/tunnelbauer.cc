@@ -47,9 +47,9 @@ bool tunnel_builder_t::is_mouth_slope(slope_t::type slope)
 }
 
 
-// The far mouth keeps a ramp that is already one, and is cut to a ramp as
-// high as the clearance otherwise.
-slope_t::type tunnel_builder_t::end_mouth_slope(slope_t::type existing, koord zv)
+// The ramp of a mouth that is left towards zv: the existing one if it is such
+// a ramp, one as high as the clearance otherwise.
+slope_t::type tunnel_builder_t::mouth_slope(slope_t::type existing, koord zv)
 {
 	if (is_mouth_slope(existing)  &&  ribi_type(existing) == ribi_type(-zv)) {
 		return existing;
@@ -260,7 +260,7 @@ koord3d tunnel_builder_t::find_end_pos(player_t *player, koord3d pos, koord zv, 
 				}
 			}
 			const slope_t::type slope = gr->get_grund_hang();
-			const slope_t::type new_slope = end_mouth_slope(slope, zv);
+			const slope_t::type new_slope = mouth_slope(slope, zv);
 
 			if(  gr->ist_karten_boden()  &&  ( slope!=new_slope  ||  pos.z!=gr->get_pos().z )  ) {
 				// lower terrain to match - most of time shouldn't need to raise
@@ -428,7 +428,7 @@ const char *tunnel_builder_t::build( player_t *player, koord pos, const tunnel_d
 
 	slope_t::type existing_end_slope = slope_t::flat;
 	if (end_gr) existing_end_slope = end_gr->get_grund_hang();
-	slope_t::type end_slope = end_mouth_slope(existing_end_slope, zv);
+	slope_t::type end_slope = mouth_slope(existing_end_slope, zv);
 	if(  full_tunnel  &&  existing_end_slope != end_slope  ) {
 		// end slope not at correct height - we have already checked in find_end_pos that we can change this
 		sint8 hE  = end.z + corner_e (end_slope);
@@ -455,6 +455,13 @@ const char *tunnel_builder_t::build( player_t *player, koord pos, const tunnel_d
 // feel free to change if you have a better idea!
 		const int n = (raise.apply() + lower.apply()) / 4;
 		player_t::book_construction_costs(player, welt->get_settings().cst_alter_land * n, end.get_2d(), desc->get_waytype());
+
+		// Cutting the end can move the start.  Refusing that before the cut
+		// would also refuse a start that is still a mouth after it.
+		gr = welt->lookup_kartenboden(pos);
+		if(  gr->get_grund_hang() != mouth_slope(gr->get_grund_hang(), -zv)  ||  gr->get_hoehe() != end.z  ) {
+			return "Tunnel muss an\neinfachem\nHang beginnen!\n";
+		}
 	}
 
 	if(!build_tunnel(player, gr->get_pos(), end, zv, desc)) {
