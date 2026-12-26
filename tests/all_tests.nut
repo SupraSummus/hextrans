@@ -96,6 +96,7 @@ all_tests <- [
 	test_city_add_invalid,
 	test_city_add_cannot_afford,
 	test_city_add_by_public_player,
+	test_city_add_with_bad_townhall,
 	test_city_add_on_existing_townhall,
 	test_city_add_near_map_border,
 	test_city_change_size_invalid_params,
