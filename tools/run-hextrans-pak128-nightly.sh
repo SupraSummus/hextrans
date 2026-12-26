@@ -16,15 +16,15 @@ if [ "$old_sha" != "$new_sha" ] || [ ! -d simutrans/pak128 ]; then
 	bsdtar -xf simupak128-nightly.zip
 fi
 
-# A build dir somebody already configured keeps its settings.
-# The backend is named so a machine without SDL fails here
-# instead of building an engine that opens no window.
-if [ ! -f build/CMakeCache.txt ]; then
-	cmake -S . -B build -DSIMUTRANS_BACKEND=sdl2
-fi
-cmake --build build -j "$(nproc)"
+# build/ may be headless, and build-sdl/ is a11y.py's.
+cmake -S . -B build-sdl3 -DSIMUTRANS_BACKEND=sdl3
+cmake --build build-sdl3 -j "$(nproc)"
 
-exec build/simutrans/simutrans \
+# Without fifo-v1 in the compositor SDL3 takes XWayland, to spare GPU-bound games.
+# This one draws on the CPU.
+export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-wayland,x11}"
+
+exec build-sdl3/simutrans/simutrans \
 	-set_basedir simutrans \
 	-set_pakdir pak128 \
 	"$@"

@@ -8,6 +8,7 @@ __pycache__/
 build
 build-headless
 build-sdl
+build-sdl3
 build-fuzz
 build-bench
 build-release
