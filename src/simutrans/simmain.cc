@@ -2441,15 +2441,16 @@ int simu_main(int argc, char** argv)
 			welt->get_message()->add_message(pakset_manager_t::get_doubled_warning_message(), koord3d::invalid, message_t::general | message_t::DO_NOT_SAVE_MSG);
 		}
 
+		const bool flat_out = args.has_arg("-fast")  ||  ai_soak;
+		const sint16 user_max_acceleration = env_t::max_acceleration;
 		if(  !env_t::networkmode  &&  !env_t::server  ) {
 			welt->set_pause( pause_after_load );
 			pause_after_load = false;
 
-			// -fast: run flat out. set_fast_forward still throttles toward
-			// max_acceleration, so uncap it too; then idle_time falls to 0
-			// and steps run back-to-back. The test harness passes this,
-			// and -ai_soak implies it.
-			if(  args.has_arg("-fast")  ||  ai_soak  ) {
+			// -fast: run flat out. set_fast_forward paces the steps to
+			// max_acceleration, so raise it out of reach too. The test
+			// harness passes this, and -ai_soak implies it.
+			if(  flat_out  ) {
 				env_t::max_acceleration = 0x7FFF;
 				welt->set_fast_forward( true );
 			}
@@ -2469,6 +2470,11 @@ int simu_main(int argc, char** argv)
 		}
 		else {
 			welt->interactive(quit_month);
+		}
+
+		if(  flat_out  ) {
+			// settings.xml keeps the speed the user chose
+			env_t::max_acceleration = user_max_acceleration;
 		}
 
 		new_world = true;
