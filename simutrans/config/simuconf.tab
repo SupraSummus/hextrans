@@ -4,6 +4,7 @@
 #
 # Lines starting with '#' or any non_character letter will be ignored!
 # To actually set a value, remove the leading '#'!
+# It then replaces the one chosen in the game at every start.
 #
 # This file can be found in many places:
 #
@@ -712,8 +713,8 @@ autosave = 0
 #fullscreen = 0
 
 # How many frames per second to use? Display may look pretty until 10 or so
-# (depends very much on computer, game complexity and graphics driver)
-frames_per_second = 25
+# (depends very much on computer, game complexity and graphics driver, default 25)
+#frames_per_second = 25
 
 # Same as frames_per_second, but for fast forward (default 10)
 #fast_forward_frames_per_second = 10
@@ -729,8 +730,8 @@ simple_drawing_tile_size = 4
 # you can force fast redraw for fast forward by this (default off)
 simple_drawing_fast_forward = 1
 
-# How much faster should the game proceed with fast forward (limited by your computer and size of the map)
-fast_forward = 50
+# How much faster should the game proceed with fast forward (limited by your computer and size of the map, default 50)
+#fast_forward = 50
 
 # How many threads to use (default 4)
 #threads = 4
