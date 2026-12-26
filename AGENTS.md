@@ -191,8 +191,9 @@ and dropped in the fork too if upstream declines it.
 A speed-up without a hex reason counts the same
 (PR #261, about 3 ms off a pak64 load, closed).
 The NETTOOL retirement (closed PRs #225, #227, #228) is the worked example.
-The exception is what `fuzz_pak` finds:
-upstream trusts its paks and is unlikely to take such a fix, so the fork carries it.
+The exception is what the fuzzers find:
+the fork fixes it even where upstream has the same bug,
+one bug per commit, so the maintainer can take it upstream.
 
 The upstream wiki's development pages
 (`https://simutrans-germany.com/wiki/wiki/tiki-browse_freetags.php?tag=development`)

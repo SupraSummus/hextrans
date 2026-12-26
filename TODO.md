@@ -393,44 +393,21 @@ in builds with ASAN (`__SANITIZE_ADDRESS__`, or `__has_feature` on clang),
 then run the scenario suite and the AI soaks under it
 and fix the use-after-free they turn up.
 
-### Network tool handlers: attacker default_param / pos hardening
+### A city founded with a million citizens stops the server
 
-With `fuzz_command` now reaching real handlers
-(it picks among the tools a player can pick, or sends a hostile parameter),
-it enumerates two classes of
-pre-existing crash in the network-broadcast tool handlers, where the
-single-player invariant (GUI supplies a well-formed `default_param` and an
-on-map `pos`) does not hold for an attacker-controlled `nwc_tool_t`.  The
-NULL-`default_param` derefs found so far are fixed (the `*::init` guards in
-`simtool.cc` and the NULL guards in `way_builder_t::get_desc` /
-`roadsign_t::find_desc` / `hausbauer_t::find_tile`, matching the existing
-bridge/tunnel ones), plus `tool_change_line_t::init`'s terminator over-read,
-the `default_param` length over-reads in the industry build tools
-(`is_building_param_valid`) and `tool_work_world_t::init`,
-and `tool_transformer_t::work` / `tool_build_depot_t::get_waytype`'s
-unchecked tile lookups.  Two sub-classes remain, each a per-site missing
-guard rather than one central fix (a `do_command` bounds gate would wrongly
-reject the non-positional tools that legitimately carry `koord3d::invalid`):
-
-*Off-map `pos` → NULL ground deref.*  `welt->lookup_kartenboden(pos)` /
-`welt->lookup(pos)` derefed without an `if(gr)` guard in tool `work()`s;
-the night finds `tool_change_water_height_t::work`.
-Next move: continue the campaign, add `if(!gr) return "";`
-per offending site (the pattern the guarded sites already use).
-
-*`default_param` content that is not a length problem.*
-`tool_add_city_t::work` writes through the NULL result of its second `strchr`,
-so a parameter with exactly one comma (`"5,nonexistent"`) writes to address 0.
-Next move: move the stray `*p = 0;` into the `if` that assigns `p`
-and add an invalid-parameter test.
-A waytype is read from a parameter by casting `atoi` to `waytype_t`
-in `tool_build_way_t::get_desc`, `tool_wayremover_t::get_waytype`
-and `tool_build_wayobj_t::init` (and in the GUI-only icons and labels),
-and UBSAN reports any number past 255 as a load out of range.
-Next move: one parser beside them that gives `ignore_wt`
-for a number `waytype_t` cannot hold;
-`get_desc` and `tool_build_wayobj_t::init` already refuse `ignore_wt`,
-and `tool_wayremover_t::is_valid_pos` needs the same check.
+`stadt_t::step_grow_city` tries up to 1000 buildings per new citizen,
+all in vain once the town has no room left.
+The number comes unchecked from the parameter
+of `tool_add_city_t` and `tool_change_city_size_t`,
+so one command of a client can block the server for minutes.
+Two ways out do not work.
+A limit on the number: the new-world dialog itself allows 999999.
+Giving up after many vain tries:
+even 10000 in a row changes how ordinary towns grow
+(`tools/city_anisotropy.py --run`).
+Next move: outside map generation,
+let `step_grow_city` add a bounded number of citizens per call
+and leave the rest in `unsupplied_city_growth` for the next `stadt_t::step`.
 
 ### Network play: the whole suite, and actions in any order
 
