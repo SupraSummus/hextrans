@@ -2439,7 +2439,7 @@ void win_display_flush(double konto)
 	if(  !env_t::networkmode  ) {
 		// time multiplier text
 		if(wl->is_fast_forward()) {
-			info.printf(" %s(T~%1.2f)", skinverwaltung_t::fastforwardsymbol?"":">> ", wl->get_simloops()/50.0 );
+			info.printf(" %s(T~%1.2f)", skinverwaltung_t::fastforwardsymbol?"":">> ", wl->get_fast_forward_speed() );
 		}
 		else if(!wl->is_paused()) {
 			if (wl->get_time_multiplier() != 16) {

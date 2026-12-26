@@ -302,8 +302,7 @@ void env_t::init()
 	fps = 25;
 	ff_fps = 10;
 
-	// maximum speedup set to 1000 (effectively no limit)
-	max_acceleration=50;
+	max_acceleration = 50;
 
 #ifdef MULTI_THREAD
 	num_threads = min(MAX_THREADS,dr_get_max_threads());
