@@ -2208,15 +2208,15 @@ bool tool_change_water_height_t::init( player_t *player )
 
 const char *tool_change_water_height_t::work( player_t *, koord3d pos )
 {
-	if(  pos == koord3d::invalid  ) {
+	koord k = pos.get_2d();
+	grund_t *gr = welt->lookup_kartenboden(k);
+	if(  !gr  ) {
 		return "Cannot alter water";
 	}
 
 	// calculate new height to use:
 	bool raising = atoi_null(default_param) > 0;
-	koord k = pos.get_2d();
 	sint8 new_water_height;
-	grund_t *gr = welt->lookup_kartenboden(k);
 
 	if(  gr->is_water()  ) {
 		// lower + control removes shallow water only. If this tile is deep water this will fail
