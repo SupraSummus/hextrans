@@ -16,8 +16,8 @@
  * The world is built once, before the input,
  * and each rotation is played on a copy of it,
  * one input per process, as tools/fuzz.sh runs every harness.
- * A dbg->fatal ends the process as a rejected input, as in fuzz_command.cc,
- * which is where a fatal a client reaches is a finding.
+ * A dbg->fatal ends the process as a rejected input,
+ * where fuzz_command.cc makes it a finding.
  * A click off the map is one:
  * the hexagon turns onto itself, so the click is off it in every rotation.
  *
@@ -96,7 +96,7 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 	welt = new karte_t();
 	welt->init(&sets, NULL);
 
-	write_scene_seeds(welt, MAP_SIDE);
+	write_scene_seeds(rotation_check_scenes(welt), MAP_SIDE);
 
 	// only after standup, so a misconfigured pak or base dir still aborts
 	log_t::set_fatal_hook(fuzz_fatal_hook);

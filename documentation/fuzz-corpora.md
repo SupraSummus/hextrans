@@ -58,7 +58,8 @@ before each replay or campaign:
   `src/fuzz/gen_smoke_seeds.py`, one per command or dispatch arm,
   spelled out and commented;
 - of `fuzz_rotation` and `fuzz_command`: the scenes of `-rotationcheck`,
-  which the harness writes with pak64 loaded (`write_scene_seeds`).
+  which the harness writes with pak64 loaded (`write_scene_seeds`),
+  and for `fuzz_command` one more that buys vehicles in a depot.
 
 A seed is never committed,
 so a new scene or command seeds the next run with no second step,
@@ -83,6 +84,8 @@ A reproducer of `fuzz_rotation` or `fuzz_command`
 names its tools by id and spells their parameters:
 a number that is no tool id counts through the tools of the pakset,
 and picks another one when the pakset or the engine adds a tool.
+An order to a depot in `fuzz_command` counts the same way
+through the vehicles on sale.
 
 Nothing else is committed.
 A file earns its place by pinning a regression
