@@ -17,8 +17,8 @@
  *
  * The input decodes into such a sequence (fuzz_actions.h),
  * and a client plays it (play).
- * The scenes of -rotationcheck are its seeds (write_scene_seeds),
- * as they are fuzz_rotation's.
+ * The scenes of -rotationcheck are its seeds, as they are fuzz_rotation's,
+ * and one more buys vehicles in a depot (seed_scenes).
  *
  * Like fuzz_pak.cc it links the full simutrans source set (tools self-
  * register; world standup needs the engine).  Needs a real pakset and
@@ -29,14 +29,15 @@
  * and a world torn down keeps its pools, so the world is built once,
  * before the input, and an input is played on it alone:
  * one input per process, as tools/fuzz.sh runs every harness.
- * A dbg->fatal ends the process as a rejected input;
- * a fatal a command reaches is itself a candidate server crash,
- * and FUZZ_COMMAND_FATAL_ABORTS=1 makes those findings instead.
+ * A dbg->fatal aborts and so is a finding:
+ * a client that reaches one has stopped the server.
  */
 
+#include <algorithm>
 #include <stddef.h>
 #include <stdint.h>
-#include <unistd.h>
+#include <string>
+#include <vector>
 
 #include "fuzz_actions.h"
 #include "fuzz_engine.h"
@@ -46,6 +47,12 @@
 #include "../simutrans/dataobj/koord.h"
 #include "../simutrans/dataobj/koord3d.h"
 
+#include "../simutrans/builder/vehikelbauer.h"
+#include "../simutrans/descriptor/vehicle_desc.h"
+#include "../simutrans/obj/depot.h"
+#include "../simutrans/simconvoi.h"
+#include "../simutrans/tpl/vector_tpl.h"
+#include "../simutrans/world/rotation_check.h"
 #include "../simutrans/world/simworld.h"
 #include "../simutrans/ground/grund.h"
 #include "../simutrans/tool/simmenu.h"
@@ -55,28 +62,12 @@
 #include "../simutrans/network/network_cmd_ingame.h"
 
 #include "../simutrans/simdebug.h"
-#include "../simutrans/utils/log.h"
 
-
-// Set to 1 to treat any command-driven dbg->fatal as a hard finding
-// (the default fatal path aborts, so the input is recorded as a crash)
-// instead of a rejected input.  Off by default so hex-port tripwires and
-// not-yet-ported paths don't drown the run; flip it for a focused
-// fatal-reachability sweep.
-#ifndef FUZZ_COMMAND_FATAL_ABORTS
-#define FUZZ_COMMAND_FATAL_ABORTS 0
-#endif
 
 static const sint32 FUZZ_MAP_SIZE = 32;
 
 
 static karte_t *welt;
-
-
-static void fuzz_fatal_hook(const char * /*buffer*/)
-{
-	_exit(0);
-}
 
 
 namespace {
@@ -95,6 +86,66 @@ void send(karte_t *welt, player_t *player, tool_t *t, koord3d pos, bool init)
 	// off `t`; do_command re-creates the tool from them and runs init/work.
 	nwc_tool_t cmd(player, t, pos, 0, welt->get_map_counter(), init);
 	cmd.do_command(welt);
+}
+
+
+// The parameter of TOOL_CHANGE_DEPOT that @p choices spell, a byte each:
+// the letter of the order, a depot, a convoy in it or none,
+// and a vehicle on sale or a position in the convoy or behind it.
+// Mutation does not guess the text, with its positions and vehicle names;
+// the price is that no input sends a malformed one.
+std::string depot_order(const karte_t *welt, const std::string &choices)
+{
+	auto choice = [&](size_t i) { return i < choices.size() ? (uint8_t)choices[i] : 0; };
+
+	const slist_tpl<depot_t *> &depots = depot_t::get_depot_list();
+	if (depots.empty()) {
+		return "";
+	}
+	const char order = choice(0);
+	depot_t *depot = depots.at(choice(1) % depots.get_count());
+
+	const slist_tpl<convoihandle_t> &convoys = depot->get_convoy_list();
+	const uint32 nr = choice(2) % (convoys.get_count() + 1);
+	const convoihandle_t cnv = nr < convoys.get_count() ? convoys.at(nr) : convoihandle_t();
+
+	std::string item;
+	if (order == 'a' || order == 'i' || order == 's') {
+		vector_tpl<const vehicle_desc_t *> on_sale;
+		for (const vehicle_desc_t *v : vehicle_builder_t::get_info(depot->get_waytype())) {
+			if (v->is_available(welt->get_timeline_year_month())) {
+				on_sale.append(v);
+			}
+		}
+		if (!on_sale.empty()) {
+			item = on_sale[choice(3) % on_sale.get_count()]->get_name();
+		}
+	}
+	else {
+		item = std::to_string(choice(3) % ((cnv.is_bound() ? cnv->get_vehicle_count() : 0) + 1));
+	}
+	// as depot_t::call_depot_tool writes it
+	return std::string(1, order) + "," + depot->get_pos().get_str() + "," + std::to_string(cnv.get_id()) + "," + item;
+}
+
+
+// The scenes of -rotationcheck, and the one with a depot again
+// with vehicles bought, taken off, copied and sold in it.
+std::vector<rotation_scene_t> seed_scenes(const karte_t *welt)
+{
+	std::vector<rotation_scene_t> scenes = rotation_check_scenes(welt);
+	const auto depot = std::find_if(scenes.begin(), scenes.end(),
+		[](const rotation_scene_t &scene) { return scene.name == "depot at a way end"; });
+	if (depot == scenes.end()) {
+		dbg->fatal("seed_scenes()", "no scene builds a depot");
+	}
+	rotation_scene_t orders = *depot;
+	orders.name = "vehicles in a depot";
+	for (char order : { 'a', 'a', 'a', 'r', 'c', 'b', 'v' }) {
+		orders.actions.push_back({ SIMPLE_TOOL | TOOL_CHANGE_DEPOT, { order, 0, 0, 0 }, { koord(0, 0) } });
+	}
+	scenes.push_back(orders);
+	return scenes;
 }
 
 
@@ -152,7 +203,7 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 	sets.set_max_mountain_height(300.0);
 	welt = new karte_t();   // sets the global karte_t::world
 	welt->init(&sets, NULL);
-	write_scene_seeds(welt, FUZZ_MAP_SIZE / 2);
+	write_scene_seeds(seed_scenes(welt), FUZZ_MAP_SIZE / 2);
 
 	// do_command is the *server* applying a network command, so model a
 	// server: networkmode gates the tool init/work paths (ownership checks
@@ -161,18 +212,17 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 	// skipped).  Set after init(): karte_t::init() calls
 	// network_core_shutdown() when networkmode is already set, clearing it.
 	env_t::networkmode = true;
-
-#if !FUZZ_COMMAND_FATAL_ABORTS
-	// only after standup, so a misconfigured pak or base dir still aborts
-	log_t::set_fatal_hook(fuzz_fatal_hook);
-#endif
 	return 0;
 }
 
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
-	for (const tool_action_t &a : decode_actions(data, size, FUZZ_MAP_SIZE / 2)) {
+	for (tool_action_t &a : decode_actions(data, size, FUZZ_MAP_SIZE / 2)) {
+		if (a.tool_id == (SIMPLE_TOOL | TOOL_CHANGE_DEPOT)) {
+			// only now, as it names what the actions before built
+			a.param = depot_order(welt, a.param);
+		}
 		play(welt, a);
 	}
 	return 0;

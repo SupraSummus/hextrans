@@ -222,13 +222,13 @@ std::vector<uint8_t> encode_actions(const std::vector<tool_action_t> &actions, i
 }
 
 
-void write_scene_seeds(const karte_t *welt, int reach)
+void write_scene_seeds(const std::vector<rotation_scene_t> &scenes, int reach)
 {
 	const char *dir = getenv("SIMUTRANS_FUZZ_SEEDS");
 	if (dir == NULL) {
 		return;
 	}
-	for (const rotation_scene_t &scene : rotation_check_scenes(welt)) {
+	for (const rotation_scene_t &scene : scenes) {
 		std::string name = scene.name;
 		std::replace(name.begin(), name.end(), ' ', '_');
 		const std::string path = std::string(dir) + "/" + name;

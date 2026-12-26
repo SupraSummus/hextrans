@@ -14,7 +14,7 @@
 #include "../simutrans/tool/tool_action.h"
 
 
-class karte_t;
+struct rotation_scene_t;
 
 
 /*
@@ -37,10 +37,10 @@ std::vector<tool_action_t> decode_actions(const uint8_t *data, size_t size, int 
 std::vector<uint8_t> encode_actions(const std::vector<tool_action_t> &actions, int reach);
 
 /// With SIMUTRANS_FUZZ_SEEDS set to an absolute directory,
-/// writes the scenes of -rotationcheck there as @p reach spells them, and exits:
+/// writes @p scenes there as @p reach spells them, and exits:
 /// tools/fuzz.sh seeds the harness with them.
-/// After collect_vocabulary, on a world of the pakset the scenes name.
-void write_scene_seeds(const karte_t *welt, int reach);
+/// After collect_vocabulary.
+void write_scene_seeds(const std::vector<rotation_scene_t> &scenes, int reach);
 
 
 #endif
