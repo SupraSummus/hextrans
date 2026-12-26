@@ -14,6 +14,7 @@
 #include "../ground/wasser.h"
 #include "../dataobj/marker.h"
 #include "../vehicle/simtestdriver.h"
+#include "../vehicle/vehicle_base.h"
 #include "loadsave.h"
 #include "route.h"
 #include "environment.h"
@@ -751,7 +752,7 @@ void route_t::postprocess_water_route(karte_t *welt)
  * searches route, uses intern_calc_route() for distance between stations
  * handles only driving in stations by itself
  */
-route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_khm, sint32 max_len )
+route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_khm, sint32 convoy_steps )
 {
 	route.clear();
 
@@ -779,28 +780,29 @@ route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, c
 		return no_route;
 	}
 	// advance so all convoi fits into a halt (only set for trains and cars)
-	else if(  max_len>1  ) {
+	else if(  convoy_steps>0  ) {
 
 		// we need a halt of course ...
 		halthandle_t halt = welt->lookup(start)->get_halt();
 		if(  halt.is_bound()  ) {
 
 			// first: find out how many tiles I am already in the station
-			for(  size_t i = route.get_count();  i-- != 0  &&  max_len != 0  &&  halt == haltestelle_t::get_halt(route[i], NULL, false);  --max_len) {
+			const waytype_t wegtyp = tdriver->get_waytype();
+			for(  size_t i = route.get_count();  i-- != 0  &&  convoy_steps > 0  &&  halt == haltestelle_t::get_halt(route[i], NULL, false);  ) {
+				convoy_steps -= vehicle_base_t::get_tile_steps( welt->lookup(route[i])->get_weg_ribi_unmasked(wegtyp) );
 			}
 
 			// and now go forward, if possible
-			if(  max_len>0  ) {
+			if(  convoy_steps>0  &&  route.get_count()>1  ) {
 
 				const uint32 max_n = route.get_count()-1;
 				const koord3d zv = route[max_n] - route[max_n - 1];
-				const int ribi = ribi_type(zv);
-
 				grund_t *gr = welt->lookup(start);
-				const waytype_t wegtyp = tdriver->get_waytype();
+				// the way out of each tile, round the bends of the platform
+				ribi_t::ribi ribi = ribi_t::follow_way( gr->get_weg_ribi_unmasked(wegtyp), ribi_type(zv) );
 				ribi_t::ribi way_ribi  = tdriver->get_ribi(gr);
 
-				while(  max_len>0  &&  ((way_ribi & ribi) != 0)  &&  gr->get_neighbour(gr,wegtyp,ribi)  &&  gr->get_halt()==halt
+				while(  convoy_steps>0  &&  ((way_ribi & ribi) != 0)  &&  gr->get_neighbour(gr,wegtyp,ribi)  &&  gr->get_halt()==halt
 					&&   tdriver->check_next_tile(gr)) {
 					// Do not go on a tile, where a oneway sign forbids going.
 					// This saves time and fixed the bug, that a oneway sign on the final tile was ignored.
@@ -809,11 +811,12 @@ route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, c
 						break;
 					}
 					route.append(gr->get_pos());
-					max_len--;
+					convoy_steps -= vehicle_base_t::get_tile_steps( gr->get_weg_ribi_unmasked(wegtyp) );
+					ribi = ribi_t::follow_way( gr->get_weg_ribi_unmasked(wegtyp), ribi );
 					way_ribi = tdriver->get_ribi(gr);
 				}
 				// station too short => warning!
-				if(  max_len>0  ) {
+				if(  convoy_steps>0  ) {
 					return valid_route_halt_too_short;
 				}
 			}

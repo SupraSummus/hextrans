@@ -355,14 +355,18 @@ void vehicle_t::initialise_journey(route_t::index_t start_route_index, bool reca
 		set_pos(r.at(start_route_index));
 		entry_edge = ribi_t::none;
 
-		// recalc directions
+		// recalc directions; it stands on the way, which may bend here
 		previous_direction = direction;
-		direction = calc_set_direction( get_pos(), pos_next );
+		koord to_prev(0, 0);
+		if(  const grund_t *gr = welt->lookup(get_pos())  ) {
+			to_prev = koord( ribi_t::follow_way( gr->get_weg_ribi_unmasked(get_waytype()), ribi_type(pos_next, get_pos()) ) );
+		}
+		direction = calc_set_direction( get_pos() + to_prev, get_pos(), pos_next );
 
 		zoff_start = zoff_end = 0;
 		steps = 0;
 
-		set_entry_offset( koord(0, 0) );
+		set_entry_offset( to_prev );
 
 		calc_image();
 	}
@@ -571,13 +575,12 @@ void vehicle_t::hop(grund_t* gr)
 		steps_next = 0;
 	}
 	else {
-		if(  pos_next!=get_pos()  ) {
-			direction = calc_set_direction( pos_prev, get_pos(), pos_next );
+		koord3d to = pos_next;
+		if(  to == get_pos()  ) {
+			// the route ends here, on along the way
+			to = get_pos() + koord( ribi_t::follow_way( gr->get_weg_ribi_unmasked(get_waytype()), ribi_type(pos_prev, get_pos()) ) );
 		}
-		else if(  (  check_for_finish  &&  welt->lookup(pos_next)  &&  ribi_t::is_straight(welt->lookup(pos_next)->get_weg_ribi_unmasked(get_waytype()))  )  ||  welt->lookup(pos_next)->is_halt()) {
-			// allow diagonal stops at waypoints on diagonal tracks but avoid them on halts and at straight tracks...
-			direction = calc_set_direction( pos_prev, get_pos(), pos_next );
-		}
+		direction = calc_set_direction( pos_prev, get_pos(), to );
 	}
 
 	// change image if direction changes

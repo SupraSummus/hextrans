@@ -52,6 +52,53 @@ uint8 ribi_t::axis_to_layout(ribi x)
 }
 
 
+const ribi_t::ribi ribi_t::lines[ribi_t::LINES][2] = {
+	{ south,     north     },
+	{ southeast, northwest },
+	{ southwest, northeast },
+	{ southeast, north     },
+	{ south,     northeast },
+	{ southwest, southeast },
+	{ northwest, south     },
+	{ north,     southwest },
+	{ northeast, northwest },
+};
+
+
+uint8 ribi_t::get_line(ribi x)
+{
+	const ribi ends = is_single(x) ? (ribi)(x | backward(x)) : x;
+	uint8 line = 0;
+	while (line < LINES  &&  (lines[line][0] | lines[line][1]) != ends) {
+		line++;
+	}
+	return line;
+}
+
+
+ribi_t::ribi ribi_t::through_line(ribi x)
+{
+	const uint8 line = get_line(x);
+	return line < LINES ? (ribi)(lines[line][0] | lines[line][1]) : (ribi)none;
+}
+
+
+ribi_t::ribi ribi_t::line_start(ribi x)
+{
+	const uint8 line = get_line(x);
+	return line < LINES ? lines[line][0] : (ribi)none;
+}
+
+
+bool ribi_t::lines_oppose(ribi a, ribi b)
+{
+	const koord u = koord((ribi)(through_line(a) & ~line_start(a))) - koord(line_start(a));
+	const koord v = koord((ribi)(through_line(b) & ~line_start(b))) - koord(line_start(b));
+	// twice the dot product on the ground, the axial axes being 60 degrees apart
+	return 2 * (u.x * v.x + u.y * v.y) + u.x * v.y + u.y * v.x < 0;
+}
+
+
 // Runtime-initialised name table: see ribi.h for the column layout.
 char ribi_t::names[64][7] = {};
 

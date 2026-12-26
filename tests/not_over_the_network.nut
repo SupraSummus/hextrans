@@ -30,6 +30,7 @@ not_over_the_network <- [
 	test_halt_build_harbour_line,
 	test_halt_through_stop_platform_sides,
 	test_halt_through_stop_turned,
+	test_halt_bend_stop_platform,
 	test_halt_station_extension_two_layouts_six_sides,
 	test_map_shape_no_water_factory_off_map,
 	test_map_shape_enlarge_dialog,
@@ -91,4 +92,6 @@ not_over_the_network <- [
 	test_transport_buses_pass_on_bends,
 	test_vehicle_tile_length_all_hex_directions,
 	test_vehicle_tile_length_bends,
+	test_vehicle_bend_stop_both_ways,
+	test_vehicle_bend_stop_choose,
 ]

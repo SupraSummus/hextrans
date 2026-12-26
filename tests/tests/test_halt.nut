@@ -932,6 +932,123 @@ function test_halt_through_stop_turned()
 }
 
 
+// A 9-layout through stop has one for each line of ribi_t::lines.
+// On the six bends among them any other through stop is refused.
+function test_halt_bend_stop_all_lines()
+{
+	local pl = player_x(0)
+	local road = get_slow_and_fast_road()[0]
+	local mid = coord3d(8, 8, 0)
+	local build = @(name) command_x(tool_build_station).work(pl, mid, name)
+	local lines = [
+		[dir.south, dir.north], [dir.southeast, dir.northwest], [dir.southwest, dir.northeast],
+		[dir.southeast, dir.north], [dir.south, dir.northeast], [dir.southwest, dir.southeast],
+		[dir.northwest, dir.south], [dir.north, dir.southwest], [dir.northeast, dir.northwest],
+	]
+
+	foreach (layout, ends in lines) {
+		local tiles = [mid + dir.to_coord(ends[0]), mid, mid + dir.to_coord(ends[1])]
+		build_way_along(tiles, road)
+		if (layout >= 3) {
+			ASSERT_EQUAL(build("BusStop"), "No through station here!")
+			ASSERT_EQUAL(build("TEST_STOP_12L"), "No through station here!")
+			ASSERT_EQUAL(command_x.build_station(pl, mid, building_desc_x("BusStop"), 0), "No through station here!")
+		}
+		ASSERT_EQUAL(build("TEST_STOP_9L"), null)
+		ASSERT_EQUAL(tile_x(mid.x, mid.y, mid.z).find_object(mo_building).get_layout(), layout)
+
+		// the road goes on through its two ends only
+		foreach (d in hex_edges) {
+			local open = ends.find(d) != null
+			ASSERT_EQUAL(command_x.build_way(pl, mid + dir.to_coord(d), mid, road, true), open ? null : "A building blocks the construction")
+		}
+
+		remove_from([mid])
+		remove_way_along(tiles, wt_road)
+	}
+
+	// no line follows a 120 degree bend
+	for (local i = 0; i < 6; i++) {
+		local tiles = [mid + dir.to_coord(hex_edges[i]), mid, mid + dir.to_coord(hex_edges[(i + 1) % 6])]
+		build_way_along(tiles, road)
+		ASSERT_EQUAL(build("TEST_STOP_9L"), "No through station here!")
+		remove_way_along(tiles, wt_road)
+	}
+
+	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// A one-sided platform along a chord stays on its side of the track, though
+// the first ends of its tiles alternate, and is mirrored on the track beside it.
+// Turning the map changes neither, nor what a tile is built as.
+function test_halt_bend_stop_platform()
+{
+	local pl = player_x(0)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	local layout = @(k) tile_x(k.x, k.y, k.z).find_object(mo_building).get_layout()
+
+	for (local i = 0; i < 6; i++) {
+		local track = chord_tiles(coord3d(8, 8, 0), i, 2)
+		local beside = track.map(@(k) k + dir.to_coord(hex_edges[(i + 2) % 6]))
+		// from the middle: the first end is ahead there, and behind on the next tiles
+		local platform = [track[2], track[1], track[3]]
+		local mirrored = [beside[2], beside[1], beside[3]]
+		local middle = 4 * (3 + i)
+		local next = 4 * (3 + (i + 3) % 6)
+
+		build_way_along(track, rail)
+		build_way_along(beside, rail)
+		build_stops(platform, "TEST_STOP_72L")
+		build_stops(mirrored, "TEST_STOP_72L")
+
+		for (local turn = 0; turn < 6; turn++) {
+			foreach (k, expected in [middle, 36 + next + 1, 36 + next + 2]) {
+				ASSERT_EQUAL(layout(platform[k]), expected)
+				ASSERT_EQUAL(layout(mirrored[k]), (expected + 36) % 72)
+			}
+			// removing an end gives its neighbour that end back
+			remove_from([platform[2]])
+			ASSERT_EQUAL(layout(platform[0]), middle + 1)
+			ASSERT_TRUE(debug.rotate_map(1))
+			build_stops([platform[2]], "TEST_STOP_72L")
+		}
+
+		remove_from(platform)
+		remove_from(mirrored)
+		remove_way_along(track, wt_rail)
+		remove_way_along(beside, wt_rail)
+	}
+
+	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// A platform runs on from a bend onto an axis, on the same side of the track.
+function test_halt_bend_stop_joins_axis()
+{
+	local pl = player_x(0)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	local bend = coord3d(8, 8, 0)
+	local axis = bend + dir.to_coord(dir.southwest)
+	local tiles = [bend + dir.to_coord(dir.southeast), bend, axis, axis + dir.to_coord(dir.southwest)]
+	local layout = @(k) tile_x(k.x, k.y, k.z).find_object(mo_building).get_layout()
+
+	build_way_along(tiles, rail)
+	build_stops([bend, axis], "TEST_STOP_72L")
+	// both are left of the way from SW: open to SE, and to SW
+	ASSERT_EQUAL(layout(bend), 4 * 5 + 2)
+	ASSERT_EQUAL(layout(axis), 4 * 2 + 1)
+
+	remove_from([bend, axis])
+	remove_way_along(tiles, wt_rail)
+	ASSERT_EQUAL(pl.get_current_maintenance(), 0)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // BusStop is pak64's 2-layout through stop.  On a NE-SW road it has to
 // stay passable along the road and closed to the four sides.
 function test_halt_through_stop_third_axis()

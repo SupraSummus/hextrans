@@ -52,10 +52,18 @@ void vehicle_base_t::set_entry_offset(koord to_prev)
 // keeps what set_dxdy() made of its direction.
 void vehicle_base_t::restore_crossing()
 {
-	const koord to_next = pos_next.get_2d() - get_pos().get_2d();
+	koord to_next = pos_next.get_2d() - get_pos().get_2d();
 	koord to_prev;
 	if(  koord_distance(to_next, koord(0, 0)) <= 1  &&  chord_entry_edge(koord(get_xoff(), get_yoff()), to_prev)  ) {
 		entry_edge = ribi_type(to_prev);
+		if(  to_next == koord(0, 0)  ) {
+			// its route ended here, and its direction tells by which edge it leaves
+			for(  const koord &e : koord::neighbours  ) {
+				if(  calc_direction(to_prev, e) == direction  ) {
+					to_next = e;
+				}
+			}
+		}
 		set_chord(chord_span(to_prev, to_next));
 	}
 }

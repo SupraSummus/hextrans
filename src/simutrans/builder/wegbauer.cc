@@ -606,14 +606,14 @@ bool way_builder_t::check_building( const grund_t *to, const koord dir ) const
 		// now check for directions
 		const building_desc_t *desc = building->get_tile()->get_desc();
 		ribi_t::ribi r = ribi_type(dir);
-		if(  desc->get_all_layouts()&1  ) {
+		if(  desc->get_all_layouts() == 1  ) {
 			return false;
 		}
 		const ribi_t::ribi facing = building->get_facing();
 		if(  desc->is_terminal()  ) {
 			return  r == facing;
 		}
-		return ribi_t::is_straight( r | facing );
+		return (ribi_t::through_line( facing ) & r) != 0;
 	}
 
 	return true;

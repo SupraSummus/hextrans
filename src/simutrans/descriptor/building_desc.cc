@@ -381,7 +381,8 @@ uint8 building_desc_t::get_step_turned_layout(uint8 layout, ribi_t::ribi facing)
 	}
 	uint8 ends = get_platform_ends(layout);
 	uint8 side = get_platform_side(layout);
-	if(  facing & ribi_t::southwest  ) {
+	// the first end of an axis may turn into its second
+	if(  ribi_t::rotate60(ribi_t::line_start(facing)) != ribi_t::line_start(turned)  ) {
 		ends = ((ends & 2) << 1) | ((ends & 4) >> 1);
 		side ^= 1;
 	}
@@ -403,25 +404,28 @@ void building_desc_t::turn_layout(uint8 &layout, ribi_t::ribi &facing, uint8 ste
 }
 
 
+ribi_t::ribi building_desc_t::get_through_line(ribi_t::ribi way) const
+{
+	return has_bend_layouts() ? ribi_t::through_line(way) : ribi_t::doubles(way);
+}
+
+
 uint8 building_desc_t::get_through_layout(ribi_t::ribi x) const
 {
-	const uint8 layout = ribi_t::axis_to_layout(x);
 	if(  !has_axis_layouts()  ) {
-		return layout;
+		return ribi_t::axis_to_layout(x);
 	}
-	const uint8 axis = layout == 5 ? 2 : layout;
-	return layouts == 3 ? axis : 4 * axis;
+	return ribi_t::get_line(x) * (has_platform_ends() ? 4 : 1);
 }
 
 
 ribi_t::ribi building_desc_t::get_through_axis(uint8 layout) const
 {
-	uint8 end = layout & 1;
+	uint8 line = layout & 1;
 	if(  has_axis_layouts()  ) {
-		const uint8 axis = layouts == 3 ? layout : (layout % 12) / 4;
-		end = axis == 2 ? 5 : axis;
+		line = with_platform_side(layout, 0) / (has_platform_ends() ? 4 : 1);
 	}
-	return ribi_t::doubles(ribi_t::layout_to_ribi[end]);
+	return ribi_t::lines[line][0] | ribi_t::lines[line][1];
 }
 
 
@@ -445,22 +449,22 @@ uint8 building_desc_t::get_platform_end(ribi_t::ribi facing, ribi_t::ribi edge) 
 		}
 		return edge & (ccw | ribi_t::rotate60l(ccw)) ? 2 : 0;
 	}
-	if(  !(edge & ribi_t::doubles(facing))  ) {
+	if(  !(edge & ribi_t::through_line(facing))  ) {
 		return 0;
 	}
-	return edge & ribi_t::lower_half ? 2 : 4;
+	return edge == ribi_t::line_start(facing) ? 2 : 4;
 }
 
 
 uint8 building_desc_t::get_platform_ends(uint8 layout) const
 {
-	return layouts == 12  ||  layouts == 24 ? (layout & 3) << 1 : layout & 6;
+	return has_axis_layouts() ? (layout & 3) << 1 : layout & 6;
 }
 
 
 uint8 building_desc_t::with_platform_ends(uint8 layout, uint8 ends) const
 {
-	if(  layouts == 12  ||  layouts == 24  ) {
+	if(  has_axis_layouts()  ) {
 		return (layout & ~3) | ((ends >> 1) & 3);
 	}
 	return ((layout & 9) | (ends & 6)) % layouts;
@@ -471,7 +475,8 @@ uint8 building_desc_t::get_platform_side(uint8 layout) const
 {
 	switch(  layouts  ) {
 		case 16: return (layout >> 3) & 1;
-		case 24: return layout / 12;
+		case 24:
+		case 72: return layout / (layouts / 2);
 		default: return 0;
 	}
 }
@@ -481,7 +486,8 @@ uint8 building_desc_t::with_platform_side(uint8 layout, uint8 side) const
 {
 	switch(  layouts  ) {
 		case 16: return (layout & ~8) | ((side & 1) << 3);
-		case 24: return layout % 12 + 12 * (side & 1);
+		case 24:
+		case 72: return layout % (layouts / 2) + layouts / 2 * (side & 1);
 		default: return layout;
 	}
 }

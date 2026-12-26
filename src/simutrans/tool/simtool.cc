@@ -4830,8 +4830,8 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 		if(  desc->get_all_layouts()==2  ||  desc->get_all_layouts()==8  ||  desc->has_axis_layouts()  ||  desc->get_all_layouts()==16  ) {
 			// through station
 			ribi = tool_station_way_ribi( bd, true );
-			// not straight: sorry cannot build here ...
-			if(  !ribi_t::is_straight(ribi)  ) {
+			// no line through the tile: sorry cannot build here ...
+			if(  desc->get_through_line(ribi) == ribi_t::none  ) {
 				return p_error;
 			}
 			layout = desc->get_through_layout(ribi);
@@ -4860,8 +4860,6 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 
 			// bit 1 has already been set
 
-			ribi_t::ribi next_own = ribi_t::none;
-
 			sint8 offset = bd->get_hoehe()+bd->get_weg_yoff()/TILE_HEIGHT_STEP;
 
 			grund_t *gr;
@@ -4869,6 +4867,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 			// single-bit ribi value (max = NE bit = 32).
 			sint32 neighbour_side[64];
 			for(  size_t i = 0;  i < 64;  i++  ) { neighbour_side[i] = -1; }
+			const ribi_t::ribi waagerecht = desc->get_through_line(ribi);
 			for(  unsigned i=0;  i<6;  i++  ) {
 				// oriented buildings here - get neighbouring layouts
 				gr = welt->lookup(koord3d(k+koord::neighbours[i],offset));
@@ -4889,51 +4888,37 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 					// check, if there is an oriented stop
 					const gebaeude_t* gb = gr->find<gebaeude_t>();
 					if(gb  &&  gb->get_tile()->get_desc()->has_platform_ends()  &&  (gb->get_tile()->get_desc()->get_type()>building_desc_t::dock  ||  gb->get_tile()->get_desc()->get_type()>building_desc_t::flat_dock)  ) {
-						next_own |= ribi_t::nesw[i];
-						neighbour_side[ribi_t::nesw[i]] = gb->get_tile()->get_desc()->get_platform_side(gb->get_tile()->get_layout());
+						const building_desc_t *nd = gb->get_tile()->get_desc();
+						const ribi_t::ribi edge = ribi_t::nesw[i];
+						// by our name for it: left of one line is right of one the other way
+						neighbour_side[edge] = nd->get_platform_side(gb->get_tile()->get_layout()) ^ ribi_t::lines_oppose(waagerecht, gb->get_facing());
 					}
 				}
 			}
 
-			// now for the details
-			ribi_t::ribi senkrecht = ~ribi_t::doubles(ribi);
-			ribi_t::ribi waagerecht = ribi_t::doubles(ribi);
-			// the halves of the tile as they were at rotation 0
-			const ribi_t::ribi lower = rotation0_edge(0) | rotation0_edge(1) | rotation0_edge(2);
-			const ribi_t::ribi upper = ribi_t::all & ~lower;
-
+			// Continue the platform of a neighbour on the same track, else of one
+			// across a break in it, else mirror one beside it.  Of several the
+			// first counts, from the edge that was NW at rotation 0 clockwise.
+			// A tile on the parallel track touches two of ours.
 			sint32 side = -1;
-			if(next_own!=ribi_t::none) {
-				// oriented buildings here
-				if(ribi_t::is_single(ribi & next_own)) {
-					// only a single next neighbour on the same track
-					side = neighbour_side[ribi & next_own];
-				}
-				else if(ribi_t::is_straight(ribi & next_own)) {
-					// two neighbours on the same track, use the upper end
-					side = neighbour_side[ribi & next_own & upper];
-				}
-				else if(ribi_t::is_single((~ribi) & waagerecht & next_own)) {
-					// neighbour across break in track
-					side = neighbour_side[(~ribi) & waagerecht & next_own];
-				}
-				else {
-					// no buildings along the track, oriented buildings beside it:
-					// mirror the first, upper half first.  A tile on the parallel
-					// track touches two of ours, so take one direction at a time.
-					for(  uint i = 3;  i < 9  &&  side == -1;  i++  ) {
-						const ribi_t::ribi d = rotation0_edge(i % 6);
-						if(  (senkrecht & d)  &&  neighbour_side[d] != -1  ) {
-							side = 1-neighbour_side[d];
-						}
+			for(  const ribi_t::ribi edges : { ribi, waagerecht, (ribi_t::ribi)~waagerecht }  ) {
+				for(  uint8 i = 3;  i < 9  &&  side == -1;  i++  ) {
+					const ribi_t::ribi d = rotation0_edge(i % 6);
+					if(  (edges & d)  &&  neighbour_side[d] != -1  ) {
+						side = (waagerecht & d) ? neighbour_side[d] : 1 - neighbour_side[d];
 					}
 				}
 			}
 			if(  side == -1  ) {
-				// Side 0 is left of the way looking from its S, SE or SW end;
-				// a lone stop takes it as counted from the end that was
-				// towards S, SE or SW at rotation 0.
-				side = (waagerecht & lower & ribi_t::lower_half) ? 0 : 1;
+				// a lone stop has the platform that side 0 was at rotation 0
+				const uint8 rotation = welt->get_settings().get_rotation();
+				ribi_t::ribi line = waagerecht;
+				for(  uint8 r = rotation;  r < 6;  r++  ) {
+					line = ribi_t::rotate60(line);
+				}
+				uint8 turned = 0;
+				desc->turn_layout(turned, line, rotation);
+				side = desc->get_platform_side(turned);
 			}
 			layout = desc->with_platform_side(layout, side);
 			assert(layout >= 0);
@@ -4946,7 +4931,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 		// choosing a layout selects the graphics, it does not license a tile
 		// the automatic path above would have refused. Same test, same error.
 		if(  desc->get_all_layouts()==2  ||  desc->get_all_layouts()==8  ||  desc->has_axis_layouts()  ||  desc->get_all_layouts()==16  ) {
-			if(  !ribi_t::is_straight( tool_station_way_ribi( bd, true ) )  ) {
+			if(  desc->get_through_line( tool_station_way_ribi( bd, true ) ) == ribi_t::none  ) {
 				return p_error;
 			}
 		}

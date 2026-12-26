@@ -448,3 +448,53 @@ function get_slow_and_fast_road()
 	ASSERT_TRUE(ways[0].get_topspeed() < ways[1].get_topspeed())
 	return [ways[0], ways[1]]
 }
+
+
+// The six edges in clockwise order.
+hex_edges <- [dir.southeast, dir.south, dir.southwest, dir.northwest, dir.north, dir.northeast]
+
+
+// The tiles of a chord through `mid`, `n` on each side of it:
+// ahead it steps over edge `i`, then the next one clockwise, in turn.
+function chord_tiles(mid, i, n)
+{
+	local steps = [dir.to_coord(hex_edges[i]), dir.to_coord(hex_edges[(i + 1) % 6])]
+	local tiles = [mid]
+	for (local k = 0; k < n; k++) {
+		tiles.append(tiles.top() + steps[k % 2])
+		tiles.insert(0, tiles[0] - steps[(k + 1) % 2])
+	}
+	return tiles
+}
+
+
+function build_way_along(tiles, way)
+{
+	for (local k = 1; k < tiles.len(); k++) {
+		ASSERT_EQUAL(command_x.build_way(player_x(0), tiles[k-1], tiles[k], way, true), null)
+	}
+}
+
+
+function remove_way_along(tiles, wt)
+{
+	for (local k = 1; k < tiles.len(); k++) {
+		ASSERT_EQUAL(command_x(tool_remove_way).work(player_x(0), tiles[k-1], tiles[k], "" + wt), null)
+	}
+}
+
+
+function build_stops(tiles, name)
+{
+	foreach (t in tiles) {
+		ASSERT_EQUAL(command_x(tool_build_station).work(player_x(0), t, name), null)
+	}
+}
+
+
+function remove_from(tiles)
+{
+	foreach (t in tiles) {
+		ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), t), null)
+	}
+}

@@ -650,8 +650,8 @@ ribi_t::ribi hausbauer_t::get_facing_ribi(const grund_t* gr, const building_tile
 	if (desc->is_terminal()) {
 		return ribi_t::is_single(ribi) ? ribi : tile->get_facing();
 	}
-	const ribi_t::ribi axis = ribi_t::doubles(ribi);
-	return axis != ribi_t::none ? axis : tile->get_facing();
+	const ribi_t::ribi line = desc->get_through_line(ribi);
+	return line != ribi_t::none ? line : tile->get_facing();
 }
 
 
@@ -701,10 +701,10 @@ uint8 hausbauer_t::join_platform(koord3d pos, const building_desc_t *desc, ribi_
 		if(  !gb  ||  !gb->get_tile()->get_desc()->is_transport_building()  ) {
 			continue;
 		}
-		// two platforms meet end to end, the one's 2 at the other's 4
+		// two platforms meet end to end
 		const building_desc_t *nd = gb->get_tile()->get_desc();
-		const uint8 theirs = 6 ^ mine;
-		if(  nd->get_platform_end( gb->get_facing(), ribi_t::backward( edge ) ) != theirs  ) {
+		const uint8 theirs = nd->get_platform_end( gb->get_facing(), ribi_t::backward( edge ) );
+		if(  theirs == 0  ) {
 			continue;
 		}
 		open &= ~mine;

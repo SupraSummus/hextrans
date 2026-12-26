@@ -226,6 +226,16 @@ or the AI stops finding the hubs it builds.
 Next move: measure all four with `stadt_t::get_area()`,
 the hexagon that `find_nearest_city` and stop names already use.
 
+### Passenger AI skips streets along chords
+
+A stop with 9, 36 or 72 layouts can stand on a 60° bend,
+but the passenger AI looks for straight road tiles only
+(`ai_passenger_t::find_area_for_hub` and `walk_city`),
+so a street along a chord gets none of its stops.
+Both pick the tile before they pick the stop.
+Next move: pick the stop first
+and take the tiles where its `get_through_line` finds a line.
+
 ### Passenger AI reuses and removes the wrong tiles
 
 Reusing a harbour or airport the AI already built reads the wrong tile.

@@ -5870,7 +5870,7 @@ void karte_t::step_schedule_route()
 					continue;
 				}
 				leg.clear();
-				if(  leg.calc_route( this, start, target, test_driver, speed, 1 ) == route_t::no_route  ) {
+				if(  leg.calc_route( this, start, target, test_driver, speed, 0 ) == route_t::no_route  ) {
 					// mark the gap, so that the display does not connect across it
 					if(  !schedule_route.empty()  &&  schedule_route.back() != koord3d::invalid  ) {
 						schedule_route.append( koord3d::invalid );
