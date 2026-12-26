@@ -8411,8 +8411,8 @@ bool tool_change_line_t::init( player_t *player )
  * 'a' : appends a vehicle (+vehikel_name) uses the oldest
  * 'i' : inserts a vehicle in front (+vehikel_name) uses the oldest
  * 's' : sells a vehicle (+vehikel_name) uses the newest
- * 'r' : removes a vehicle (+number in convoi)
- * 'R' : removes all vehicles including (+number in convoi) to end
+ * 'r' : removes a vehicle (+number in convoi) and those coupled to it
+ * 'R' : as 'r', and all vehicles behind
  */
 bool tool_change_depot_t::init( player_t *player )
 {
@@ -8521,36 +8521,25 @@ bool tool_change_depot_t::init( player_t *player )
 		case 'r':   // removes a vehicle (assumes a valid depot)
 		case 'R': { // removes all vehicles to end (assumes a valid depot)
 			if(  tool=='r'  ||  tool=='R'  ) {
-				// test may fail after double-click on the button:
-				// two remove cmds are sent, only the first will remove, the second should not trigger assertion failure
-				if ( cnv.is_bound() ) {
-					int start_nr = atoi(p);
-					int nr = start_nr;
-
-					// find end
-					while (nr < cnv->get_vehicle_count()) {
-						const vehicle_desc_t* info = cnv->get_vehicle(nr)->get_desc();
-						nr++;
-						if (nr < cnv->get_vehicle_count()  &&  info->get_trailer_count() == 1) {
-							vehicle_desc_t const* const veh = info->get_trailer(0);
-							if (veh == cnv->get_vehicle(nr)->get_desc()) {
-								// matching trailer here
-								continue;
-							}
-						}
-						// non matchinf vehicle
-						break;
+				// the vehicle or the convoi may be gone: a double-click sends more than one command
+				const uint32 count = cnv.is_bound() ? cnv->get_vehicle_count() : 0;
+				const uint32 nr = atoi(p); // a negative number becomes too large
+				if(  nr < count  ) {
+					auto coupled = [&](uint32 i) { return cnv->get_vehicle(i)->get_desc()->is_coupled_to( cnv->get_vehicle(i+1)->get_desc() ); };
+					uint32 start = nr;
+					while(  start > 0  &&  coupled(start-1)  ) {
+						start--;
 					}
-					// now remove the vehicles
-					if(  cnv->get_vehicle_count()==nr-start_nr  ||  (tool=='R'  &&  start_nr==0)  ) {
+					uint32 end = tool=='R' ? count : nr+1;
+					while(  end < count  &&  coupled(end-1)  ) {
+						end++;
+					}
+					if(  end-start == count  ) {
 						depot->disassemble_convoi(cnv, false);
 					}
-					else if(  tool=='R'  ) {
-						depot->remove_vehicles_to_end( cnv, start_nr );
-					}
 					else {
-						for(  int i=start_nr;  i<nr;  i++  ) {
-							depot->remove_vehicle(cnv, start_nr);
+						for(  uint32 i=start;  i<end;  i++  ) {
+							depot->remove_vehicle(cnv, start);
 						}
 					}
 				}

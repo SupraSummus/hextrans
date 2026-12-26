@@ -225,14 +225,6 @@ void depot_t::remove_vehicle(convoihandle_t cnv, int ipos)
 }
 
 
-void depot_t::remove_vehicles_to_end(convoihandle_t cnv, int ipos)
-{
-	while(  vehicle_t* veh = cnv->remove_vehicle_at( ipos )  ) {
-		vehicles.append( veh );
-	}
-}
-
-
 void depot_t::sell_vehicle(vehicle_t* veh)
 {
 	vehicles.remove(veh);

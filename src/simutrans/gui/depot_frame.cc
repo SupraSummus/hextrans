@@ -1106,26 +1106,9 @@ void depot_frame_t::image_from_storage_list(gui_image_list_t::image_data_t *imag
 
 void depot_frame_t::image_from_convoi_list(uint nr, bool to_end)
 {
-	const convoihandle_t cnv = depot->get_convoi( icnv );
-	if(  cnv.is_bound()  &&  nr < cnv->get_vehicle_count()  ) {
-		// we remove all connected vehicles together!
-		// find start
-		unsigned start_nr = nr;
-		while(  start_nr > 0  ) {
-			start_nr--;
-			const vehicle_desc_t *info = cnv->get_vehicle(start_nr)->get_desc();
-			if (info->get_trailer_count() != 1  ||  info->get_trailer(0) != vehicle_desc_t::any_vehicle) {
-				start_nr++;
-				break;
-			}
-		}
-
-		cbuffer_t start;
-		start.printf("%u", start_nr);
-
-		const char tool = to_end ? 'R' : 'r';
-		depot->call_depot_tool( tool, cnv, start );
-	}
+	cbuffer_t buf;
+	buf.printf("%u", nr);
+	depot->call_depot_tool( to_end ? 'R' : 'r', depot->get_convoi( icnv ), buf );
 }
 
 

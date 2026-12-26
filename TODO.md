@@ -507,6 +507,18 @@ Next move: in `depot_frame_t::update_data`,
 let `scrolly_convoi` show its horizontal scrollbar
 only while the convoy has vehicles.
 
+### Double-click in the depot can leave a wagon behind
+
+A double-click on a vehicle of a convoy removes it and all behind it,
+but the depot window sends a command for each of the two clicks as well,
+and each names the place under the mouse, not the vehicle.
+On the rear of a coupled pair the first click removes both,
+the vehicles behind move up two places,
+and the first of them ends up in front of the mouse and stays.
+Next move: remove to the end with Ctrl-click,
+as the start and sell buttons of the window do for "all",
+and drop the double-click from `depot_frame_t::action_triggered`.
+
 ### Generated terrain has twice as much ground at level 0
 
 `karte_t::perlin_hoehe` cuts the height off towards zero, as upstream does,

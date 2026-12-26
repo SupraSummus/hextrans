@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# TOOL_CHANGE_DEPOT naming a convoy that is not in the depot.
+# TOOL_CHANGE_DEPOT: convoys that are not in the depot, and vehicles
+# taken off a convoy.
 
 import struct
 import unittest
@@ -53,3 +54,22 @@ class ToolDepotTest(wire.ServerTestCase, unittest.TestCase):
         self.run_tool("TOOL_CHANGE_DEPOT", b"c,8,5,0,1,", player_nr=2)
         self.assertNotIn("no depot found", self.srv.log())
         self.assertFalse(self.convoy_exists(2))
+
+    def test_remove_coupled(self):
+        """The halves of an articulated bus leave together,
+        whichever is named, and the bus in front of them stays."""
+        self.build_depot(x=5)
+        self.run_tool("TOOL_CHANGE_DEPOT", b"a,5,5,0,0,Bus")
+        for remove in (b"r,5,5,0,1,1", b"r,5,5,0,1,2", b"R,5,5,0,1,2"):
+            # buys both halves, as vehicles 1 and 2
+            self.run_tool("TOOL_CHANGE_DEPOT", b"a,5,5,0,1,Gelenkbus_Front")
+            self.run_tool("TOOL_CHANGE_DEPOT", remove)
+        self.assertTrue(self.convoy_exists(1))
+        self.run_tool("TOOL_CHANGE_DEPOT", b"r,5,5,0,1,0")
+        self.assertFalse(self.convoy_exists(1))
+
+    def test_remove_negative_number(self):
+        self.build_depot(x=5)
+        self.run_tool("TOOL_CHANGE_DEPOT", b"a,5,5,0,0,Bus")
+        self.run_tool("TOOL_CHANGE_DEPOT", b"r,5,5,0,1,-1")
+        self.assertTrue(self.convoy_exists(1))

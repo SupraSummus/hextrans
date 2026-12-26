@@ -130,7 +130,6 @@ public:
 	 * vehicle list.
 	 */
 	void remove_vehicle(convoihandle_t cnv, int ipos);
-	void remove_vehicles_to_end(convoihandle_t cnv, int ipos);
 
 	/**
 	 * Access to vehicles not bound to a convoi. They are not ordered

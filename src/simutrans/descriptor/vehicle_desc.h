@@ -224,6 +224,9 @@ public:
 		return false;
 	}
 
+	/// @returns true if @p next is the only vehicle allowed behind this one, so both leave a convoi together
+	bool is_coupled_to(const vehicle_desc_t *next) const { return trailer_count==1  &&  get_trailer(0)==next; }
+
 	bool can_follow_any() const { return trailer_count==0; }
 
 	uint16 get_capacity() const { return capacity; }
