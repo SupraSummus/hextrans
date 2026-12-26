@@ -1975,6 +1975,9 @@ const char *tool_add_city_t::work( player_t *player, koord3d pos )
 				}
 			}
 			desc = hausbauer_t::get_desc(desc_name);
+			if (desc  &&  desc->get_type() != building_desc_t::townhall) {
+				desc = NULL;
+			}
 		}
 		free(building);
 	}

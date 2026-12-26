@@ -40,7 +40,9 @@ function test_city_add_by_public_player()
 // A name that is no townhall leaves the choice to the game.
 function test_city_add_with_bad_townhall()
 {
-	foreach (param in ["5,nonexistent"]) {
+	local stop = building_desc_x.get_available_stations(building_desc_x.station, wt_road, good_desc_x.passenger)[0]
+
+	foreach (param in ["5,nonexistent", "5," + stop.get_name() + ",0"]) {
 		ASSERT_EQUAL(command_x(tool_add_city).work(player_x(1), coord3d(7, 8, 0), param), null)
 		assert_townhall_with_road(7, 8)
 		clear_townhall_and_roads(player_x(1), 7, 8)
