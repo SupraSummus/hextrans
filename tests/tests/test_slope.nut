@@ -277,6 +277,30 @@ function test_slope_max_height_diff_on_field()
 }
 
 
+// A slope that raises every corner is one level of height and the slope left over.
+function test_slope_set_with_every_corner_raised()
+{
+	local pl = player_x(0)
+	ASSERT_EQUAL(command_x(tool_plant_tree).work(player_x(1), coord3d(4, 2, 0), "11,Ahorn-1"), null)
+
+	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(4, 2, 0), HEX_SLOPE(1, 2, 2, 1, 1, 1)), null)
+	{
+		local tile = square_x(4, 2).get_ground_tile()
+		ASSERT_EQUAL(tile.z, 1)
+		ASSERT_EQUAL(tile.get_slope(), HEX_SLOPE(0, 1, 1, 0, 0, 0))
+		local tree = tile.find_object(mo_tree)
+		ASSERT_TRUE(tree != null)
+		ASSERT_EQUAL(tree.get_pos().z, 1)
+	}
+
+	// clean up
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 2, 1)), null)
+	ASSERT_EQUAL(command_x(tool_restoreslope).work(pl, coord3d(4, 2, 1)), null)
+	ASSERT_EQUAL(tile_x(4, 2, 0).get_slope(), slope.flat)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_slope_get_price()
 {
 	local pl = player_x(0)
