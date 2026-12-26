@@ -272,9 +272,7 @@ function test_world_rotate_roundtrip()
 
 	// clean up
 	cnv.destroy(pl)
-	while (cnv.is_valid()) {
-		sleep()
-	}
+	NEXT_STEP() // make sure the convoy is destroyed
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, 9, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, 3, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, 8, 0)), null)

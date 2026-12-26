@@ -87,6 +87,18 @@ function ASSERT_FALSE(a)
 }
 
 
+// Lets the world take a step: towns, factories and convoys are up to date
+// with the commands before it.  A single sleep() promises less, as the
+// scenario resumes the script several times within one step.
+function NEXT_STEP()
+{
+	local ticks = world.get_time().ticks
+	while (world.get_time().ticks == ticks) {
+		sleep()
+	}
+}
+
+
 // A second company, human unless told otherwise, and its end.  In a network
 // game both take effect only once the server has sent the command back.
 function create_company(nr, type = 1)

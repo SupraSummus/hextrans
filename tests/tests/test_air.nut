@@ -122,8 +122,7 @@ function air_fly(ap, wp, full)
 
 	// clean up
 	cnv.destroy(pl)
-	sleep()
-	sleep() // make sure the convoy is destroyed
+	NEXT_STEP() // make sure the convoy is destroyed
 	air_remove(ap)
 
 	// the checks need to see every tile the plane flies over, which the fixed time steps

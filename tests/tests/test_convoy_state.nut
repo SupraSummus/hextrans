@@ -102,8 +102,7 @@ function test_convoy_state_schedule_editor()
 	ASSERT_FALSE(cnv.is_schedule_editor_open())
 
 	ASSERT_TRUE(cnv.destroy(pl))
-	sleep()
-	sleep() // make sure the convoy is really gone before the road is removed
+	NEXT_STEP() // make sure the convoy is really gone before the road is removed
 
 	// clean up
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(2, 8, 0)), null)
@@ -161,8 +160,7 @@ function test_convoy_state_no_route()
 	}
 
 	ASSERT_TRUE(cnv.destroy(pl))
-	sleep()
-	sleep() // make sure the convoy is really gone before the road is removed
+	NEXT_STEP() // make sure the convoy is really gone before the road is removed
 
 	// clean up
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(2, 8, 0)), null)
