@@ -36,6 +36,21 @@ function test_city_add_by_public_player()
 }
 
 
+// The parameter is "<citizens>,<townhall>,<rotation>", the last two optional.
+// A name that is no townhall leaves the choice to the game.
+function test_city_add_with_bad_townhall()
+{
+	foreach (param in ["5,nonexistent"]) {
+		ASSERT_EQUAL(command_x(tool_add_city).work(player_x(1), coord3d(7, 8, 0), param), null)
+		assert_townhall_with_road(7, 8)
+		clear_townhall_and_roads(player_x(1), 7, 8)
+	}
+
+	// clean up
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_city_add_on_existing_townhall()
 {
 	ASSERT_EQUAL(command_x(tool_add_city).work(player_x(1), coord3d(7, 8, 0)), null)

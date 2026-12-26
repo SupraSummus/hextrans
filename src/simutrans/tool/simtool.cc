@@ -1967,7 +1967,6 @@ const char *tool_add_city_t::work( player_t *player, koord3d pos )
 					rotation = atoi(p);
 				}
 			}
-			*p = 0;
 			desc = hausbauer_t::get_desc(desc_name);
 		}
 		free(building);
