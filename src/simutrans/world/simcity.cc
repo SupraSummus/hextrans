@@ -3235,13 +3235,19 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 			return gr  &&  (gr->get_weg_ribi_unmasked(road_wt) & ribi_t::nesw[r]);
 		});
 
+		// a road that crosses another way or a powerline goes straight on
+		auto can_join = [](const grund_t *gr, ribi_t::ribi ribi) {
+			return (!gr->find<crossing_t>()  &&  !gr->get_leitung())  ||  ribi_t::is_straight(gr->get_weg_ribi_unmasked(road_wt) | ribi);
+		};
+
 		// The first tile of a side street joined one of two street tiles in a row.
 		// Once the side street goes on from it, it joins the one it runs straight from.
-		auto join_straight = [](koord pos, uint8 r) {
+		auto join_straight = [&](koord pos, uint8 r) {
 			grund_t* gr = welt->lookup_kartenboden(pos);
 			grund_t* behind = welt->lookup_kartenboden(pos + koord::neighbours[r]);
 			if (!behind  ||  !behind->hat_weg(road_wt)  ||  gr->get_typ() != grund_t::boden  ||  behind->get_typ() != grund_t::boden
-				||  gr->get_weg_hang() != slope_t::flat  ||  behind->get_weg_hang() != slope_t::flat  ||  gr->get_hoehe() != behind->get_hoehe()) {
+				||  gr->get_weg_hang() != slope_t::flat  ||  behind->get_weg_hang() != slope_t::flat  ||  gr->get_hoehe() != behind->get_hoehe()
+				||  !can_join(behind, ribi_t::backward(ribi_t::nesw[r]))) {
 				return;
 			}
 			const ribi_t::ribi others = gr->get_weg_ribi_unmasked(road_wt) & ~ribi_t::backward(ribi_t::nesw[r]);
@@ -3276,8 +3282,7 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 					// Do we want to connect to nextnext tile?
 					bool terraform_allowed = !connection_roads;
 
-					if (gr->find<crossing_t>() && ribi_t::doubles(gr->get_weg_ribi_unmasked(road_wt)) != ribi_t::doubles(ribi_t::nesw[r])) {
-						// these all force to continue in on direction
+					if (!can_join(gr, ribi_t::backward(ribi_t::nesw[r]))) {
 						continue;
 					}
 
