@@ -661,6 +661,48 @@ function test_way_road_build_crossing()
 }
 
 
+// Ways and powerlines cross each other without a bend on the shared tile.
+function test_way_road_crossing_no_bend()
+{
+	local pl = player_x(0)
+	local remover = command_x(tool_remove_way)
+	local rail = way_desc_x("sand_track")
+	local road = way_desc_x("dirt_road")
+	local power = way_desc_x.get_available_ways(wt_power, st_flat)[0]
+	local from = coord3d(2, 4, 0)
+	local shared = coord3d(3, 4, 0)
+	local to = coord3d(4, 3, 0)
+
+	foreach (c in [
+		[rail, road, translate("No suitable crossing")],
+		[power, road, "A powerline blocks the construction"],
+		[road, power, "No suitable ground!"],
+	]) {
+		local first = c[0]
+		local second = c[1]
+		ASSERT_EQUAL(command_x.build_way(pl, coord3d(3, 1, 0), coord3d(3, 6, 0), first, true), null)
+
+		// no bend in one go, nor in two (a powerline cannot end over a road)
+		ASSERT_EQUAL(command_x.build_way(pl, from, to, second, true), c[2])
+		if (second == road) {
+			ASSERT_EQUAL(command_x.build_way(pl, from, shared, second, true), null)
+			ASSERT_EQUAL(command_x.build_way(pl, shared, to, second, true), c[2])
+		}
+
+		// the search crosses straight and bends on a tile beside the crossing
+		ASSERT_EQUAL(command_x.build_way(pl, from, to, second, false), null)
+		local beside = [tile_x(2, 3, 0), tile_x(2, 5, 0), tile_x(4, 2, 0), tile_x(4, 4, 0)]
+		local type = second == power ? mo_powerline : mo_way
+		ASSERT_EQUAL(beside.filter(@(i, t) t.find_object(type) != null).len(), 1)
+
+		ASSERT_EQUAL(remover.work(pl, from, to, "" + second.get_waytype()), null)
+		ASSERT_EQUAL(remover.work(pl, coord3d(3, 1, 0), coord3d(3, 6, 0), "" + first.get_waytype()), null)
+	}
+
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // A crossing with hex art (test_crossing_hex in the test pak) draws the
 // image of the ordered pair of axes its ways lie on. The pak has art for
 // one pair: the track on SW-NE, the road on S-N.

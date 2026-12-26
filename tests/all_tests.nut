@@ -433,6 +433,7 @@ all_tests <- [
 	test_way_road_build_below_powerline,
 	test_way_road_build_crossing,
 	test_way_road_upgrade_crossing,
+	test_way_road_crossing_no_bend,
 	test_way_road_crossing_hex_images,
 	test_way_road_upgrade_downgrade,
 	test_way_road_upgrade_downgrade_across_bridge,

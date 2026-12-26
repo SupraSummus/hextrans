@@ -622,6 +622,16 @@ and time `tools/test.py` against today's;
 if it stays tolerable, drop the pointer to CI's steps
 from `documentation/claude-code-web-dev.md`.
 
+### Searched elevated routes skip the check of whole tiles
+
+`way_builder_t::intern_calc_route` asks `get_tile_fault` about each tile,
+and `calc_straight_route` does so for elevated ways too,
+but `intern_calc_route_elevated` only checks single steps.
+So a searched elevated way can bend on a slope or a powerline crossing
+where a straight drag is refused.
+Next move: ask `get_tile_fault` there with the ground tile of each node,
+and add an elevated case to `test_way_road_crossing_no_bend`.
+
 ### City houses facing sides their images do not fit
 
 `stadt_t::orient_city_building` weighs all six sides,

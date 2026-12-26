@@ -368,12 +368,27 @@ void way_builder_t::fill_menu(tool_selector_t *tool_selector, const waytype_t wt
 }
 
 
+// Ways and powerlines cross as two straight lines on different axes:
+// no image shows a crossing with a bend.
+// @p ribi, one step or all of the new way on the tile, adds to its @p own directions.
+// On hexes a straight way leaves four edges free, so single steps do not rule out a bend.
+static bool crosses(ribi_t::ribi ribi, ribi_t::ribi own, ribi_t::ribi other)
+{
+	if ((ribi & ~own) == 0) {
+		// nothing new: a bend from an older game can still be upgraded
+		return true;
+	}
+	ribi |= own;
+	return ribi_t::is_straight(ribi)  &&  ribi_t::is_straight(other)  &&  (ribi_t::doubles(ribi) & other) == 0;
+}
+
+
 /// allow for railroad crossing
-bool way_builder_t::check_crossing(const koord zv, const grund_t *bd, const way_desc_t *desc, const player_t *player) const
+bool way_builder_t::check_crossing(ribi_t::ribi ribi, const grund_t *bd, const way_desc_t *desc, const player_t *player) const
 {
 	const waytype_t wtyp = desc->get_waytype();
 	// nothing to cross here
-	if (!bd->hat_wege()) {
+	if (ribi == ribi_t::none  ||  !bd->hat_wege()) {
 		return true;
 	}
 	// no triple crossings please
@@ -407,13 +422,7 @@ bool way_builder_t::check_crossing(const koord zv, const grund_t *bd, const way_
 	// check for existing crossing
 	crossing_t *cr = bd->find<crossing_t>();
 	if (cr) {
-		// To extend through this crossing, the new direction must lie
-		// on the same hex axis as my waytype's existing way at the tile.
-		const weg_t *my_way = bd->get_weg(wtyp);
-		assert(my_way); // crossing exists => has_two_ways => hat_weg(wtyp)
-		const ribi_t::ribi my_axis  = ribi_t::straight_axis(my_way->get_ribi_unmasked());
-		const ribi_t::ribi new_axis = ribi_t::straight_axis(ribi_type(zv));
-		return my_axis != ribi_t::none && my_axis == new_axis;
+		return crosses(ribi, bd->get_weg_ribi_unmasked(wtyp), w->get_ribi_unmasked());
 	}
 
 	// no crossings in tunnels
@@ -436,10 +445,7 @@ bool way_builder_t::check_crossing(const koord zv, const grund_t *bd, const way_
 
 		// it is our way we want to cross: can we build a crossing here?
 		// both ways must be straight and no ends
-		return  ribi_t::is_straight(w_ribi)
-				&&  !ribi_t::is_single(w_ribi)
-				&&  ribi_t::is_straight(ribi_type(zv))
-				&&  (w_ribi&ribi_type(zv))==0;
+		return  !ribi_t::is_single(w_ribi)  &&  crosses(ribi, ribi_t::none, w_ribi);
 	}
 
 	// cannot build crossing here
@@ -449,9 +455,9 @@ bool way_builder_t::check_crossing(const koord zv, const grund_t *bd, const way_
 
 /** crossing of powerlines, or no powerline
  */
-bool way_builder_t::check_powerline(const koord zv, const grund_t *bd) const
+bool way_builder_t::check_powerline(ribi_t::ribi ribi, const grund_t *bd) const
 {
-	if(zv==koord(0,0)) {
+	if(ribi==ribi_t::none) {
 		return true;
 	}
 
@@ -460,12 +466,9 @@ bool way_builder_t::check_powerline(const koord zv, const grund_t *bd) const
 		ribi_t::ribi lt_ribi = lt->get_ribi();
 		// it is our way we want to cross: can we build a crossing here?
 		// both ways must be straight and no ends
-		return
-		  ribi_t::is_straight(lt_ribi)
-		  &&  !ribi_t::is_single(lt_ribi)
-		  &&  ribi_t::is_straight(ribi_type(zv))
-		  &&  (lt_ribi&ribi_type(zv))==0
-		  &&  !bd->ist_tunnel();
+		// an elevated way does not add to the way on the ground below it
+		const ribi_t::ribi own = bautyp & elevated_flag ? (ribi_t::ribi)ribi_t::none : bd->get_weg_ribi_unmasked(desc->get_waytype());
+		return  !ribi_t::is_single(lt_ribi)  &&  crosses(ribi, own, lt_ribi)  &&  !bd->ist_tunnel();
 	}
 
 	// check for transformer
@@ -478,26 +481,44 @@ bool way_builder_t::check_powerline(const koord zv, const grund_t *bd) const
 }
 
 
-// Walk the computed route once and reject builds that would leave a
-// way sitting on a slope that can't geometrically support its final
-// ribi.  The per-step `check_slope` only sees one edge at a time and
-// admits both chord and ramp axes, so it lets through configurations
-// — half-chord stubs on a sloped tile, axis-mixed bends — that no
-// chord-or-ramp placement on the tile actually satisfies.  This is
-// the post-pass that closes that gap; see slope_allows_ribi for the
-// rule.  Tiles flagged for terraforming are skipped: their slope is
-// reshaped during build and the post-terraform shape is what the way
-// actually sits on.
-bool way_builder_t::validate_route_slopes() const
+/// a powerline over the ways of a tile, the counterpart of check_powerline
+bool way_builder_t::check_ways_below(ribi_t::ribi ribi, const grund_t *bd) const
 {
-	for (uint32 i = 0; i < route.get_count(); i++) {
-		if (terraform_index.is_contained(i)) continue;
-		const grund_t* gr = welt->lookup(route[i]);
-		if (gr  &&  !gr->slope_carries(desc->get_wtyp(), route.get_short_ribi(i))) {
+	const leitung_t *lt = bd->get_leitung();
+	for (uint8 i = 0; i < 2; i++) {
+		const weg_t *w = bd->get_weg_nr(i);
+		if (w  &&  !crosses(ribi, lt ? lt->get_axis() : (ribi_t::ribi)ribi_t::none, w->get_ribi_unmasked())) {
 			return false;
 		}
 	}
 	return true;
+}
+
+
+// Why a tile cannot carry all the new way does on it, or NULL:
+// is_allowed_step sees one edge at a time and lets bends through
+// that no crossing and no slope (slope_allows_ribi) can take.
+// @p any_slope: terraforming will change the slope, so it is not judged.
+const char *way_builder_t::get_tile_fault(const grund_t *gr, ribi_t::ribi ribi, bool any_slope) const
+{
+	if ((bautyp & bautyp_mask) == leitung) {
+		if (!check_ways_below(ribi, gr)) {
+			return "No suitable ground!";
+		}
+	}
+	else {
+		// the route of an elevated way holds the ground below it, whose ways it does not cross
+		if (!(bautyp & elevated_flag)  &&  !check_crossing(ribi, gr, desc, player_builder)) {
+			return "No suitable crossing";
+		}
+		if (!check_powerline(ribi, gr)) {
+			return "A powerline blocks the construction";
+		}
+	}
+	if (!any_slope  &&  !gr->slope_carries(desc->get_wtyp(), ribi)) {
+		return "Slope is too steep";
+	}
+	return NULL;
 }
 
 
@@ -715,7 +736,7 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 			// HEX-PORT: min_hgt < water_hgt asks "is any corner below
 			// water level".  Replaces the old shim's NW-corner-via-grid
 			// read.
-			if(  to->hat_weg(air_wt)  ||  welt->min_hgt( to_pos ) < welt->get_water_hgt( to_pos )  ||  !check_powerline( zv, to )  ||  (!to->ist_karten_boden()  &&  to->get_typ() != grund_t::monorailboden  &&  to->get_typ() != grund_t::brueckenboden)  ||  to->get_typ() == grund_t::tunnelboden  ) {
+			if(  to->hat_weg(air_wt)  ||  welt->min_hgt( to_pos ) < welt->get_water_hgt( to_pos )  ||  !check_powerline( ribi_type(zv), to )  ||  (!to->ist_karten_boden()  &&  to->get_typ() != grund_t::monorailboden  &&  to->get_typ() != grund_t::brueckenboden)  ||  to->get_typ() == grund_t::tunnelboden  ) {
 				// no suitable ground below!
 				warn_fail = "No suitable ground!";
 				return STEP_GENERAL;
@@ -941,7 +962,7 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 
 	// universal check for crossings
 	if (to!=from  &&  (bautyp&bautyp_mask)!=leitung) {
-		if(!check_crossing(zv,to,desc,player_builder)  ||  !check_crossing(-zv,from, desc,player_builder)) {
+		if(!check_crossing(ribi_type(-zv), to, desc, player_builder)  ||  !check_crossing(ribi_type(zv), from, desc, player_builder)) {
 			// Left translated here, unlike the reasons added around it, because
 			// this string is also what calc_route() hands back to scripts and
 			// this cut does not change what any call returns. The bar copes with
@@ -953,7 +974,7 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 
 	// universal check for building under powerlines
 	if ((bautyp&bautyp_mask)!=leitung) {
-		if (!check_powerline(zv,to)  ||  !check_powerline(-zv,from)) {
+		if (!check_powerline(ribi_type(-zv), to)  ||  !check_powerline(ribi_type(zv), from)) {
 			warn_fail = "A powerline blocks the construction";
 			return STEP_GENERAL;
 		}
@@ -1051,29 +1072,9 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 					return STEP_GENERAL;
 				}
 			}
-			if(to->get_weg_nr(0)!=NULL) {
-				// only crossings of two axes, only a single way
-				ribi_t::ribi w_ribi= to->get_weg_nr(0)->get_ribi_unmasked();
-				if (!ribi_t::is_straight(w_ribi) || (ribi_t::doubles(w_ribi) & ribi_t::doubles(ribi_type(zv))) != 0) {
-					warn_fail = "No suitable ground!";
-					return STEP_GENERAL;
-				}
-				if(to->has_two_ways()) {
-					// only crossings of two axes, only for trams ...
-					ribi_t::ribi w_ribi= to->get_weg_nr(1)->get_ribi_unmasked();
-					if (!ribi_t::is_straight(w_ribi) || (ribi_t::doubles(w_ribi) & ribi_t::doubles(ribi_type(zv))) != 0) {
-						warn_fail = "No suitable ground!";
-						return STEP_GENERAL;
-					}
-				}
-			}
-			// over a way, follow a powerline only along its axis
-			for (const grund_t *gr : { from, to }) {
-				const leitung_t *lt = gr->get_leitung();
-				if (lt  &&  gr->hat_wege()  &&  (ribi_type(zv) & lt->get_axis()) == 0) {
-					warn_fail = "No suitable ground!";
-					return STEP_GENERAL;
-				}
+			if (!check_ways_below(ribi_type(-zv), to)  ||  !check_ways_below(ribi_type(zv), from)) {
+				warn_fail = "No suitable ground!";
+				return STEP_GENERAL;
 			}
 			// do not connect to other powerlines
 			if(leitung_t *lt = to->get_leitung()) {
@@ -1898,15 +1899,15 @@ sint32 way_builder_t::intern_calc_route(const vector_tpl<koord3d> &start, const 
 				// no terraforming near target
 				continue;
 			}
-			// leave no tile on a slope that validate_route_slopes() would refuse
-			if (bautyp != river) {
-				const ribi_t::ribi here = short_ribi(gr, to) | (tmp->parent ? short_ribi(gr, tmp->parent->gr) : (ribi_t::ribi)ribi_t::none);
-				if (!(tmp->count & terraform)  &&  !gr->slope_carries(desc->get_wtyp(), here)) {
-					continue;
-				}
-				if (!(r.flag & terraform)  &&  ziel.is_contained(to->get_pos())  &&  !to->slope_carries(desc->get_wtyp(), short_ribi(to, gr))) {
-					continue;
-				}
+			// the tile is settled now, and so is the target
+			const ribi_t::ribi here = short_ribi(gr, to) | (tmp->parent ? short_ribi(gr, tmp->parent->gr) : (ribi_t::ribi)ribi_t::none);
+			const char *fault = get_tile_fault(gr, here, bautyp == river  ||  (tmp->count & terraform));
+			if (!fault  &&  ziel.is_contained(to->get_pos())) {
+				fault = get_tile_fault(to, short_ribi(to, gr), bautyp == river  ||  (r.flag & terraform));
+			}
+			if (fault) {
+				warn_fail = fault;
+				continue;
 			}
 			if(new_dist<min_dist) {
 				min_dist = new_dist;
@@ -2646,10 +2647,13 @@ const char *way_builder_t::calc_straight_route(koord3d start, const koord3d ziel
 		if (route.empty()) {
 			intern_calc_straight_route(ziel,start);
 		}
-		if (!route.empty() && !validate_route_slopes()) {
-			warn_fail = "Slope is too steep";
-			route.clear();
-			terraform_index.clear();
+		for (uint32 i = 0; i < route.get_count(); i++) {
+			const grund_t *gr = welt->lookup(route[i]);
+			if (const char *fault = gr ? get_tile_fault(gr, route.get_short_ribi(i), terraform_index.is_contained(i)) : NULL) {
+				warn_fail = fault;
+				route.clear();
+				terraform_index.clear();
+			}
 		}
 	}
 	if(  !terraforming_leaves_way_slopes()  ) {
@@ -2720,12 +2724,6 @@ uint32 ms = dr_time();
 					route.clear();
 					terraform_index.clear();
 				}
-				return warn_fail;
-			}
-			if (!validate_route_slopes()) {
-				warn_fail = "Slope is too steep";
-				route.clear();
-				terraform_index.clear();
 				return warn_fail;
 			}
 		}
