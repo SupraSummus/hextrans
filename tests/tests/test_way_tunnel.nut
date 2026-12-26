@@ -560,6 +560,30 @@ function test_way_tunnel_build_onto_wide_mouth_with_way()
 }
 
 
+// The start stands off the grid, as a set slope does,
+// so cutting the far mouth behind it takes its corners along:
+// it is no ramp any more once the ground is ready for the tunnel.
+function test_way_tunnel_end_moves_start()
+{
+	local pl = player_x(0)
+	local tunnel = tunnel_desc_x.get_available_tunnels(wt_road)[0]
+
+	ASSERT_EQUAL(command_x.set_slope(pl, coord3d(8, 8, 0), HEX_SLOPE(2, 3, 2, 0, 0, 0)), null)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(8, 8, 0), hex_corner.E), null)
+	ASSERT_EQUAL(command_x(tool_build_tunnel).work(pl, square_x(8, 8).get_ground_tile(), tunnel.get_name()), "Tunnel muss an\neinfachem\nHang beginnen!\n")
+	ASSERT_TRUE(square_x(8, 8).get_ground_tile().find_object(mo_tunnel) == null)
+
+	// clean up
+	for (local r = 5; r <= 11; r++) {
+		for (local q = 5; q <= 11; q++) {
+			ASSERT_TRUE(aitest_flatten_tile(coord(q, r), 0))
+		}
+	}
+	ASSERT_EQUAL(aitest_terrain_faults(coord(5, 5), coord(11, 11)), "")
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // A tunnel starts only on a ramp at least as high as `way_height_clearance`,
 // in the tunnel tool and in the way builder alike.
 // The crest between the two ramps is too steep for a way,
