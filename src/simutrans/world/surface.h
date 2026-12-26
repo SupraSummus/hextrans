@@ -463,13 +463,10 @@ public:
 	 * Whether the corners of tile @p k may move to the heights @p hn,
 	 * in hex_corner_t order:
 	 * anywhere where is_plan_height_changeable, and under a foundation;
-	 * under a river or canal where the water stays as it is;
+	 * under ways where the corners of the edges they cross stay;
 	 * nowhere else.
 	 */
 	bool are_corners_movable(koord k, const sint8 hn[hex_corner_t::count]) const;
-
-	/// are_corners_movable for corner @p c of tile @p k moving to @p h alone.
-	bool is_corner_movable(koord k, hex_corner_t::type c, sint8 h) const;
 
 	/**
 	 * Raises one of the 6 hex corners of the grid coordinate by one

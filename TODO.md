@@ -646,6 +646,15 @@ and compare grown towns with `tools/city_anisotropy.py` before and after.
 `TEST_RES_2x2` then needs six layouts in `tests/test-pak/`
 for `test_city_place_2x2_on_all_axes` to keep its three pairs of axes.
 
+### Power lines hold the ground of their whole tile
+
+Beside a road, track or canal the corners off the crossed edges move
+(`ways_stay` in `world/surface.cc`);
+under a power line no corner does.
+Next move: let `holds_only_ways` admit a `leitung_t`,
+and have `ways_stay` treat its `get_ribi` as that of a way,
+with a case in `test_terraform_raise_lower_land_below_way`.
+
 ### Save check of factories, stops and depots
 
 `-savecheck` (`world/save_check.cc`) checks buildings

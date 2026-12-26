@@ -121,6 +121,23 @@ void grund_t::set_text(const char *text)
 }
 
 
+void grund_t::move_to_height(sint8 h)
+{
+	if(  h == pos.z  ) {
+		return;
+	}
+	pos.z = h;
+	for(  uint8 i = 0;  i < obj_count();  i++  ) {
+		obj_t *obj = obj_bei(i);
+		obj->set_pos(pos);
+		if(  obj->is_moving()  ) {
+			// its height over the tile
+			static_cast<vehicle_base_t *>(obj)->calc_height(this);
+		}
+	}
+}
+
+
 const char *grund_t::get_text() const
 {
 	const char *result = 0;

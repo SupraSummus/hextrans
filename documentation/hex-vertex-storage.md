@@ -148,10 +148,16 @@ Raising or lowering a vertex past the height of a set corner
 takes the corner along;
 stopping short of it moves only the ground beside the cliff.
 
-## Under a river
+## Under a way
+
+The corners of the edges a road, track or canal crosses stay,
+and the others move while a way could be built on the new slope
+(`surface_t::are_corners_movable`).
+Lowering one can lower the tile itself,
+whose position is the height of its lowest corner:
+the way then lies above its tile, as one built on such a slope does.
 
 A river's banks belong no lower than the water beside it
 (`slope_way_bank_h`).
 Map generation raises them there (`raise_beside_river` in `builder/wegbauer.cc`).
-A player may move them wherever the water stays as it is,
-below the bank too (`surface_t::are_corners_movable`).
+A player may move them below it.

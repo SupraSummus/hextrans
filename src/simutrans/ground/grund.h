@@ -493,6 +493,9 @@ public:
 
 	void set_hoehe(sint8 h) { pos.z = h;}
 
+	/// Moves the tile with its objects to height @p h.
+	void move_to_height(sint8 h);
+
 	// Helper functions for underground modes
 	//
 	// returns the height for the use in underground-mode,

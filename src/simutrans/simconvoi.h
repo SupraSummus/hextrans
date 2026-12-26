@@ -677,6 +677,12 @@ public:
 	bool in_depot() const { return state == INITIAL; }
 
 	/**
+	* @returns whether @p pos lies on the route
+	* between the tile of the last vehicle and that of the first
+	*/
+	bool stands_over(koord3d pos) const;
+
+	/**
 	* loading_level was minimum_loading before. Actual percentage loaded of loadable
 	* vehicles.
 	*/

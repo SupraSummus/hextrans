@@ -156,6 +156,16 @@ private:
 	/// The nodes that move a corner of @p heights, in the order of the list.
 	void collect_moves(heights_t heights, vector_tpl<move_t> &moves) const;
 
+	/// The move of the tile at @p k, appended with its corners where they are if it has none.
+	move_t &move_of(koord k, vector_tpl<move_t> &moves) const;
+
+	/// Adds what @p dam raises to the @p moves of the tiles.
+	/// @returns the tiles whose ground or water the dam changes
+	vector_tpl<koord> add_dam(const dam_t &dam, vector_tpl<move_t> &moves) const;
+
+	/// Whether what stands on the tiles lets their corners make the @p moves.
+	bool are_movable(const vector_tpl<move_t> &moves) const;
+
 	/**
 	 * Checks whether the heights of the corners of the tile at (@p x, @p y) can be raised.
 	 * If the desired height of a corner is lower than its current height, this corner is ignored.

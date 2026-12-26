@@ -141,6 +141,17 @@ bool schedule_t::append(const grund_t* gr, uint8 minimum_loading, uint16 waiting
 
 
 // cleanup a schedule
+bool schedule_t::has_stop_at(koord3d pos) const
+{
+	for(  schedule_entry_t const& entry : entries  ) {
+		if(  entry.pos == pos  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
 void schedule_t::make_valid()
 {
 	remove_double_entries();

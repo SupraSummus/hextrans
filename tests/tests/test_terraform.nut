@@ -265,32 +265,30 @@ function test_terraform_raise_lower_land_below_way()
 
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(4, 2, 0), coord3d(4, 4, 0), road_desc, true), null)
 
-	// HEX-PORT: grid_raise(gx, gy) lowers the NW corner of tile (gx, gy)
-	// on hex, so it touches a way tile when (gx, gy) is one of the way
-	// tiles OR a direct neighbour through the hex propagation rules.
-	// The SE-of-way grid-points (5, 5) no longer land on a way tile
-	// under hex because hex vertex-sharing is 3-wide, not 4-wide.
-
-	// raise below way
-	{
-		ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(4, 2, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(4, 3, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(4, 4, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(4, 5, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(5, 2, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(5, 3, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(5, 4, 0)), "Tile not empty.")
+	// the corners of the edges the road crosses stay
+	foreach (c in [hex_corner.SE, hex_corner.SW, hex_corner.NW, hex_corner.NE]) {
+		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(4, 3, 0), c), "Tile not empty.")
+		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(4, 3, 0), c), "Tile not empty.")
 	}
 
-	// and lower
+	// the other corners move, and back
+	assert_free_corners_move(pl, coord(4, 2), [hex_corner.E, hex_corner.W, hex_corner.NW, hex_corner.NE])
+	assert_free_corners_move(pl, coord(4, 3), [hex_corner.E, hex_corner.W])
+	assert_free_corners_move(pl, coord(4, 4), [hex_corner.E, hex_corner.SE, hex_corner.SW, hex_corner.W])
+
+	// but not where that leaves a slope no road can be built on
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(4, 3, 0), hex_corner.E), null)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(4, 3, 0), hex_corner.W), "Tile not empty.")
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(4, 3, 0), hex_corner.E), null)
+
+	// a sign moves with its tile
 	{
-		ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(4, 2, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(4, 3, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(4, 4, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(4, 5, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(5, 2, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(5, 3, 0)), "Tile not empty.")
-		ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(5, 4, 0)), "Tile not empty.")
+		local sign = sign_desc_x.get_available_signs(wt_road)[0]
+		ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(4, 3, 0), sign), null)
+		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(4, 3, 0), hex_corner.E), null)
+		ASSERT_EQUAL(tile_x(4, 3, -1).find_object(mo_roadsign).get_pos().z, -1)
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 3, -1)), null)
+		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(4, 3, -1), hex_corner.E), null)
 	}
 
 	// set slope up
@@ -349,8 +347,134 @@ function test_terraform_raise_lower_land_below_way()
 }
 
 
-// The ground under a river or canal moves where the water does not:
-// beside it, and not below it.
+// Raises, lowers and restores each of `corners` of the flat road tile at `k`, at height 0.
+function assert_free_corners_move(pl, k, corners)
+{
+	local flat = coord3d(k.x, k.y, 0)
+	local dirs = tile_x(k.x, k.y, 0).get_way_dirs(wt_road)
+	local assert_road_on = function(z, sl) {
+		ASSERT_EQUAL(tile_x(k.x, k.y, z).get_slope(), sl)
+		ASSERT_EQUAL(tile_x(k.x, k.y, z).get_way_dirs(wt_road), dirs)
+		ASSERT_EQUAL(aitest_terrain_faults(coord(k.x - 2, k.y - 2), coord(k.x + 2, k.y + 2)), "")
+	}
+
+	foreach (c in corners) {
+		local raised = 1 << (2 * c)
+		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, flat, c), null)
+		assert_road_on(0, raised)
+		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, flat, c), null)
+		assert_road_on(0, slope.flat)
+		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, flat, c), null)
+		assert_road_on(-1, HEX_SLOPE(1, 1, 1, 1, 1, 1) - raised)
+		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(k.x, k.y, -1), c), null)
+		assert_road_on(0, slope.flat)
+	}
+}
+
+
+// The ground beside a road moves up and down while a bus runs on it, but not down
+// under the bus, nor at a waypoint: that would move the tile away from them.
+function test_terraform_beside_road_in_use()
+{
+	local pl = player_x(0)
+	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local waypoint = coord3d(6, 7, 0)
+	local schedule = create_simple_schedule(wt_road, [ coord3d(6, 3, 0), waypoint, coord3d(6, 9, 0) ])
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(6, 2, 0), coord3d(6, 10, 0), road, true), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(6, 3, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(6, 9, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x.build_depot(pl, coord3d(6, 10, 0), building_desc_x("CarDepot")), null)
+
+	// a waypoint of a line without convoys
+	pl.create_line(wt_road)
+	local line = pl.get_line_list()[0]
+	line.change_schedule(pl, schedule)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, waypoint, hex_corner.E), "Tile not empty.")
+	line.destroy(pl)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, waypoint, hex_corner.E), null)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6, 7, -1), hex_corner.E), null)
+
+	// a waypoint of a convoy without a line
+	local depot = depot_x(6, 10, 0)
+	depot.append_vehicle(pl, convoy_x(0), vehicle_desc_x("Buessig"))
+	local cnv = depot.get_convoy_list()[0]
+	cnv.change_schedule(pl, schedule)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, waypoint, hex_corner.E), "Tile not empty.")
+
+	depot.start_all_convoys(pl)
+	local public_pl = player_x(1) // has the money for all the digging
+	local moved = 0, refused = 0
+	for (local i = 0; i < 20000  &&  cnv.get_distance_traveled_total() < 60; i++) {
+		local z = square_x(6, 5).get_ground_tile().z
+		local bus = cnv.get_pos()
+		local under_bus = bus.x == 6  &&  bus.y == 5
+		local err = z == 0
+			? command_x.grid_lower_at_corner(public_pl, coord3d(6, 5, 0), hex_corner.E)
+			: command_x.grid_raise_at_corner(public_pl, coord3d(6, 5, z), hex_corner.E)
+		ASSERT_EQUAL(err, under_bus ? "Tile not empty." : null)
+		under_bus ? refused++ : moved++
+		sleep()
+	}
+	ASSERT_TRUE(cnv.get_distance_traveled_total() >= 60)
+	ASSERT_TRUE(moved > 0)
+	ASSERT_TRUE(refused > 0)
+
+	cnv.destroy(pl)
+	sleep()
+	sleep() // make sure the convoy is destroyed
+	if (square_x(6, 5).get_ground_tile().z != 0) {
+		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6, 5, -1), hex_corner.E), null)
+	}
+	foreach (y in [3, 9, 10]) {
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, y, 0)), null)
+	}
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(6, 2, 0), coord3d(6, 10, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// Track a train has reserved keeps its tile, long before the train gets there:
+// the reservation is released along the route of the train, by position.
+function test_terraform_beside_reserved_track()
+{
+	local pl = player_x(0)
+	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
+	local station = building_desc_x.get_available_stations(building_desc_x.station, wt_rail, good_desc_x.passenger)[0]
+	local engine = vehicle_desc_x.get_available_vehicles(wt_rail).filter(@(idx, v)
+		v.get_power() > 0  &&  !v.needs_electrification()  &&  v.can_be_first()  &&  v.can_be_last())[0]
+	local ahead = coord3d(6, 5, 0)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(6, 2, 0), coord3d(6, 10, 0), rail, true), null)
+	ASSERT_EQUAL(command_x.build_station(pl, coord3d(6, 3, 0), station), null)
+	ASSERT_EQUAL(command_x.build_station(pl, coord3d(6, 9, 0), station), null)
+	ASSERT_EQUAL(command_x.build_depot(pl, coord3d(6, 10, 0), get_depot_by_wt(wt_rail)), null)
+	local depot = depot_x(6, 10, 0)
+	depot.append_vehicle(pl, convoy_x(0), engine)
+	local cnv = depot.get_convoy_list()[0]
+	cnv.change_schedule(pl, create_simple_schedule(wt_rail, [ coord3d(6, 3, 0), coord3d(6, 9, 0) ]))
+
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, ahead, hex_corner.E), null)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6, 5, -1), hex_corner.E), null)
+	depot.start_all_convoys(pl)
+	for (local i = 0; i < 1000  &&  cnv.get_pos().y > 8; i++) {
+		sleep()
+	}
+	ASSERT_EQUAL(cnv.get_pos().y, 8)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, ahead, hex_corner.E), "Tile not empty.")
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, ahead, hex_corner.E), null)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, ahead, hex_corner.E), null)
+
+	cnv.destroy(pl)
+	sleep()
+	sleep() // make sure the convoy is destroyed
+	foreach (y in [3, 9, 10]) {
+		ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, y, 0)), null)
+	}
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(6, 2, 0), coord3d(6, 10, 0), "" + wt_rail), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// The ground beside a river or canal moves as beside a road.
 function test_terraform_banks_of_water_way()
 {
 	local pl = player_x(0)
@@ -361,7 +485,7 @@ function test_terraform_banks_of_water_way()
 	ASSERT_EQUAL(tile_x(6, 3, 0).get_slope(), slope.north_narrow)
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(6, 1, 0), coord3d(6, 5, 1), canal, true), null)
 
-	// on the flat a bank rises and falls back, but not below the canal,
+	// on the flat a bank rises and falls, also below the canal,
 	// and a corner on an edge the canal crosses stays
 	local flat = coord3d(6, 2, 0)
 	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, flat, hex_corner.E), null)
@@ -369,7 +493,10 @@ function test_terraform_banks_of_water_way()
 	ASSERT_EQUAL(tile_x(6, 2, 0).get_way_dirs(wt_water), dir.north | dir.south)
 	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, flat, hex_corner.E), null)
 	ASSERT_EQUAL(tile_x(6, 2, 0).get_slope(), slope.flat)
-	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, flat, hex_corner.E), "Tile not empty.")
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, flat, hex_corner.E), null)
+	ASSERT_EQUAL(tile_x(6, 2, -1).get_way_dirs(wt_water), dir.north | dir.south)
+	ASSERT_EQUAL(aitest_terrain_faults(coord(4, 0), coord(8, 7)), "")
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6, 2, -1), hex_corner.E), null)
 	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, flat, hex_corner.NE), "Tile not empty.")
 
 	// on the ramp the banks rise to its top and fall back

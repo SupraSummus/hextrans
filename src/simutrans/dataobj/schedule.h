@@ -152,6 +152,9 @@ public:
 	 */
 	bool append(const grund_t* gr, uint8 minimum_loading = 0, uint16 waiting_time = 0);
 
+	/// @returns whether one of the entries is at @p pos
+	bool has_stop_at(koord3d pos) const;
+
 	/**
 	 * Makes schedule valid for driving:
 	 * - remove double entries
