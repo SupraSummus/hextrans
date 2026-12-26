@@ -20,6 +20,7 @@ not_over_the_network <- [
 	test_city_road_beside_terminal_stored_side,
 	test_city_cityroad_along_all_axes,
 	test_city_road_chord_on_valley_tile,
+	test_city_road_no_bend_under_powerline,
 	test_city_road_joins_slope_across,
 	test_city_place_2x2_on_all_axes,
 	test_factory_on_cells,
