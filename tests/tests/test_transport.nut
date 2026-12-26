@@ -151,8 +151,7 @@ function test_transport_pax_valid_route()
 
 	// clean up
 	cnv.destroy(pl)
-	sleep()
-	sleep() // make sure the convoy is destroyed
+	NEXT_STEP() // make sure the convoy is destroyed
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 2, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 7, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 8, 0)), null)
@@ -193,8 +192,7 @@ function test_transport_mail_valid_route()
 		ASSERT_EQUAL(world.generate_goods(coord(3, 7), coord(3, 2), good_desc_x.mail, 30), 1) // 1 == OK
 	}
 
-	sleep()
-	sleep()
+	NEXT_STEP()
 
 	{
 		ASSERT_EQUAL(from_halt.waiting[0], 30)
@@ -254,8 +252,7 @@ function test_transport_mail_valid_route()
 
 	// clean up
 	cnv.destroy(pl)
-	sleep()
-	sleep() // make sure the convoy is destroyed
+	NEXT_STEP() // make sure the convoy is destroyed
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 2, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 7, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 8, 0)), null)
@@ -297,8 +294,7 @@ function test_transport_freight_valid_route()
 		ASSERT_EQUAL(world.generate_goods(coord(3, 7), coord(3, 2), good_desc_x("Kohle"), 18), 1) // 1 == OK
 	}
 
-	sleep()
-	sleep()
+	NEXT_STEP()
 
 	{
 		ASSERT_EQUAL(from_halt.waiting[0], 18)
@@ -358,8 +354,7 @@ function test_transport_freight_valid_route()
 
 	// clean up
 	cnv.destroy(pl)
-	sleep()
-	sleep() // make sure the convoy is destroyed
+	NEXT_STEP() // make sure the convoy is destroyed
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 2, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(5, 7, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(player_x(0), coord3d(4, 8, 0)), null)
@@ -410,8 +405,7 @@ function test_transport_buses_pass_on_bends()
 	foreach (cnv in convoys) {
 		cnv.destroy(pl)
 	}
-	sleep()
-	sleep() // make sure the convoys are destroyed
+	NEXT_STEP() // make sure the convoys are destroyed
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(3, 2, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(6, 7, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(3, 1, 0)), null)
@@ -455,8 +449,7 @@ function test_transport_bus_on_bend_on_slope()
 
 	// clean up
 	cnv.destroy(pl)
-	sleep()
-	sleep() // make sure the convoy is destroyed
+	NEXT_STEP() // make sure the convoy is destroyed
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(10, 12, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(12, 10, 0)), null)
 	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(13, 10, 0)), null)

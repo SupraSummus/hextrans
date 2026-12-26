@@ -202,13 +202,15 @@ function test_city_remove_with_multitile_townhall()
 
 function test_city_change_size_to_minimum()
 {
-	ASSERT_EQUAL(command_x(tool_add_city).work(player_x(1), coord3d(1, 1, 0)), null)
-	ASSERT_EQUAL(city_x(1, 1).get_citizens()[0], 126)
+	// a town of the townhall alone counts 126 and its citizens
+	ASSERT_EQUAL(command_x(tool_add_city).work(player_x(1), coord3d(1, 1, 0), "5"), null)
+	NEXT_STEP()
+	ASSERT_EQUAL(city_x(1, 1).get_citizens()[0], 126 + 5)
 
-	{
-		ASSERT_EQUAL(command_x(tool_change_city_size).work(player_x(0),  coord3d(1, 1, 0), "-100"), null)
-		ASSERT_EQUAL(city_x(1, 1).get_citizens()[0], 126)
-	}
+	// one is the fewest it can have
+	ASSERT_EQUAL(command_x(tool_change_city_size).work(player_x(0), coord3d(1, 1, 0), "-100"), null)
+	NEXT_STEP()
+	ASSERT_EQUAL(city_x(1, 1).get_citizens()[0], 126 + 1)
 
 	// clean up
 	clear_townhall_and_roads(player_x(1), 1, 1)

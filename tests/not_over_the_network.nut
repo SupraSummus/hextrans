@@ -79,7 +79,6 @@ not_over_the_network <- [
 	test_ai_scripted_network_state_restored,
 	test_ai_scripted_slot_allocation_skips_occupied,
 	// expects the world to stand still between two commands
-	test_city_change_size_to_minimum,
 	test_factory_build_pp,
 	// too slow, or its steps too coarse, without -fast
 	test_air_takeoff_sidestep_towards_target,

@@ -451,6 +451,8 @@ For an edge-narrow slope on one tile without lifting it,
 (`test_powerline_build_underground_transformer_on_powerline`).
 A test that changes terrain checks it with `aitest_terrain_faults`,
 which compares each tile with the vertex grid.
+To let the world catch up with a command, a test calls `NEXT_STEP`:
+`sleep` may return within the same step.
 No test sees a change in what generation makes, such as lost lakes:
 compare the `-mapstats` counts of a few seeds before and after.
 The test maps have `way_height_clearance` 1 and pak128 has 2;
