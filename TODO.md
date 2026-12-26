@@ -349,6 +349,50 @@ Next move: in `afl_tool` of `tools/fuzz.sh`,
 hide the harness's own map size from `afl-cmin`,
 so that it uses the larger `AFL_MAP_SIZE` set there.
 
+### A tunnel portal on a way it cannot cross stops the server
+
+`tunnel_builder_t::build_tunnel_portal` lays a road over a water way,
+and `grund_t::neuen_weg_bauen` calls `dbg->fatal`
+when the pakset has no crossing for the two.
+`fuzz_command` finds it.
+Next move: refuse such an end tile before building anything,
+through `crossing_logic_t::get_crossing` as `way_builder_t` does.
+
+### Removing a tunnel portal at the map edge stops the server
+
+`tunnel_builder_t::remove` redraws the tile the portal faced,
+and reads a null tile when that lies off the map.
+`fuzz_command` finds it.
+Next move: skip the redraw where `welt->lookup_kartenboden` finds no ground.
+
+### A tunnel dragged off the map stops the server
+
+`tool_build_tunnel_t::do_work` marks the end tile,
+and `way_builder_t::intern_calc_straight_route` reads each tile on the way,
+without asking whether they are on the map.
+`fuzz_command` finds both.
+Next move: refuse an end off the map at the top of `do_work`,
+and end the route at the edge.
+
+### Power lines crash after changes to the ground under them
+
+`fuzz_command` finds two crashes:
+the remover deletes a power net that was already freed,
+and `leitung_t::gimme_neighbours` finds no ground at a line being built.
+Closed PR #390 fixed a double free behind a bridge ramp
+by counting the members of a net.
+Next move: minimize an input of each crash,
+and check whether that fix covers the first.
+
+### No fuzzed command reaches a line or a schedule
+
+`TOOL_CHANGE_LINE` and `TOOL_CHANGE_CONVOI` take a text
+that names lines, convoys and stops by number and position,
+which mutation does not guess.
+Next move: spell it from choices in `fuzz_command.cc`,
+as `depot_order` does for a depot,
+starting with a schedule for a convoy, so that one can leave its depot.
+
 ### fuzz_pak CMake source-list inheritance fragility
 
 `src/fuzz/CMakeLists.txt` builds `fuzz_pak`
