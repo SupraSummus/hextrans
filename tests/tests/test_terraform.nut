@@ -598,6 +598,7 @@ function test_terraform_raise_lower_water_level()
 	// invalid pos
 	{
 		ASSERT_EQUAL(command_x(tool_change_water_height).work(player_x(1), coord3d(-1, -1, -1), "0"), "Cannot alter water")
+		ASSERT_EQUAL(command_x(tool_change_water_height).work(player_x(1), coord3d(-1, 0, 0), "1"), "Cannot alter water")
 	}
 
 	// lowering water on dry ground always fails, with or without ctrl
