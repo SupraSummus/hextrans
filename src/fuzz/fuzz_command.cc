@@ -147,10 +147,9 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 	sets.set_city_count(0);
 	sets.set_factory_count(0);
 	sets.set_tourist_attractions(0);
-	// Half the default mountains leave four tiles in five dry,
-	// a few of them sloped, so land tools find land
-	// and the rest of the map is water for the harbour tools.
-	sets.set_max_mountain_height(80.0);
+	// High enough that about a tenth of the tiles clicked are water
+	// and a fifth slopes; half as high leaves next to no water.
+	sets.set_max_mountain_height(300.0);
 	welt = new karte_t();   // sets the global karte_t::world
 	welt->init(&sets, NULL);
 	write_scene_seeds(welt, FUZZ_MAP_SIZE / 2);
