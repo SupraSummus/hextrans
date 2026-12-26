@@ -16,31 +16,18 @@ function test_depot_build_invalid_params()
 
 	// invalid default_param
 	{
-		local error_caught = false
-		try {
-			ASSERT_EQUAL(command_x(tool_build_depot).work(pl, coord3d(0, 0, 0), null), "")
-		}
-		catch (e) {
-			error_caught = true;
-			ASSERT_EQUAL(e, "Error during initializing tool")
-		}
-
-		local error_caught = false
-		try {
-			ASSERT_EQUAL(command_x(tool_build_depot).work(pl, coord3d(0, 0, 0), ""), "")
-		}
-		catch (e) {
-			error_caught = true;
-			ASSERT_EQUAL(e, "Error during initializing tool")
-		}
-
-		local error_caught = false
-		try {
-			ASSERT_EQUAL(command_x(tool_build_depot).work(pl, coord3d(0, 0, 0), "nonexistent"), "")
-		}
-		catch (e) {
-			error_caught = true;
-			ASSERT_EQUAL(e, "Error during initializing tool")
+		// the last one is a stop, no depot
+		local stop = building_desc_x.get_available_stations(building_desc_x.station, wt_road, good_desc_x.passenger)[0]
+		foreach (param in [null, "", "nonexistent", stop.get_name()]) {
+			local error_caught = false
+			try {
+				command_x(tool_build_depot).work(pl, coord3d(0, 0, 0), param)
+			}
+			catch (e) {
+				error_caught = true
+				ASSERT_EQUAL(e, "Error during initializing tool")
+			}
+			ASSERT_TRUE(error_caught)
 		}
 	}
 
