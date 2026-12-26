@@ -300,6 +300,7 @@ all_tests <- [
 	test_slope_to_dir,
 	test_slope_can_set,
 	test_slope_set_and_restore,
+	test_slope_set_with_every_corner_raised,
 	test_slope_get_price,
 	test_slope_set_near_map_border,
 	test_slope_restore_on_foundation,

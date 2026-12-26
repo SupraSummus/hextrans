@@ -1354,6 +1354,11 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 
 		// slopes may affect the position and the total height!
 		koord3d new_pos = pos;
+		if(  !is_sentinel  ) {
+			// a height common to all corners belongs in pos, as in grund_t::set_grund_hang
+			new_pos.z += slope_t::min_corner_height(new_slope);
+			new_slope = slope_t::lower_min_corner(new_slope);
+		}
 
 		if(  gr1->hat_wege() || gr1->get_leitung() ) {
 			// check the resulting slope
