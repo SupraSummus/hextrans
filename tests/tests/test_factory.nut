@@ -182,6 +182,12 @@ function test_factory_build_on_water_occupied()
 		ASSERT_EQUAL(build_factory(player_x(1), coord3d(5,3,0), 1, 0, 1000, "Oelbohrinsel"), "No suitable ground!")
 		ASSERT_EQUAL(build_factory(player_x(1), coord3d(5,5,0), 1, 0, 1000, "Oelbohrinsel"), "No suitable ground!")
 		ASSERT_EQUAL(build_factory(player_x(1), coord3d(3,5,0), 1, 0, 1000, "Oelbohrinsel"), "No suitable ground!")
+
+		// the chain tools ask the same
+		foreach (tool in [tool_land_chain, tool_city_chain]) {
+			ASSERT_EQUAL(command_x(tool).work(player_x(1), coord3d(4,4,0), "101000,Oelbohrinsel"), "No suitable ground!")
+		}
+		ASSERT_EQUAL(factory_list_x().get_count(), 1)
 	}
 
 	// clean up
@@ -273,6 +279,26 @@ function test_factory_build_with_fields()
 
 	// clean up
 	ASSERT_EQUAL(setclimate.work(player_x(1), coord3d(0, 0, 0), coord3d(7, 7, 0), "" + cl_mediterran), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+function test_factory_city_chain_site()
+{
+	local pl = player_x(0)
+	local chain = command_x(tool_city_chain)
+	local pos = coord3d(3, 4, 0)
+
+	// a city factory goes to the next city, and there is none
+	ASSERT_EQUAL(chain.work(pl, pos, "1#0,CHEMIST"), "No suitable ground!")
+
+	// a land factory is built where clicked, on free ground only
+	ASSERT_EQUAL(chain.work(pl, pos, "1#0,PVkraftwerk"), null)
+	ASSERT_EQUAL(chain.work(pl, pos, "1#0,PVkraftwerk"), "No suitable ground!")
+	ASSERT_EQUAL(factory_list_x().get_count(), 1)
+
+	// clean up
+	ASSERT_EQUAL(command_x(tool_remover).work(player_x(1), pos), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
 

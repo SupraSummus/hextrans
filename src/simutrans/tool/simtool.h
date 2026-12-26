@@ -627,8 +627,8 @@ public:
 	char const* work(player_t*, koord3d) OVERRIDE;
 	bool is_init_keeps_game_state() const OVERRIDE { return true; }
 
-private:
-	bool can_build_factory_here(const factory_desc_t *desc, koord topleft, int rotation, climate_bits cl);
+	/// Whether the ground at @p topleft is free for @p desc, for the chain tools too.
+	static bool can_build_factory_here(const factory_desc_t *desc, koord topleft, int rotation, climate_bits cl);
 };
 
 

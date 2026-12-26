@@ -6267,13 +6267,10 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 	}
 	const building_desc_t *bdesc = fab->get_building();
 	climate_bits cl = ignore_climates ? ALL_CLIMATES : bdesc->get_allowed_climate_bits();
-	const bool water = fab->get_placement()==factory_desc_t::Water;
 
-	// at sea, or on solid ground
 	const bool any_layout = strempty(default_param)  ||  default_param[1]=='#';
 	const bool hat_platz = fit_layout(bdesc, rotation, any_layout, [&](uint8 layout) {
-		const footprint_t fp = bdesc->get_footprint(layout);
-		return water ? welt->is_water( pos.get_2d(), fp ) : welt->footprint_is_free( pos.get_2d(), fp, cl );
+		return tool_build_factory_t::can_build_factory_here(fab, pos.get_2d(), layout, cl);
 	});
 
 	if(hat_platz) {
@@ -6360,9 +6357,15 @@ const char *tool_city_chain_t::work( player_t *player, koord3d pos )
 	bool ignore_climates = !strempty(default_param)  &&  default_param[0]=='1';
 	factory_desc_t::site_t placement = fab->get_placement();
 	// if climates are ignored, then special placements as well => either Land, water, or City
-	if (ignore_climates && placement >= factory_desc_t::City) {
+	if (ignore_climates && placement > factory_desc_t::City) {
 		// ignore Shore, River, Forest to Land
 		placement = factory_desc_t::Land;
+	}
+
+	// build_link() searches a site only in a city, anything else it builds right here
+	const climate_bits cl = ignore_climates ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
+	if (placement != factory_desc_t::City  &&  !tool_build_factory_t::can_build_factory_here(fab, pos.get_2d(), 0, cl)) {
+		return NOTICE_UNSUITABLE_GROUND;
 	}
 
 	pos = gr->get_pos();
