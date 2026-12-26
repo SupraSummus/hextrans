@@ -9,9 +9,13 @@
 #include "terraformer.h"
 
 #include "../simdebug.h"
+#include "../simconvoi.h"
+#include "../dataobj/schedule.h"
 #include "../descriptor/ground_desc.h"
+#include "../descriptor/way_desc.h"
 #include "../ground/grund.h"
-#include "../obj/way/weg.h"
+#include "../obj/way/schiene.h"
+#include "../simline.h"
 #include "../gui/minimap.h"
 #include "../player/simplay.h"
 #include "../tpl/vector_tpl.h"
@@ -264,8 +268,8 @@ void surface_t::show_ground_nocheck(koord k, const sint8 ground[hex_corner_t::co
 	sint8 hneu;
 	const slope_t::type sneu = slope_t::from_corners(hn, hneu);
 	grund_t *gr = lookup_kartenboden_nocheck(k);
-	gr->set_hoehe(hneu);
 	gr->set_grund_hang(sneu);
+	gr->move_to_height(hneu);
 
 	set_water_hgt_nocheck(k, water);
 	access_nocheck(k)->correct_water();
@@ -380,43 +384,77 @@ bool surface_t::is_plan_height_changeable(sint16 x, sint16 y) const
 }
 
 
-// The tile keeps its height, the river its height at every edge it crosses,
-// and the slope still carries it.
-// A floor at the bank (slope_way_bank_h) is no condition here:
-// a corner raised from below its bank could not be lowered back.
-static bool river_stays(const grund_t *gr, const sint8 hn[hex_corner_t::count])
+// Whether something would lose the way on @p gr if its position changed:
+// a reservation, a schedule, or a convoy that stands over it.
+// A convoy still ahead of the tile looks for a new route when it gets there.
+static bool is_position_in_use(const grund_t *gr)
 {
-	if(  gr->get_typ() != grund_t::boden  ) {
-		return false;
+	const koord3d pos = gr->get_pos();
+	for(  uint8 i = 0;  i < 2;  i++  ) {
+		const schiene_t *track = obj_cast<schiene_t>(gr->get_weg_nr(i));
+		if(  track  &&  track->is_reserved()  ) {
+			return true;
+		}
 	}
-	const weg_t *river = NULL;
+	for(  uint8 i = 0;  i < MAX_PLAYER_COUNT;  i++  ) {
+		if(  const player_t *player = world()->get_player(i)  ) {
+			for(  linehandle_t const line : player->simlinemgmt.get_line_list()  ) {
+				if(  line->get_schedule()->has_stop_at(pos)  ) {
+					return true;
+				}
+			}
+		}
+	}
+	for(  convoihandle_t const cnv : world()->convoys()  ) {
+		const schedule_t *schedule = cnv->get_schedule();
+		if(  (schedule  &&  schedule->has_stop_at(pos))  ||  cnv->stands_over(pos)  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
+// Whether everything on the tile is a way, belongs to one, or does not rest on the ground.
+static bool holds_only_ways(const grund_t *gr)
+{
 	for(  uint8 i = 0;  i < gr->obj_count();  i++  ) {
 		const obj_t *obj = gr->obj_bei(i);
-		if(  obj->get_typ() == obj_t::way  &&  !river  &&  static_cast<const weg_t *>(obj)->get_waytype() == water_wt  ) {
-			river = static_cast<const weg_t *>(obj);
-		}
-		else if(  obj->get_typ() != obj_t::zeiger  &&  obj->get_typ() != obj_t::cloud  ) {
+		const obj_t::typ typ = obj->get_typ();
+		if(  typ != obj_t::way  &&  typ != obj_t::wayobj  &&  typ != obj_t::roadsign  &&  typ != obj_t::signal  &&
+			typ != obj_t::zeiger  &&  typ != obj_t::cloud  &&  !obj->is_moving()  ) {
 			return false;
 		}
 	}
-	if(  !river  ) {
-		return false;
-	}
+	return gr->get_typ() == grund_t::boden  &&  gr->hat_wege();
+}
 
+
+// Whether the corners of the edges the ways cross stay,
+// and the ways could be built as they lie on the slope the tile shows then.
+static bool ways_stay(const grund_t *gr, const sint8 shown[hex_corner_t::count])
+{
 	sint8 base;
-	const slope_t::type sn = slope_t::from_corners(hn, base);
-	const slope_t::type s0 = gr->get_grund_hang();
-	const ribi_t::ribi ribi = river->get_ribi_unmasked();
-	if(  base != gr->get_hoehe()  ||  !slope_allows_ribi(sn, ribi)  ) {
-		return false;
+	const slope_t::type slope = slope_t::from_corners(shown, base);
+	uint8 crossed = 0;
+	for(  uint8 i = 0;  i < 2;  i++  ) {
+		if(  const weg_t *way = gr->get_weg_nr(i)  ) {
+			const ribi_t::ribi ribi = way->get_ribi_unmasked();
+			if(  !slope_t::is_way_double(slope, way->get_desc()->has_double_slopes())  ||  !slope_allows_ribi(slope, ribi)  ) {
+				return false;
+			}
+			if(  way->get_waytype() == air_wt  &&  slope != slope_t::flat  ) {
+				return false;
+			}
+			crossed |= ribi_corners(ribi);
+		}
 	}
-	for(  uint8 b = 0;  b < 6;  b++  ) {
-		const ribi_t::ribi edge = (ribi_t::ribi)(1 << b);
-		if(  (ribi & edge)  &&  slope_way_h_at_edge(sn, edge) != slope_way_h_at_edge(s0, edge)  ) {
+	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+		if(  (crossed & (1 << c))  &&  shown[c] != gr->get_hoehe((hex_corner_t::type)c)  ) {
 			return false;
 		}
 	}
-	return true;
+	return base == gr->get_hoehe()  ||  !is_position_in_use(gr);
 }
 
 
@@ -434,22 +472,11 @@ bool surface_t::are_corners_movable(koord k, const sint8 hn[hex_corner_t::count]
 	if(  gr->get_typ() == grund_t::fundament  ) {
 		return true;
 	}
-	return river_stays(gr, hn);
-}
-
-
-bool surface_t::is_corner_movable(koord k, hex_corner_t::type c, sint8 h) const
-{
-	sint8 hn[hex_corner_t::count];
-	for(  uint8 i = 0;  i < hex_corner_t::count;  i++  ) {
-		hn[i] = get_ground_hgt(k, (hex_corner_t::type)i);
+	sint8 shown[hex_corner_t::count];
+	for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+		shown[c] = max(hn[c], get_water_hgt_nocheck(k));
 	}
-	if(  hn[c] >= h  ) {
-		// nothing moves, so nothing on the tile is in the way
-		return true;
-	}
-	hn[c] = h;
-	return are_corners_movable(k, hn);
+	return holds_only_ways(gr)  &&  ways_stay(gr, shown);
 }
 
 

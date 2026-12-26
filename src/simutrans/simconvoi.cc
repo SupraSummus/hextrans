@@ -272,6 +272,22 @@ void convoi_t::unreserve_route()
 }
 
 
+bool convoi_t::stands_over(koord3d pos) const
+{
+	if(  in_depot()  ||  vehicle_count == 0  ) {
+		return false;
+	}
+	// the route index of a vehicle is that of the tile it enters next
+	const uint32 end = min( (uint32)front()->get_route_index(), route.get_count() );
+	for(  uint32 i = max( back()->get_route_index(), 1 ) - 1;  i < end;  i++  ) {
+		if(  route.at(i) == pos  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
 /**
  * reserves route until next_reservation_index
  */

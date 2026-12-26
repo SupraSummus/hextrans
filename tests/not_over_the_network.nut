@@ -86,6 +86,8 @@ not_over_the_network <- [
 	test_sign_trafficlight_removal_follows_junction,
 	test_slope_set_near_map_border,
 	test_terraform_raise_lower_land_below_way,
+	test_terraform_beside_road_in_use,
+	test_terraform_beside_reserved_track,
 	test_transport_buses_pass_on_bends,
 	test_vehicle_tile_length_all_hex_directions,
 	test_vehicle_tile_length_bends,
