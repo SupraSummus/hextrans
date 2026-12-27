@@ -426,7 +426,13 @@ public:
 	/// and one floor meets them all (floor_range_t).
 	bool footprint_is_free(koord pos, const footprint_t &fp, climate_bits cl) const;
 
-	/// The same for the tiles within @p radius hex steps of @p centre.
+	/// Sets @p floor to the height a building on @p fp stands at:
+	/// of the floors that meet every tile (floor_range_t), the one that moves
+	/// their corners the least in sum, the highest of equals.
+	/// @return false if no floor meets them all, or a tile is off the map.
+	bool find_floor(koord pos, const footprint_t &fp, sint8 &floor) const;
+
+	/// The same as footprint_is_free for the tiles within @p radius hex steps of @p centre.
 	bool disc_is_free(koord centre, sint16 radius, climate_bits cl) const;
 
 	/// @return true, if the tile at @p k can be built on, whatever its height.

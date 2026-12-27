@@ -480,45 +480,26 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 	const footprint_t fp = desc->get_footprint_facing(facing);
 	bool needs_ground_recalc = false;
 
-	if (desc->is_city_building()) {
-		grund_t* gr = welt->lookup_kartenboden(pos);
-		sint8 base_height = gr->get_hoehe() + slope_t::max_diff(gr->get_grund_hang());
-		stadt_t* city = static_cast<stadt_t*>(param);
-		for (koord d : fp) {
-			if (!city->check_ground_tile_for_house(welt->lookup_kartenboden(pos + d),base_height)) {
-				dbg->error("hausbauer_t::build", "check_ground_tile_for_house failed at (%s)", (pos + d).get_str());
-				// cannot build here!
-				return NULL;
-			}
+	// a dock lies on the ground as it is, all others get a foundation at base_h
+	const bool is_dock = desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock;
+	sint8 base_h = 0;
+	welt->find_floor(pos, fp, base_h);
+	for(  koord d : fp  ) {
+		const grund_t *gr = welt->lookup_kartenboden(pos + d);
+		if(  !gr  ) {
+			dbg->error("hausbauer_t::build", "Not on the map at %s", (pos+d).get_str());
+			return NULL;
 		}
-		// now build it
-		vector_tpl<const building_desc_t*>ex;
-		return city->build_city_house(koord3d(pos, base_height), desc, org_layout, 0, &ex);
+		if(  !is_dock  &&  gr->get_hoehe() != base_h  &&  welt->lookup(koord3d(pos + d, base_h))  ) {
+			dbg->error("hausbauer_t::build", "Fail to create new ground at (%s): There is already a ground above!", (pos+d).get_str());
+			return NULL;
+		}
 	}
 
-	sint8 base_h = -128;
-	if(desc->get_area() > 1) {
-		for( koord d : fp ) {
-			if( grund_t* gr = welt->lookup_kartenboden( pos + d ) ) {
-				base_h = max( base_h, gr->get_hoehe() );
-				if( gr->get_hoehe()!=base_h  &&  welt->lookup( koord3d( pos+d, base_h ) ) ) {
-					// there is already a ground here!
-					dbg->error("hausbauer_t::build","Fail to create new ground at (%s): There is already a ground above!", (pos+d).get_str() );
-					return NULL;
-				}
-			}
-			else {
-				dbg->error("hausbauer_t::build", "Not on the map at %s", (pos+d).get_str());
-				return NULL;
-			}
-		}
+	if (desc->is_city_building()) {
+		vector_tpl<const building_desc_t*>ex;
+		return static_cast<stadt_t*>(param)->build_city_house(koord3d(pos, base_h), desc, org_layout, 0, &ex);
 	}
-	else {
-		// single tile
-		grund_t* gr = welt->lookup_kartenboden( pos );
-		base_h = gr->get_hoehe() + +slope_t::max_diff( gr->get_grund_hang() );
-	}
-	// now we must raise all grounds to base_h during construction
 
 	for(koord d : fp) {
 		// the building faces the side org_layout names,
@@ -527,7 +508,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 
 		// skip empty tiles
 		if (tile == NULL || (
-					!(desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock)  &&
+					!is_dock  &&
 					tile->get_background(0, 0, 0) == IMG_EMPTY &&
 					tile->get_foreground(0, 0)    == IMG_EMPTY
 				)) {
@@ -554,7 +535,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 		if(gr->is_water()) {
 			gr->obj_add(gb);
 		}
-		else if(  desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock  ) {
+		else if(  is_dock  ) {
 			// it's a dock!
 			gr->obj_add(gb);
 		}
@@ -611,7 +592,7 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 			if(station_building.is_contained(desc)) {
 				(*static_cast<halthandle_t *>(param))->add_grund(gr);
 			}
-			if(  desc->get_type() == building_desc_t::dock  ||  desc->get_type() == building_desc_t::flat_dock  ) {
+			if(  is_dock  ) {
 				// its a dock!
 				gb->set_yoff(0);
 

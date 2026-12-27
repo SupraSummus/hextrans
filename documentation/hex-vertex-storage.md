@@ -119,6 +119,7 @@ which reads and writes the ground in the grid alone.
 A foundation shows its floor where its building covers the tile,
 not the ground under it,
 and walls fill the step to the ground beside it (`grund_t::calc_back_image`).
+`surface_t::find_floor` picks the height of the floor.
 At a corner the building's images leave uncovered
 the foundation shows the ground:
 a pak names those corners per tile, `free_corners[l][y][x]=E,SE` in the `.dat`
