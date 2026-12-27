@@ -723,35 +723,45 @@ function test_city_road_chord_on_valley_tile()
 }
 
 
-// A side street stays joined beside a powerline crossing
-// when going straight would bend the road under the line.
-function test_city_road_no_bend_under_powerline()
+// A side street stays joined where it is when going straight
+// would bend the road under a powerline, or on a stop or depot.
+function test_city_road_side_street_stays_joined()
 {
 	local pl = player_x(0)
 	local public_pl = player_x(1)
 	local remover = command_x(tool_remove_way)
 	local road = get_slow_and_fast_road()[0]
 	local power = way_desc_x.get_available_ways(wt_power, st_flat)[0]
-	local crossing = coord3d(10, 10, 0)
+	local street = [coord3d(9, 10, 0), coord3d(12, 10, 0)]
+	local line = [coord3d(10, 8, 0), coord3d(10, 12, 0)]
+	local site = coord3d(10, 10, 0)
+	local joined = coord3d(11, 10, 0)
 	local stub = coord3d(11, 9, 0)
 	local seed = coord3d(12, 8, 0)
+	local remove_building = @() command_x(tool_remover).work(pl, site)
+	local obstacles = [
+		[@() command_x.build_way(pl, line[0], line[1], power, true), @() remover.work(pl, line[0], line[1], "" + wt_power)],
+		[@() command_x(tool_build_station).work(pl, site, "BusStop"), remove_building],
+		[@() command_x.build_depot(pl, site, building_desc_x("TEST_DEPOT_3L")), remove_building],
+	]
 
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(3, 3, 0), "0"), null)
 
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(10, 8, 0), coord3d(10, 12, 0), power, true), null)
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(9, 10, 0), coord3d(12, 10, 0), road, true), null)
-	ASSERT_EQUAL(command_x.build_way(pl, coord3d(11, 10, 0), stub, road, true), null)
+	foreach (obstacle in obstacles) {
+		ASSERT_EQUAL(command_x.build_way(pl, street[0], street[1], road, true), null)
+		ASSERT_EQUAL(obstacle[0](), null)
+		ASSERT_EQUAL(command_x.build_way(pl, joined, stub, road, true), null)
 
-	ASSERT_TRUE(citytest_cityroad(city_x(3, 3), seed, seed))
-	ASSERT_EQUAL(way_dirs_at(crossing, wt_road), dir.southeast | dir.northwest)
-	ASSERT_EQUAL(way_dirs_at(stub, wt_road), dir.south | dir.northeast)
+		ASSERT_TRUE(citytest_cityroad(city_x(3, 3), seed, seed))
+		ASSERT_EQUAL(way_dirs_at(site, wt_road), dir.southeast | dir.northwest)
+		ASSERT_EQUAL(way_dirs_at(stub, wt_road), dir.south | dir.northeast)
 
-	// clean up
-	ASSERT_EQUAL(remover.work(pl, seed, coord3d(11, 10, 0), "" + wt_road), null)
-	ASSERT_EQUAL(remover.work(pl, coord3d(9, 10, 0), coord3d(12, 10, 0), "" + wt_road), null)
-	ASSERT_EQUAL(remover.work(pl, coord3d(10, 8, 0), coord3d(10, 12, 0), "" + wt_power), null)
+		ASSERT_EQUAL(obstacle[1](), null)
+		ASSERT_EQUAL(remover.work(pl, seed, joined, "" + wt_road), null)
+		ASSERT_EQUAL(remover.work(pl, street[0], street[1], "" + wt_road), null)
+	}
+
 	clear_townhall_and_roads(public_pl, 3, 3)
-
 	RESET_ALL_PLAYER_FUNDS()
 }
 

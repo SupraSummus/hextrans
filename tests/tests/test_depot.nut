@@ -277,6 +277,12 @@ function test_depot_three_layouts()
 		ASSERT_EQUAL(command_x.build_depot(pl, site, depot), null)
 		ASSERT_EQUAL(depot_x(site.x, site.y, site.z).get_layout(), f[1])
 
+		// the road goes on along its axis only
+		foreach (e in hex_edges) {
+			local open = e == f[0] || e == dir.backward(f[0])
+			ASSERT_EQUAL(command_x.build_way(pl, site + dir.to_coord(e), site, road, true), open ? null : "A building blocks the construction")
+		}
+
 		ASSERT_EQUAL(command_x(tool_remover).work(pl, site), null)
 		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, a, b, "" + wt_road), null)
 	}

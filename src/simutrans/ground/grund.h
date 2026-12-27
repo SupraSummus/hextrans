@@ -692,6 +692,10 @@ public:
 	*/
 	depot_t *get_depot() const;
 
+	/// Whether a way here may leave by @p ribi: a stop or depot lets it
+	/// only by the sides it faces, a through one by both ends of its line.
+	bool building_carries(ribi_t::ribi ribi) const;
+
 	/*
 	* Interface zur Abfrage der Wege
 	* ==============================

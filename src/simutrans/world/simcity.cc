@@ -3235,9 +3235,10 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 			return gr  &&  (gr->get_weg_ribi_unmasked(road_wt) & ribi_t::nesw[r]);
 		});
 
-		// a road that crosses another way or a powerline goes straight on
 		auto can_join = [](const grund_t *gr, ribi_t::ribi ribi) {
-			return (!gr->find<crossing_t>()  &&  !gr->get_leitung())  ||  ribi_t::is_straight(gr->get_weg_ribi_unmasked(road_wt) | ribi);
+			// a road that crosses another way or a powerline goes straight on
+			const bool crosses = gr->find<crossing_t>()  ||  gr->get_leitung();
+			return gr->building_carries(ribi)  &&  (!crosses  ||  ribi_t::is_straight(gr->get_weg_ribi_unmasked(road_wt) | ribi));
 		};
 
 		// The first tile of a side street joined one of two street tiles in a row.
@@ -3251,13 +3252,14 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 				return;
 			}
 			const ribi_t::ribi others = gr->get_weg_ribi_unmasked(road_wt) & ~ribi_t::backward(ribi_t::nesw[r]);
-			for (uint8 side : { (r + 1) % 6, (r + 5) % 6 }) {
+			for (uint8 turn : { 1, 5 }) {
+				const uint8 side = (r + turn) % 6;
 				if (others != ribi_t::nesw[side]) {
 					continue;
 				}
 				grund_t* old = welt->lookup_kartenboden(pos + koord::neighbours[side]);
 				// old and behind are in a row: the side street stays joined to it
-				const uint8 to_behind = side == (r + 1) % 6 ? (r + 5) % 6 : (r + 1) % 6;
+				const uint8 to_behind = (r + 6 - turn) % 6;
 				if (old->get_weg_ribi_unmasked(road_wt) & ribi_t::nesw[to_behind]) {
 					gr->get_weg(road_wt)->ribi_rem(ribi_t::nesw[side]);
 					old->get_weg(road_wt)->ribi_rem(ribi_t::backward(ribi_t::nesw[side]));
@@ -3320,28 +3322,6 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 						&&  bd->slope_carries(road_wt, ribi_t::nesw[r])  &&  bd->get_vmove(ribi_t::nesw[r]) == target_h;
 					if (!terraform_allowed  &&  !meets) {
 						continue;
-					}
-
-					// Next: other tile  stop/depot with a direction
-					if (const gebaeude_t* gb = gr->find<gebaeude_t>()) {
-						// there is a building on it halt => we can only go in the allow ribis
-						const ribi_t::ribi facing = gb->get_facing();
-						if (gb->get_tile()->get_desc()->is_terminal()  &&  ribi_t::backward(ribi_t::nesw[r]) != facing) {
-							// single way => only one dir allowed
-							continue;
-						}
-						else if (gb->get_tile()->get_desc()->get_all_layouts()  &&  !(ribi_t::through_line(facing) & ribi_t::backward(ribi_t::nesw[r]))) {
-							// wrong direction of through way
-							continue;
-						}
-					}
-
-					// Finally: same for depot
-					if (const depot_t* dp = gr->get_depot()) {
-						if((ribi_t::backward(ribi_t::nesw[r]) & dp->get_facing()) == 0) {
-							// only the dir the depot faces allowed
-							continue;
-						}
 					}
 
 					// so we should be able to connect

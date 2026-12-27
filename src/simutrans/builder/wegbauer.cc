@@ -575,7 +575,6 @@ bool way_builder_t::check_owner( const player_t *player1, const player_t *player
 
 
 /// do not go through depots, station buildings etc.
-/// direction results from the way under the building
 bool way_builder_t::check_building( const grund_t *to, const koord dir ) const
 {
 	if(  dir==koord(0,0)  ||  to->first_no_way_obj()==0  ) {
@@ -603,17 +602,7 @@ bool way_builder_t::check_building( const grund_t *to, const koord dir ) const
 			return false;
 		}
 
-		// now check for directions
-		const building_desc_t *desc = building->get_tile()->get_desc();
-		ribi_t::ribi r = ribi_type(dir);
-		if(  desc->get_all_layouts() == 1  ) {
-			return false;
-		}
-		const ribi_t::ribi facing = building->get_facing();
-		if(  desc->is_terminal()  ) {
-			return  r == facing;
-		}
-		return (ribi_t::through_line( facing ) & r) != 0;
+		return to->building_carries( ribi_type(dir) );
 	}
 
 	return true;

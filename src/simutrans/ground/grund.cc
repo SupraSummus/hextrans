@@ -1833,6 +1833,17 @@ depot_t* grund_t::get_depot() const
 }
 
 
+bool grund_t::building_carries(ribi_t::ribi ribi) const
+{
+	const gebaeude_t *gb = find<gebaeude_t>();
+	if (!gb) {
+		// a depot has an object type of its own
+		gb = get_depot();
+	}
+	return !gb  ||  (ribi & ~gb->get_facing()) == 0;
+}
+
+
 bool grund_t::weg_erweitern(waytype_t wegtyp, ribi_t::ribi ribi)
 {
 	weg_t   *weg = get_weg(wegtyp);
