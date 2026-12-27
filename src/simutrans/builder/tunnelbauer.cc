@@ -167,10 +167,25 @@ const vector_tpl<const tunnel_desc_t *>& tunnel_builder_t::get_available_tunnels
 /* now construction stuff */
 
 
+// Whether the ways and powerlines on @p gr leave room for a mouth of a tunnel
+// for @p wegtyp: at most its own way, which leads nowhere but @p outward.
+// Only a road may share the mouth, with a way that is there already.
+static bool is_free_for_mouth(const grund_t *gr, waytype_t wegtyp, ribi_t::ribi outward)
+{
+	const leitung_t *lt = gr->get_leitung();
+	if(  wegtyp == powerline_wt  ) {
+		return !gr->hat_wege()  &&  !(lt  &&  (lt->get_ribi() & ~outward));
+	}
+	if(  lt  ||  (gr->hat_wege()  &&  !gr->hat_weg(wegtyp))  ||  (gr->has_two_ways()  &&  wegtyp != road_wt)  ) {
+		return false;
+	}
+	return !(gr->get_weg_ribi_unmasked(wegtyp) & ~outward);
+}
+
+
 koord3d tunnel_builder_t::find_end_pos(player_t *player, koord3d pos, koord zv, const tunnel_desc_t *desc, bool full_tunnel, const char** msg)
 {
 	const grund_t *gr;
-	leitung_t *lt;
 	waytype_t wegtyp = desc->get_waytype();
 	// use the is_allowed_step routine of way_builder_t, needs an instance
 	way_builder_t bauigel(player);
@@ -188,6 +203,9 @@ koord3d tunnel_builder_t::find_end_pos(player_t *player, koord3d pos, koord zv, 
 
 		// steep slopes and we are appearing at the top of one
 		if(  gr->get_hoehe() == pos.z-1  &&  welt->get_settings().get_way_height_clearance()==1  ) {
+			if(  !is_free_for_mouth(gr, wegtyp, ribi_type(zv))  ) {
+				return koord3d::invalid;
+			}
 			const slope_t::type new_slope = slope_type(-zv);
 			sint8 hE  = pos.z + corner_e (new_slope);
 			sint8 hSE = pos.z + corner_se(new_slope);
@@ -259,6 +277,9 @@ koord3d tunnel_builder_t::find_end_pos(player_t *player, koord3d pos, koord zv, 
 					return koord3d::invalid;
 				}
 			}
+			if(  !is_free_for_mouth(gr, wegtyp, ribi_type(zv))  ) {
+				return koord3d::invalid;
+			}
 			const slope_t::type slope = gr->get_grund_hang();
 			const slope_t::type new_slope = mouth_slope(slope, zv);
 
@@ -291,46 +312,11 @@ koord3d tunnel_builder_t::find_end_pos(player_t *player, koord3d pos, koord zv, 
 			}
 
 
-			if(  gr->get_typ() != grund_t::boden  ||  slope != new_slope  ||  gr->is_halt()  ||  ((wegtyp != powerline_wt) ? gr->get_leitung() != NULL : gr->hat_wege())  ) {
+			if(  gr->get_typ() != grund_t::boden  ||  slope != new_slope  ||  gr->is_halt()  ) {
 				// must end on boden_t and correct slope and not on halts
-				// ways cannot end on powerlines, powerlines cannot end on ways
 				return koord3d::invalid;
 			}
-			if(  gr->has_two_ways()  &&  wegtyp != road_wt  ) {
-				// Only road tunnels allowed here.
-				return koord3d::invalid;
-			}
-
-			ribi_t::ribi ribi = 0;
-			if(wegtyp != powerline_wt) {
-				ribi = gr->get_weg_ribi_unmasked(wegtyp);
-			}
-			else {
-				if(gr->get_leitung()) {
-					ribi = gr->get_leitung()->get_ribi();
-				}
-			}
-
-			if(  ribi && koord(ribi) == zv  ) {
-				// There is already a way (with correct ribi)
-				return pos;
-			}
-			if(  !ribi  ) {
-				// End of the slope - Missing end rail or has no ribis
-				// we still consider if we interfere with a way
-				if(wegtyp != powerline_wt) {
-					if(  !gr->hat_wege()  ||  gr->hat_weg(wegtyp)  ) {
-						return pos;
-					}
-				}
-				else {
-					lt = gr->find<leitung_t>();
-					if(!gr->hat_wege() || lt) {
-						return pos;
-					}
-				}
-			}
-			return koord3d::invalid;  // Was im Weg (slope hillside or so)
+			return pos;
 		}
 
 		// stop if we only want to check tile behind tunnel mouth
@@ -355,33 +341,13 @@ const char *tunnel_builder_t::build( player_t *player, koord pos, const tunnel_d
 	const waytype_t wegtyp = desc->get_waytype();
 	const slope_t::type slope = gr->get_grund_hang();
 
-	if(  wegtyp != powerline_wt  ) {
-		const weg_t *weg = gr->get_weg(wegtyp);
-
-		if(  gr->get_typ() != grund_t::boden  ||  gr->is_halt()  ||  gr->get_leitung()) {
-			return "Tunnel must start on single way!";
-		}
-		// If there is a way on this tile, it must have the right ribis.
-		if(  weg  &&  (weg->get_ribi_unmasked() & ~ribi_t::backward( ribi_type(slope) ))  ) {
-			return "Tunnel must start on single way!";
-		}
-	}
-	else {
-		leitung_t *lt = gr->find<leitung_t>();
-		if(  gr->get_typ() != grund_t::boden  ||  gr->is_halt()  ||  gr->hat_wege()  ) {
-			return "Tunnel must start on single way!";
-		}
-		if(  lt  &&  (lt->get_ribi() & ~ribi_t::backward( ribi_type(slope) ))  ) {
-			return "Tunnel must start on single way!";
-		}
+	if(  gr->get_typ() != grund_t::boden  ||  gr->is_halt()  ||  !is_free_for_mouth(gr, wegtyp, ribi_t::backward(ribi_type(slope)))  ) {
+		return "Tunnel must start on single way!";
 	}
 	if(  !is_mouth_slope(slope)  ) {
 		return "Tunnel muss an\neinfachem\nHang beginnen!\n";
 	}
 
-	if(  gr->has_two_ways()  &&  wegtyp != road_wt  ) {
-		return "Tunnel must start on single way!";
-	}
 	zv = koord(slope);
 
 	if (const char* err = welt->get_scenario()->is_work_allowed_here(player, TOOL_BUILD_TUNNEL | GENERAL_TOOL, desc->get_finance_waytype(), desc->get_name(), gr->get_pos())) {
