@@ -367,6 +367,17 @@ No input the nights kept up to 2026-12-27 shows it any more.
 Next move: minimize the next one that does,
 or delete this entry if none comes in a month of nights.
 
+### The ends of a removed power bridge stay apart
+
+Where a power bridge had no deck, its two ends touch,
+yet after its removal they are lines on two separate nets:
+`bridge_builder_t::remove` joins each new line to its neighbours
+while the tile is still a ramp.
+Next move: join them once the ground is laid,
+and let `tool_wayremover_t::do_work` still remove an end
+that then touches a line which ran under the bridge
+(`test_powerline_build_below_powerbridge`).
+
 ### No fuzzed command reaches a line or a schedule
 
 `TOOL_CHANGE_LINE` and `TOOL_CHANGE_CONVOI` take a text
