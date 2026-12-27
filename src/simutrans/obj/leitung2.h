@@ -48,7 +48,7 @@ protected:
 	/**
 	* We are part of this network
 	*/
-	powernet_t * net;
+	powernet_t * net = NULL;
 
 	const way_desc_t *desc;
 
@@ -76,7 +76,7 @@ public:
 	 * Changes the currently registered power net.
 	 * Can be overwritten to modify the power net on change.
 	 */
-	virtual void set_net(powernet_t* p) { net = p; }
+	virtual void set_net(powernet_t* p);
 
 	const way_desc_t * get_desc() { return desc; }
 	void set_desc(const way_desc_t *new_desc) { desc = new_desc; }

@@ -386,13 +386,11 @@ and end the route at the edge.
 
 ### Power lines crash after changes to the ground under them
 
-`fuzz_command` finds two crashes:
-the remover deletes a power net that was already freed,
-and `leitung_t::gimme_neighbours` finds no ground at a line being built.
-Closed PR #390 fixed a double free behind a bridge ramp
-by counting the members of a net.
-Next move: minimize an input of each crash,
-and check whether that fix covers the first.
+`fuzz_command` found a crash on 2026-12-26
+where `leitung_t::gimme_neighbours` finds no ground at a line being built.
+No input the nights kept up to 2026-12-27 shows it any more.
+Next move: minimize the next one that does,
+or delete this entry if none comes in a month of nights.
 
 ### No fuzzed command reaches a line or a schedule
 
