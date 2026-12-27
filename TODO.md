@@ -476,6 +476,20 @@ send random commands from a seed at the same time;
 it needs no assertions,
 since `-heavy 1` already compares the worlds.
 
+### The world depends on memory addresses
+
+Runs of the computer players from one seed do not always end alike:
+at `f153b1a`, `tools/ai_soak.py 3 --until 1932.6`
+gave another world in 6 of 30 runs,
+and the same one in 40 of 40 under `setarch -R`,
+which keeps the addresses fixed.
+Something orders or hashes by pointer;
+in network play that is a desync.
+Next move: compare the `rng=` of the monthly `ai_soak:` lines
+for the first month that differs,
+save the month before,
+and log the callers of `simrand` in two runs from there.
+
 ### TRACK_DESCRIPTORS engine teardown: verify and extend to reload
 
 `free_all_descriptors()` is wired into `simu_main`'s shutdown under
