@@ -30,11 +30,8 @@ Two kinds of street are straight:
   (`vehicle/screen_chord.h`),
   and pak128 draws the carriageway along it.
 
-A chain of chords between neighbouring edges is straight too,
-but it runs parallel to an axis, half a row off.
-It gives no new direction
-and leaves most of every road tile it uses empty,
-so it is not a street type.
+A chain of bends between neighbouring edges runs parallel to an axis,
+but the way goes round a corner in every tile, so it is not a street type.
 
 ## Facades
 

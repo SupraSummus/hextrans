@@ -16,7 +16,6 @@
 
 #include "../utils/cbuffer.h"
 #include "../descriptor/pedestrian_desc.h"
-#include "screen_chord.h"
 
 #include <cstdio>
 
@@ -327,17 +326,15 @@ void pedestrian_t::hop(grund_t *gr)
 				: ribi_t::rotate60(current_direction) | ribi_t::rotate60(ribi_t::rotate60(current_direction));
 
 			if (near_side & new_direction) {
-				// cut the corner (turn but do not cross street),
-				// drawn centred on the chord it is parallel to
+				// cut the corner (turn but do not cross street)
 				direction = calc_set_direction(from, get_pos(), pos_next);
-				const koord here = get_pos().get_2d();
-				const koord span = chord_span(from.get_2d() - here, pos_next.get_2d() - here);
-				steps_next = (uint8)sidewalk_corner_steps(span, ped_offset);
-				steps_offset = (chord_tile_steps(span) - steps_next) / 2;
+				steps_next = (uint8)get_way().get_sidewalk_steps(ped_offset);
 			}
 			else {
 				// do not cross street diagonally, change side
+				// and go straight on from the edge behind
 				on_left = !on_left;
+				entry_edge = ribi_t::none;
 				direction = calc_set_direction(get_pos(), pos_next);
 			}
 		}
@@ -360,13 +357,19 @@ void pedestrian_t::hop(grund_t *gr)
 	else {
 		animation_steps = 0;
 	}
-
-	calc_image();
 }
+
+
+uint32 pedestrian_t::get_way_steps() const
+{
+	// the rest of the way passes in steps_next, which is shorter around a corner
+	return steps_offset + steps * (get_way().get_steps() - steps_offset) / (steps_next + 1u);
+}
+
 
 void pedestrian_t::get_screen_offset( int &xoff, int &yoff, const sint16 raster_width ) const
 {
-	const koord off = get_chord_offset( (uint32)(steps + steps_offset), raster_width );
+	const koord off = get_way().get_offset( get_way_steps(), raster_width );
 	xoff += off.x;
 	yoff += off.y + (get_hoff(raster_width))/(4*16);
 
@@ -381,7 +384,7 @@ void pedestrian_t::get_screen_offset( int &xoff, int &yoff, const sint16 raster_
 		// the far one, on a road as wide as the tile
 		left_steps = on_left ? VEHICLE_STEPS_PER_TILE - 2*ped_offset : 0;
 	}
-	const koord left = chord_left_offset( koord(dx, dy), left_steps, raster_width );
+	const koord left = get_way().get_left_offset( get_way_steps(), left_steps, raster_width );
 	xoff += left.x;
 	yoff += left.y;
 }

@@ -79,9 +79,6 @@ road_user_t::road_user_t(grund_t* bd, uint16 random) :
 		}
 	}
 
-	set_dxdy(direction);
-	set_entry_offset( koord(0, 0) );
-
 	if(to) {
 		pos_next = to->get_pos();
 	}
@@ -90,6 +87,7 @@ road_user_t::road_user_t(grund_t* bd, uint16 random) :
 		// we have nowhere to go
 		time_to_life = 0;
 	}
+	set_entry_offset();
 	set_owner( welt->get_public_player() );
 }
 
@@ -113,10 +111,10 @@ void road_user_t::rdwr(loadsave_t *file)
 
 	// correct old offsets ... REMOVE after savegame increase ...
 	if(file->is_version_less(99, 18)  &&  file->is_saving()) {
-		set_dxdy(direction);
+		const koord step = chord_screen_step(koord(direction) * 2);
 		sint8 i = steps/16;
-		set_xoff( get_xoff() + i*dx );
-		set_yoff( get_yoff() + i*dy + hoff );
+		set_xoff( get_xoff() + i*step.x );
+		set_yoff( get_yoff() + i*step.y + hoff );
 	}
 
 	vehicle_base_t::rdwr(file);
@@ -127,9 +125,7 @@ void road_user_t::rdwr(loadsave_t *file)
 		file->rdwr_long(l);
 		file->rdwr_long(weg_next);
 		file->rdwr_long(l);
-		dx = (sint8)l;
 		file->rdwr_long(l);
-		dy = (sint8)l;
 		file->rdwr_enum(direction);
 		file->rdwr_long(l);
 		hoff = (sint8)l;
@@ -141,17 +137,15 @@ void road_user_t::rdwr(loadsave_t *file)
 		}
 		file->rdwr_long(weg_next);
 		if(file->is_version_less(99, 18)) {
-			file->rdwr_byte(dx);
-			file->rdwr_byte(dy);
+			sint8 dummy = 0;
+			file->rdwr_byte(dummy);
+			file->rdwr_byte(dummy);
 		}
 		else {
 			file->rdwr_byte(steps);
 			file->rdwr_byte(steps_next);
 		}
 		file->rdwr_enum(direction);
-		if(file->is_loading()) {
-			set_dxdy(direction);
-		}
 		if(file->is_version_less(99, 5)  ||  file->is_version_atleast(99, 17)) {
 			sint16 dummy16 = ((16*(sint16)hoff)/OBJECT_OFFSET_STEPS);
 			file->rdwr_short(dummy16);
@@ -165,16 +159,15 @@ void road_user_t::rdwr(loadsave_t *file)
 
 	// convert steps to position
 	if(file->is_version_less(99, 18)) {
+		const koord step = chord_screen_step(koord(direction) * 2);
 		sint8 ddx=get_xoff(), ddy=get_yoff()-hoff;
 		sint8 i=0;
 
-		while(  !is_about_to_hop(ddx+dx*i,ddy+dy*i )  &&  i<16 ) {
+		while(  !is_about_to_hop(ddx+step.x*i,ddy+step.y*i )  &&  i<16 ) {
 			i++;
 		}
-		set_xoff( ddx-(16-i)*dx );
-		set_yoff( ddy-(16-i)*dy );
 		if(file->is_loading()) {
-			if(dx && dy) {
+			if(step.x && step.y) {
 				steps = min( VEHICLE_STEPS_PER_TILE - 1, VEHICLE_STEPS_PER_TILE - 1 - (i*16) );
 				steps_next = VEHICLE_STEPS_PER_TILE - 1;
 			}
@@ -770,7 +763,6 @@ void private_car_t::hop(grund_t* to)
 	else {
 		direction = calc_set_direction( get_pos(), pos_next, pos_next_next );
 	}
-	calc_image();
 
 	set_pos(pos_next);
 	enter_tile(to);
@@ -808,7 +800,8 @@ void private_car_t::calc_current_speed(grund_t* gr)
 
 void private_car_t::info(cbuffer_t & buf) const
 {
-	buf.printf(translator::translate("%s\nspeed %i\nmax_speed %i\ndx:%i dy:%i"), translator::translate(desc->get_name()), speed_to_kmh(current_speed), speed_to_kmh(desc->get_topspeed()), dx, dy);
+	const koord step = chord_screen_step(get_way().get_chord(get_way_steps()));
+	buf.printf(translator::translate("%s\nspeed %i\nmax_speed %i\ndx:%i dy:%i"), translator::translate(desc->get_name()), speed_to_kmh(current_speed), speed_to_kmh(desc->get_topspeed()), step.x, step.y);
 
 	if (char const* const maker = desc->get_copyright()) {
 		buf.printf(translator::translate("Constructed by %s"), maker);

@@ -8,6 +8,7 @@
 
 
 #include "../obj/simobj.h"
+#include "screen_chord.h"
 
 
 class convoi_t;
@@ -22,19 +23,26 @@ class vehicle_base_t : public obj_t
 {
 protected:
 	/// steps_next of the tile @p cur, entered from @p prev and left to @p next
-	static uint8 calc_chord_steps_next(const koord3d& prev, const koord3d& cur, const koord3d& next);
+	static uint8 calc_steps_next(const koord3d& prev, const koord3d& cur, const koord3d& next);
+
+	/// The way through its tile the object is drawn on.
+	tile_way_t get_way() const;
+
+	/// Steps along get_way() to beside the object.
+	virtual uint32 get_way_steps() const { return steps; }
 
 	/// Moves a road user from where get_screen_offset() puts it to its lane.
 	/// @p hex_art: its images are drawn for the hex grid (descriptor/sprite_dir.h)
 	void add_lane_offset( int &xoff, int &yoff, sint16 raster_width, bool hex_art, bool overtaking, bool overtaken ) const;
 
 	/**
-	 * Actual travel direction in screen coordinates
+	 * Direction from the tile before to the tile after this one.
+	 * The image shows that of get_way() instead, which turns on a 120 degree bend.
 	 */
 	ribi_t::ribi direction;
 
-	/// Edge of its tile the object entered by, set when it hops;
-	/// none where it was put on the tile.
+	/// Edge of its tile the object entered by, set when it hops.  Where it was
+	/// put on the tile, the edge behind it along the way, or none.
 	/// Not saved: restore_crossing() derives it.
 	ribi_t::ribi entry_edge;
 
@@ -54,25 +62,11 @@ protected:
 	 */
 	uint8 disp_lane:3;
 
-	/// Screen vector of the chord the object follows through its tile, in
-	/// W/8 (vehicle/screen_chord.h); xoff, yoff hold the chord's start.
-	sint8 dx, dy;
+	/// Sets xoff, yoff, which hold the start of get_way(), after a change
+	/// of entry_edge or pos_next.
+	void set_entry_offset();
 
-	/**
-	 * Sets dx, dy to a straight run across the tile along @p dir (both 0
-	 * unless it is a single hex edge), for a saved direction or a new
-	 * object; calc_set_direction() sets the exact chord.
-	 */
-	void set_dxdy(ribi_t::ribi dir);
-
-	/// Sets dx, dy to the chord with axial span @p span (screen_chord.h).
-	void set_chord(koord span);
-
-	/// Sets xoff, yoff to the start of the chord dx, dy for an object that
-	/// entered its tile from the neighbour @p to_prev (chord_entry_offset).
-	void set_entry_offset(koord to_prev);
-
-	/// Sets entry_edge, dx and dy after loading, from xoff, yoff and pos_next.
+	/// Sets entry_edge after loading, from xoff and yoff.
 	void restore_crossing();
 
 	// number of steps in this tile (255 per tile)
@@ -101,6 +95,7 @@ protected:
 
 	/**
 	 * Vehicle movement: change tiles, calls leave_tile and enter_tile.
+	 * do_drive() sets the image afterwards.
 	 * @param gr pointer to ground of new position (never NULL)
 	 */
 	virtual void hop(grund_t* gr) = 0;
@@ -114,12 +109,9 @@ protected:
 	// only needed for old way of moving vehicles to determine position at loading time
 	bool is_about_to_hop( const sint8 neu_xoff, const sint8 neu_yoff ) const;
 
-	/// Pixel offset @p s steps along the chord dx, dy at @p raster_width
-	koord get_chord_offset(uint32 s, sint16 raster_width) const;
-
 public:
 	/// Steps to cross a tile entered and left by the two edges in @p edges:
-	/// the chord between the middles of the two edges.  Anything but a
+	/// the way between the middles of the two edges.  Anything but a
 	/// bend is crossed straight.
 	static uint16 get_tile_steps(ribi_t::ribi edges);
 
@@ -146,7 +138,7 @@ public:
 	void calc_height(grund_t *gr = NULL);
 
 	/// The edges of its tile this object enters by and leaves by.
-	/// At either end of a journey it goes straight through.
+	/// Where it has no edge to enter by, it comes in straight.
 	void get_crossed_edges(ribi_t::ribi &in, ribi_t::ribi &out) const;
 
 	/// Heights of the way on @p gr above the tile base at the edges
@@ -166,7 +158,7 @@ public:
 		return hex_heading(koord((sint16)(to.x - from.x), (sint16)(to.y - from.y)));
 	}
 
-	/// Sets direction, dx, dy and steps_next for crossing the tile @p cur,
+	/// Sets direction and steps_next for crossing the tile @p cur,
 	/// entered from @p prev and left to @p next.
 	ribi_t::ribi calc_set_direction(const koord3d& prev, const koord3d& cur, const koord3d& next);
 

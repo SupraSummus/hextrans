@@ -57,6 +57,8 @@ public:
 	movingobj_t(loadsave_t *file);
 	movingobj_t(koord3d pos, const groundobj_desc_t *);
 
+	bool finish_rd() OVERRIDE;
+
 	sync_result sync_step(uint32 delta_t);
 
 	static void sync_handler(uint32 delta_t) { fl.sync_step(delta_t); }

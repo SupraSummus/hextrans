@@ -19,6 +19,8 @@ A single name is the edge the object heads for,
 a pair the chord between two edges,
 spelled as in the image keys of ways.
 On screen `n` runs straight up and `se_ne` straight right.
+A 120 degree bend is a piece of one such chord and a piece of another,
+so the object changes its image halfway.
 In a `.dat` they are the keys of
 `emptyimage[…]`, `freightimage[…]`, `freightimage[n][…]`
 and, for city cars, pedestrians and animals, `image[…]`.
