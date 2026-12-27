@@ -359,15 +359,6 @@ Next move: in `afl_tool` of `tools/fuzz.sh`,
 hide the harness's own map size from `afl-cmin`,
 so that it uses the larger `AFL_MAP_SIZE` set there.
 
-### A tunnel portal on a way it cannot cross stops the server
-
-`tunnel_builder_t::build_tunnel_portal` lays a road over a water way,
-and `grund_t::neuen_weg_bauen` calls `dbg->fatal`
-when the pakset has no crossing for the two.
-`fuzz_command` finds it.
-Next move: refuse such an end tile before building anything,
-through `crossing_logic_t::get_crossing` as `way_builder_t` does.
-
 ### Power lines crash after changes to the ground under them
 
 `fuzz_command` found a crash on 2026-12-26
