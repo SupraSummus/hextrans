@@ -3608,8 +3608,8 @@ uint8 tool_build_tunnel_t::is_valid_pos(  player_t *player, const koord3d &pos, 
 {
 	if(  !is_first_click()  ) {
 		error = NULL;
-		// All pos are valid for the second click!
-		return 2;
+		// All pos on the map are valid for the second click!
+		return welt->is_within_limits( pos.get_2d() ) ? 2 : 0;
 	}
 	// search for ground
 	// start needs valid tile!
