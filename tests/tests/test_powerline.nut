@@ -212,8 +212,8 @@ function test_powerline_build_bridge_on_powerline()
 
 	// a ramp would cut the line running on under the bridge
 	ASSERT_EQUAL(command_x.build_way(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), powerline, true), null)
-	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), rail_bridge), "")
-	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), power_bridge), "")
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), rail_bridge), "Something is in the way of the bridge.")
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), power_bridge), "A bridge must start on a way!")
 	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), "" + wt_power), null)
 
 	// a power bridge continues a line leading away from it
@@ -544,7 +544,7 @@ function test_powerline_ways()
 		local road_bridge = bridge_desc_x.get_available_bridges(wt_road)[0]
 		local power_bridge = bridge_desc_x.get_available_bridges(wt_power)[0]
 		ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 4, 0), coord3d(3, 2, 0), road_bridge), null)
-		ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(3, 3, 0), power_bridge), "")
+		ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(3, 3, 0), power_bridge), "Something is in the way of the bridge.")
 		ASSERT_EQUAL(wayremover.work(pl, coord3d(3, 5, 0), coord3d(3, 1, 0), "" + wt_road), null)
 	}
 

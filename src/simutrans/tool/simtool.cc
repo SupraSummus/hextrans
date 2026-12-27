@@ -3309,8 +3309,9 @@ void tool_build_bridge_t::mark_tiles( player_t *player, const koord3d &start, co
 	const bridge_desc_t *desc = bridge_builder_t::get_desc(default_param);
 	sint8 bridge_height;
 
-	if (bridge_builder_t::can_build_bridge(player, start, end, bridge_height, desc)) {
+	if (const char* error = bridge_builder_t::can_build_bridge(player, start, end, bridge_height, desc)) {
 		// cannot build bridge here
+		win_set_tool_problem(this, error);
 		return;
 	}
 
@@ -3353,7 +3354,7 @@ const char* tool_build_bridge_t::get_context_label() const
 }
 
 
-uint8 tool_build_bridge_t::is_valid_pos(  player_t *player, const koord3d &pos, const char *&error, const koord3d &start )
+uint8 tool_build_bridge_t::is_valid_pos(  player_t *player, const koord3d &pos, const char *&error, const koord3d & )
 {
 	const bridge_desc_t *desc = bridge_builder_t::get_desc(default_param);
 
@@ -3362,17 +3363,19 @@ uint8 tool_build_bridge_t::is_valid_pos(  player_t *player, const koord3d &pos, 
 	if (gr == NULL) {
 		return 0;
 	}
-	const ribi_t::ribi bridge_ribi = ribi_type(pos - start);
-	if (!is_first_click() && bridge_ribi == ribi_t::none) {
-		return 0;
+	if (!is_first_click()) {
+		// can_build_bridge() judges both ends, for the preview and the work
+		return 2;
 	}
-	if (!bridge_builder_t::check_start_tile(player, gr, is_first_click()?0:bridge_ribi, desc)) {
+	error = bridge_builder_t::check_start_tile(player, gr, 0, desc);
+	if (!error) {
 		return 2;
 	}
 	if (gr->get_typ() == grund_t::brueckenboden) {
 		// Possibly a bridge to update here, but check waytype
 		weg_t *w = gr->get_weg_nr(0);
 		if (w  &&  w->get_waytype() == desc->get_waytype()) {
+			error = NULL;
 			return 1;
 		}
 	}

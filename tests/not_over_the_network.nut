@@ -42,6 +42,7 @@ not_over_the_network <- [
 	test_terraform_beside_set_slope,
 	test_terraform_beside_flattened_shore,
 	test_way_bridge_preview_height,
+	test_way_bridge_says_why,
 	test_way_tunnel_mouth_height_clearance,
 	test_way_tunnel_planner_rotated_map,
 	test_way_tunnel_end_moves_start,

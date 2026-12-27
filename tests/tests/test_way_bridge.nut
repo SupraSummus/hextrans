@@ -111,7 +111,7 @@ function test_way_bridge_build_at_slope()
 		// admitted as a way slope but not a hex axis the bridge can end on)
 		ASSERT_EQUAL(setslope(pl, end_pos, slope.west), null)
 		local err = command_x.build_bridge(pl, start_pos, end_pos, bridge_desc)
-		ASSERT_EQUAL(err, "")
+		ASSERT_EQUAL(err, "Bruecke muss an\neinfachem\nHang beginnen!\n")
 		ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 1), empty_8x8)
 	}
 
@@ -120,7 +120,7 @@ function test_way_bridge_build_at_slope()
 		// single-height so it cannot land on a double-height ramp
 		ASSERT_EQUAL(setslope(pl, end_pos, HEX_SLOPE(1, 2, 2, 1, 0, 0)), null)
 		local err = command_x.build_bridge(pl, start_pos, end_pos, bridge_desc)
-		ASSERT_EQUAL(err, "")
+		ASSERT_EQUAL(err, "Bruecke muss an\neinfachem\nHang beginnen!\n")
 		ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 1), empty_8x8)
 	}
 
@@ -128,7 +128,7 @@ function test_way_bridge_build_at_slope()
 		// off-axis planar double-height slope: northeast_double (012210)
 		ASSERT_EQUAL(setslope(pl, end_pos, HEX_SLOPE(0, 1, 2, 2, 1, 0)), null)
 		local err = command_x.build_bridge(pl, start_pos, end_pos, bridge_desc)
-		ASSERT_EQUAL(err, "")
+		ASSERT_EQUAL(err, "Bruecke muss an\neinfachem\nHang beginnen!\n")
 		ASSERT_WAY_PATTERN(wt_road, coord3d(0, 0, 1), empty_8x8)
 	}
 
@@ -276,7 +276,7 @@ function test_way_bridge_build_stacked()
 
 	// Crossing NW-SE bridge from flat ground; span lands at z=2 over the lower bridge.
 	// Only a bridge with images for it climbs that far.
-	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), bridge_desc), "")
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), bridge_desc), "Something is in the way of the bridge.")
 	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(2, 3, 0), coord3d(4, 3, 0), double_desc), null)
 	ASSERT_TRUE(tile_x(3, 3, 2).find_object(mo_bridge) != null)
 
@@ -367,7 +367,7 @@ function test_way_bridge_build_at_planar_double_slope()
 	ASSERT_EQUAL(setslope(pl, end_base, slope.all_up_slope), null)
 	ASSERT_EQUAL(setslope(pl, end_base + coord3d(0, 0, 1), slope.all_up_slope), null)
 
-	ASSERT_EQUAL(command_x.build_bridge_at(pl, start, bridge_desc_x.get_available_bridges(wt_road)[0]), "")
+	ASSERT_EQUAL(command_x.build_bridge_at(pl, start, bridge_desc_x.get_available_bridges(wt_road)[0]), "Bruecke muss an\neinfachem\nHang beginnen!\n")
 	ASSERT_EQUAL(command_x.build_bridge_at(pl, start, bridge_desc), null)
 	ASSERT_TRUE(tile_x(middle.x, middle.y, middle.z).find_object(mo_bridge) != null)
 
@@ -450,6 +450,56 @@ function test_way_bridge_build_above_way()
 }
 
 
+// The player reads why a bridge is refused.
+function test_way_bridge_says_why()
+{
+	local pl = player_x(0)
+	local setslope = command_x.set_slope
+	local remover = command_x(tool_remove_way)
+	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local bridge = bridge_desc_x.get_available_bridges(wt_road)[0]
+	local north = coord3d(3, 2, 0)
+	local mid = coord3d(3, 4, 0)
+	local south = coord3d(3, 6, 0)
+	local build = @(from, to) command_x.build_bridge(pl, from, to, bridge)
+
+	ASSERT_EQUAL(build(north, coord3d(5, 5, 0)), "A bridge must run in a straight line.")
+
+	// either end on a stop
+	ASSERT_EQUAL(command_x.build_way(pl, south, south + coord3d(0, 1, 0), road, true), null)
+	ASSERT_EQUAL(command_x.build_station(pl, south, building_desc_x.get_available_stations(building_desc_x.station, wt_road, good_desc_x.passenger)[0]), null)
+	ASSERT_EQUAL(build(north, south), "A bridge cannot start or end on a stop or depot.")
+	ASSERT_EQUAL(build(south, north), "A bridge cannot start or end on a stop or depot.")
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, south), null)
+	ASSERT_EQUAL(remover.work(pl, south, south + coord3d(0, 1, 0), "" + wt_road), null)
+
+	// from slope to slope the deck is one level over the valley
+	ASSERT_EQUAL(setslope(pl, north, slope.south_narrow), null)
+	ASSERT_EQUAL(setslope(pl, south, slope.north_narrow), null)
+
+	debug.set_way_height_clearance(2)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(2, 4, 0), coord3d(4, 4, 0), road, true), null)
+	ASSERT_EQUAL(build(north, south), "Bridge blocked by way below or above.")
+	ASSERT_EQUAL(remover.work(pl, coord3d(2, 4, 0), coord3d(4, 4, 0), "" + wt_road), null)
+	debug.set_way_height_clearance(1)
+
+	ASSERT_EQUAL(setslope(pl, mid, slope.north_narrow), null)
+	ASSERT_EQUAL(build(north, south), "The bridge is too low above the ground.")
+	ASSERT_EQUAL(setslope(pl, mid, slope.flat), null)
+
+	ASSERT_EQUAL(setslope(pl, south, slope.flat), null)
+	ASSERT_EQUAL(setslope(pl, south, slope.all_up_slope), null)
+	ASSERT_EQUAL(setslope(pl, south + coord3d(0, 0, 1), slope.all_up_slope), null)
+	ASSERT_EQUAL(build(north, south + coord3d(0, 0, 2)), "The ends of the bridge are not at the same height.")
+
+	// clean up
+	ASSERT_EQUAL(setslope(pl, south + coord3d(0, 0, 2), slope.all_down_slope), null)
+	ASSERT_EQUAL(setslope(pl, south + coord3d(0, 0, 1), slope.all_down_slope), null)
+	ASSERT_EQUAL(setslope(pl, north, slope.flat), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_way_bridge_over_building()
 {
 	local remover = command_x(tool_remove_way)
@@ -471,7 +521,7 @@ function test_way_bridge_over_building()
 	ASSERT_EQUAL(remover.work(pl, coord3d(3, 2, 0), coord3d(3, 5, 0), "" + wt_road), null)
 
 	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(3, 3, 0), "10Theatre"), null)
-	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 5, 0), bridge_desc), "")
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 5, 0), bridge_desc), "The bridge is too low above a building.")
 	// no deck may have been left over the building at any height
 	ASSERT_TRUE(square_x(3, 3).get_tile_at_height(1) == null)
 	ASSERT_TRUE(square_x(3, 4).get_tile_at_height(1) == null)
