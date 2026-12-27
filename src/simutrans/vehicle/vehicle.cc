@@ -312,7 +312,7 @@ bool vehicle_t::need_realignment() const
 	if(  route_index < 2  ||  route_index >= r.get_count()  ||  r.at(route_index - 1) != get_pos()  ||  r.at(route_index) != pos_next  ) {
 		return false;
 	}
-	return steps_next != calc_chord_steps_next(r.at(route_index - 2), get_pos(), pos_next);
+	return steps_next != calc_steps_next(r.at(route_index - 2), get_pos(), pos_next);
 }
 
 
@@ -340,8 +340,9 @@ void vehicle_t::initialise_journey(route_t::index_t start_route_index, bool reca
 		// from the tile before this one to the next; a route that starts
 		// here has no tile before, the vehicle came in by its entry edge
 		const koord3d prev = start_route_index > 0 ? r.at(start_route_index - 1) : get_pos() + koord(entry_edge);
-		steps_next = calc_chord_steps_next(prev, get_pos(), pos_next);
+		steps_next = calc_steps_next(prev, get_pos(), pos_next);
 		entry_edge = ribi_type(get_pos(), prev);
+		set_entry_offset();
 	}
 	else {
 		// set pos_next
@@ -357,16 +358,15 @@ void vehicle_t::initialise_journey(route_t::index_t start_route_index, bool reca
 
 		// recalc directions; it stands on the way, which may bend here
 		previous_direction = direction;
-		koord to_prev(0, 0);
 		if(  const grund_t *gr = welt->lookup(get_pos())  ) {
-			to_prev = koord( ribi_t::follow_way( gr->get_weg_ribi_unmasked(get_waytype()), ribi_type(pos_next, get_pos()) ) );
+			entry_edge = ribi_t::follow_way( gr->get_weg_ribi_unmasked(get_waytype()), ribi_type(pos_next, get_pos()) );
 		}
-		direction = calc_set_direction( get_pos() + to_prev, get_pos(), pos_next );
+		direction = calc_set_direction( get_pos() + koord(entry_edge), get_pos(), pos_next );
 
 		zoff_start = zoff_end = 0;
 		steps = 0;
 
-		set_entry_offset( to_prev );
+		set_entry_offset();
 
 		calc_image();
 	}
@@ -583,10 +583,6 @@ void vehicle_t::hop(grund_t* gr)
 		direction = calc_set_direction( pos_prev, get_pos(), to );
 	}
 
-	// change image if direction changes
-	if (previous_direction != direction) {
-		calc_image();
-	}
 	sint32 old_speed_limit = speed_limit;
 
 	enter_tile(gr);
@@ -673,8 +669,8 @@ void vehicle_t::make_smoke() const
 		if(  cnv->get_akt_speed() < (sint32)((cnv->get_speed_limit() * 7u) >> 3)  ||  desc->get_engine_type() == vehicle_desc_t::steam  ) {
 			grund_t* const gr = welt->lookup( get_pos() );
 			if(  gr  ) {
-				// the chord offset at raster width 64 is in the object offset basis
-				const koord off = get_chord_offset( steps, OBJECT_OFFSET_STEPS * 4 );
+				// the offset at raster width 64 is in the object offset basis
+				const koord off = get_way().get_offset( get_way_steps(), OBJECT_OFFSET_STEPS * 4 );
 				wolke_t* const abgas = new wolke_t( get_pos(),
 					get_xoff() + off.x,
 					get_yoff() + off.y,
@@ -886,9 +882,7 @@ void vehicle_t::rdwr_from_convoi(loadsave_t *file)
 		sint32 l;
 		file->rdwr_long(purchase_time);
 		file->rdwr_long(l);
-		dx = (sint8)l;
 		file->rdwr_long(l);
-		dy = (sint8)l;
 		file->rdwr_long(l);
 		hoff = (sint8)(l*TILE_HEIGHT_STEP/16);
 		file->rdwr_long(speed_limit);
@@ -904,8 +898,9 @@ DBG_MESSAGE("vehicle_t::rdwr_from_convoi()","bought at %i/%i.",(purchase_time%12
 		// changed several data types to save runtime memory
 		file->rdwr_long(purchase_time);
 		if(file->is_version_less(99, 18)) {
-			file->rdwr_byte(dx);
-			file->rdwr_byte(dy);
+			sint8 dummy = 0;
+			file->rdwr_byte(dummy);
+			file->rdwr_byte(dummy);
 		}
 		else {
 			// an outdated tile length restarts the convoi, see need_realignment()
@@ -920,24 +915,18 @@ DBG_MESSAGE("vehicle_t::rdwr_from_convoi()","bought at %i/%i.",(purchase_time%12
 		file->rdwr_enum(previous_direction);
 		file->rdwr_long(fracht_count);
 		file->rdwr_short(route_index);
-		// restore dxdy information
-		if(file->is_loading()) {
-			set_dxdy(direction);
-		}
 	}
 
 	// convert steps to position
 	if(file->is_version_less(99, 18)) {
 		sint8 ddx=get_xoff(), ddy=get_yoff()-hoff;
 		sint8 i=1;
-		set_dxdy(direction);
+		const koord step = chord_screen_step(koord(direction) * 2);
 
-		while(  !is_about_to_hop(ddx+dx*i,ddy+dy*i )  &&  i<16 ) {
+		while(  !is_about_to_hop(ddx+step.x*i,ddy+step.y*i )  &&  i<16 ) {
 			i++;
 		}
 		i--;
-		set_xoff( ddx-(16-i)*dx );
-		set_yoff( ddy-(16-i)*dy );
 		if(file->is_loading()) {
 			// will be corrected anyway on a bend, if in a convoi
 			steps = min( VEHICLE_STEPS_PER_TILE - 1, VEHICLE_STEPS_PER_TILE - 1-(i*16) );

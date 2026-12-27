@@ -41,6 +41,8 @@ protected:
 
 	void calc_image() OVERRIDE;
 
+	uint32 get_way_steps() const OVERRIDE;
+
 	/**
 	 * Creates pedestrian at position given by @p gr.
 	 * Does not add pedestrian to the tile!

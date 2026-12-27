@@ -193,11 +193,6 @@ void movingobj_t::rdwr(loadsave_t *file)
 	vehicle_base_t::rdwr(file);
 
 	file->rdwr_enum(direction);
-	if (file->is_loading()) {
-		// restore dxdy information
-		set_dxdy(direction);
-	}
-
 	file->rdwr_byte(steps);
 	file->rdwr_byte(steps_next);
 
@@ -237,6 +232,14 @@ void movingobj_t::rdwr(loadsave_t *file)
 	else if (file->is_loading()) {
 		weg_next = 0;
 	}
+}
+
+
+// only now does the object know the tile it is on
+bool movingobj_t::finish_rd()
+{
+	restore_crossing();
+	return false;
 }
 
 
@@ -389,16 +392,9 @@ void movingobj_t::hop(grund_t* gr)
 
 	if(pos_next.get_2d()==get_pos().get_2d()) {
 		direction = ribi_t::backward(direction);
-		dx = -dx;
-		dy = -dy;
-		calc_image();
 	}
 	else {
-		ribi_t::ribi old_dir = direction;
 		direction = calc_set_direction( get_pos(), pos_next, pos_next_next );
-		if(old_dir!=direction) {
-			calc_image();
-		}
 	}
 
 	set_pos(pos_next);

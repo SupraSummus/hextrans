@@ -20,81 +20,21 @@
 /**
  * Where a moving object is drawn inside the tile it crosses.
  *
- * An object crosses a tile on the chord from the middle of the edge it
- * enters by to the middle of the edge it leaves by.  Between neighbours
- * `prev` and `next` of the tile, the chord is half of the two-tile
- * span `next - prev`: a straight run crosses one tile pitch, a 60 degree
- * turn (edges 120 degrees apart) a chord cos 30 of that, a 120 degree turn
- * (edges 60 degrees apart) half of it.
- *
- * vehicle_base_t keeps the screen vector of the chord in dx, dy and the
- * offset of the entry edge middle in xoff, yoff; both are projections
- * through display/hex_proj.h of integer axial vectors.  The functions here
- * are the only place that turns axial chords into screen offsets.
- * tools/hex_chord_test checks them against hex_proj.h.
+ * An object crosses a tile from the middle of the edge it enters by to the
+ * middle of the edge it leaves by, along chords between such middles
+ * (tile_way_t).  vehicle_base_t::get_way() tells the two edges; xoff, yoff
+ * hold the middle of the first.  The functions here are the only place that
+ * turns axial chords into screen offsets, through display/hex_proj.h.
+ * tools/hex_chord_test checks them against it.
  */
 
 
-/// Steps to cross a tile on a 60 degree bend: VEHICLE_STEPS_PER_TILE cos 30.
-static const uint16 STEPS_PER_WIDE_BEND = 222;
-/// Steps to cross a tile on a 120 degree bend: half a tile.
-static const uint16 STEPS_PER_SHARP_BEND = VEHICLE_STEPS_PER_TILE / 2;
-
-
-/// Axial span `next - prev` of the chord through a tile, from the steps
-/// @p to_prev and @p to_next out of it.  A tile entered from nowhere
-/// (to_prev zero) or turned on (to_prev equal to to_next) is crossed
-/// straight towards next, and a tile ended on (to_next zero) straight on
-/// from prev.
-inline koord chord_span(koord to_prev, koord to_next)
-{
-	const koord zero(0, 0);
-	if(  to_prev == zero  ||  to_prev == to_next  ) {
-		return to_next * 2;
-	}
-	if(  to_next == zero  ) {
-		return -to_prev * 2;
-	}
-	return to_next - to_prev;
-}
-
-
-/// Steps to cross a tile on the chord with axial @p span: a whole tile when
-/// it is twice an edge step (straight) or zero, half when it is one edge
-/// step, and STEPS_PER_WIDE_BEND for the off-axis span of a 60 degree bend.
-inline uint16 chord_tile_steps(koord span)
-{
-	const uint32 len = koord_distance(span, koord(0, 0));
-	if(  len == 1  ) {
-		return STEPS_PER_SHARP_BEND;
-	}
-	const bool on_axis = span.x == 0  ||  span.y == 0  ||  span.x == -span.y;
-	if(  len == 2  &&  !on_axis  ) {
-		return STEPS_PER_WIDE_BEND;
-	}
-	return VEHICLE_STEPS_PER_TILE;
-}
+/// Steps along the chord of a 60 degree bend: VEHICLE_STEPS_PER_TILE cos 30.
+static const uint16 STEPS_PER_BEND_CHORD = 222;
 
 
 /// Steps from the middle of a road to the middle of a lane, 3/16 of an edge.
 static const sint32 LANE_OFFSET_STEPS = STEPS_PER_TILE_EDGE * 3 / 16;
-
-
-/// Steps to cut the inside corner of the bend with axial @p span on a
-/// sidewalk @p inset steps in from the side of a road as wide as the tile
-/// edge: between the points @p inset from the inner ends of the entry and
-/// exit edge.  The cut is parallel to the chord through the tile and grows
-/// linearly into it at half an edge, from 0 where the two edges share a corner
-/// (120 degree bend) or STEPS_PER_TILE_EDGE where one edge lies between them.
-/// A road as wide as the tile pitch has no corner to cut in a 120 degree
-/// bend: its sidewalks meet before the tile.
-inline uint16 sidewalk_corner_steps(koord span, uint16 inset)
-{
-	const uint32 half_edge = STEPS_PER_TILE_EDGE / 2;
-	const uint32 in = min(inset, half_edge); // not beyond the middle of the road
-	const uint32 inner = koord_distance(span, koord(0, 0)) == 1 ? 0 : STEPS_PER_TILE_EDGE;
-	return (uint16)(inner + ((chord_tile_steps(span) - inner) * in + half_edge / 2) / half_edge);
-}
 
 
 /// Screen vector of the chord with axial @p span, in eighths of the raster
@@ -107,19 +47,6 @@ inline koord chord_screen_step(koord span)
 }
 
 
-/// Inverse of chord_screen_step(): the axial span whose chord is @p step.
-/// False if no integer span projects to it.
-inline bool chord_span_of_screen_step(koord step, koord &span)
-{
-	const sint16 q = step.x / 3;
-	if(  (step.y - q) % 2 != 0  ) {
-		return false;
-	}
-	span = koord(q, (sint16)((step.y - q) / 2));
-	return chord_screen_step(span) == step;
-}
-
-
 /// Offset, in the 64-unit object basis of xoff and yoff, of the middle of
 /// the tile edge towards the neighbour @p edge_step.
 inline koord edge_middle_offset(koord edge_step)
@@ -129,36 +56,12 @@ inline koord edge_middle_offset(koord edge_step)
 }
 
 
-/// Offset, in the 64-unit object basis, of the start of the chord @p step
-/// (as from chord_screen_step) for an object that entered the tile from
-/// the neighbour @p to_prev.  That is the middle of the edge towards
-/// to_prev when the chord leads from there to the middle of another edge,
-/// else the point half the chord before the tile centre, so the chord
-/// runs symmetrically through it.
-inline koord chord_entry_offset(koord to_prev, koord step)
-{
-	koord span;
-	if(  koord_distance(to_prev, koord(0, 0)) == 1  &&  chord_span_of_screen_step(step, span)  ) {
-		const koord to_next = span + to_prev;
-		if(  to_next != to_prev  &&  koord_distance(to_next, koord(0, 0)) == 1  ) {
-			return edge_middle_offset(to_prev);
-		}
-	}
-	// chord in W/8 is 8 units of the 64-unit basis; start half of it back
-	return koord((sint16)(-4 * step.x), (sint16)(-4 * step.y));
-}
-
-
-/// Inverse of chord_entry_offset(): the neighbour whose edge middle is
-/// @p entry, the one the object entered from or, on a chord that runs
-/// straight from nowhere or back, the one straight behind it.
-/// chord_span of it and the step out of the tile is the chord again.
-/// False if @p entry is no edge middle.
-inline bool chord_entry_edge(koord entry, koord &to_prev)
+/// Inverse of edge_middle_offset(): false if @p offset is no edge middle.
+inline bool edge_of_middle_offset(koord offset, koord &edge_step)
 {
 	for(  const koord &e : koord::neighbours  ) {
-		if(  edge_middle_offset(e) == entry  ) {
-			to_prev = e;
+		if(  edge_middle_offset(e) == offset  ) {
+			edge_step = e;
 			return true;
 		}
 	}
@@ -167,10 +70,10 @@ inline bool chord_entry_edge(koord entry, koord &to_prev)
 
 
 /// Pixel offset, at raster width @p W, of an object @p s steps along the
-/// chord @p step of a tile @p tile_steps long.  The offset moves in whole
+/// chord @p step, which is @p chord_steps long.  The offset moves in whole
 /// multiples of the chord's smallest lattice vector, so x and y change in
 /// lockstep and the object does not wobble across its line.
-inline koord chord_screen_offset(koord step, uint32 s, uint32 tile_steps, sint16 W)
+inline koord chord_screen_offset(koord step, uint32 s, uint32 chord_steps, sint16 W)
 {
 	sint32 g = std::abs(step.x);
 	for(  sint32 b = std::abs(step.y);  b != 0;  ) {
@@ -182,7 +85,7 @@ inline koord chord_screen_offset(koord step, uint32 s, uint32 tile_steps, sint16
 		return koord(0, 0);
 	}
 	// The chord is g lattice vectors of step / g, each W / 8 pixels long
-	const sint32 n = (sint32)((s * (uint32)g * (uint32)W) / (8u * tile_steps));
+	const sint32 n = (sint32)((s * (uint32)g * (uint32)W) / (8u * chord_steps));
 	return koord((sint16)(n * (step.x / g)), (sint16)(n * (step.y / g)));
 }
 
@@ -210,23 +113,90 @@ inline koord chord_left_offset(koord step, sint32 s, sint16 W)
 }
 
 
-/// Turns a vector of the 64-unit object basis or a chord step (as from
-/// chord_screen_step) along with the map, @p steps * 60 degrees as
-/// hex_axial_rotate.  @p unit is 4 for the object basis, 1 for a chord.
-/// False, leaving @p v unchanged, if it is not one of those projections.
-inline bool rotate_screen_lattice_vector(koord &v, sint16 unit, int steps)
+/**
+ * The way through a tile that is entered from the neighbour @p in and left
+ * to the neighbour @p out, both none for an object that stands still.
+ *
+ * It leads in along one chord between edge middles and out along another,
+ * and is measured from the nearer end, so the way back is the same.
+ * Usually both are the chord from edge to edge.  Between edges side by side
+ * that would cut across the grass, so they are the chords of two 60 degree
+ * bends, to the edge beyond @p out and from the edge beyond @p in, which
+ * cross at a third of their length.
+ * hextrans-pak128 lays its ways there (curve_paths in
+ * tools/threed/way_topology.py; roads round the turn off).
+ */
+class tile_way_t
 {
-	if(  v.x % unit != 0  ||  v.y % unit != 0  ) {
-		return false;
+	koord in, out;
+
+	bool is_sharp() const { return koord_distance(in, out) == 1; }
+
+	bool is_leaving(uint32 s) const { return 2*s >= get_steps(); }
+
+	/// Steps along a whole chord between edges that are not side by side:
+	/// a tile if they are opposite, when its span is on a hex axis.
+	static uint16 chord_steps(koord span)
+	{
+		const bool on_axis = span.x == 0  ||  span.y == 0  ||  span.x == -span.y;
+		return on_axis ? VEHICLE_STEPS_PER_TILE : STEPS_PER_BEND_CHORD;
 	}
-	koord span;
-	if(  !chord_span_of_screen_step(koord(v.x / unit, v.y / unit), span)  ) {
-		return false;
+
+public:
+	tile_way_t(koord in, koord out) : in(in), out(out) {}
+
+	koord get_in() const { return in; }
+
+	/// Steps to cross the tile.
+	uint16 get_steps() const { return is_sharp() ? STEPS_PER_BEND_CHORD * 2 / 3 : chord_steps(out - in); }
+
+	/// Axial span, twice its length, of the chord followed @p s steps into the tile.
+	koord get_chord(uint32 s) const
+	{
+		const koord beyond = is_leaving(s) ? out : -in;
+		return is_sharp() ? out - in + beyond : out - in;
 	}
-	const koord r = chord_screen_step(hex_axial_rotate(span, steps));
-	v = koord((sint16)(r.x * unit), (sint16)(r.y * unit));
-	return true;
-}
+
+	/// Pixel offset at raster width @p W from the middle of the edge entered
+	/// by to @p s steps into the tile.
+	koord get_offset(uint32 s, sint16 W) const
+	{
+		const koord chord = get_chord(s);
+		const koord step = chord_screen_step(chord);
+		if(  !is_leaving(s)  ) {
+			return chord_screen_offset(step, s, chord_steps(chord), W);
+		}
+		const uint32 to_go = get_steps() - min(s, get_steps());
+		return chord_screen_offset(chord_screen_step(out - in), 1, 1, W) - chord_screen_offset(step, to_go, chord_steps(chord), W);
+	}
+
+	/// Pixel offset at raster width @p W from there to a lane @p left steps
+	/// to the left of the way.  It crosses both edges where the lane of a
+	/// straight way does and is parallel to the way between them: the shift
+	/// goes over from that at one edge to that at the other.  Between edges
+	/// side by side both count in full halfway, where the lane turns.
+	koord get_left_offset(uint32 s, sint32 left, sint16 W) const
+	{
+		const koord at_in = chord_left_offset(chord_screen_step(-in * 2), left, W);
+		const koord at_out = chord_left_offset(chord_screen_step(out * 2), left, W);
+		const double t = (double)s / get_steps();
+		const double k = is_sharp() ? 2.0 : 1.0;
+		const double w_in = std::fmin(k * (1.0 - t), 1.0), w_out = std::fmin(k * t, 1.0);
+		return koord((sint16)std::lround(w_in * at_in.x + w_out * at_out.x), (sint16)std::lround(w_in * at_in.y + w_out * at_out.y));
+	}
+
+	/// Steps to cut the inside corner of a bend on a sidewalk @p inset steps
+	/// in from the side of a road as wide as the tile edge: from the distance
+	/// of the inner ends of the two edges at the side to the whole way in the
+	/// middle of the road.
+	uint16 get_sidewalk_steps(uint16 inset) const
+	{
+		const uint32 half_edge = STEPS_PER_TILE_EDGE / 2;
+		const uint32 inner = is_sharp() ? 0 : STEPS_PER_TILE_EDGE;
+		const uint32 at = min(inset, half_edge); // not beyond the middle of the road
+		return (uint16)(inner + ((get_steps() - inner) * at + half_edge / 2) / half_edge);
+	}
+};
 
 
 #endif

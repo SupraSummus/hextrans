@@ -19,53 +19,23 @@
 #include "junction.h"
 
 
-// dx, dy: the screen vector of the chord through the tile, in W/8 (see
-// screen_chord.h).  A single edge @p dir gives a straight run across the
-// tile, any other ribi none.
-void vehicle_base_t::set_dxdy(ribi_t::ribi dir)
+void vehicle_base_t::set_entry_offset()
 {
-	set_chord(ribi_t::is_single(dir) ? koord(dir) * 2 : koord(0, 0));
-}
-
-
-void vehicle_base_t::set_chord(koord span)
-{
-	const koord step = chord_screen_step(span);
-	dx = (sint8)step.x;
-	dy = (sint8)step.y;
-}
-
-
-void vehicle_base_t::set_entry_offset(koord to_prev)
-{
-	const koord off = chord_entry_offset(to_prev, koord(dx, dy));
+	const koord off = edge_middle_offset(get_way().get_in());
 	set_xoff((sint8)off.x);
 	set_yoff((sint8)off.y);
 }
 
 
-// A save holds neither, but xoff, yoff is the start of the chord.
-// On a chord that runs straight from nowhere or back
-// (an object put on its tile, a pedestrian crossing its street or turning),
-// entry_edge becomes the edge straight behind, which its readers take as none.
-// An object that has not moved, or a save from before hex chords,
-// keeps what set_dxdy() made of its direction.
+// An object that had no entry_edge comes back with the edge straight behind
+// it, which readers of entry_edge take as none.
 void vehicle_base_t::restore_crossing()
 {
-	koord to_next = pos_next.get_2d() - get_pos().get_2d();
-	koord to_prev;
-	if(  koord_distance(to_next, koord(0, 0)) <= 1  &&  chord_entry_edge(koord(get_xoff(), get_yoff()), to_prev)  ) {
-		entry_edge = ribi_type(to_prev);
-		if(  to_next == koord(0, 0)  ) {
-			// its route ended here, and its direction tells by which edge it leaves
-			for(  const koord &e : koord::neighbours  ) {
-				if(  calc_direction(to_prev, e) == direction  ) {
-					to_next = e;
-				}
-			}
-		}
-		set_chord(chord_span(to_prev, to_next));
+	koord in;
+	if(  edge_of_middle_offset(koord(get_xoff(), get_yoff()), in)  ) {
+		entry_edge = ribi_type(in);
 	}
+	set_entry_offset();
 }
 
 
@@ -75,8 +45,18 @@ uint16 vehicle_base_t::get_tile_steps(ribi_t::ribi edges)
 		return VEHICLE_STEPS_PER_TILE;
 	}
 	const ribi_t::ribi one = edges & (ribi_t::ribi)(0u - edges);
-	return chord_tile_steps(koord((ribi_t::ribi)(edges & ~one)) - koord(one));
+	return tile_way_t(koord(one), koord((ribi_t::ribi)(edges & ~one))).get_steps();
 }
+
+
+// An object that turns back on its tile goes straight across it.
+tile_way_t vehicle_base_t::get_way() const
+{
+	ribi_t::ribi in, out;
+	get_crossed_edges(in, out);
+	return tile_way_t(koord(in == out ? ribi_t::backward(out) : in), koord(out));
+}
+
 
 // Lanes are counted from the middle of the way, left positive.  Art drawn for
 // the square grid has the right-hand lane in it and is moved from there.
@@ -84,7 +64,7 @@ void vehicle_base_t::add_lane_offset( int &xoff, int &yoff, sint16 raster_width,
 {
 	const sint32 own = welt->get_settings().is_drive_left() ? LANE_OFFSET_STEPS : -LANE_OFFSET_STEPS;
 	const sint32 lane = overtaking ? -own : overtaken ? own + (2*own)/5 : own;
-	const koord off = chord_left_offset( koord(dx, dy), hex_art ? lane : lane + LANE_OFFSET_STEPS, raster_width );
+	const koord off = get_way().get_left_offset( get_way_steps(), hex_art ? lane : lane + LANE_OFFSET_STEPS, raster_width );
 	xoff += off.x;
 	yoff += off.y;
 }
@@ -113,8 +93,6 @@ vehicle_base_t::vehicle_base_t():
 	steps = 0;
 	steps_next = VEHICLE_STEPS_PER_TILE - 1;
 	use_calc_height = true;
-	dx = 0;
-	dy = 0;
 	zoff_start = zoff_end = 0;
 	disp_lane = 2;
 }
@@ -130,8 +108,6 @@ vehicle_base_t::vehicle_base_t(koord3d pos):
 	steps = 0;
 	steps_next = VEHICLE_STEPS_PER_TILE - 1;
 	use_calc_height = true;
-	dx = 0;
-	dy = 0;
 	zoff_start = zoff_end = 0;
 	disp_lane = 2;
 }
@@ -142,27 +118,11 @@ vehicle_base_t::vehicle_base_t(koord3d pos):
 
 void vehicle_base_t::rotate_one_step()
 {
-	koord entry(get_xoff(), get_yoff());
-	koord chord(dx, dy);
 	obj_t::rotate_one_step();
 	direction = ribi_t::rotate60(direction );
 	entry_edge = ribi_t::rotate60(entry_edge);
 	pos_next.rotate_one_step( welt->get_map_shape() );
-	// The chord and its start are lattice vectors and turn with the map.
-	if(  rotate_screen_lattice_vector( chord, 1, 1 )  ) {
-		dx = (sint8)chord.x;
-		dy = (sint8)chord.y;
-	}
-	else {
-		set_dxdy( direction );
-	}
-	if(  rotate_screen_lattice_vector( entry, 4, 1 )  ) {
-		set_xoff( (sint8)entry.x );
-		set_yoff( (sint8)entry.y );
-	}
-	else {
-		set_entry_offset( koord(0, 0) );
-	}
+	set_entry_offset();
 }
 
 
@@ -263,6 +223,9 @@ uint32 vehicle_base_t::do_drive(uint32 distance)
 
 	uint32 distance_travelled; // Return value
 
+	const bool was_leaving = 2*steps > steps_next;
+	bool hopped = false;
+
 	if(  steps_target > steps_next  ) {
 		// We are going far enough to hop.
 
@@ -276,12 +239,12 @@ uint32 vehicle_base_t::do_drive(uint32 distance)
 			// now do the update for hopping
 			steps_target -= steps_next+1;
 			steps_done += steps_next+1;
-			koord pos_prev(get_pos().get_2d());
 			entry_edge = ribi_type(gr->get_pos(), get_pos());
 			hop(gr);
+			hopped = true;
 			use_calc_height = true;
 
-			set_entry_offset( pos_prev - get_pos().get_2d() );
+			set_entry_offset();
 		}
 
 		if(  steps_next == 0  ) {
@@ -311,6 +274,11 @@ uint32 vehicle_base_t::do_drive(uint32 distance)
 		distance_travelled = distance & YARDS_VEHICLE_STEP_MASK; // round down to nearest step
 	}
 
+	// The image changes halfway on a 120 degree bend.  Comparing get_sprite_dir()
+	// before and after shows in the frame time, this runs for every vehicle.
+	if(  hopped  ||  (2*steps > steps_next) != was_leaving  ) {
+		calc_image();
+	}
 	if(use_calc_height) {
 		calc_height(gr);
 	}
@@ -319,39 +287,25 @@ uint32 vehicle_base_t::do_drive(uint32 distance)
 }
 
 
-koord vehicle_base_t::get_chord_offset(uint32 s, sint16 raster_width) const
-{
-	const koord step(dx, dy);
-	koord span;
-	const uint16 tile_steps = chord_span_of_screen_step(step, span) ? chord_tile_steps(span) : VEHICLE_STEPS_PER_TILE;
-	return chord_screen_offset(step, s, tile_steps, raster_width);
-}
-
-
 // to make smaller steps than the tile granularity, we have to use this trick
 void vehicle_base_t::get_screen_offset( int &xoff, int &yoff, const sint16 raster_width ) const
 {
-	const koord off = get_chord_offset( steps, raster_width );
+	const koord off = get_way().get_offset( get_way_steps(), raster_width );
 	xoff += off.x;
 	yoff += off.y + (get_hoff(raster_width))/(4*16);
 }
 
 
-// A vehicle saved on a (1,1) or (-1,-1) bend chord before those had a
-// direction has none; calc_set_direction left the sign of their r in dy.
 ribi_t::dir vehicle_base_t::get_sprite_dir() const
 {
-	if(  direction == ribi_t::none  &&  dy != 0  ) {
-		return dy > 0 ? ribi_t::dir_se_s : ribi_t::dir_nw_n;
-	}
-	return sprite_dir_of(direction);
+	return sprite_dir_of(hex_heading(get_way().get_chord(get_way_steps())));
 }
 
 
 // Steps to cross the tile cur, from the edge towards prev to the edge
 // towards next.  The two-tile chord prev -> next cannot tell a 120 degree bend
 // from a single step, both are one edge long.
-uint8 vehicle_base_t::calc_chord_steps_next(const koord3d& prev, const koord3d& cur, const koord3d& next)
+uint8 vehicle_base_t::calc_steps_next(const koord3d& prev, const koord3d& cur, const koord3d& next)
 {
 	const ribi_t::ribi edges = ribi_type(cur.get_2d(), prev.get_2d()) | ribi_type(cur.get_2d(), next.get_2d());
 	return (uint8)(get_tile_steps(edges) - 1);
@@ -363,8 +317,7 @@ ribi_t::ribi vehicle_base_t::calc_set_direction(const koord3d& prev, const koord
 {
 	const ribi_t::ribi direction = calc_direction(prev, next);
 
-	steps_next = calc_chord_steps_next(prev, cur, next);
-	set_chord(chord_span(prev.get_2d() - cur.get_2d(), next.get_2d() - cur.get_2d()));
+	steps_next = calc_steps_next(prev, cur, next);
 	return direction;
 }
 
@@ -421,6 +374,14 @@ void vehicle_base_t::get_crossed_edges(ribi_t::ribi &in, ribi_t::ribi &out) cons
 {
 	in  = entry_edge;
 	out = ribi_type(get_pos(), pos_next);
+	if(  out == ribi_t::none  ) {
+		// its route ends here, and its direction tells by which edge it would leave
+		for(  const koord &e : koord::neighbours  ) {
+			if(  calc_direction(koord(in), e) == direction  ) {
+				out = ribi_type(e);
+			}
+		}
+	}
 	if(  in == ribi_t::none  ) {
 		in = ribi_t::backward(out);
 	}
