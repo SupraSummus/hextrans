@@ -368,13 +368,6 @@ when the pakset has no crossing for the two.
 Next move: refuse such an end tile before building anything,
 through `crossing_logic_t::get_crossing` as `way_builder_t` does.
 
-### Removing a tunnel portal at the map edge stops the server
-
-`tunnel_builder_t::remove` redraws the tile the portal faced,
-and reads a null tile when that lies off the map.
-`fuzz_command` finds it.
-Next move: skip the redraw where `welt->lookup_kartenboden` finds no ground.
-
 ### Power lines crash after changes to the ground under them
 
 `fuzz_command` found a crash on 2026-12-26

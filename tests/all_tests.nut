@@ -486,6 +486,7 @@ all_tests <- [
 	test_way_tunnel_build_does_not_terraform_double_mouth,
 	test_way_tunnel_build_onto_wide_mouth_with_way,
 	test_way_tunnel_end_moves_start,
+	test_way_tunnel_mouth_at_map_edge,
 	test_way_tunnel_mouth_height_clearance,
 	test_way_tunnel_portal_image_on_double_slope,
 	test_way_tunnel_broad_portals,
