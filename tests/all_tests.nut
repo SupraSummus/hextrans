@@ -108,7 +108,7 @@ all_tests <- [
 	test_city_road_beside_terminal_stored_side,
 	test_city_cityroad_along_all_axes,
 	test_city_road_chord_on_valley_tile,
-	test_city_road_no_bend_under_powerline,
+	test_city_road_side_street_stays_joined,
 	test_city_road_joins_slope_across,
 	test_city_building_3x2_faces_road,
 	test_city_building_3x2_faces_ne_sw,
