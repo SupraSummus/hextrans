@@ -487,15 +487,51 @@ function test_way_bridge_says_why()
 	ASSERT_EQUAL(build(north, south), "The bridge is too low above the ground.")
 	ASSERT_EQUAL(setslope(pl, mid, slope.flat), null)
 
+	// clean up
+	ASSERT_EQUAL(setslope(pl, north, slope.flat), null)
 	ASSERT_EQUAL(setslope(pl, south, slope.flat), null)
-	ASSERT_EQUAL(setslope(pl, south, slope.all_up_slope), null)
-	ASSERT_EQUAL(setslope(pl, south + coord3d(0, 0, 1), slope.all_up_slope), null)
-	ASSERT_EQUAL(build(north, south + coord3d(0, 0, 2)), "The ends of the bridge are not at the same height.")
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+// Whether two tiles can be bridged, and why not, does not depend on which is clicked first.
+function test_way_bridge_same_from_both_ends()
+{
+	local pl = player_x(0)
+	local setslope = command_x.set_slope
+	local wayremover = command_x(tool_remove_way)
+	local bridge = bridge_desc_x.get_available_bridges(wt_road)[0]
+	local build = @(from, to) command_x.build_bridge(pl, from, to, bridge)
+
+	// two blocks, two levels high, for a deck between them
+	local blocks = [coord3d(1, 4, 0), coord3d(5, 4, 0)]
+	foreach (b in blocks) {
+		ASSERT_EQUAL(setslope(pl, b, slope.all_up_slope), null)
+		ASSERT_EQUAL(setslope(pl, b + coord3d(0, 0, 1), slope.all_up_slope), null)
+	}
+
+	// one ramp does not climb a block
+	local top = coord3d(5, 4, 2)
+	local below = coord3d(5, 7, 0)
+	foreach (ends in [[top, below], [below, top]]) {
+		ASSERT_EQUAL(build(ends[0], ends[1]), "The ends of the bridge are not at the same height.")
+	}
+
+	// a ramp fits under the deck
+	ASSERT_EQUAL(build(coord3d(1, 4, 2), top), null)
+	local under = coord3d(3, 4, 0)
+	local open = coord3d(3, 7, 0)
+	foreach (ends in [[under, open], [open, under]]) {
+		ASSERT_EQUAL(build(ends[0], ends[1]), null)
+		ASSERT_EQUAL(wayremover.work(pl, coord3d(3, 3, 0), coord3d(3, 8, 0), "" + wt_road), null)
+	}
 
 	// clean up
-	ASSERT_EQUAL(setslope(pl, south + coord3d(0, 0, 2), slope.all_down_slope), null)
-	ASSERT_EQUAL(setslope(pl, south + coord3d(0, 0, 1), slope.all_down_slope), null)
-	ASSERT_EQUAL(setslope(pl, north, slope.flat), null)
+	ASSERT_EQUAL(wayremover.work(pl, coord3d(1, 4, 2), top, "" + wt_road), null)
+	foreach (b in blocks) {
+		ASSERT_EQUAL(setslope(pl, b + coord3d(0, 0, 2), slope.all_down_slope), null)
+		ASSERT_EQUAL(setslope(pl, b + coord3d(0, 0, 1), slope.all_down_slope), null)
+	}
 	RESET_ALL_PLAYER_FUNDS()
 }
 

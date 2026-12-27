@@ -567,6 +567,16 @@ find-replace.
 
 ## Outside any epic
 
+### A bridge between two neighbouring tiles depends on their height
+
+`can_span_bridge` refuses a level deck between two flat neighbours
+only at height 0, as it compares `height` with 0 and not with `start_pos.z`;
+upstream has the same code.
+At any other height the bridge tool lays plain track there,
+and at height 0 it builds two ramps back to back.
+Next move: compare with `start_pos.z`,
+and refuse the two ramps as well, with "No bridge is needed here.".
+
 ### Stray scroll arrows in a depot without a convoy
 
 With "New convoy" chosen, the depot window shows two scroll arrows
