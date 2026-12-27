@@ -349,33 +349,20 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 		return "Bridge is too long for this type!\n";
 	}
 
-	if (start_pos.z < height) {
-		// ramp on start tile needs clearance; also we are on ground then
-		planquadrat_t* pl = welt->access(start_pos.x,start_pos.y);
-		if (weg_t* w = pl->get_boden_in_hoehe(start_pos.z)->get_weg(desc->get_waytype())) {
+	for (const koord3d& pos : { start_pos, end_pos }) {
+		if (pos.z >= height) {
+			continue;
+		}
+		// a ramp needs clearance; also we are on ground then
+		planquadrat_t* pl = welt->access(pos.x, pos.y);
+		if (weg_t* w = pl->get_boden_in_hoehe(pos.z)->get_weg(desc->get_waytype())) {
 			ribi_t::ribi r = w->get_ribi_unmasked();
-			if (!ribi_t::is_single(r)  ||  ribi_t::is_bend(r|ribi_type(start_pos-end_pos))  ) {
+			if (!ribi_t::is_single(r)  ||  ribi_t::is_bend(r | ribi_type(start_pos - end_pos))) {
 				// not a single way here => cannot start
 				return "A bridge must start on a way!";
 			}
 		}
-		for (sint8 z = start_pos.z + 1; z < height + clearance; z++) {
-			if (pl->get_boden_in_hoehe(z)) {
-				return "Something is in the way of the bridge.";
-			}
-		}
-	}
-	if (end_pos.z < height) {
-		// ramp on end tile needs clearance; also we are on ground then
-		planquadrat_t* pl = welt->access(end_pos.x, end_pos.y);
-		if (weg_t* w = pl->get_boden_in_hoehe(end_pos.z)->get_weg(desc->get_waytype())) {
-			ribi_t::ribi r = w->get_ribi_unmasked();
-			if (!ribi_t::is_single(r) || ribi_t::is_bend(r | ribi_type(start_pos - end_pos))) {
-				// not a single way here => cannot end here
-				return "A bridge must start on a way!";
-			}
-		}
-		for (sint8 z = end_pos.z + 1; z < height + clearance; z++) {
+		for (sint8 z = pos.z + 1; z < height + clearance; z++) {
 			if (pl->get_boden_in_hoehe(z)) {
 				return "Something is in the way of the bridge.";
 			}
@@ -457,8 +444,6 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 // checks if we can build a bridge here
 const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start_pos, koord3d end_pos, sint8 &height, const bridge_desc_t* desc)
 {
-	minivec_tpl<sint8>heights;
-
 	koord delta = end_pos.get_2d() - start_pos.get_2d();
 	ribi_t::ribi bridge_ribi = ribi_type(delta);
 	if (bridge_ribi == ribi_t::none) {
@@ -475,95 +460,35 @@ const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start
 		return error_msg;
 	}
 
-	// now the tiles are in priciple ok = find out the bridge height
-	const sint8 max_ramp = 1 + desc->has_double_ramp(); // on flat tile
-	const sint8 clearance = welt->get_settings().get_way_height_clearance();
-
-	slope_t::type start_sl = start->get_grund_hang();
-	if (start->get_typ() == grund_t::monorailboden) {
-		if (start->get_grund_hang()) {
+	// Now the tiles are in principle ok => find the heights both ends can meet.
+	// What stands above or below the bridge is for can_span_bridge to say.
+	sint8 lowest = INT8_MIN;
+	sint8 highest = INT8_MAX;
+	for (const grund_t* gr : { start, end }) {
+		const slope_t::type slope = gr->get_grund_hang();
+		const bool elevated = gr->get_typ() == grund_t::monorailboden;
+		if (elevated  &&  slope != slope_t::flat) {
 			// no ramps on elevated ways ...
 			return "No suitable ground!";
 		}
-		heights.append(start_pos.z);
-	}
-	else if (start_sl != slope_t::flat) {
-		sint8 start_dz = slope_t::max_diff(start_sl);
-		heights.append(start_pos.z + start_dz);	// test this first
-	}
-	else {
-		// start on flat tile => may need a ramp => need clearance
-		sint8 max_z = max_ramp+clearance;
-		while(welt->lookup(start_pos + koord3d(0, 0, max_z))) {
-			if (max_z == clearance) {
-				break;
-			}
-			max_z--;
-		}
-		max_z -= clearance;	// maximum possible height for a ramp
-		for (sint8 i = 0; i <= max_z;  i++) {
-			heights.append(start_pos.z+i);
-		}
+		const sint8 top = gr->get_hoehe() + slope_t::max_diff(slope);
+		// only flat ground can carry a ramp
+		const sint8 max_ramp = elevated  ||  slope != slope_t::flat ? 0 : 1 + desc->has_double_ramp();
+		lowest = max(lowest, top);
+		highest = min(highest, top + max_ramp);
 	}
 
-	slope_t::type end_sl = end->get_grund_hang();
-	if (end->get_typ() == grund_t::monorailboden) {
-		if (!heights.is_contained(end_pos.z)) {
-			// not matching heights
-			return "The ends of the bridge are not at the same height.";
-		}
-		heights.clear();
-		heights.append(end_pos.z);
-	}
-	else if (end_sl != slope_t::flat) {
-		sint8 end_dz = slope_t::max_diff(end_sl);
-		if(!heights.is_contained(end_pos.z + end_dz)) {
-			// mismatched heights
-			return "The ends of the bridge are not at the same height.";
-		}
-		heights.clear();
-		heights.append(end_pos.z + end_dz);
-	}
-	else {
-		// start on flat tile => may need a ramp => need clearance
-		sint8 max_z = max_ramp + clearance;
-		while (welt->lookup(start_pos + koord3d(0, 0, max_z))) {
-			if (max_z == clearance) {
-				break;
-			}
-			max_z--;
-		}
-		max_z -= clearance;	// maximum possible height for a ramp
-		// end of flat tile => may need a ramp
-		for (int i = heights.get_count()-1; i >= 0; i--) {
-			if (heights[i] > end_pos.z+max_z  ||  heights[i] < end_pos.z) {
-				// not matching height
-				heights.remove_at(i);
-			}
+	// We always try to build the lowest bridge possible with the least slopes.
+	// If none can be built, the reason is that of the highest.
+	const char* error_msg = "The ends of the bridge are not at the same height.";
+	for (sint8 h = lowest; h <= highest; h++) {
+		error_msg = can_span_bridge(pl, start_pos, end_pos, h, desc);
+		if (!error_msg) {
+			height = h;
+			break;
 		}
 	}
-	// if no heights are left => there is nothing to build for us ...
-	if (heights.empty()) {
-		return "The ends of the bridge are not at the same height.";
-	}
-
-	// as default, we fail construction;
-	// of several heights that fail, the reason is that of the highest
-	const char* error_msg = "";
-
-	if (koord_distance(start_pos, end_pos) > 0) {
-		// we always try to build the lowest bridge possible with the least slopes
-		for (int  i = 0; i < heights.get_count(); i++) {
-			sint8 h = heights[i];
-			error_msg = can_span_bridge(pl, start_pos, end_pos, h, desc);
-			if (!error_msg) {
-				// found valid height
-				height = h;
-				return NULL;
-			}
-		}
-	}
-	return error_msg ? error_msg: "";
+	return error_msg;
 }
 
 
