@@ -16,7 +16,7 @@
 //
 // Plain terrain never has walls: a vertex has one height for all three
 // tiles that share it, so tiles meet edge to edge.  Walls come from
-// artificial heights, a foundation levelled up or a slope set by hand,
+// artificial heights, a levelled foundation or a slope set by hand,
 // which these tests use to get a cliff next to flat ground.
 //
 
@@ -109,57 +109,90 @@ function assert_front_walls(q, r, visible)
 }
 
 
-// A building on a slope is levelled up to the high side, which puts a
-// wall on the tiles in front of it; removing it takes the walls away.
-function test_back_wall_house_on_slope()
+// A building stands where the corners of its tile move the least,
+// and the tiles in front follow: they get walls against a floor above them,
+// or a fence towards one below, and lose them with the building.
+function check_house_on_slope(name)
 {
 	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local public_pl = player_x(1)
+	local k = coord3d(6, 6, 0)
+	local tile = square_x(6, 6)
+	local cases = [
+		{ raised = [hex_corner.SE, hex_corner.SW], floor = 0 },
+		{ raised = [hex_corner.W, hex_corner.NW, hex_corner.NE], floor = 1 },
+		{ raised = [hex_corner.W, hex_corner.NW, hex_corner.NE, hex_corner.E], floor = 1 }
+	]
 
 	// a house needs a city
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(12, 12, 0), "0"), null)
 
-	// one raised corner on (6, 6): its foundation is flat at height 1
-	ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(6, 6, 0)), null)
-	assert_front_walls(6, 6, false)
+	foreach (c in cases) {
+		foreach (corner in c.raised) {
+			ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, k, corner), null)
+		}
+		assert_front_walls(6, 6, false)
 
-	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(6, 6, 0), "10Lighthouse"), null)
-	ASSERT_EQUAL(square_x(6, 6).get_ground_tile().z, 1)
-	assert_front_walls(6, 6, true)
+		ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, k, "10" + name), null)
+		ASSERT_EQUAL(tile.get_ground_tile().z, c.floor)
+		assert_front_walls(6, 6, c.floor == 1)
+		ASSERT_EQUAL(abs(square_x(6, 7).get_ground_tile().get_back_edge(1)) == BACK_FENCE, c.floor == 0)
 
-	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(6, 6, 1)), null)
-	ASSERT_EQUAL(square_x(6, 6).get_ground_tile().z, 0)
-	assert_front_walls(6, 6, false)
+		ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(6, 6, c.floor)), null)
+		ASSERT_EQUAL(tile.get_ground_tile().z, 0)
+		assert_front_walls(6, 6, false)
 
-	ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(6, 6, 1)), null)
+		foreach (corner in c.raised) {
+			ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, k, corner), null)
+		}
+	}
 
-	// clean up
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(12, 12, 0)), null); // remove city
 	clear_seed_roads(public_pl, 12, 12)
 	RESET_ALL_PLAYER_FUNDS()
 }
 
 
+function test_back_wall_house_on_slope()
+{
+	check_house_on_slope("Lighthouse")
+}
+
+
 // The same for a house a city builds, which takes another path.
 function test_back_wall_city_house_on_slope()
+{
+	check_house_on_slope("RES_01_23")
+}
+
+
+// The tiles of a larger house share one floor, though each alone
+// would be levelled at another height.
+function test_back_wall_large_house_on_slope()
 {
 	TURN_TO_WORLD_FRAME()
 	local pl = player_x(0)
 	local public_pl = player_x(1)
+	local tiles = [coord(6, 6), coord(7, 6), coord(6, 7), coord(7, 7)]
+	local raised = [hex_corner.SE, hex_corner.SW, hex_corner.W]
 
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(12, 12, 0), "0"), null)
-	ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(6, 6, 0)), null)
+	foreach (c in raised) {
+		ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(6, 6, 0), c), null)
+	}
 
-	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(6, 6, 0), "10RES_01_23"), null)
-	ASSERT_EQUAL(square_x(6, 6).get_ground_tile().z, 1)
-	assert_front_walls(6, 6, true)
+	// (6, 6) has three corners up, (7, 7) none
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(6, 6, 0), "10TEST_RES_2x2"), null)
+	foreach (t in tiles) {
+		ASSERT_EQUAL(square_x(t.x, t.y).get_ground_tile().z, 0)
+		ASSERT_TRUE(square_x(t.x, t.y).get_ground_tile().find_object(mo_building) != null)
+	}
 
-	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(6, 6, 1)), null)
-	assert_front_walls(6, 6, false)
-
-	ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(6, 6, 1)), null)
-
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(6, 6, 0)), null)
+	foreach (c in raised) {
+		ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(6, 6, 0), c), null)
+	}
 	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(12, 12, 0)), null); // remove city
 	clear_seed_roads(public_pl, 12, 12)
 	RESET_ALL_PLAYER_FUNDS()

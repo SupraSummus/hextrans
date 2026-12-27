@@ -114,15 +114,14 @@ class city_site_t
 
 public:
 	koord pos;
-	/// The height a building stands at, that of pos.
-	sint8 z;
 
-	city_site_t() : city(NULL), old(NULL), pos(koord::invalid), z(0) {}
-	city_site_t(const stadt_t *city_, koord pos_, sint8 z_, const gebaeude_t *old_) :
-		city(city_), old(old_), pos(pos_), z(z_) {}
+	city_site_t() : city(NULL), old(NULL), pos(koord::invalid) {}
+	city_site_t(const stadt_t *city_, koord pos_, const gebaeude_t *old_) :
+		city(city_), old(old_), pos(pos_) {}
 
-	/// How tall a building on tile @p k may be, -1 if none may stand there.
-	sint16 room(koord k) const;
+	/// How tall a building on tile @p k with its floor at @p floor may be,
+	/// -1 if none may stand there.
+	sint16 room(koord k, sint8 floor) const;
 
 	/// Whether @p h with footprint @p fp fits with its origin at @p origin.
 	bool fits(const building_desc_t *h, const footprint_t &fp, koord origin) const;
@@ -313,9 +312,6 @@ private:
 	best_t best_strasse;
 
 public:
-
-	// helper function to check for empty tile
-	bool check_ground_tile_for_house(grund_t* gr, sint8 zpos) const;
 
 	// returns random tile
 	gebaeude_t* build_city_house(koord3d base_pos, const building_desc_t* h, uint8 rotation, uint32 cl, vector_tpl<const building_desc_t*>* exclude_desc);

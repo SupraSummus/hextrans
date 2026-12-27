@@ -144,6 +144,36 @@ function test_halt_build_harbour()
 }
 
 
+// A dock lies on its slope and lays no floor,
+// so a way over it at the height of the raised corners is not in its way.
+function test_halt_build_harbour_below_elevated_way()
+{
+	local pl = player_x(0)
+	local shore = coord3d(4, 2, 0)
+	local elevated = way_desc_x.get_available_ways(wt_monorail, st_elevated)[0]
+	local above = coord3d(4, 1, 1)
+
+	// four corners up, the edge to the water down
+	raise_hex_tile(pl, 4, 1, 0)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, shore, hex_corner.E), null)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, shore, hex_corner.W), null)
+	ASSERT_EQUAL(command_x.build_way(pl, above, shore, elevated, true), null)
+	ASSERT_FALSE(square_x(4, 2).get_tile_at_height(1).is_empty())
+	set_dock_water(pl, shore, dir.south, 1, cl_water)
+
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, shore, "TEST_DOCK_1x1"), null)
+	ASSERT_TRUE(tile_x(4, 2, 0).find_object(mo_building) != null)
+
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, shore), null)
+	set_dock_water(pl, shore, dir.south, 1, cl_mediterran)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(4, 1, 2), coord3d(4, 2, 1), "" + wt_monorail), null)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, shore, hex_corner.E), null)
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, shore, hex_corner.W), null)
+	lower_hex_tile(pl, 4, 1, 0)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // The six directions a dock can face, in layout order: [direction to the
 // water, shore slope with that edge low, layout of a lone dock with 16
 // layouts].  Its images know S, SE, N and NW; NE and SW fold onto N and S.

@@ -229,6 +229,33 @@ bool surface_t::footprint_is_free(koord pos, const footprint_t &fp, climate_bits
 }
 
 
+bool surface_t::find_floor(koord pos, const footprint_t &fp, sint8 &floor) const
+{
+	floor_range_t range;
+	for(  koord d : fp  ) {
+		const grund_t *gr = lookup_kartenboden(pos + d);
+		if(  !gr  ) {
+			return false;
+		}
+		range.meet(gr);
+	}
+	// going down a level pays while more corners lie below the floor than not
+	for(  floor = max(range.lowest, range.highest);  floor > range.lowest;  floor--  ) {
+		sint32 below = 0;
+		for(  koord d : fp  ) {
+			const grund_t *gr = lookup_kartenboden(pos + d);
+			for(  uint8 c = 0;  c < hex_corner_t::count;  c++  ) {
+				below += gr->get_hoehe((hex_corner_t::type)c) < floor ? 1 : -1;
+			}
+		}
+		if(  below <= 0  ) {
+			break;
+		}
+	}
+	return !range.empty();
+}
+
+
 bool surface_t::disc_is_free(koord centre, sint16 radius, climate_bits cl) const
 {
 	return site_is_free(this, centre, hex_disc(radius), cl);

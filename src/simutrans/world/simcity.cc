@@ -2473,8 +2473,7 @@ void stadt_t::check_bau_townhall(const building_desc_t* desc, sint16 rotation)
 				for (koord d : fp_alt) {
 					const koord k = pos_alt + d;
 					gr = welt->lookup_kartenboden(k);
-					if (gr && gr->ist_natur() && gr->kann_alle_obj_entfernen(NULL) == NULL &&
-						(gr->get_grund_hang() == slope_t::flat || welt->lookup(koord3d(k, welt->max_hgt(k))) == NULL)) {
+					if (gr && gr->ist_natur() && gr->kann_alle_obj_entfernen(NULL) == NULL) {
 						DBG_MESSAGE("stadt_t::check_bau_townhall()", "fill empty spot at (%s)", k.get_str());
 						build_city_building(k);
 					}
@@ -2615,10 +2614,8 @@ bool stadt_t::evaluate_size_res_com_ind(koord pos, int &ind_score, int &com_scor
 	// the house on pos, which the new building replaces
 	const gebaeude_t* old = NULL;
 
-	// first check what is allowed and if we have to continue at all and get zero height
-	sint8 zpos = -128;
+	// first check what is allowed and if we have to continue at all
 	if (const grund_t* gr = welt->lookup_kartenboden(pos)) {
-		zpos = gr->get_pos().z + slope_t::max_diff(gr->get_grund_hang());
 		if (gr->get_typ() == grund_t::fundament) {
 			if (gebaeude_t* const gb = gr->find<gebaeude_t>()) {
 				if (!gb->is_city_building() || gb->get_stadt() != this || gb->get_owner()) {
@@ -2662,12 +2659,12 @@ bool stadt_t::evaluate_size_res_com_ind(koord pos, int &ind_score, int &com_scor
 		}
 	}
 
-	site = city_site_t(this, pos, zpos, old);
+	site = city_site_t(this, pos, old);
 	return true;
 }
 
 
-sint16 city_site_t::room(koord k) const
+sint16 city_site_t::room(koord k, sint8 floor) const
 {
 	const grund_t* gr = world()->lookup_kartenboden(k);
 	if (gr == NULL) {
@@ -2678,25 +2675,30 @@ sint16 city_site_t::room(koord k) const
 		if (gebaeude_t const* const gb = gr->find<gebaeude_t>()) {
 			const building_desc_t* desc = gb->get_tile()->get_desc();
 			tile_ok = gb->is_same_building(old)  ||
-				(gb->is_city_building()  &&  gb->get_stadt() == city  &&  desc->get_area() == 1  &&  gb->get_pos().z == z  &&  !gb->get_owner()  &&  desc->no_renovation_month() >= world()->get_timeline_year_month());
+				(gb->is_city_building()  &&  gb->get_stadt() == city  &&  desc->get_area() == 1  &&  !gb->get_owner()  &&  desc->no_renovation_month() >= world()->get_timeline_year_month());
 		}
 	}
 	else {
-		tile_ok = gr->ist_natur() && gr->get_pos().z + slope_t::max_diff(gr->get_grund_hang()) == z && (gr->get_pos().z == z || !world()->lookup(koord3d(k, z)));
+		tile_ok = gr->ist_natur();
 	}
 	if (!tile_ok) {
 		return -1;
 	}
 	// a way or bridge deck overhead limits the height: a building the player
 	// could not have built the way over cannot grow here either
-	return world()->access(k)->get_overhead_clearance();
+	const sint16 height = world()->access(k)->get_overhead_clearance() - (floor - gr->get_hoehe());
+	return height > 0 ? height : -1;
 }
 
 
 bool city_site_t::fits(const building_desc_t *h, const footprint_t &fp, koord origin) const
 {
+	sint8 floor;
+	if (!world()->find_floor(origin, fp, floor)) {
+		return false;
+	}
 	for (koord d : fp) {
-		if (room(origin + d) < h->get_height_clearance()) {
+		if (room(origin + d, floor) < h->get_height_clearance()) {
 			return false;
 		}
 	}
@@ -2828,35 +2830,9 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, const
 }
 
 
-// helper function to make sure we could remove this house or build here
-bool stadt_t::check_ground_tile_for_house(grund_t *gr, sint8 zpos) const
-{
-	if (gr) {
-		if (gr->ist_natur()  &&  gr->get_pos().z + slope_t::max_diff(gr->get_grund_hang()) == zpos) {
-			// we can of course also build on nature if there is nothing on top
-			return gr->get_pos().z==zpos  ||  !welt->lookup(koord3d(gr->get_pos().get_2d(),zpos));
-		}
-		if(gr->get_hoehe() == zpos  &&  gr->get_typ() == grund_t::fundament) {
-			// a building found
-			gebaeude_t const* const testgb = gr->find<gebaeude_t>();
-			if (testgb->get_owner()==NULL) {
-				const building_desc_t* neighbor_building = testgb->get_tile()->get_desc();
-				if (  neighbor_building->is_city_building()  &&  neighbor_building->get_area() == 1  &&  testgb->get_stadt()==this  ) {
-					// also in right height and citybuilding => we could remove it if needed
-					return true;
-				}
-			}
-		}
-	}
-	return false;
-}
-
-
 // much faster to use our own routine and also preserves the bookeeping
 gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h, uint8 rotation, uint32 cl, vector_tpl<const building_desc_t *> *exclude_desc)
 {
-	bool recalc_foundations = false;
-
 	// ok now build and possibly replace
 	const ribi_t::ribi facing = h->get_facing(rotation);
 	const footprint_t fp = h->get_footprint(rotation);
@@ -2905,7 +2881,6 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 				dbg->error("stadt_t::build_city_house", "Has way on tile (%s)", gr->get_pos().get_str());
 			}
 			koord3d new_pos = base_pos + d;
-			recalc_foundations |= new_pos.z != gr->get_pos().z;
 			gebaeude_t* gb = new gebaeude_t(new_pos, NULL, tile);
 			gr->obj_loesche_alle(welt->get_public_player());
 			grund_t* gr2 = new fundament_t(new_pos, slope_t::flat);
@@ -2924,12 +2899,9 @@ gebaeude_t* stadt_t::build_city_house(koord3d base_pos, const building_desc_t* h
 			default: assert(false); break;
 		}
 	}
-	// we may need to recalculate vertical walls
-	if (recalc_foundations) {
-		// need to calc the grounds to the SE, S and SW of every footprint tile
-		for (koord d : fp) {
-			grund_t::recalc_back_wall_dependants(base_pos.get_2d() + d);
-		}
+	// the grounds to the SE, S and SW draw walls against the new floor
+	for (koord d : fp) {
+		grund_t::recalc_back_wall_dependants(base_pos.get_2d() + d);
 	}
 
 	// if new building is smaller than old one => convert remaining tiles
@@ -3043,8 +3015,11 @@ void stadt_t::place_city_building(const city_site_t &site, const building_desc_t
 	const int rotation = orient_city_building( site.pos, h, &site, &origin );
 	assert(rotation >= 0);
 
-	build_city_house(koord3d(origin, site.z), h, rotation, cl, &exclude_desc);
-	for (koord d : h->get_footprint(rotation)) {
+	const footprint_t fp = h->get_footprint(rotation);
+	sint8 floor;
+	welt->find_floor(origin, fp, floor);
+	build_city_house(koord3d(origin, floor), h, rotation, cl, &exclude_desc);
+	for (koord d : fp) {
 		update_city_street(origin + d);
 	}
 }
