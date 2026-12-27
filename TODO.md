@@ -375,15 +375,6 @@ and reads a null tile when that lies off the map.
 `fuzz_command` finds it.
 Next move: skip the redraw where `welt->lookup_kartenboden` finds no ground.
 
-### A tunnel dragged off the map stops the server
-
-`tool_build_tunnel_t::do_work` marks the end tile,
-and `way_builder_t::intern_calc_straight_route` reads each tile on the way,
-without asking whether they are on the map.
-`fuzz_command` finds both.
-Next move: refuse an end off the map at the top of `do_work`,
-and end the route at the edge.
-
 ### Power lines crash after changes to the ground under them
 
 `fuzz_command` found a crash on 2026-12-26
