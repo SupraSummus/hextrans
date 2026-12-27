@@ -471,6 +471,16 @@ const char *tunnel_builder_t::build( player_t *player, koord pos, const tunnel_d
 }
 
 
+// Redraws the ground a tunnel mouth faces, whose back wall may hide the mouth.
+static void redraw_ground_behind(koord k)
+{
+	if(  grund_t *gr = world()->lookup_kartenboden(k)  ) {
+		gr->calc_image();
+		gr->set_flag(grund_t::dirty);
+	}
+}
+
+
 bool tunnel_builder_t::build_tunnel(player_t *player, koord3d start, koord3d end, koord zv, const tunnel_desc_t *desc)
 {
 	ribi_t::ribi ribi = 0;
@@ -496,13 +506,6 @@ DBG_MESSAGE("tunnel_builder_t::build()","build from (%d,%d,%d) to (%d,%d,%d) ", 
 
 	// move on
 	pos = pos + zv;
-
-	// calc back image to remove wall blocking tunnel portal for active underground view
-	if(grund_t::underground_mode) {
-		grund_t *gr = welt->lookup_kartenboden(pos.get_2d());
-		gr->calc_image();
-		gr->set_flag(grund_t::dirty);
-	}
 
 	if(  end == start  ) {
 		// already finished
@@ -545,12 +548,6 @@ DBG_MESSAGE("tunnel_builder_t::build()","build from (%d,%d,%d) to (%d,%d,%d) ", 
 			// if end is above ground construct an exit
 			build_tunnel_portal(player, pos, -zv, desc, way_desc, cost, true);
 			gr_end = NULL; // invalid - replaced by tunnel ground
-			// calc new back image for the ground
-			if (end!=start && grund_t::underground_mode) {
-				grund_t *gr = welt->lookup_kartenboden(pos.get_2d()-zv);
-				gr->calc_image();
-				gr->set_flag(grund_t::dirty);
-			}
 		}
 		else {
 			// good luck
@@ -647,6 +644,9 @@ void tunnel_builder_t::build_tunnel_portal(player_t *player, koord3d end, koord 
 	tunnel->calc_image();
 	tunnel->set_flag(grund_t::dirty);
 	tunnel_t::calc_images_around(end.get_2d());
+	if(  grund_t::underground_mode  ) {
+		redraw_ground_behind(end.get_2d() + zv);
+	}
 
 	// Auto-connect to a way outside the new tunnel mouth
 	grund_t *ground_outside = welt->lookup(end-zv);
@@ -829,10 +829,7 @@ const char *tunnel_builder_t::remove(player_t *player, koord3d start, waytype_t 
 			gr_new->get_leitung()->finish_rd();
 		}
 
-		// recalc image of ground
-		grund_t *kb = welt->access(pos.get_2d()+koord(gr_new->get_grund_hang()))->get_kartenboden();
-		kb->calc_image();
-		kb->set_flag(grund_t::dirty);
+		redraw_ground_behind(pos.get_2d() + koord(gr_new->get_grund_hang()));
 	}
 	return NULL;
 }

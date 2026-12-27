@@ -584,6 +584,31 @@ function test_way_tunnel_end_moves_start()
 }
 
 
+function test_way_tunnel_mouth_at_map_edge()
+{
+	local pl = player_x(0)
+	local mouth = tile_x(0, 3, -1)
+	local digger = command_x(tool_build_tunnel)
+	local tunnel = tunnel_desc_x.get_available_tunnels(wt_road)[0]
+
+	// the slope rises to NW, where the map ends
+	ASSERT_EQUAL(command_x.grid_lower(pl, coord3d(1, 3, 0)), null)              // (0,3).E
+	ASSERT_EQUAL(command_x.grid_lower_at_corner(pl, coord3d(0, 3, 0), 1), null) // (0,3).SE
+	ASSERT_EQUAL(mouth.get_slope(), slope.southeast_wide)
+	digger.set_flags(2)
+	ASSERT_EQUAL(digger.work(pl, mouth, tunnel.get_name()), null)
+	ASSERT_TRUE(mouth.find_object(mo_tunnel) != null)
+
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, mouth), null)
+	ASSERT_TRUE(mouth.find_object(mo_tunnel) == null)
+
+	// clean up
+	ASSERT_EQUAL(command_x.grid_raise(pl, coord3d(1, 3, -1)), null)
+	ASSERT_EQUAL(command_x.grid_raise_at_corner(pl, coord3d(0, 3, -1), 1), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // A tunnel starts only on a ramp at least as high as `way_height_clearance`,
 // in the tunnel tool and in the way builder alike.
 // The crest between the two ramps is too steep for a way,
