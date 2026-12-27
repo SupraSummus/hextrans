@@ -89,26 +89,27 @@ int leitung_t::gimme_neighbours(leitung_t **conn)
 }
 
 
-// All 6 hex neighbours are equidistant, so iteration order is not a
-// meaningful tiebreaker.  Caller passes its polarity so a senke loaded
-// next to a generator + consumer pair reattaches to the consumer, not
-// the generator.
+// All 6 hex neighbours are equidistant, so among several factories
+// the oldest wins: the list of factories is in the order they were founded,
+// which neither a turned map nor a reloaded one changes.
+// Caller passes its polarity so a senke loaded next to
+// a generator + consumer pair reattaches to the consumer, not the generator.
 fabrik_t *leitung_t::suche_fab_neighbour(const koord pos, bool prefer_producer)
 {
-	fabrik_t *fallback = NULL;
+	const vector_tpl<fabrik_t *> &all = welt->get_fab_list();
+	// the oldest of the other polarity and of the preferred one
+	fabrik_t *oldest[2] = { NULL, NULL };
 	for(size_t k=0; k<lengthof(koord::neighbours); k++) {
 		fabrik_t *fab = fabrik_t::get_fab( pos+koord::neighbours[k] );
 		if(  !fab  ) {
 			continue;
 		}
-		if(  fab->get_desc()->is_electricity_producer() == prefer_producer  ) {
-			return fab;
-		}
-		if(  !fallback  ) {
-			fallback = fab;
+		fabrik_t *&found = oldest[ fab->get_desc()->is_electricity_producer() == prefer_producer ];
+		if(  !found  ||  all.index_of(fab) < all.index_of(found)  ) {
+			found = fab;
 		}
 	}
-	return fallback;
+	return oldest[true] ? oldest[true] : oldest[false];
 }
 
 
