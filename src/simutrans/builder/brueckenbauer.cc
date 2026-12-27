@@ -235,12 +235,12 @@ const char* bridge_builder_t::check_start_tile(const player_t* player, const gru
 	if (desc->get_waytype() != powerline_wt) {
 		if (gr->get_leitung()) {
 			// no normal way bridges starting on powerlines
-			return "Tile not empty.";
+			return "Something is in the way of the bridge.";
 		}
 	}
 	else if (gr->hat_wege()) {
 		// powerline brige not starting on a way
-		return "Tile not empty.";
+		return "Something is in the way of the bridge.";
 	}
 
 	if (slope_t::type sl = gr->get_weg_hang()) {
@@ -268,8 +268,7 @@ const char* bridge_builder_t::check_start_tile(const player_t* player, const gru
 	}
 
 	if (gr->is_halt()  ||  gr->get_depot()) {
-		// something in the way
-		return "Tile not empty.";
+		return "A bridge cannot start or end on a stop or depot.";
 	}
 
 	if (const char* err = gr->kann_alle_obj_entfernen(player)) {
@@ -281,7 +280,7 @@ const char* bridge_builder_t::check_start_tile(const player_t* player, const gru
 
 		if (gr->hat_wege()) {
 			// no pylons on roads please
-			return "Tile not empty.";
+			return "Something is in the way of the bridge.";
 		}
 
 		if (leitung_t* lt = gr->get_leitung()) {
@@ -342,7 +341,7 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 	const sint8 clearance = welt->get_settings().get_way_height_clearance();
 
 	if (length == 1  &&  end_pos.z == start_pos.z  &&  height == 0) {
-		return "";	// just two tiles next to each other on flat ground => no bridge needed!
+		return "No bridge is needed here.";	// just two tiles next to each other on flat ground
 	}
 
 	// test max length
@@ -362,8 +361,7 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 		}
 		for (sint8 z = start_pos.z + 1; z < height + clearance; z++) {
 			if (pl->get_boden_in_hoehe(z)) {
-				// something is the way
-				return "";
+				return "Something is in the way of the bridge.";
 			}
 		}
 	}
@@ -379,8 +377,7 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 		}
 		for (sint8 z = end_pos.z + 1; z < height + clearance; z++) {
 			if (pl->get_boden_in_hoehe(z)) {
-				// something is the way
-				return "";
+				return "Something is in the way of the bridge.";
 			}
 		}
 	}
@@ -402,14 +399,13 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 
 		for (int i = 0; i < clearance; i++) {
 			if (pl->get_boden_in_hoehe(height + i)) {
-				// something is the way
-				return "";
+				return "Something is in the way of the bridge.";
 			}
 		}
 
 		if (pl->get_boden_in_hoehe(height)) {
 			// something at this level => stop
-			return "";
+			return "Something is in the way of the bridge.";
 		}
 
 		// check for height
@@ -418,7 +414,7 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 			return "bridge is too high for its type!";
 		}
 
-		// every building below must fit under the deck ("" lets a higher deck be tried)
+		// every building below must fit under the deck
 		for (unsigned b = 0; b < pl->get_boden_count(); b++) {
 			grund_t* below = pl->get_boden_bei(b);
 			if (below->get_hoehe() >= height) {
@@ -429,7 +425,7 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 				gb = below->get_depot();
 			}
 			if (gb  &&  height - below->get_hoehe() < gb->get_tile()->get_desc()->get_height_clearance()) {
-				return "";
+				return "The bridge is too low above a building.";
 			}
 		}
 
@@ -449,7 +445,7 @@ const char *bridge_builder_t::can_span_bridge(const player_t* player, koord3d st
 				}
 				if (h + delta_h >= 0) {
 					// not enough clearance
-					return "";
+					return grcheck->hat_wege() ? "Bridge blocked by way below or above." : "The bridge is too low above the ground.";
 				}
 			}
 		}
@@ -464,18 +460,10 @@ const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start
 	minivec_tpl<sint8>heights;
 
 	koord delta = end_pos.get_2d() - start_pos.get_2d();
-	// `ribi_type(koord)` returns the matching axis ribi for any of
-	// the 3 hex axes (N-S, NW-SE, NE-SW) and `none` for off-axis or
-	// zero displacement.  The square-era preamble had three separate
-	// bugs here: (1) `delta.x && delta.y` rejected every NE-SW axis
-	// bridge because `(n, -n)` has both components nonzero; (2) the
-	// `delta.x + delta.y == 0` "no bridge" guard fired on those same
-	// NE-SW deltas; (3) the normaliser `delta / abs(delta.x +
-	// delta.y)` divided by zero in that case.
 	ribi_t::ribi bridge_ribi = ribi_type(delta);
 	if (bridge_ribi == ribi_t::none) {
-		// either start == end, or delta is off-axis: no bridge
-		return "";
+		// off the three hex axes, or the start clicked again, which only cancels
+		return delta == koord(0, 0) ? "" : "A bridge must run in a straight line.";
 	}
 
 	grund_t* start = welt->lookup(start_pos);
@@ -495,7 +483,7 @@ const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start
 	if (start->get_typ() == grund_t::monorailboden) {
 		if (start->get_grund_hang()) {
 			// no ramps on elevated ways ...
-			return "";
+			return "No suitable ground!";
 		}
 		heights.append(start_pos.z);
 	}
@@ -522,7 +510,7 @@ const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start
 	if (end->get_typ() == grund_t::monorailboden) {
 		if (!heights.is_contained(end_pos.z)) {
 			// not matching heights
-			return "";
+			return "The ends of the bridge are not at the same height.";
 		}
 		heights.clear();
 		heights.append(end_pos.z);
@@ -531,7 +519,7 @@ const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start
 		sint8 end_dz = slope_t::max_diff(end_sl);
 		if(!heights.is_contained(end_pos.z + end_dz)) {
 			// mismatched heights
-			return "";
+			return "The ends of the bridge are not at the same height.";
 		}
 		heights.clear();
 		heights.append(end_pos.z + end_dz);
@@ -556,10 +544,11 @@ const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start
 	}
 	// if no heights are left => there is nothing to build for us ...
 	if (heights.empty()) {
-		return "";
+		return "The ends of the bridge are not at the same height.";
 	}
 
-	// as default, we fail construction
+	// as default, we fail construction;
+	// of several heights that fail, the reason is that of the highest
 	const char* error_msg = "";
 
 	if (koord_distance(start_pos, end_pos) > 0) {
@@ -583,8 +572,8 @@ const char* bridge_builder_t::can_build_bridge(const player_t* pl, koord3d start
 const char *bridge_builder_t::find_end_pos(player_t* player, koord3d &pos, const koord zv, sint8& bridge_height, const bridge_desc_t* desc, uint32 min_length, uint32 max_length, bool also_flat_ends)
 {
 	grund_t* start = welt->lookup(pos);
-	if (check_start_tile(player, start, ribi_t::backward(ribi_type(zv)), desc)) {
-		return "";
+	if (const char* error_msg = check_start_tile(player, start, ribi_t::backward(ribi_type(zv)), desc)) {
+		return error_msg;
 	}
 	const char* error = "Bridge is too long for this type!\n";
 	sint8 finish_height = pos.z + slope_t::max_diff(start->get_grund_hang());

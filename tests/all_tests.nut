@@ -385,6 +385,7 @@ all_tests <- [
 	test_way_bridge_build_at_max_length_zero,
 	test_way_bridge_build_at_planner_parity,
 	test_way_bridge_build_at_no_end,
+	test_way_bridge_says_why,
 	test_way_bridge_over_building,
 	test_way_bridge_over_fitting_stacked_building,
 	test_way_bridge_renovate_without_approaches,
