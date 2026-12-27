@@ -300,6 +300,21 @@ static bool fit_layout(const building_desc_t *desc, int &layout, bool try_others
 }
 
 
+/**
+ * Whether @p fits holds for the layout of @p desc that the parameter of
+ * @p tool names ("<climates><layout><rest>"), or for any where it names none;
+ * the layout goes to @p layout.
+ */
+template<class F>
+static bool choose_layout(const tool_t *tool, const building_desc_t *desc, int &layout, F fits)
+{
+	const char *param = tool->get_default_param();
+	const bool any = strempty(param)  ||  param[1]=='#';
+	layout = any ? hausbauer_t::random_layout(desc) : tool->world_layout(desc, param[1]-'0');
+	return fit_layout(desc, layout, any, fits);
+}
+
+
 /// The older of two halts, @p b if @p a is unbound: halts are listed in
 /// the order they were founded.  A tie break that turns with the map,
 /// unlike the order of a scan.
@@ -6216,7 +6231,6 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 	}
 
 	const factory_desc_t *fab = NULL;
-	int rotation = -1;
 	bool ignore_climates = false;
 	sint32 initial_prod = -1;
 	if (!strempty(default_param)) {
@@ -6228,10 +6242,6 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 		}
 		// process ignore climates switch
 		ignore_climates = default_param[0] == '1';
-		// find out rotation (# for random)
-		if (default_param[1] != '#') {
-			rotation = world_layout(fab->get_building(), default_param[1] - '0');
-		}
 		// prodution value
 		if (default_param[2] != ',') {
 			initial_prod = welt->inverse_scale_with_month_length(atol(default_param + 2));
@@ -6244,14 +6254,11 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 		}
 	}
 
-	if (rotation == -1) {
-		rotation = hausbauer_t::random_layout(fab->get_building());
-	}
 	const building_desc_t *bdesc = fab->get_building();
 	climate_bits cl = ignore_climates ? ALL_CLIMATES : bdesc->get_allowed_climate_bits();
 
-	const bool any_layout = strempty(default_param)  ||  default_param[1]=='#';
-	const bool hat_platz = fit_layout(bdesc, rotation, any_layout, [&](uint8 layout) {
+	int rotation;
+	const bool hat_platz = choose_layout(this, bdesc, rotation, [&](uint8 layout) {
 		return tool_build_factory_t::can_build_factory_here(fab, pos.get_2d(), layout, cl);
 	});
 
@@ -6344,14 +6351,17 @@ const char *tool_city_chain_t::work( player_t *player, koord3d pos )
 		placement = factory_desc_t::Land;
 	}
 
-	// build_link() searches a site only in a city, anything else it builds right here
+	// build_link() searches a site and a layout only in a city, anything else it builds right here
+	int rotation = 0;
 	const climate_bits cl = ignore_climates ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
-	if (placement != factory_desc_t::City  &&  !tool_build_factory_t::can_build_factory_here(fab, pos.get_2d(), 0, cl)) {
+	if (placement != factory_desc_t::City  &&  !choose_layout(this, fab->get_building(), rotation, [&](uint8 layout) {
+		return tool_build_factory_t::can_build_factory_here(fab, pos.get_2d(), layout, cl);
+	})) {
 		return NOTICE_UNSUITABLE_GROUND;
 	}
 
 	pos = gr->get_pos();
-	int count = factory_builder_t::build_link(NULL, fab, initial_prod, 0, &pos, welt->get_public_player(), 10000, ignore_climates, placement);
+	int count = factory_builder_t::build_link(NULL, fab, initial_prod, rotation, &pos, welt->get_public_player(), 10000, ignore_climates, placement);
 	if(count>0) {
 		// at least one factory has been built
 		welt->get_viewport()->change_world_position( pos );
@@ -6440,13 +6450,11 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 		return "";
 	}
 
-	int rotation = (!strempty(default_param)  &&  default_param[1]!='#') ? world_layout(fab->get_building(), default_param[1]-'0') : hausbauer_t::random_layout(fab->get_building());
-
 	// process ignore climates switch
 	climate_bits cl = (!strempty(default_param)  &&  default_param[0]=='1') ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
 
-	const bool any_layout = strempty(default_param)  ||  default_param[1]=='#';
-	const bool hat_platz = fit_layout(fab->get_building(), rotation, any_layout, [&](uint8 layout) {
+	int rotation;
+	const bool hat_platz = choose_layout(this, fab->get_building(), rotation, [&](uint8 layout) {
 		return can_build_factory_here(fab, pos.get_2d(), layout, cl);
 	});
 
