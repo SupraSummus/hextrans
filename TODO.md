@@ -367,6 +367,15 @@ No input the nights kept up to 2026-12-27 shows it any more.
 Next move: minimize the next one that does,
 or delete this entry if none comes in a month of nights.
 
+### The remover crashes the game when told to take a way
+
+`tool_remover_t` with the object type of a way (`26`) as its parameter
+deletes the way but leaves the tile marked as having one,
+and the next way built there crashes.
+Next move: let that type go on to the removal of ways
+at the end of `tool_remover_intern`, which uses `weg_entfernen`,
+and check which other types need more than a plain `delete`.
+
 ### The ends of a removed power bridge stay apart
 
 Where a power bridge had no deck, its two ends touch,
