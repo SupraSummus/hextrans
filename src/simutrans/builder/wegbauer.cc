@@ -531,6 +531,20 @@ static ribi_t::ribi short_ribi(const grund_t *from, const grund_t *to)
 }
 
 
+// Whether a step runs along the bridge on @p gr, if there is one.
+// The slope does not say: on hexes a ramp can also be entered from the side.
+static bool is_along_bridge(const grund_t *gr, koord step)
+{
+	const bruecke_t *bridge = gr->find<bruecke_t>();
+	if (!bridge) {
+		return true;
+	}
+	const waytype_t wt = bridge->get_desc()->get_waytype();
+	const ribi_t::ribi ribi = wt == powerline_wt ? gr->get_leitung()->get_ribi() : gr->get_weg_ribi_unmasked(wt);
+	return ribi_t::doubles(ribi) == ribi_t::doubles(ribi_type(step));
+}
+
+
 // A way needs slopes of its own for a double-height corner,
 // except on the ramp of a bridge for its waytype: the bridge draws that way.
 // An elevated way copies the slope to its own tile above.
@@ -886,33 +900,9 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 	}
 
 	// universal check for bridges: enter bridges in bridge direction
-	if( from->get_typ()==grund_t::brueckenboden ) {
-		if (weg_t *w = from->get_weg((waytype_t)(bautyp_mask & bautyp))) {
-			if (ribi_t::doubles(ribi_t::ribi(ribi_type(zv))) != ribi_t::doubles(w->get_ribi_unmasked())) {
-				warn_fail = "Wrong direction to enter the bridge";
-				return STEP_GENERAL;
-			}
-		}
-		if ((bautyp_mask & bautyp)==leitung  &&  from->get_leitung()) {
-			if (ribi_t::doubles(ribi_t::ribi(ribi_type(zv))) != ribi_t::doubles(from->get_leitung()->get_ribi())) {
-				warn_fail = "Wrong direction to enter the bridge";
-				return STEP_GENERAL;
-			}
-		}
-	}
-	if( to->get_typ()==grund_t::brueckenboden ) {
-		if (weg_t* w = to->get_weg((waytype_t)(bautyp_mask & bautyp))) {
-			if (ribi_t::doubles(ribi_t::ribi(ribi_type(zv))) != ribi_t::doubles(w->get_ribi_unmasked())) {
-				warn_fail = "Wrong direction to enter the bridge";
-				return STEP_GENERAL;
-			}
-		}
-		if ((bautyp_mask & bautyp) == leitung  &&  to->get_leitung()) {
-			if (ribi_t::doubles(ribi_t::ribi(ribi_type(zv))) != ribi_t::doubles(to->get_leitung()->get_ribi())) {
-				warn_fail = "Wrong direction to enter the bridge";
-				return STEP_GENERAL;
-			}
-		}
+	if (!is_along_bridge(from, zv)  ||  !is_along_bridge(to, zv)) {
+		warn_fail = "Wrong direction to enter the bridge";
+		return STEP_GENERAL;
 	}
 
 	// universal check: do not switch to tunnel through cliffs!
