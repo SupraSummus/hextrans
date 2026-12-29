@@ -1250,3 +1250,31 @@ function test_way_bridge_remove_way_without_waytype()
 	ASSERT_EQUAL(remover.work(pl, coord3d(3, 1, 0), coord3d(3, 5, 0), "" + wt_rail), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// No way or powerline enters a bridge from the side, whatever the bridge carries.
+function test_way_bridge_enter_from_the_side()
+{
+	local pl = player_x(0)
+	local ramp = coord3d(5, 5, 0)
+	local kinds = [wt_road, wt_rail, wt_power]
+
+	foreach (carried in kinds) {
+		local own = way_desc_x.get_available_ways(carried, st_flat)[0]
+		ASSERT_EQUAL(command_x.build_way(pl, coord3d(5, 4, 0), ramp, own, true), null)
+		ASSERT_EQUAL(command_x.build_way(pl, coord3d(5, 7, 0), coord3d(5, 8, 0), own, true), null)
+		ASSERT_EQUAL(command_x.build_bridge(pl, ramp, coord3d(5, 7, 0), bridge_desc_x.get_available_bridges(carried)[0]), null)
+
+		foreach (entering in kinds) {
+			local way = way_desc_x.get_available_ways(entering, st_flat)[0]
+			// the two neighbours level with the foot of the ramp
+			foreach (side in [coord3d(4, 5, 0), coord3d(6, 4, 0)]) {
+				ASSERT_TRUE(command_x.build_way(pl, side, ramp, way, true) != null)
+				ASSERT_TRUE(command_x.build_way(pl, ramp, side, way, true) != null)
+			}
+		}
+
+		ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(5, 4, 0), coord3d(5, 8, 0), "" + carried), null)
+	}
+	RESET_ALL_PLAYER_FUNDS()
+}
