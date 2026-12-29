@@ -1233,3 +1233,20 @@ function test_way_bridge_preview_height()
 	ASSERT_EQUAL(square_x(8, 8).get_tile_at_height(2), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// The way remover does not take the way off a bridge when its parameter names no waytype.
+function test_way_bridge_remove_way_without_waytype()
+{
+	local pl = player_x(0)
+	local remover = command_x(tool_remove_way)
+	local ramp = coord3d(3, 2, 0)
+	ASSERT_EQUAL(command_x.build_bridge(pl, ramp, coord3d(3, 4, 0), bridge_desc_x.get_available_bridges(wt_rail)[0]), null)
+
+	ASSERT_EQUAL(remover.work(pl, ramp, ramp, "rail"), "")
+	ASSERT_TRUE(tile_x(3, 2, 0).has_way(wt_rail))
+
+	// with the track it laid beyond each end
+	ASSERT_EQUAL(remover.work(pl, coord3d(3, 1, 0), coord3d(3, 5, 0), "" + wt_rail), null)
+	RESET_ALL_PLAYER_FUNDS()
+}

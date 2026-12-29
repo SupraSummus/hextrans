@@ -3730,7 +3730,10 @@ image_id tool_wayremover_t::get_icon(player_t *) const
 
 waytype_t tool_wayremover_t::get_waytype() const
 {
-	return strempty(default_param) ? invalid_wt: (waytype_t)atoi(default_param);
+	// text that is no number reads as ignore_wt, which matches any way,
+	// so a bridge would lose its way and stay
+	const waytype_t wt = (waytype_t)atoi_null(default_param);
+	return wt == ignore_wt ? invalid_wt : wt;
 }
 
 class electron_t : public test_driver_t {
