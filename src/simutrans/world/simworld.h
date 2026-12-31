@@ -985,7 +985,8 @@ public:
 	  */
 	void init(settings_t *sets, sint8 const* heights);
 
-	void init_tiles();
+	/// Resets what a new and a loaded world have in common, except the tiles.
+	void init_state();
 
 	void enlarge_map(settings_t const*, sint8 const* h_field);
 

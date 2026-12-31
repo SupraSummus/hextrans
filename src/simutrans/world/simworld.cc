@@ -591,22 +591,11 @@ bool karte_t::remove_city(stadt_t *s)
 }
 
 
-// just allocates space;
-void karte_t::init_tiles()
+void karte_t::init_state()
 {
 	assert(plan==0);
 
-	uint32 const x = get_size().x;
-	uint32 const y = get_size().y;
-	plan      = new planquadrat_t[x * y];
-	// HEX-PORT: grid_hgts is per-hex-vertex now — see surface.h and
-	// documentation/hex-vertex-storage.md.
-	const uint32 hgts_slots = vertex_slot_count(get_size().x, get_size().y);
-	grid_hgts = new sint8[hgts_slots];
 	max_height = min_height = 0;
-	MEMZERON(grid_hgts, hgts_slots);
-	water_hgts = new sint8[x * y];
-	MEMZERON(water_hgts, x * y);
 
 	win_set_world( this );
 	minimap_t::get_instance()->init();
@@ -1254,8 +1243,8 @@ DBG_DEBUG("karte_t::init()","hausbauer_t::new_world()");
 	cached_grid_size.x = 0;
 	cached_grid_size.y = 0;
 
-DBG_DEBUG("karte_t::init()","init_tiles");
-	init_tiles();
+DBG_DEBUG("karte_t::init()","init_state");
+	init_state();
 
 	enlarge_map(&settings, h_field);
 
@@ -4304,7 +4293,7 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 		minimap_t::get_instance()->init();
 
 		ls->set_max( get_size().y*2+256 );
-		init_tiles();
+		init_state();
 
 		// reinit pointer with new pointer object and old values
 		zeiger = new zeiger_t(koord3d::invalid, NULL );
@@ -4429,6 +4418,11 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 	// The grid, ahead of the tiles, which hold only what they show.
 	// Older saves put a grid that set slopes were written into before the one kept here.
 	const uint32 slots = vertex_slot_count(get_size().x, get_size().y);
+	if(  file->is_loading()  ) {
+		// allocated only here, and the far larger tiles only below:
+		// a file too short for its map shape ends before them
+		grid_hgts = new sint8[slots];
+	}
 	for(  uint32 i = 0;  i < slots;  i++  ) {
 		if(  file->is_hex_version_less(SAVE_VERSION_HEX_ONE_GRID)  ) {
 			sint8 dummy;
@@ -4440,6 +4434,9 @@ void karte_t::rdwr_gamestate(loadsave_t *file, loadingscreen_t *ls)
 	// rdwr tiles
 	if (file->is_loading()) {
 		DBG_MESSAGE("karte_t::rdwr_gamestate()","loading tiles");
+		const uint32 tiles = (uint32)get_size().x * (uint32)get_size().y;
+		plan       = new planquadrat_t[tiles];
+		water_hgts = new sint8[tiles](); // 0 where no tile sets it, off the map
 
 		// off-map cells of the W x H x D hexagon are not in the stream
 		for (int y = 0; y < get_size().y; y++) {
